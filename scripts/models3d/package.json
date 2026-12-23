@@ -1,0 +1,12 @@
+{
+  "name": "yhc-models3d",
+  "private": true,
+  "type": "module",
+  "description": "把 3D 模型压缩成桌面端、网页端共用的小文件",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0"
+  }
+}

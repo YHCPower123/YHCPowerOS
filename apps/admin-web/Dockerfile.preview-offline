@@ -1,0 +1,5 @@
+# Local-only offline UI preview: reuse the existing nginx/API proxy layer.
+# Build context: C:\example\YHCPowerOS-Rebuild after a fresh Vite build to the
+# task-specific artifacts/verification/catalog-closeout/admin-preview-20260928.
+FROM yhcpower/admin-web:m25-linked-cities-xinjiang-r2-20260928
+COPY artifacts/verification/catalog-closeout/admin-preview-20260928/ /usr/share/nginx/html/

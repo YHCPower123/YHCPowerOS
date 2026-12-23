@@ -1,0 +1,494 @@
+{
+  "testOnly": true,
+  "suites": [
+    {
+      "profile": {
+        "objectId": "00000000-0000-4000-8000-000000000001",
+        "releaseId": "00000000-0000-4000-8000-000000000011",
+        "version": 1,
+        "countryCode": "CN",
+        "category": "COUPLED_SIMULATION_PROFILE",
+        "presetKey": "TEST-RESIDENTIAL",
+        "status": "PUBLISHED",
+        "configuration": {
+          "category": "COUPLED_SIMULATION_PROFILE",
+          "countryCode": "CN",
+          "presetKey": "TEST-RESIDENTIAL",
+          "name": "隔离测试",
+          "projectTypes": [
+            "RESIDENTIAL"
+          ],
+          "contractVersion": "1.0.0",
+          "methodVersion": "COUPLED_FORMAL_FIRST_YEAR_V1",
+          "sourceRefs": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000001",
+              "sourceTypeCode": "TEST_SOURCE",
+              "locator": "SYNTHETIC_TEST_ONLY",
+              "version": null,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "parameters": {
+            "operatingYears": 25,
+            "discountRate": "0.06",
+            "sourceAllocation": "WIND_FIRST",
+            "financeMethodVersion": "MODEL_FINANCIAL_STATEMENTS_V1",
+            "cashTurnoverDays": "0",
+            "receivableTurnoverDays": "0",
+            "inventoryTurnoverDays": "0",
+            "payableTurnoverDays": "0",
+            "workingCapitalDaysPerYear": "365"
+          }
+        },
+        "contentSha256": "adadc6f36354f52b9092ddb9810325440354ade4c9b24d3996ed7e395c5ddfcd",
+        "updatedBy": "00000000-0000-4000-8000-000000000009"
+      },
+      "payload": {
+        "contractVersion": "1.0.0",
+        "countryCode": "CN",
+        "projectType": "RESIDENTIAL",
+        "profileReference": {
+          "objectId": "00000000-0000-4000-8000-000000000001",
+          "releaseId": "00000000-0000-4000-8000-000000000011",
+          "version": 1,
+          "contentSha256": "adadc6f36354f52b9092ddb9810325440354ade4c9b24d3996ed7e395c5ddfcd"
+        },
+        "models": {
+          "WIND": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "WIND",
+              "revision": 1,
+              "sha256": "f9cb57def8763bd7d0982be4fe47e10699baf4115a905c78f9d2f4805ca1584c"
+            },
+            "source": {
+              "modelCode": "WIND",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          },
+          "PV": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "PV",
+              "revision": 1,
+              "sha256": "b71a1468cc586c9a675898d92467b0c692334d248258e319ab443bcfab5338b6"
+            },
+            "source": {
+              "modelCode": "PV",
+              "revision": 1,
+              "defaults": {
+                "availableAreaM2": "1000",
+                "economicProfiles": {}
+              },
+              "threshold": null
+            },
+            "changes": {
+              "economicProfiles": {
+                "RESIDENTIAL": {
+                  "expense": {
+                    "annualFixedCny": "0",
+                    "disposalCny": null
+                  }
+                }
+              }
+            }
+          },
+          "DIESEL": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "DIESEL",
+              "revision": 1,
+              "sha256": "3c5702ee49cc4b43c4764d764667d3699b8ff46d3254994b109a3f07fb3bc614"
+            },
+            "source": {
+              "modelCode": "DIESEL",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          },
+          "STORAGE": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "STORAGE",
+              "revision": 1,
+              "sha256": "893b1cdccf06d9232dc2b99b2961434113222f7f005bd720293d1b4d908c7fe1"
+            },
+            "source": {
+              "modelCode": "STORAGE",
+              "revision": 1,
+              "defaults": {},
+              "threshold": {
+                "revision": 1,
+                "defaultRatio": "0.3"
+              }
+            },
+            "changes": {}
+          },
+          "CHARGING": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "CHARGING",
+              "revision": 1,
+              "sha256": "7a85bcaea0cc4ee0c6a8972c473f77e4bfb03a9a9f2d47b421e0bd6849c643ae"
+            },
+            "source": {
+              "modelCode": "CHARGING",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          }
+        },
+        "commonFinance": {
+          "enabled": false,
+          "values": {}
+        },
+        "sourceRefs": [
+          {
+            "sourceId": "00000000-0000-4000-8000-000000000001",
+            "sourceTypeCode": "TEST_SOURCE",
+            "locator": "SYNTHETIC_TEST_ONLY",
+            "version": null,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "suiteSha256": "225cae7fcbf049766949d7e06819933f67a1717c5d5f1e39f4a16ccec27d9323"
+    },
+    {
+      "profile": {
+        "objectId": "00000000-0000-4000-8000-000000000002",
+        "releaseId": "00000000-0000-4000-8000-000000000012",
+        "version": 1,
+        "countryCode": "CN",
+        "category": "COUPLED_SIMULATION_PROFILE",
+        "presetKey": "TEST-COMMERCIAL_INDUSTRIAL",
+        "status": "PUBLISHED",
+        "configuration": {
+          "category": "COUPLED_SIMULATION_PROFILE",
+          "countryCode": "CN",
+          "presetKey": "TEST-COMMERCIAL_INDUSTRIAL",
+          "name": "隔离测试",
+          "projectTypes": [
+            "COMMERCIAL_INDUSTRIAL"
+          ],
+          "contractVersion": "1.0.0",
+          "methodVersion": "COUPLED_FORMAL_FIRST_YEAR_V1",
+          "sourceRefs": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000001",
+              "sourceTypeCode": "TEST_SOURCE",
+              "locator": "SYNTHETIC_TEST_ONLY",
+              "version": null,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "parameters": {
+            "operatingYears": 25,
+            "discountRate": "0.06",
+            "sourceAllocation": "WIND_FIRST",
+            "financeMethodVersion": "MODEL_FINANCIAL_STATEMENTS_V1",
+            "cashTurnoverDays": "0",
+            "receivableTurnoverDays": "0",
+            "inventoryTurnoverDays": "0",
+            "payableTurnoverDays": "0",
+            "workingCapitalDaysPerYear": "365"
+          }
+        },
+        "contentSha256": "c5e47ccfa8431d38273e3159db986199e8b4acd8228862e3e14a3ce2e9cc63fc",
+        "updatedBy": "00000000-0000-4000-8000-000000000009"
+      },
+      "payload": {
+        "contractVersion": "1.0.0",
+        "countryCode": "CN",
+        "projectType": "COMMERCIAL_INDUSTRIAL",
+        "profileReference": {
+          "objectId": "00000000-0000-4000-8000-000000000002",
+          "releaseId": "00000000-0000-4000-8000-000000000012",
+          "version": 1,
+          "contentSha256": "c5e47ccfa8431d38273e3159db986199e8b4acd8228862e3e14a3ce2e9cc63fc"
+        },
+        "models": {
+          "WIND": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "WIND",
+              "revision": 1,
+              "sha256": "f9cb57def8763bd7d0982be4fe47e10699baf4115a905c78f9d2f4805ca1584c"
+            },
+            "source": {
+              "modelCode": "WIND",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          },
+          "PV": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "PV",
+              "revision": 1,
+              "sha256": "677ac61b717868d9f609817d68fa80a864e690bb658318712ede4b1a16d42fc7"
+            },
+            "source": {
+              "modelCode": "PV",
+              "revision": 1,
+              "defaults": {
+                "availableAreaM2": "1000",
+                "economicProfiles": {
+                  "COMMERCIAL_INDUSTRIAL": {
+                    "expense": {
+                      "annualFixedCny": null
+                    }
+                  }
+                }
+              },
+              "threshold": null
+            },
+            "changes": {
+              "economicProfiles": {
+                "COMMERCIAL_INDUSTRIAL": {
+                  "expense": {
+                    "annualFixedCny": "0",
+                    "disposalCny": null
+                  }
+                }
+              }
+            }
+          },
+          "DIESEL": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "DIESEL",
+              "revision": 1,
+              "sha256": "3c5702ee49cc4b43c4764d764667d3699b8ff46d3254994b109a3f07fb3bc614"
+            },
+            "source": {
+              "modelCode": "DIESEL",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          },
+          "STORAGE": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "STORAGE",
+              "revision": 1,
+              "sha256": "893b1cdccf06d9232dc2b99b2961434113222f7f005bd720293d1b4d908c7fe1"
+            },
+            "source": {
+              "modelCode": "STORAGE",
+              "revision": 1,
+              "defaults": {},
+              "threshold": {
+                "revision": 1,
+                "defaultRatio": "0.3"
+              }
+            },
+            "changes": {}
+          },
+          "CHARGING": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "CHARGING",
+              "revision": 1,
+              "sha256": "7a85bcaea0cc4ee0c6a8972c473f77e4bfb03a9a9f2d47b421e0bd6849c643ae"
+            },
+            "source": {
+              "modelCode": "CHARGING",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          }
+        },
+        "commonFinance": {
+          "enabled": false,
+          "values": {}
+        },
+        "sourceRefs": [
+          {
+            "sourceId": "00000000-0000-4000-8000-000000000001",
+            "sourceTypeCode": "TEST_SOURCE",
+            "locator": "SYNTHETIC_TEST_ONLY",
+            "version": null,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "suiteSha256": "be336aa3f7d6dd575f7d4d2e8f35f794164024f4e5a522acb244c2c48e57f6b6"
+    },
+    {
+      "profile": {
+        "objectId": "00000000-0000-4000-8000-000000000003",
+        "releaseId": "00000000-0000-4000-8000-000000000013",
+        "version": 1,
+        "countryCode": "CN",
+        "category": "COUPLED_SIMULATION_PROFILE",
+        "presetKey": "TEST-UTILITY_SCALE",
+        "status": "PUBLISHED",
+        "configuration": {
+          "category": "COUPLED_SIMULATION_PROFILE",
+          "countryCode": "CN",
+          "presetKey": "TEST-UTILITY_SCALE",
+          "name": "隔离测试",
+          "projectTypes": [
+            "UTILITY_SCALE"
+          ],
+          "contractVersion": "1.0.0",
+          "methodVersion": "COUPLED_FORMAL_FIRST_YEAR_V1",
+          "sourceRefs": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000001",
+              "sourceTypeCode": "TEST_SOURCE",
+              "locator": "SYNTHETIC_TEST_ONLY",
+              "version": null,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "parameters": {
+            "operatingYears": 25,
+            "discountRate": "0.06",
+            "sourceAllocation": "WIND_FIRST",
+            "financeMethodVersion": "MODEL_FINANCIAL_STATEMENTS_V1",
+            "cashTurnoverDays": "0",
+            "receivableTurnoverDays": "0",
+            "inventoryTurnoverDays": "0",
+            "payableTurnoverDays": "0",
+            "workingCapitalDaysPerYear": "365"
+          }
+        },
+        "contentSha256": "22dcf7141e3696f0877e3f997b02a414130d8116cedd2f4ba864cfc32bc7738b",
+        "updatedBy": "00000000-0000-4000-8000-000000000009"
+      },
+      "payload": {
+        "contractVersion": "1.0.0",
+        "countryCode": "CN",
+        "projectType": "UTILITY_SCALE",
+        "profileReference": {
+          "objectId": "00000000-0000-4000-8000-000000000003",
+          "releaseId": "00000000-0000-4000-8000-000000000013",
+          "version": 1,
+          "contentSha256": "22dcf7141e3696f0877e3f997b02a414130d8116cedd2f4ba864cfc32bc7738b"
+        },
+        "models": {
+          "WIND": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "WIND",
+              "revision": 1,
+              "sha256": "f9cb57def8763bd7d0982be4fe47e10699baf4115a905c78f9d2f4805ca1584c"
+            },
+            "source": {
+              "modelCode": "WIND",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          },
+          "PV": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "PV",
+              "revision": 1,
+              "sha256": "b71a1468cc586c9a675898d92467b0c692334d248258e319ab443bcfab5338b6"
+            },
+            "source": {
+              "modelCode": "PV",
+              "revision": 1,
+              "defaults": {
+                "availableAreaM2": "1000",
+                "economicProfiles": {}
+              },
+              "threshold": null
+            },
+            "changes": {
+              "economicProfiles": {
+                "UTILITY_SCALE": {
+                  "expense": {
+                    "annualFixedCny": "0",
+                    "disposalCny": null
+                  }
+                }
+              }
+            }
+          },
+          "DIESEL": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "DIESEL",
+              "revision": 1,
+              "sha256": "3c5702ee49cc4b43c4764d764667d3699b8ff46d3254994b109a3f07fb3bc614"
+            },
+            "source": {
+              "modelCode": "DIESEL",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          },
+          "STORAGE": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "STORAGE",
+              "revision": 1,
+              "sha256": "893b1cdccf06d9232dc2b99b2961434113222f7f005bd720293d1b4d908c7fe1"
+            },
+            "source": {
+              "modelCode": "STORAGE",
+              "revision": 1,
+              "defaults": {},
+              "threshold": {
+                "revision": 1,
+                "defaultRatio": "0.3"
+              }
+            },
+            "changes": {}
+          },
+          "CHARGING": {
+            "availability": "AVAILABLE",
+            "owner": {
+              "modelCode": "CHARGING",
+              "revision": 1,
+              "sha256": "7a85bcaea0cc4ee0c6a8972c473f77e4bfb03a9a9f2d47b421e0bd6849c643ae"
+            },
+            "source": {
+              "modelCode": "CHARGING",
+              "revision": 1,
+              "defaults": {},
+              "threshold": null
+            },
+            "changes": {}
+          }
+        },
+        "commonFinance": {
+          "enabled": false,
+          "values": {}
+        },
+        "sourceRefs": [
+          {
+            "sourceId": "00000000-0000-4000-8000-000000000001",
+            "sourceTypeCode": "TEST_SOURCE",
+            "locator": "SYNTHETIC_TEST_ONLY",
+            "version": null,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "suiteSha256": "acc4d3f2700fa895b2ada77f6158e7c747996ef5c24ed544aea06948750c3e6c"
+    }
+  ]
+}

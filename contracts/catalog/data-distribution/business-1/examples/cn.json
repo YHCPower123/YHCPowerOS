@@ -1,0 +1,298 @@
+{
+  "label": "SYNTHETIC ONLY — not official tariffs or a production package",
+  "manifest": {
+    "projection": "business-1",
+    "contractVersion": "3.0.0",
+    "packageId": "c1d79b4445341805189ce593a34d4b5b3aba4641579d11223b796b432ac293af",
+    "formalRevision": 42,
+    "scopeType": "GLOBAL",
+    "ownerOemId": null,
+    "contentScope": {
+      "countryCode": "CN",
+      "scopeType": "GLOBAL",
+      "ownerOemId": null,
+      "featureCodes": [
+        "GEO_GRID",
+        "RETAIL_TOU_TARIFF"
+      ]
+    },
+    "generatedAt": "2026-10-05T00:00:00Z",
+    "coverage": {
+      "tariffBillingPeriodMin": null,
+      "tariffBillingPeriodMax": null
+    },
+    "chunks": [
+      {
+        "catalogType": "geo-grid",
+        "chunkId": "geo-grid.json",
+        "sha256": "5f564c6b1908804956b1ad9a19f72d2cd207054bd2f24978bf9817f5b1b69335",
+        "byteLength": 2527,
+        "recordCount": 4
+      },
+      {
+        "catalogType": "tou-plans",
+        "chunkId": "tou-plans.json",
+        "sha256": "8454482aa9cf6953393af67711a65564d209a9b762bb72e4d9a391c1b3488850",
+        "byteLength": 183,
+        "recordCount": 0
+      },
+      {
+        "catalogType": "proxy-tariffs",
+        "chunkId": "proxy-tariffs.json",
+        "sha256": "6e31e3eeb2c7ed8c00b765c7e1f69acf7b94b53e054b537cc2319b6bcb99b385",
+        "byteLength": 117,
+        "recordCount": 0
+      },
+      {
+        "catalogType": "retail-tou-tariffs",
+        "chunkId": "retail-tou-tariffs.json",
+        "sha256": "7959de37868549fa12158dabcb1b0b7b9690b13ddf99fb8a681b1a76510b7df9",
+        "byteLength": 1606,
+        "recordCount": 1
+      }
+    ]
+  },
+  "chunks": {
+    "geo-grid.json": {
+      "absences": [],
+      "catalogType": "geo-grid",
+      "contractVersion": "3.0.0",
+      "formalRevision": 42,
+      "projection": "business-1",
+      "records": [
+        {
+          "data": {
+            "active": true,
+            "displayName": "SYNTHETIC 中国",
+            "level": "COUNTRY",
+            "parentRegionReleaseId": null,
+            "regionCode": "CN"
+          },
+          "projection": "business-1",
+          "release": {
+            "categoryCode": "ADMIN_REGION",
+            "contractVersion": "1.0.0",
+            "objectId": "00000000-0000-4000-8000-000000000001",
+            "ownerOemId": null,
+            "releaseId": "00000000-0000-4000-8000-000000000101",
+            "schemaVersion": "1.0.0",
+            "scopeType": "GLOBAL",
+            "sourceRefs": [
+              {
+                "sourceId": "00000000-0000-4000-8000-000000000901",
+                "sourceTypeCode": "SYNTHETIC_SOURCE"
+              }
+            ],
+            "status": "PUBLISHED",
+            "validFrom": "2025-01-01T00:00:00Z",
+            "validTo": null,
+            "version": 1
+          }
+        },
+        {
+          "data": {
+            "active": true,
+            "displayName": "SYNTHETIC 广东省",
+            "level": "PROVINCE",
+            "parentRegionReleaseId": "00000000-0000-4000-8000-000000000101",
+            "regionCode": "CN_P_44"
+          },
+          "projection": "business-1",
+          "release": {
+            "categoryCode": "ADMIN_REGION",
+            "contractVersion": "1.0.0",
+            "objectId": "00000000-0000-4000-8000-000000000002",
+            "ownerOemId": null,
+            "releaseId": "00000000-0000-4000-8000-000000000102",
+            "schemaVersion": "1.0.0",
+            "scopeType": "GLOBAL",
+            "sourceRefs": [
+              {
+                "sourceId": "00000000-0000-4000-8000-000000000901",
+                "sourceTypeCode": "SYNTHETIC_SOURCE"
+              }
+            ],
+            "status": "PUBLISHED",
+            "validFrom": "2025-01-01T00:00:00Z",
+            "validTo": null,
+            "version": 1
+          }
+        },
+        {
+          "data": {
+            "displayName": "SYNTHETIC 广东省网",
+            "priceAreaCode": "CN_GD"
+          },
+          "projection": "business-1",
+          "release": {
+            "categoryCode": "PRICE_AREA",
+            "contractVersion": "1.0.0",
+            "objectId": "00000000-0000-4000-8000-000000000011",
+            "ownerOemId": null,
+            "releaseId": "00000000-0000-4000-8000-000000000111",
+            "schemaVersion": "1.0.0",
+            "scopeType": "GLOBAL",
+            "sourceRefs": [
+              {
+                "sourceId": "00000000-0000-4000-8000-000000000901",
+                "sourceTypeCode": "SYNTHETIC_SOURCE"
+              }
+            ],
+            "status": "PUBLISHED",
+            "validFrom": "2025-01-01T00:00:00Z",
+            "validTo": null,
+            "version": 1
+          }
+        },
+        {
+          "data": {
+            "coverageType": "PROVINCE_DEFAULT",
+            "gridAreaObjectId": null,
+            "isDefault": true,
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000011",
+            "regionObjectId": "00000000-0000-4000-8000-000000000002"
+          },
+          "projection": "business-1",
+          "release": {
+            "businessMonth": "2025-01",
+            "categoryCode": "REGION_PRICE_AREA_BINDING",
+            "contractVersion": "1.0.0",
+            "objectId": "00000000-0000-4000-8000-000000000021",
+            "ownerOemId": null,
+            "releaseId": "00000000-0000-4000-8000-000000000121",
+            "schemaVersion": "2.0.0",
+            "scopeType": "GLOBAL",
+            "sourceRefs": [
+              {
+                "sourceId": "00000000-0000-4000-8000-000000000901",
+                "sourceTypeCode": "SYNTHETIC_SOURCE"
+              }
+            ],
+            "status": "PUBLISHED",
+            "validFrom": "2025-01-01T00:00:00Z",
+            "validTo": null,
+            "version": 1
+          }
+        }
+      ],
+      "selectionExclusions": []
+    },
+    "tou-plans.json": {
+      "absences": [],
+      "catalogType": "tou-plans",
+      "contractVersion": "3.0.0",
+      "formalRevision": 42,
+      "monthlyStops": [],
+      "projection": "business-1",
+      "records": [],
+      "sourceMappings": [],
+      "v4Boundaries": []
+    },
+    "proxy-tariffs.json": {
+      "catalogType": "proxy-tariffs",
+      "contractVersion": "3.0.0",
+      "formalRevision": 42,
+      "projection": "business-1",
+      "records": []
+    },
+    "retail-tou-tariffs.json": {
+      "catalogType": "retail-tou-tariffs",
+      "contractVersion": "3.0.0",
+      "formalRevision": 42,
+      "projection": "business-1",
+      "records": [
+        {
+          "data": {
+            "countryCode": "CN",
+            "currency": "CNY",
+            "cycle": {
+              "kind": "UNKNOWN"
+            },
+            "displayName": "SYNTHETIC example",
+            "effectiveFromMonth": "2025-05",
+            "effectiveToMonthExclusive": null,
+            "energyUnit": "CNY/kWh",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000011",
+            "priceAreaReleaseId": "00000000-0000-4000-8000-000000000111",
+            "schemeCode": "SYNTHETIC_STANDARD",
+            "seasons": [
+              {
+                "applicability": {
+                  "kind": "UNKNOWN"
+                },
+                "periods": {
+                  "FLAT": {
+                    "intervals": [],
+                    "status": "NOT_APPLICABLE"
+                  },
+                  "PEAK": {
+                    "intervals": [],
+                    "status": "NOT_APPLICABLE"
+                  },
+                  "VALLEY": {
+                    "intervals": [],
+                    "status": "NOT_APPLICABLE"
+                  }
+                },
+                "seasonId": "SYNTHETIC",
+                "tiers": [
+                  {
+                    "allDayPrice": {
+                      "status": "KNOWN",
+                      "value": "0.0000"
+                    },
+                    "lowerExclusiveKwh": "0",
+                    "prices": {
+                      "FLAT": {
+                        "status": "NOT_APPLICABLE",
+                        "value": null
+                      },
+                      "PEAK": {
+                        "status": "NOT_APPLICABLE",
+                        "value": null
+                      },
+                      "VALLEY": {
+                        "status": "NOT_APPLICABLE",
+                        "value": null
+                      }
+                    },
+                    "upperInclusiveKwh": null
+                  }
+                ]
+              }
+            ],
+            "taxTreatment": "UNKNOWN",
+            "usePurpose": "RESIDENTIAL",
+            "voltageBand": "LT_1_KV"
+          },
+          "dataOrigin": {
+            "kind": "SYNTHETIC"
+          },
+          "projection": "business-1",
+          "release": {
+            "businessEndMonth": null,
+            "businessMonth": "2025-05",
+            "categoryCode": "RETAIL_TOU_TARIFF",
+            "contractVersion": "1.0.0",
+            "objectId": "00000000-0000-4000-8000-000000000211",
+            "ownerOemId": null,
+            "releaseId": "00000000-0000-4000-8000-000000000311",
+            "schemaVersion": "2.0.0",
+            "scopeType": "GLOBAL",
+            "sourceRefs": [
+              {
+                "sourceId": "00000000-0000-4000-8000-000000000900",
+                "sourceTypeCode": "SYNTHETIC_SOURCE"
+              }
+            ],
+            "status": "PUBLISHED",
+            "stoppedFromMonth": null,
+            "validFrom": "2025-05-01T00:00:00Z",
+            "validTo": null,
+            "version": 1
+          }
+        }
+      ]
+    }
+  }
+}

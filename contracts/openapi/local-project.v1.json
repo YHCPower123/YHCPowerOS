@@ -1,0 +1,30 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS LOCAL_PROJECT Components",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "LocalProjectRecord": {
+        "$ref": "../project/v1/schema.json#/$defs/LocalProjectRecord"
+      },
+      "ProjectVersionRecord": {
+        "$ref": "../project/v1/schema.json#/$defs/ProjectVersionRecord"
+      },
+      "ProjectLocationSnapshot": {
+        "$ref": "../project/v1/schema.json#/$defs/ProjectLocationSnapshot"
+      },
+      "ProjectDataChoice": {
+        "$ref": "../project/v1/schema.json#/$defs/ProjectDataChoice"
+      },
+      "ProjectDataSnapshot": {
+        "$ref": "../project/v1/schema.json#/$defs/ProjectDataSnapshot"
+      },
+      "ProjectInputReference": {
+        "$ref": "../project/v1/schema.json#/$defs/ProjectInputReference"
+      }
+    }
+  }
+}

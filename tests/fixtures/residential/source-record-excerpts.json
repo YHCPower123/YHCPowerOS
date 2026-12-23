@@ -1,0 +1,2063 @@
+{
+  "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+  "version": "1",
+  "access": "official read text, not original bytes",
+  "records": [
+    {
+      "sample_id": "CN-ZJ-residential-individual-meter",
+      "country": "CN",
+      "region": "浙江省",
+      "utility_scope": "浙江省居民目录价；具体供区例外需保留",
+      "tariff_mechanism": "regulated_residential_catalog",
+      "product_usage_category": "residential",
+      "official_usage_category": "居民生活用电",
+      "metering_scheme": "一户一表",
+      "product_voltage_filter": {
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "provenance": "user_product_constraint"
+      },
+      "official_voltage_band": {
+        "raw": "不满1千伏",
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "is_explicit_in_source": true
+      },
+      "currency": "CNY",
+      "energy_unit": "kWh",
+      "tax_status": "included",
+      "tax_rate": null,
+      "government_funds_status": "included",
+      "source_document": "浙发改价格〔2023〕139号",
+      "source_document_issued_on": "2023-05-19",
+      "source_url": "https://zjjcmspublicnew.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/cms_files/jcms1/web3549/site/attach/0/ab6d3c1fc0c244258723abcd01ba85b1.pdf?fileName=ab6d3c1fc0c244258723abcd01ba85b1.pdf",
+      "source_locator": "PDF physical page 3, attachment 1, residential rows and note 2",
+      "underlying_energy_rate_policy": {
+        "document": "浙价资〔2012〕169号",
+        "effective_from": "2012-07-01",
+        "note": "2023 document continues the existing resident tariff; do not use 2023-06-01 industrial T&D date as resident price-change date"
+      },
+      "effective_to": null,
+      "end_date_status": "not_identified_in_this_research",
+      "corroboration_dates": [
+        "2021-01-01 tariff table",
+        "2023-09-13 government utility FAQ",
+        "2025-09-12 government utility FAQ",
+        "2026-05-22 government official account"
+      ],
+      "history_status": "standard_sample_supported; exceptions_and_all_intervening_changes_not_exhaustively_audited",
+      "rate_plan_choices": [
+        "non_tou",
+        "optional_tou"
+      ],
+      "whole_day_is_tou_flat_period": false,
+      "tier_period": "calendar_year",
+      "tier_aggregation": "all_energy_including_peak_and_off_peak",
+      "tier_calculation": "incremental_blocks",
+      "timezone": "Asia/Shanghai",
+      "season_rule": null,
+      "tou_windows": [
+        {
+          "period": "peak",
+          "start": "08:00",
+          "end": "22:00",
+          "end_next_day": false
+        },
+        {
+          "period": "off_peak",
+          "start": "22:00",
+          "end": "08:00",
+          "end_next_day": true
+        }
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "usage_from_exclusive_kwh": "0",
+          "usage_to_inclusive_kwh": "2760",
+          "source_raw_label": "年用电2760千瓦时及以下部分",
+          "rates": {
+            "whole_day": "0.5380",
+            "peak": "0.5680",
+            "flat": null,
+            "off_peak": "0.2880",
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            },
+            "off_peak": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 2,
+          "usage_from_exclusive_kwh": "2760",
+          "usage_to_inclusive_kwh": "4800",
+          "source_raw_label": "年用电2761-4800千瓦时部分",
+          "rates": {
+            "whole_day": "0.5880",
+            "peak": "0.6180",
+            "flat": null,
+            "off_peak": "0.3380",
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            },
+            "off_peak": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 3,
+          "usage_from_exclusive_kwh": "4800",
+          "usage_to_inclusive_kwh": null,
+          "source_raw_label": "年用电4801千瓦时及以上部分",
+          "rates": {
+            "whole_day": "0.8380",
+            "peak": "0.8680",
+            "flat": null,
+            "off_peak": "0.5880",
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            },
+            "off_peak": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_applicable"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "unbounded"
+        }
+      ],
+      "unavailable_periods": {
+        "critical_peak": {
+          "value": null,
+          "status": "not_applicable"
+        },
+        "super_off_peak": {
+          "value": null,
+          "status": "not_applicable"
+        },
+        "tou_flat": {
+          "value": null,
+          "status": "not_applicable"
+        }
+      },
+      "fixed_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "demand_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "separate_records_required": [
+        "低压合表居民0.5580元/kWh；不可混为一户一表第三阶梯",
+        "一户多人口调整",
+        "社会救助免费电量",
+        "新装或变更用户不足全年折算"
+      ],
+      "official_out_of_product_scope_examples": [
+        "1–10kV一户一表在低压对应价格基础减0.02元/kWh",
+        "1–10kV及以上合表",
+        "农村1–10kV"
+      ],
+      "record_id": "CN-ZJ-residential-individual-meter",
+      "billing_effective_from": "2012-07-01",
+      "billing_effective_to_exclusive": null,
+      "source_ids": [
+        "Z1",
+        "Z2",
+        "Z3",
+        "Z4",
+        "Z5",
+        "Z6"
+      ],
+      "source_batch": "zhejiang_sample",
+      "administrative_region": "浙江省",
+      "price_plan_kind": "standard_residential",
+      "ready_for_production_import": false,
+      "display_group": "main",
+      "exclusion_reasons": [],
+      "region_display": "浙江·一户一表普通户",
+      "season_display": "全年",
+      "tier_period_display": "自然年",
+      "billing_effective_to_inclusive": null,
+      "tier_accumulator_group": "CN-ZJ-residential-individual-meter",
+      "tier_accumulator_key_dimensions": [
+        "household_id",
+        "tier_accumulator_group",
+        "billing_cycle_id"
+      ],
+      "billing_effective_from_status": "known",
+      "billing_effective_to_status": "not_identified_in_this_research",
+      "requested_history_window": {
+        "from": "2023-01-01",
+        "through": "2026-10-02"
+      },
+      "tou_validation": {
+        "status": "passed",
+        "coverage_minutes": 1440,
+        "gap_minutes": 0,
+        "overlap_minutes": 0
+      },
+      "usage_lower_boundary_convention": "exclusive; zero_usage_cost_is_zero",
+      "usage_upper_boundary_convention": "inclusive; unbounded_only_when_explicit_last_tier",
+      "computation_availability": {
+        "non_tou": "supported_standard_sample",
+        "optional_tou": "supported_standard_sample"
+      },
+      "record_filter_dates_within_window": {
+        "first": "2023-01-01",
+        "last": "2026-10-02",
+        "day_count": 1371,
+        "status": "date_and_season_filter_only_not_a_complete_validity_claim"
+      }
+    },
+    {
+      "country": "VN",
+      "region": "national_standard_retail",
+      "tariff_mechanism": "regulated_retail",
+      "product_usage_category": "residential",
+      "official_usage_category": "Giá bán lẻ điện sinh hoạt",
+      "metering_scheme": "standard_residential_not_prepaid_or_wholesale",
+      "product_voltage_filter": {
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "provenance": "user_product_constraint"
+      },
+      "official_voltage_band": {
+        "raw": null,
+        "is_explicit_in_source": false,
+        "status": "residential_schedule_not_differentiated_by_voltage"
+      },
+      "currency": "VND",
+      "energy_unit": "kWh",
+      "tax_status": "excluded",
+      "tax_kind": "VAT",
+      "tax_rate": null,
+      "tax_note": "Do not assume a fixed VAT rate across 2023-2026; collect applicable tax law separately",
+      "source_document": "648/QĐ-BCT 2019",
+      "source_document_issued_on": "2019-03-20",
+      "billing_effective_from": "2019-03-20",
+      "source_url": "https://www.evn.com.vn/userfile/User/tcdl/files/2019/3/648.pdf",
+      "source_locator": "648/QĐ-BCT 原件，第2页日期/税，第3页生产，第4页居民",
+      "rate_plan_choices": [
+        "non_tou"
+      ],
+      "whole_day_is_tou_flat_period": false,
+      "tier_period": "billing_month",
+      "tier_calculation": "incremental_blocks",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "tou_windows": null,
+      "tiers": [
+        {
+          "tier": 1,
+          "usage_from_exclusive_kwh": "0",
+          "usage_to_inclusive_kwh": "50",
+          "source_raw_label": "0–50 kWh",
+          "rates": {
+            "whole_day": "1678",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 2,
+          "usage_from_exclusive_kwh": "50",
+          "usage_to_inclusive_kwh": "100",
+          "source_raw_label": "51–100 kWh",
+          "rates": {
+            "whole_day": "1734",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 3,
+          "usage_from_exclusive_kwh": "100",
+          "usage_to_inclusive_kwh": "200",
+          "source_raw_label": "101–200 kWh",
+          "rates": {
+            "whole_day": "2014",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 4,
+          "usage_from_exclusive_kwh": "200",
+          "usage_to_inclusive_kwh": "300",
+          "source_raw_label": "201–300 kWh",
+          "rates": {
+            "whole_day": "2536",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 5,
+          "usage_from_exclusive_kwh": "300",
+          "usage_to_inclusive_kwh": "400",
+          "source_raw_label": "301–400 kWh",
+          "rates": {
+            "whole_day": "2834",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 6,
+          "usage_from_exclusive_kwh": "400",
+          "usage_to_inclusive_kwh": null,
+          "source_raw_label": "401 kWh trở lên",
+          "rates": {
+            "whole_day": "2927",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "unbounded"
+        }
+      ],
+      "numeric_normalization_note": "Vietnamese source uses dot thousands separator: 1.984 đồng/kWh -> 1984 VND/kWh, not 1.984 VND/kWh",
+      "fixed_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "demand_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "tou_status": "not_in_current_residential_schedule; do not inherit production TOU",
+      "exclude_from_this_sample": [
+        "4.2 prepaid-meter residential tariff",
+        "wholesale residential resale schedules",
+        "new 14/2025 structure before billing applicability trigger"
+      ],
+      "sample_applicability": "One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules",
+      "record_id": "VN-residential-standard-retail-648-2019",
+      "billing_effective_to_exclusive": "2023-05-04",
+      "source_ids": [
+        "VN-S01"
+      ],
+      "end_date_status": "derived_from_next_billing_version_start",
+      "history_status": "historical_version_official_original_verified",
+      "source_batch": "vietnam_history",
+      "administrative_region": "national_standard_retail",
+      "price_plan_kind": "standard_residential",
+      "ready_for_production_import": false,
+      "display_group": "main",
+      "exclusion_reasons": [],
+      "region_display": "越南·全国标准居民零售",
+      "season_display": "全年",
+      "tier_period_display": "月",
+      "billing_effective_to_inclusive": "2023-05-03",
+      "tier_accumulator_group": "VN-residential-standard-retail-648-2019",
+      "tier_accumulator_key_dimensions": [
+        "household_id",
+        "tier_accumulator_group",
+        "billing_cycle_id"
+      ],
+      "billing_effective_from_status": "known",
+      "billing_effective_to_status": "known_with_component_scope",
+      "requested_history_window": {
+        "from": "2023-01-01",
+        "through": "2026-10-02"
+      },
+      "tou_validation": {
+        "status": "not_applicable",
+        "coverage_minutes": null,
+        "gap_minutes": null,
+        "overlap_minutes": null
+      },
+      "usage_lower_boundary_convention": "exclusive; zero_usage_cost_is_zero",
+      "usage_upper_boundary_convention": "inclusive; unbounded_only_when_explicit_last_tier",
+      "computation_availability": {
+        "non_tou": "supported_standard_sample",
+        "optional_tou": "not_applicable"
+      },
+      "record_filter_dates_within_window": {
+        "first": "2023-01-01",
+        "last": "2023-05-03",
+        "day_count": 123,
+        "status": "date_and_season_filter_only_not_a_complete_validity_claim"
+      }
+    },
+    {
+      "country": "VN",
+      "region": "national_standard_retail",
+      "tariff_mechanism": "regulated_retail",
+      "product_usage_category": "residential",
+      "official_usage_category": "Giá bán lẻ điện sinh hoạt",
+      "metering_scheme": "standard_residential_not_prepaid_or_wholesale",
+      "product_voltage_filter": {
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "provenance": "user_product_constraint"
+      },
+      "official_voltage_band": {
+        "raw": null,
+        "is_explicit_in_source": false,
+        "status": "residential_schedule_not_differentiated_by_voltage"
+      },
+      "currency": "VND",
+      "energy_unit": "kWh",
+      "tax_status": "excluded",
+      "tax_kind": "VAT",
+      "tax_rate": null,
+      "tax_note": "Do not assume a fixed VAT rate across 2023-2026; collect applicable tax law separately",
+      "source_document": "1062/QĐ-BCT 2023",
+      "source_document_issued_on": "2023-05-04",
+      "billing_effective_from": "2023-05-04",
+      "source_url": "https://evn.com.vn/userfile/User/tcdl/files/Quy%20dinh%20gia%20ban%20dien%202023%20-%20new.pdf",
+      "source_locator": "1062/QĐ-BCT 原件，第2页日期/税，第3页生产，第4页居民",
+      "rate_plan_choices": [
+        "non_tou"
+      ],
+      "whole_day_is_tou_flat_period": false,
+      "tier_period": "billing_month",
+      "tier_calculation": "incremental_blocks",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "tou_windows": null,
+      "tiers": [
+        {
+          "tier": 1,
+          "usage_from_exclusive_kwh": "0",
+          "usage_to_inclusive_kwh": "50",
+          "source_raw_label": "0–50 kWh",
+          "rates": {
+            "whole_day": "1728",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 2,
+          "usage_from_exclusive_kwh": "50",
+          "usage_to_inclusive_kwh": "100",
+          "source_raw_label": "51–100 kWh",
+          "rates": {
+            "whole_day": "1786",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 3,
+          "usage_from_exclusive_kwh": "100",
+          "usage_to_inclusive_kwh": "200",
+          "source_raw_label": "101–200 kWh",
+          "rates": {
+            "whole_day": "2074",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 4,
+          "usage_from_exclusive_kwh": "200",
+          "usage_to_inclusive_kwh": "300",
+          "source_raw_label": "201–300 kWh",
+          "rates": {
+            "whole_day": "2612",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 5,
+          "usage_from_exclusive_kwh": "300",
+          "usage_to_inclusive_kwh": "400",
+          "source_raw_label": "301–400 kWh",
+          "rates": {
+            "whole_day": "2919",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 6,
+          "usage_from_exclusive_kwh": "400",
+          "usage_to_inclusive_kwh": null,
+          "source_raw_label": "401 kWh trở lên",
+          "rates": {
+            "whole_day": "3015",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "unbounded"
+        }
+      ],
+      "numeric_normalization_note": "Vietnamese source uses dot thousands separator: 1.984 đồng/kWh -> 1984 VND/kWh, not 1.984 VND/kWh",
+      "fixed_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "demand_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "tou_status": "not_in_current_residential_schedule; do not inherit production TOU",
+      "exclude_from_this_sample": [
+        "4.2 prepaid-meter residential tariff",
+        "wholesale residential resale schedules",
+        "new 14/2025 structure before billing applicability trigger"
+      ],
+      "sample_applicability": "One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules",
+      "record_id": "VN-residential-standard-retail-1062-2023",
+      "billing_effective_to_exclusive": "2023-11-09",
+      "source_ids": [
+        "VN-S02"
+      ],
+      "end_date_status": "derived_from_next_billing_version_start",
+      "history_status": "historical_version_official_original_verified",
+      "source_batch": "vietnam_history",
+      "administrative_region": "national_standard_retail",
+      "price_plan_kind": "standard_residential",
+      "ready_for_production_import": false,
+      "display_group": "main",
+      "exclusion_reasons": [],
+      "region_display": "越南·全国标准居民零售",
+      "season_display": "全年",
+      "tier_period_display": "月",
+      "billing_effective_to_inclusive": "2023-11-08",
+      "tier_accumulator_group": "VN-residential-standard-retail-1062-2023",
+      "tier_accumulator_key_dimensions": [
+        "household_id",
+        "tier_accumulator_group",
+        "billing_cycle_id"
+      ],
+      "billing_effective_from_status": "known",
+      "billing_effective_to_status": "known_with_component_scope",
+      "requested_history_window": {
+        "from": "2023-01-01",
+        "through": "2026-10-02"
+      },
+      "tou_validation": {
+        "status": "not_applicable",
+        "coverage_minutes": null,
+        "gap_minutes": null,
+        "overlap_minutes": null
+      },
+      "usage_lower_boundary_convention": "exclusive; zero_usage_cost_is_zero",
+      "usage_upper_boundary_convention": "inclusive; unbounded_only_when_explicit_last_tier",
+      "computation_availability": {
+        "non_tou": "supported_standard_sample",
+        "optional_tou": "not_applicable"
+      },
+      "record_filter_dates_within_window": {
+        "first": "2023-05-04",
+        "last": "2023-11-08",
+        "day_count": 189,
+        "status": "date_and_season_filter_only_not_a_complete_validity_claim"
+      }
+    },
+    {
+      "country": "VN",
+      "region": "national_standard_retail",
+      "tariff_mechanism": "regulated_retail",
+      "product_usage_category": "residential",
+      "official_usage_category": "Giá bán lẻ điện sinh hoạt",
+      "metering_scheme": "standard_residential_not_prepaid_or_wholesale",
+      "product_voltage_filter": {
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "provenance": "user_product_constraint"
+      },
+      "official_voltage_band": {
+        "raw": null,
+        "is_explicit_in_source": false,
+        "status": "residential_schedule_not_differentiated_by_voltage"
+      },
+      "currency": "VND",
+      "energy_unit": "kWh",
+      "tax_status": "excluded",
+      "tax_kind": "VAT",
+      "tax_rate": null,
+      "tax_note": "Do not assume a fixed VAT rate across 2023-2026; collect applicable tax law separately",
+      "source_document": "2941/QĐ-BCT 2023",
+      "source_document_issued_on": "2023-11-08",
+      "billing_effective_from": "2023-11-09",
+      "source_url": "https://www.evn.com.vn/userfile/User/tcdl/files/2023-11-08%20QD%202941-QD-BCT%20quy%20dinh%20ve%20gia%20ban%20dien.PDF",
+      "source_locator": "2941/QĐ-BCT 原件，第2页日期/税/废止1062，第3页生产，第4页居民",
+      "rate_plan_choices": [
+        "non_tou"
+      ],
+      "whole_day_is_tou_flat_period": false,
+      "tier_period": "billing_month",
+      "tier_calculation": "incremental_blocks",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "tou_windows": null,
+      "tiers": [
+        {
+          "tier": 1,
+          "usage_from_exclusive_kwh": "0",
+          "usage_to_inclusive_kwh": "50",
+          "source_raw_label": "0–50 kWh",
+          "rates": {
+            "whole_day": "1806",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 2,
+          "usage_from_exclusive_kwh": "50",
+          "usage_to_inclusive_kwh": "100",
+          "source_raw_label": "51–100 kWh",
+          "rates": {
+            "whole_day": "1866",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 3,
+          "usage_from_exclusive_kwh": "100",
+          "usage_to_inclusive_kwh": "200",
+          "source_raw_label": "101–200 kWh",
+          "rates": {
+            "whole_day": "2167",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 4,
+          "usage_from_exclusive_kwh": "200",
+          "usage_to_inclusive_kwh": "300",
+          "source_raw_label": "201–300 kWh",
+          "rates": {
+            "whole_day": "2729",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 5,
+          "usage_from_exclusive_kwh": "300",
+          "usage_to_inclusive_kwh": "400",
+          "source_raw_label": "301–400 kWh",
+          "rates": {
+            "whole_day": "3050",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 6,
+          "usage_from_exclusive_kwh": "400",
+          "usage_to_inclusive_kwh": null,
+          "source_raw_label": "401 kWh trở lên",
+          "rates": {
+            "whole_day": "3151",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "unbounded"
+        }
+      ],
+      "numeric_normalization_note": "Vietnamese source uses dot thousands separator: 1.984 đồng/kWh -> 1984 VND/kWh, not 1.984 VND/kWh",
+      "fixed_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "demand_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "tou_status": "not_in_current_residential_schedule; do not inherit production TOU",
+      "exclude_from_this_sample": [
+        "4.2 prepaid-meter residential tariff",
+        "wholesale residential resale schedules",
+        "new 14/2025 structure before billing applicability trigger"
+      ],
+      "sample_applicability": "One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules",
+      "record_id": "VN-residential-standard-retail-2941-2023",
+      "billing_effective_to_exclusive": "2024-10-11",
+      "source_ids": [
+        "VN-S03"
+      ],
+      "end_date_status": "derived_from_next_billing_version_start",
+      "history_status": "historical_version_official_original_verified",
+      "source_batch": "vietnam_history",
+      "administrative_region": "national_standard_retail",
+      "price_plan_kind": "standard_residential",
+      "ready_for_production_import": false,
+      "display_group": "main",
+      "exclusion_reasons": [],
+      "region_display": "越南·全国标准居民零售",
+      "season_display": "全年",
+      "tier_period_display": "月",
+      "billing_effective_to_inclusive": "2024-10-10",
+      "tier_accumulator_group": "VN-residential-standard-retail-2941-2023",
+      "tier_accumulator_key_dimensions": [
+        "household_id",
+        "tier_accumulator_group",
+        "billing_cycle_id"
+      ],
+      "billing_effective_from_status": "known",
+      "billing_effective_to_status": "known_with_component_scope",
+      "requested_history_window": {
+        "from": "2023-01-01",
+        "through": "2026-10-02"
+      },
+      "tou_validation": {
+        "status": "not_applicable",
+        "coverage_minutes": null,
+        "gap_minutes": null,
+        "overlap_minutes": null
+      },
+      "usage_lower_boundary_convention": "exclusive; zero_usage_cost_is_zero",
+      "usage_upper_boundary_convention": "inclusive; unbounded_only_when_explicit_last_tier",
+      "computation_availability": {
+        "non_tou": "supported_standard_sample",
+        "optional_tou": "not_applicable"
+      },
+      "record_filter_dates_within_window": {
+        "first": "2023-11-09",
+        "last": "2024-10-10",
+        "day_count": 337,
+        "status": "date_and_season_filter_only_not_a_complete_validity_claim"
+      }
+    },
+    {
+      "country": "VN",
+      "region": "national_standard_retail",
+      "tariff_mechanism": "regulated_retail",
+      "product_usage_category": "residential",
+      "official_usage_category": "Giá bán lẻ điện sinh hoạt",
+      "metering_scheme": "standard_residential_not_prepaid_or_wholesale",
+      "product_voltage_filter": {
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "provenance": "user_product_constraint"
+      },
+      "official_voltage_band": {
+        "raw": null,
+        "is_explicit_in_source": false,
+        "status": "residential_schedule_not_differentiated_by_voltage"
+      },
+      "currency": "VND",
+      "energy_unit": "kWh",
+      "tax_status": "excluded",
+      "tax_kind": "VAT",
+      "tax_rate": null,
+      "tax_note": "Do not assume a fixed VAT rate across 2023-2026; collect applicable tax law separately",
+      "source_document": "2699/QĐ-BCT 2024",
+      "source_document_issued_on": "2024-10-11",
+      "billing_effective_from": "2024-10-11",
+      "source_url": "https://www.evn.com.vn/userfile/User/tcdl/files/2024_10_11_QD2699_QD_BCT_quydinhvegiadien%281%29.pdf",
+      "source_locator": "2699/QĐ-BCT 原件，第2页日期/税，第3页生产，第4页居民",
+      "rate_plan_choices": [
+        "non_tou"
+      ],
+      "whole_day_is_tou_flat_period": false,
+      "tier_period": "billing_month",
+      "tier_calculation": "incremental_blocks",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "tou_windows": null,
+      "tiers": [
+        {
+          "tier": 1,
+          "usage_from_exclusive_kwh": "0",
+          "usage_to_inclusive_kwh": "50",
+          "source_raw_label": "0–50 kWh",
+          "rates": {
+            "whole_day": "1893",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 2,
+          "usage_from_exclusive_kwh": "50",
+          "usage_to_inclusive_kwh": "100",
+          "source_raw_label": "51–100 kWh",
+          "rates": {
+            "whole_day": "1956",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 3,
+          "usage_from_exclusive_kwh": "100",
+          "usage_to_inclusive_kwh": "200",
+          "source_raw_label": "101–200 kWh",
+          "rates": {
+            "whole_day": "2271",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 4,
+          "usage_from_exclusive_kwh": "200",
+          "usage_to_inclusive_kwh": "300",
+          "source_raw_label": "201–300 kWh",
+          "rates": {
+            "whole_day": "2860",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 5,
+          "usage_from_exclusive_kwh": "300",
+          "usage_to_inclusive_kwh": "400",
+          "source_raw_label": "301–400 kWh",
+          "rates": {
+            "whole_day": "3197",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 6,
+          "usage_from_exclusive_kwh": "400",
+          "usage_to_inclusive_kwh": null,
+          "source_raw_label": "401 kWh trở lên",
+          "rates": {
+            "whole_day": "3302",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "unbounded"
+        }
+      ],
+      "numeric_normalization_note": "Vietnamese source uses dot thousands separator: 1.984 đồng/kWh -> 1984 VND/kWh, not 1.984 VND/kWh",
+      "fixed_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "demand_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "tou_status": "not_in_current_residential_schedule; do not inherit production TOU",
+      "exclude_from_this_sample": [
+        "4.2 prepaid-meter residential tariff",
+        "wholesale residential resale schedules",
+        "new 14/2025 structure before billing applicability trigger"
+      ],
+      "sample_applicability": "One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules",
+      "record_id": "VN-residential-standard-retail-2699-2024",
+      "billing_effective_to_exclusive": "2025-05-10",
+      "source_ids": [
+        "VN-S04"
+      ],
+      "end_date_status": "derived_from_next_billing_version_start",
+      "history_status": "historical_version_official_original_verified",
+      "source_batch": "vietnam_history",
+      "administrative_region": "national_standard_retail",
+      "price_plan_kind": "standard_residential",
+      "ready_for_production_import": false,
+      "display_group": "main",
+      "exclusion_reasons": [],
+      "region_display": "越南·全国标准居民零售",
+      "season_display": "全年",
+      "tier_period_display": "月",
+      "billing_effective_to_inclusive": "2025-05-09",
+      "tier_accumulator_group": "VN-residential-standard-retail-2699-2024",
+      "tier_accumulator_key_dimensions": [
+        "household_id",
+        "tier_accumulator_group",
+        "billing_cycle_id"
+      ],
+      "billing_effective_from_status": "known",
+      "billing_effective_to_status": "known_with_component_scope",
+      "requested_history_window": {
+        "from": "2023-01-01",
+        "through": "2026-10-02"
+      },
+      "tou_validation": {
+        "status": "not_applicable",
+        "coverage_minutes": null,
+        "gap_minutes": null,
+        "overlap_minutes": null
+      },
+      "usage_lower_boundary_convention": "exclusive; zero_usage_cost_is_zero",
+      "usage_upper_boundary_convention": "inclusive; unbounded_only_when_explicit_last_tier",
+      "computation_availability": {
+        "non_tou": "supported_standard_sample",
+        "optional_tou": "not_applicable"
+      },
+      "record_filter_dates_within_window": {
+        "first": "2024-10-11",
+        "last": "2025-05-09",
+        "day_count": 211,
+        "status": "date_and_season_filter_only_not_a_complete_validity_claim"
+      }
+    },
+    {
+      "country": "VN",
+      "region": "national_standard_retail",
+      "tariff_mechanism": "regulated_retail",
+      "product_usage_category": "residential",
+      "official_usage_category": "Giá bán lẻ điện sinh hoạt",
+      "metering_scheme": "standard_residential_not_prepaid_or_wholesale",
+      "product_voltage_filter": {
+        "upper_kv": "1",
+        "upper_inclusive": false,
+        "provenance": "user_product_constraint"
+      },
+      "official_voltage_band": {
+        "raw": null,
+        "is_explicit_in_source": false,
+        "status": "residential_schedule_not_differentiated_by_voltage"
+      },
+      "currency": "VND",
+      "energy_unit": "kWh",
+      "tax_status": "excluded",
+      "tax_kind": "VAT",
+      "tax_rate": null,
+      "tax_note": "Do not assume a fixed VAT rate across 2023-2026; collect applicable tax law separately",
+      "source_document": "1279/QĐ-BCT 2025",
+      "source_document_issued_on": "2025-05-09",
+      "billing_effective_from": "2025-05-10",
+      "source_url": "https://www.evn.com.vn/userfile/User/tcdl/files/2025/5/QD1279-QD-BCT-20250509163514982.pdf",
+      "source_locator": "1279/QĐ-BCT 原件，第1–2页税/日期，第3页生产，第4页居民",
+      "rate_plan_choices": [
+        "non_tou"
+      ],
+      "whole_day_is_tou_flat_period": false,
+      "tier_period": "billing_month",
+      "tier_calculation": "incremental_blocks",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "tou_windows": null,
+      "tiers": [
+        {
+          "tier": 1,
+          "usage_from_exclusive_kwh": "0",
+          "usage_to_inclusive_kwh": "50",
+          "source_raw_label": "0–50 kWh",
+          "rates": {
+            "whole_day": "1984",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 2,
+          "usage_from_exclusive_kwh": "50",
+          "usage_to_inclusive_kwh": "100",
+          "source_raw_label": "51–100 kWh",
+          "rates": {
+            "whole_day": "2050",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 3,
+          "usage_from_exclusive_kwh": "100",
+          "usage_to_inclusive_kwh": "200",
+          "source_raw_label": "101–200 kWh",
+          "rates": {
+            "whole_day": "2380",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 4,
+          "usage_from_exclusive_kwh": "200",
+          "usage_to_inclusive_kwh": "300",
+          "source_raw_label": "201–300 kWh",
+          "rates": {
+            "whole_day": "2998",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 5,
+          "usage_from_exclusive_kwh": "300",
+          "usage_to_inclusive_kwh": "400",
+          "source_raw_label": "301–400 kWh",
+          "rates": {
+            "whole_day": "3350",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "known"
+        },
+        {
+          "tier": 6,
+          "usage_from_exclusive_kwh": "400",
+          "usage_to_inclusive_kwh": null,
+          "source_raw_label": "401 kWh trở lên",
+          "rates": {
+            "whole_day": "3460",
+            "peak": null,
+            "flat": null,
+            "off_peak": null,
+            "critical_peak": null,
+            "super_off_peak": null
+          },
+          "rate_state": {
+            "whole_day": {
+              "status": "known",
+              "detail": "provided_official_numeric_or_explicit_derivation"
+            },
+            "peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "flat": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "critical_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            },
+            "super_off_peak": {
+              "status": "not_applicable",
+              "detail": "not_in_official_standard_residential_schedule"
+            }
+          },
+          "lower_boundary_state": "known",
+          "upper_boundary_state": "unbounded"
+        }
+      ],
+      "numeric_normalization_note": "Vietnamese source uses dot thousands separator: 1.984 đồng/kWh -> 1984 VND/kWh, not 1.984 VND/kWh",
+      "fixed_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "demand_charge": {
+        "value": null,
+        "status": "not_applicable_in_source_residential_schedule"
+      },
+      "tou_status": "not_in_current_residential_schedule; do not inherit production TOU",
+      "exclude_from_this_sample": [
+        "4.2 prepaid-meter residential tariff",
+        "wholesale residential resale schedules",
+        "new 14/2025 structure before billing applicability trigger"
+      ],
+      "current_status": "As of 2026-10-02, searched official sources and current EVN/utility quotation pages still show 1279/2025; no later replacement located. Current directories may lag and this is a research finding, not proof that every implementing circular was exhaustively checked.",
+      "source_directory": "https://www.evn.com.vn/vi-VN/news-l/Gia-dien-60-28",
+      "sample_applicability": "One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules",
+      "record_id": "VN-residential-standard-retail-1279-2025",
+      "billing_effective_to_exclusive": null,
+      "source_ids": [
+        "VN-S05",
+        "VN-S06",
+        "VN-S07",
+        "VN-S08",
+        "VN-S14"
+      ],
+      "end_date_status": "not_identified_through_research_cutoff",
+      "history_status": "current_standard_sample_supported_no_later_replacement_identified",
+      "source_batch": "vietnam_history",
+      "administrative_region": "national_standard_retail",
+      "price_plan_kind": "standard_residential",
+      "ready_for_production_import": false,
+      "display_group": "main",
+      "exclusion_reasons": [],
+      "region_display": "越南·全国标准居民零售",
+      "season_display": "全年",
+      "tier_period_display": "月",
+      "billing_effective_to_inclusive": null,
+      "tier_accumulator_group": "VN-residential-standard-retail-1279-2025",
+      "tier_accumulator_key_dimensions": [
+        "household_id",
+        "tier_accumulator_group",
+        "billing_cycle_id"
+      ],
+      "billing_effective_from_status": "known",
+      "billing_effective_to_status": "not_identified_through_research_cutoff",
+      "requested_history_window": {
+        "from": "2023-01-01",
+        "through": "2026-10-02"
+      },
+      "tou_validation": {
+        "status": "not_applicable",
+        "coverage_minutes": null,
+        "gap_minutes": null,
+        "overlap_minutes": null
+      },
+      "usage_lower_boundary_convention": "exclusive; zero_usage_cost_is_zero",
+      "usage_upper_boundary_convention": "inclusive; unbounded_only_when_explicit_last_tier",
+      "computation_availability": {
+        "non_tou": "supported_standard_sample",
+        "optional_tou": "not_applicable"
+      },
+      "record_filter_dates_within_window": {
+        "first": "2025-05-10",
+        "last": "2026-10-02",
+        "day_count": 511,
+        "status": "date_and_season_filter_only_not_a_complete_validity_claim"
+      }
+    }
+  ]
+}

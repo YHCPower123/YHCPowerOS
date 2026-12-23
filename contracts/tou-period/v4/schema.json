@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/tou-period/v4/schema.json",
+  "title": "YHCPowerOS TOU Exact Classification Exception Contract v4",
+  "$defs": {
+    "TouPeriod": {
+      "type": "object", "additionalProperties": false,
+      "required": ["month", "dayTypeCode", "startMinute", "endMinute", "tierCode", "order"],
+      "properties": {
+        "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "dayTypeCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+        "startMinute": { "type": "integer", "minimum": 0, "maximum": 1439 },
+        "endMinute": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "tierCode": { "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+        "order": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "TouPlanData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["priceAreaObjectId", "priceAreaReleaseId", "displayName", "userCategory", "userType", "billingMode", "voltageLevel", "periods"],
+      "properties": {
+        "priceAreaObjectId": { "type": "string", "format": "uuid" },
+        "priceAreaReleaseId": { "type": "string", "format": "uuid" },
+        "displayName": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "userCategory": { "type": "string", "minLength": 1, "pattern": "^\\S(?:[\\s\\S]*\\S)?$(?![\\s\\S])" },
+        "userType": { "type": "string", "minLength": 1, "pattern": "^\\S(?:[\\s\\S]*\\S)?$(?![\\s\\S])" },
+        "billingMode": { "type": "string", "minLength": 1, "pattern": "^\\S(?:[\\s\\S]*\\S)?$(?![\\s\\S])" },
+        "voltageLevel": { "type": "string", "minLength": 1, "pattern": "^\\S(?:[\\s\\S]*\\S)?$(?![\\s\\S])" },
+        "periods": { "type": "array", "x-yhcpower-uniqueBy": "order", "items": { "$ref": "#/$defs/TouPeriod" } }
+      }
+    },
+    "TouPlanReleaseRecord": {
+      "type": "object", "additionalProperties": false, "required": ["release", "data"],
+      "properties": {
+        "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" },
+        "data": { "$ref": "#/$defs/TouPlanData" }
+      },
+      "allOf": [{ "properties": { "release": { "properties": { "categoryCode": { "const": "TOU_PLAN" }, "schemaVersion": { "const": "4.0.0" } } } } }]
+    }
+  }
+}

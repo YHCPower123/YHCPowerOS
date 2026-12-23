@@ -1,0 +1,432 @@
+{
+  "executionContractVersion": "1.5.0",
+  "requestId": "00000000-0000-4000-8000-000000000053",
+  "context": {
+    "scope": "TOOL",
+    "countryCode": "CN",
+    "projectType": "COMMERCIAL_INDUSTRIAL",
+    "sessionId": "synthetic-coordinate-lock-test"
+  },
+  "defaults": {
+    "category": "PV_FORMAL_DEFAULTS",
+    "configuration": {
+      "category": "PV_FORMAL_DEFAULTS",
+      "contractVersion": "1.2.0",
+      "countryCode": "CN",
+      "methodVersion": "PV_FORMAL_FIRST_YEAR_V1",
+      "name": "CN工商业光伏 ",
+      "parameters": {
+        "annualDegradationRatio": "0.007",
+        "azimuthDeg": "0",
+        "baselineAcLossRatio": "0.011328",
+        "baselineAcProfileReleaseId": "6e177ca4-98a1-4b50-a30d-f492f2f422fb",
+        "baselineDcLossRatio": "0.026083",
+        "baselineDcProfileReleaseId": "1657af5e-5dd9-4f14-b0b4-e307cef93998",
+        "baselineEfficiencyRatio": "0.82",
+        "baselineIncludesFirstYearLid": true,
+        "confidenceRatio": "0.95",
+        "dcAcRatio": null,
+        "firstYearLidRatio": "0.015",
+        "groundAlbedoRatio": "0.2",
+        "includedCableSegments": [
+          "DC",
+          "AC"
+        ],
+        "installationType": "CUSTOM",
+        "inverterClippingRule": "PRODUCT_LIMIT",
+        "operatingYears": 25,
+        "referenceIrradianceKwPerM2": "1",
+        "tiltDeg": null,
+        "tiltStrategy": "RESOURCE_REFERENCE"
+      },
+      "presetKey": "CN-PV-CI-FORMAL-85",
+      "projectTypes": [
+        "COMMERCIAL_INDUSTRIAL"
+      ],
+      "sourceRefs": [
+        {
+          "locator": "C:/example/YHCPowerOS/docs/engineering/specs/2026-10-16-CHG-CABLE-PV-LOCAL-002-contract.md#10; user-decision:01a143f1-92ab-7132-a8c2-5251701cc751",
+          "sha256": "e052812b1a10336cfdf52866fc9b43dad24a01a6dd1001dc125cf9ca2417c013",
+          "sourceId": "d9e585cb-42b6-5b0f-8378-9b929ef2a388",
+          "sourceTypeCode": "APPROVED_CONTRACT",
+          "version": "1.0.0"
+        },
+        {
+          "locator": "C:/example/YHCPowerOS-Rebuild/artifacts/cable-pv-local-20261016/INITIAL-PROFILE-PROPOSALS.md#4; user-decision:01a143fe-cca6-7ff0-8ba3-1f3e97026379",
+          "sha256": "87a383fe9beb7ab29b609746b84ef6d2b70130ab5a8c25df15bd5214de22834f",
+          "sourceId": "2a13fc12-f1ad-5535-b025-6d5d9416cca1",
+          "sourceTypeCode": "BUSINESS_DECISION",
+          "version": null
+        },
+        {
+          "locator": "C:/example/desktop-region-176362b-20261006/geo-inheritance-20261006/desktop/apps/desktop/frontend/src/features/tools/SceneSimulationPreview.vue#L26; UI south=0deg, groundAlbedo=0.2; not stored-project north=0deg",
+          "sha256": "2d4e20e999d429ceeb4371a80a24f8f25fffaafc384d3bc02ac0bbc51f238a4e",
+          "sourceId": "28e46f08-50e7-5f4e-95ae-6ce2034573a5",
+          "sourceTypeCode": "EXISTING_UI_DEFAULT",
+          "version": null
+        },
+        {
+          "locator": "C:/example/YHCPowerOS/product-documents/产品资料包/中国一线光伏组件_三版型二十档计算参数脱敏清单.md#L49",
+          "sha256": "f9f62762b1ab68ab3bc011523678b34e7138a5263c4beb73b54a4f424ef0576b",
+          "sourceId": "b21e225b-f03d-5db0-a70e-755d7dcbaea4",
+          "sourceTypeCode": "PRODUCT_DOCUMENT",
+          "version": null
+        },
+        {
+          "locator": "C:/example/YHCPowerOS-Rebuild/docs/engineering/specs/2026-10-16-CHG-PV-TOOL-S1-003-contract.md#1",
+          "sha256": "3e7f9e8671d7ba2900b6cdd7830472cd66bf04bf13503832e953485f96c0fdb2",
+          "sourceId": "341dc1fd-68a9-5d24-8988-976defdac9c6",
+          "sourceTypeCode": "APPROVED_CONTRACT",
+          "version": "1.1.0"
+        },
+        {
+          "locator": "C:/example/YHCPowerOS/artifacts/irradiance-calibration-20261017/user-approved-data-scope.txt",
+          "sha256": "87c801ffa26a67e00f2f418ebbbf20e841b9df7de99afeb2cef0b69525885d99",
+          "sourceId": "df2033b3-056d-5103-873c-b8459521d21f",
+          "sourceTypeCode": "BUSINESS_DECISION",
+          "version": null
+        }
+      ]
+    },
+    "contentSha256": "ba48350e4d62b7d0bd9b658177c56125c2575bc0f1cc0a5dab06f188d6e83eca",
+    "countryCode": "CN",
+    "objectId": "a0a19395-d45e-4f18-97c6-4494de6a4d9b",
+    "presetKey": "CN-PV-CI-FORMAL-85",
+    "publishedBy": "4e2fd8ef-4a2f-4134-be12-4abf20f0ef0b",
+    "releaseId": "c813f8e2-8e9e-4fcf-8fb7-f817f1bd3e80",
+    "status": "PUBLISHED",
+    "updatedBy": "4e2fd8ef-4a2f-4134-be12-4abf20f0ef0b",
+    "version": 11
+  },
+  "cableProfiles": {
+    "DC": {
+      "category": "CABLE_LOSS_PROFILE",
+      "configuration": {
+        "category": "CABLE_LOSS_PROFILE",
+        "contractVersion": "1.0.0",
+        "countryCode": "CN",
+        "methodVersion": "CABLE_LOSS_REFERENCE_V1",
+        "name": "CN工商业光伏 · 直流线损",
+        "parameters": {
+          "connectionClass": null,
+          "currentKind": "DC",
+          "material": "铜",
+          "oneWayLengthM": "100",
+          "operatingVoltageV": "595.98",
+          "parallelCount": 1,
+          "phase": "DC",
+          "powerFactor": null,
+          "productReferences": [
+            {
+              "configurationVersion": "772bab6b-d302-4780-9f1e-5648d53568da",
+              "parameters": {
+                "material": "铜",
+                "model": "H1Z2Z2-K",
+                "resistanceTemperatureBasis": null,
+                "sourceConductorDcResistanceOhmPerKm": "5.09",
+                "sourceSection": "1×4"
+              },
+              "productId": "MAT-CABLE-0169"
+            },
+            {
+              "configurationVersion": "796d8ce668e542078b71a04169d49dd6",
+              "parameters": {
+                "impA": "15.27",
+                "iscA": "15.98",
+                "ratedPowerWp": "650",
+                "vmpV": "42.57",
+                "vocV": "50.26"
+              },
+              "productId": "PV-L-650"
+            }
+          ],
+          "referenceCurrentA": "15.27",
+          "referenceCurrentMode": "DIRECT",
+          "referenceInputKw": "9.1006146",
+          "resistanceBasis": "来源为单根H1Z2Z2-K 1×4铜导体直流电阻5.09Ω/km；温度未知、并联尚未折算。DC往返系数由算法乘2，不预先翻倍，不另按电阻率/截面重算。14组件单串为已批准参考工作点，仅STC资料边界核对，不代替低温Voc、载流量、连接器、保护或MPPT接线设计。",
+          "resistanceOhmPerKm": "5.09",
+          "sectionMm2": "4"
+        },
+        "presetKey": "CN-PV-CI-650W-14MODULE-DC",
+        "projectTypes": [
+          "COMMERCIAL_INDUSTRIAL"
+        ],
+        "sourceRefs": [
+          {
+            "locator": "C:/example/YHCPowerOS/product-documents/产品资料包/历史设计物料系统_设计物料管理_完整脱敏物料清单.md#L52;L235",
+            "sha256": "68e19d8b6b841864345cfa82458deb2804aecf7f52963cf079064f4e97964c52",
+            "sourceId": "926e3361-66d5-5d3b-b1f6-389da48b0449",
+            "sourceTypeCode": "PRODUCT_DOCUMENT",
+            "version": null
+          },
+          {
+            "locator": "C:/example/YHCPowerOS/product-documents/产品资料包/中国一线光伏组件_三版型二十档计算参数脱敏清单.md#L49",
+            "sha256": "f9f62762b1ab68ab3bc011523678b34e7138a5263c4beb73b54a4f424ef0576b",
+            "sourceId": "b21e225b-f03d-5db0-a70e-755d7dcbaea4",
+            "sourceTypeCode": "PRODUCT_DOCUMENT",
+            "version": null
+          },
+          {
+            "locator": "C:/example/YHCPowerOS/product-documents/产品资料包/中国主流光伏逆变器_并网及光储一体二十六档计算参数脱敏清单.md#L95;L105",
+            "sha256": "1af2d94fb55932ab6dbf9adb37513a9594c1a676a699de7f38bc32530c56c470",
+            "sourceId": "ac3b7ec1-7c67-5b49-88c0-6bac61051cfe",
+            "sourceTypeCode": "PRODUCT_DOCUMENT",
+            "version": null
+          },
+          {
+            "locator": "C:/example/YHCPowerOS-Rebuild/artifacts/cable-pv-local-20261016/INITIAL-PROFILE-PROPOSALS.md#4; user-decision:01a143fe-cca6-7ff0-8ba3-1f3e97026379",
+            "sha256": "87a383fe9beb7ab29b609746b84ef6d2b70130ab5a8c25df15bd5214de22834f",
+            "sourceId": "2a13fc12-f1ad-5535-b025-6d5d9416cca1",
+            "sourceTypeCode": "BUSINESS_DECISION",
+            "version": null
+          }
+        ]
+      },
+      "contentSha256": "7d8bdbdfdd9887c522a7aee8d031c2667a09bb2ed1262ba67ac044768cacbaab",
+      "countryCode": "CN",
+      "objectId": "a8a3eb21-cea5-4fc7-bfb9-5897c07fd738",
+      "presetKey": "CN-PV-CI-650W-14MODULE-DC",
+      "publishedBy": "4e2fd8ef-4a2f-4134-be12-4abf20f0ef0b",
+      "releaseId": "1657af5e-5dd9-4f14-b0b4-e307cef93998",
+      "status": "PUBLISHED",
+      "updatedBy": "4e2fd8ef-4a2f-4134-be12-4abf20f0ef0b",
+      "version": 2
+    },
+    "AC": {
+      "category": "CABLE_LOSS_PROFILE",
+      "configuration": {
+        "category": "CABLE_LOSS_PROFILE",
+        "contractVersion": "1.0.0",
+        "countryCode": "CN",
+        "methodVersion": "CABLE_LOSS_REFERENCE_V1",
+        "name": "CN工商业光伏 · 400V 交流线损",
+        "parameters": {
+          "connectionClass": "LOW_VOLTAGE",
+          "currentKind": "AC",
+          "material": "铜",
+          "oneWayLengthM": "100",
+          "operatingVoltageV": "400",
+          "parallelCount": 1,
+          "phase": "THREE_PHASE_BALANCED",
+          "powerFactor": "1",
+          "productReferences": [
+            {
+              "configurationVersion": "5404d113-df2c-46dc-a289-e605faf5091b",
+              "parameters": {
+                "material": "铜",
+                "model": "ZRC-YJV",
+                "resistanceTemperatureBasis": null,
+                "sourceConductorDcResistanceOhmPerKm": "0.145",
+                "sourceSection": "3×150+2×70"
+              },
+              "productId": "MAT-CABLE-0001"
+            },
+            {
+              "configurationVersion": "6472ddad-1084-4679-8c2c-3e671eebf9de",
+              "parameters": {
+                "catalogPhase": null,
+                "catalogVoltageAcV": null,
+                "maximumAcKw": "125",
+                "ratedAcKw": "125",
+                "sourceRatedVoltagePointV": "400"
+              },
+              "productId": "INV-C-125"
+            }
+          ],
+          "referenceCurrentA": null,
+          "referenceCurrentMode": "POWER_DERIVED",
+          "referenceInputKw": "125",
+          "resistanceBasis": "来源为单根主相导体直流电阻0.145Ω/km；温度未知。经用户批准固定用于三相交流L1参考有功损耗近似；并联尚未折算，不额外叠加温升、集肤或中性线损耗。非实测交流运行电阻、非施工选型结论。",
+          "resistanceOhmPerKm": "0.145",
+          "sectionMm2": "150"
+        },
+        "presetKey": "CN-PV-CI-400V-125KW-AC",
+        "projectTypes": [
+          "COMMERCIAL_INDUSTRIAL"
+        ],
+        "sourceRefs": [
+          {
+            "locator": "C:/example/YHCPowerOS/product-documents/产品资料包/历史设计物料系统_设计物料管理_完整脱敏物料清单.md#L52;L235",
+            "sha256": "68e19d8b6b841864345cfa82458deb2804aecf7f52963cf079064f4e97964c52",
+            "sourceId": "926e3361-66d5-5d3b-b1f6-389da48b0449",
+            "sourceTypeCode": "PRODUCT_DOCUMENT",
+            "version": null
+          },
+          {
+            "locator": "C:/example/YHCPowerOS/product-documents/产品资料包/中国主流光伏逆变器_并网及光储一体二十六档计算参数脱敏清单.md#L95;L105",
+            "sha256": "1af2d94fb55932ab6dbf9adb37513a9594c1a676a699de7f38bc32530c56c470",
+            "sourceId": "ac3b7ec1-7c67-5b49-88c0-6bac61051cfe",
+            "sourceTypeCode": "PRODUCT_DOCUMENT",
+            "version": null
+          },
+          {
+            "locator": "C:/example/YHCPowerOS-Rebuild/artifacts/cable-pv-local-20261016/INITIAL-PROFILE-PROPOSALS.md#4; user-decision:01a143fe-cca6-7ff0-8ba3-1f3e97026379",
+            "sha256": "87a383fe9beb7ab29b609746b84ef6d2b70130ab5a8c25df15bd5214de22834f",
+            "sourceId": "2a13fc12-f1ad-5535-b025-6d5d9416cca1",
+            "sourceTypeCode": "BUSINESS_DECISION",
+            "version": null
+          }
+        ]
+      },
+      "contentSha256": "8ebb13da1f66b1c21fc40e7b507daecd0bebaea383651ed14299f5fc8efc9cb9",
+      "countryCode": "CN",
+      "objectId": "adfe6fe2-1f15-4d3d-a34b-6cc194edb946",
+      "presetKey": "CN-PV-CI-400V-125KW-AC",
+      "publishedBy": "4e2fd8ef-4a2f-4134-be12-4abf20f0ef0b",
+      "releaseId": "6e177ca4-98a1-4b50-a30d-f492f2f422fb",
+      "status": "PUBLISHED",
+      "updatedBy": "4e2fd8ef-4a2f-4134-be12-4abf20f0ef0b",
+      "version": 3
+    }
+  },
+  "overrides": {
+    "tiltDeg": "10"
+  },
+  "period": {
+    "start": "2027-01-01",
+    "endExclusive": "2028-01-01"
+  },
+  "weather": {
+    "countryCode": "CN",
+    "regionObjectId": "34b73c75-559b-5810-bedc-d455366112ba",
+    "sourceYear": 2024,
+    "resourceVersion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "artifactSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "advanced": null,
+  "load": null,
+  "installedCapacityKw": "100.1",
+  "module": {
+    "configurationVersion": "796d8ce668e542078b71a04169d49dd6",
+    "draft": {
+      "brand": "一线品牌",
+      "category": "PV_MODULE",
+      "description": "",
+      "dimensions": {
+        "depthMm": null,
+        "heightMm": "30",
+        "lengthMm": "2382",
+        "text": "2382×1134×30mm",
+        "widthMm": "1134"
+      },
+      "model": "PV-L-650",
+      "name": "PV-L-650",
+      "parameters": {
+        "alphaIscPercentPerC": "0.046",
+        "betaVocPercentPerC": "-0.240",
+        "bifacialityPercent": null,
+        "businessPowerWp": null,
+        "efficiencyPercent": "24.06",
+        "encapsulation": null,
+        "faceType": null,
+        "gammaPmaxPercentPerC": "-0.260",
+        "impA": "15.27",
+        "iscA": "15.98",
+        "kind": "PV_MODULE",
+        "maximumSystemVoltageV": null,
+        "nmotC": null,
+        "ratedPowerWp": "650",
+        "vmpV": "42.57",
+        "vocV": "50.26"
+      },
+      "price": {
+        "basisQuantity": "650",
+        "basisUnit": "Wp",
+        "condition": null,
+        "currency": "CNY",
+        "quoteDate": "2026-08-03",
+        "scopeNote": "设备供货预算，默认不含安装、基础、吊装、电缆、运输、调试、设计、并网、土地、运维和融资；储能及成套设备须按原资料核对PCS、消防、塔架和终端等供货边界。",
+        "taxNote": "原资料原则上按国内项目含13%增值税估算；具体公开证据税口径可能不同。",
+        "totalPrice": "481.00",
+        "unitPrice": "0.74"
+      },
+      "subcategory": "MODULE",
+      "weight": {
+        "kg": "32.5",
+        "kgPerMeter": null,
+        "text": "32.5 kg"
+      }
+    },
+    "ownership": "PLATFORM",
+    "priceVersion": "1dc1a806b86e47da81f894f6edd6e98b",
+    "productId": "PV-L-650",
+    "revision": 1,
+    "status": "PUBLISHED"
+  },
+  "inverter": {
+    "configurationVersion": "117a7eab-96fa-4c18-9863-fead689aedc5",
+    "draft": {
+      "brand": "一线品牌",
+      "category": "PV_INVERTER",
+      "description": "",
+      "dimensions": {
+        "depthMm": null,
+        "heightMm": null,
+        "lengthMm": null,
+        "text": "同左",
+        "widthMm": null
+      },
+      "model": "INV-HY-010",
+      "name": "单相光储一体逆变器 10kW",
+      "parameters": {
+        "backupRatedPowerKw": "10",
+        "batteryChargePowerKw": null,
+        "batteryDischargePowerKw": null,
+        "batteryMaximumV": null,
+        "batteryMinimumV": null,
+        "bmsProtocols": [],
+        "businessPowerKw": null,
+        "inputCountPerMppt": null,
+        "kind": "PV_INVERTER",
+        "maximumActivePowerKw": null,
+        "maximumApparentPowerKva": null,
+        "maximumCurrentPerMpptA": null,
+        "maximumEfficiencyPercent": null,
+        "maximumInputStringCount": 4,
+        "maximumVoltageDcV": null,
+        "mpptCount": 2,
+        "mpptMaximumV": null,
+        "mpptMinimumV": null,
+        "phase": null,
+        "ratedPowerConditions": [],
+        "ratedPowerKw": "10",
+        "role": null,
+        "shortCircuitCurrentPerMpptA": null,
+        "voltageAcDefaultV": null,
+        "voltageAcOptionsV": [],
+        "voltageAcV": null
+      },
+      "price": {
+        "basisQuantity": "10000",
+        "basisUnit": "W",
+        "condition": null,
+        "currency": "CNY",
+        "quoteDate": "2026-08-03",
+        "scopeNote": "设备供货预算，默认不含安装、基础、吊装、电缆、运输、调试、设计、并网、土地、运维和融资；储能及成套设备须按原资料核对PCS、消防、塔架和终端等供货边界。",
+        "taxNote": "原资料原则上按国内项目含13%增值税估算；具体公开证据税口径可能不同。",
+        "totalPrice": "5500.00",
+        "unitPrice": "0.55"
+      },
+      "subcategory": "INVERTER",
+      "weight": {
+        "kg": null,
+        "kgPerMeter": null,
+        "text": "约23.8 kg"
+      }
+    },
+    "ownership": "PLATFORM",
+    "priceVersion": "bfdc3a1cce564828813f589674b4c3be",
+    "productId": "INV-HY-010",
+    "revision": 2,
+    "status": "PUBLISHED"
+  },
+  "inverterQuantity": 1,
+  "projection": {
+    "operatingYears": 25,
+    "firstYearLidRatio": null,
+    "annualDegradationRatio": null,
+    "confidenceRatio": null,
+    "classification": null,
+    "confidenceClassification": null
+  }
+}

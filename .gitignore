@@ -1,0 +1,63 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+issued-credentials.json
+credential-registry.json
+
+# Dependencies
+node_modules/
+/scripts/models3d/node_modules
+.pnpm-store/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Databases and local data
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+data/
+object-storage/
+
+# Build and tool output
+dist/
+dist-web/
+build/
+target/
+apps/desktop/src-tauri/resources/catalog/global/
+coverage/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.npm-cache/
+.playwright-browsers/
+.vite/
+.turbo/
+*.tsbuildinfo
+*.o
+*.obj
+
+# Runtime and verification output
+artifacts/
+outputs/
+logs/
+*.log
+runtime/
+tmp/
+temp/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

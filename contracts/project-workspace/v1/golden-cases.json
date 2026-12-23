@@ -1,0 +1,369 @@
+{
+  "contractVersion": "1.0.0",
+  "removalCases": [
+    {"id":"exact-request","definition":"RemovalRequest","valid":true,"value":{"projectId":"00000000-0000-4000-8000-000000000001","expectedRevision":1}},
+    {"id":"no-revision","definition":"RemovalRequest","valid":false,"value":{"projectId":"00000000-0000-4000-8000-000000000001"}},
+    {"id":"no-force-delete","definition":"RemovalRequest","valid":false,"value":{"projectId":"00000000-0000-4000-8000-000000000001","expectedRevision":1,"force":true}},
+    {"id":"retention-receipt","definition":"RemovalReceipt","valid":true,"value":{"projectId":"00000000-0000-4000-8000-000000000001","removedAt":"2026-10-23T00:00:00.000Z"}},
+    {"id":"invalid-time","definition":"RemovalReceipt","valid":false,"value":{"projectId":"00000000-0000-4000-8000-000000000001","removedAt":"not-a-date"}}
+  ],
+  "cases": [
+    {
+      "id": "incomplete-new-project",
+      "valid": true,
+      "value": {
+        "schemaVersion": 1,
+        "input": {
+          "common": {
+            "projectType": "COMMERCIAL_INDUSTRIAL",
+            "businessMonth": "2026-10",
+            "provinceObjectId": null,
+            "cityObjectId": null,
+            "countyObjectId": null,
+            "energyInputMode": "ANNUAL_ENERGY",
+            "annualEnergyKwh": null,
+            "monthlyEnergyKwh": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "transformerCapacityKva": null,
+            "gridImportLimitKw": null,
+            "gridExportLimitKw": null,
+            "chargingIncludedInBaseLoad": false
+          },
+          "models": [],
+          "modelInputs": {},
+          "economicProfiles": {},
+          "references": {},
+          "bill": {
+            "tariffScope": {
+              "voltageLevel": "",
+              "userCategory": "",
+              "userType": "",
+              "billingMode": "",
+              "taxIncluded": ""
+            },
+            "months": [],
+            "loadPolicy": null,
+            "spotNodeId": null
+          },
+          "load": null,
+          "climate": null,
+          "evaluation": {
+            "operatingYears": null,
+            "discountRate": null
+          }
+        },
+        "editor": {
+          "session": {
+            "models": {},
+            "evaluation": []
+          },
+          "economic": {},
+          "reference": {},
+          "pvManualCapacity": false,
+          "billMonths": []
+        },
+        "adopted": null
+      }
+    },
+    {
+      "id": "duplicate-project-authority",
+      "valid": false,
+      "value": {
+        "schemaVersion": 1,
+        "input": {
+          "common": {
+            "projectType": "COMMERCIAL_INDUSTRIAL",
+            "businessMonth": "2026-10",
+            "provinceObjectId": null,
+            "cityObjectId": null,
+            "countyObjectId": null,
+            "energyInputMode": "ANNUAL_ENERGY",
+            "annualEnergyKwh": null,
+            "monthlyEnergyKwh": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "transformerCapacityKva": null,
+            "gridImportLimitKw": null,
+            "gridExportLimitKw": null,
+            "chargingIncludedInBaseLoad": false,
+            "countryCode": "CN"
+          },
+          "models": [],
+          "modelInputs": {},
+          "economicProfiles": {},
+          "references": {},
+          "bill": {
+            "tariffScope": {
+              "voltageLevel": "",
+              "userCategory": "",
+              "userType": "",
+              "billingMode": "",
+              "taxIncluded": ""
+            },
+            "months": [],
+            "loadPolicy": null,
+            "spotNodeId": null
+          },
+          "load": null,
+          "climate": null,
+          "evaluation": {
+            "operatingYears": null,
+            "discountRate": null
+          }
+        },
+        "editor": {
+          "session": {
+            "models": {},
+            "evaluation": []
+          },
+          "economic": {},
+          "reference": {},
+          "pvManualCapacity": false,
+          "billMonths": []
+        },
+        "adopted": null
+      }
+    },
+    {
+      "id": "duplicate-models",
+      "valid": false,
+      "value": {
+        "schemaVersion": 1,
+        "input": {
+          "common": {
+            "projectType": "COMMERCIAL_INDUSTRIAL",
+            "businessMonth": "2026-10",
+            "provinceObjectId": null,
+            "cityObjectId": null,
+            "countyObjectId": null,
+            "energyInputMode": "ANNUAL_ENERGY",
+            "annualEnergyKwh": null,
+            "monthlyEnergyKwh": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "transformerCapacityKva": null,
+            "gridImportLimitKw": null,
+            "gridExportLimitKw": null,
+            "chargingIncludedInBaseLoad": false
+          },
+          "models": [
+            "PV",
+            "PV"
+          ],
+          "modelInputs": {},
+          "economicProfiles": {},
+          "references": {},
+          "bill": {
+            "tariffScope": {
+              "voltageLevel": "",
+              "userCategory": "",
+              "userType": "",
+              "billingMode": "",
+              "taxIncluded": ""
+            },
+            "months": [],
+            "loadPolicy": null,
+            "spotNodeId": null
+          },
+          "load": null,
+          "climate": null,
+          "evaluation": {
+            "operatingYears": null,
+            "discountRate": null
+          }
+        },
+        "editor": {
+          "session": {
+            "models": {},
+            "evaluation": []
+          },
+          "economic": {},
+          "reference": {},
+          "pvManualCapacity": false,
+          "billMonths": []
+        },
+        "adopted": null
+      }
+    },
+    {
+      "id": "forged-result-in-draft",
+      "valid": false,
+      "value": {
+        "schemaVersion": 1,
+        "input": {
+          "common": {
+            "projectType": "COMMERCIAL_INDUSTRIAL",
+            "businessMonth": "2026-10",
+            "provinceObjectId": null,
+            "cityObjectId": null,
+            "countyObjectId": null,
+            "energyInputMode": "ANNUAL_ENERGY",
+            "annualEnergyKwh": null,
+            "monthlyEnergyKwh": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "transformerCapacityKva": null,
+            "gridImportLimitKw": null,
+            "gridExportLimitKw": null,
+            "chargingIncludedInBaseLoad": false
+          },
+          "models": [],
+          "modelInputs": {},
+          "economicProfiles": {},
+          "references": {},
+          "bill": {
+            "tariffScope": {
+              "voltageLevel": "",
+              "userCategory": "",
+              "userType": "",
+              "billingMode": "",
+              "taxIncluded": ""
+            },
+            "months": [],
+            "loadPolicy": null,
+            "spotNodeId": null
+          },
+          "load": null,
+          "climate": null,
+          "evaluation": {
+            "operatingYears": null,
+            "discountRate": null
+          }
+        },
+        "editor": {
+          "session": {
+            "models": {},
+            "evaluation": []
+          },
+          "economic": {},
+          "reference": {},
+          "pvManualCapacity": false,
+          "billMonths": []
+        },
+        "adopted": null,
+        "result": {
+          "status": "COMPLETE"
+        }
+      }
+    },
+    {
+      "id": "null-workspace",
+      "valid": false,
+      "value": null
+    },
+    {
+      "id": "wrong-period",
+      "valid": false,
+      "value": {
+        "schemaVersion": 1,
+        "input": {
+          "common": {
+            "projectType": "COMMERCIAL_INDUSTRIAL",
+            "businessMonth": "2026-13",
+            "provinceObjectId": null,
+            "cityObjectId": null,
+            "countyObjectId": null,
+            "energyInputMode": "ANNUAL_ENERGY",
+            "annualEnergyKwh": null,
+            "monthlyEnergyKwh": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "transformerCapacityKva": null,
+            "gridImportLimitKw": null,
+            "gridExportLimitKw": null,
+            "chargingIncludedInBaseLoad": false
+          },
+          "models": [],
+          "modelInputs": {},
+          "economicProfiles": {},
+          "references": {},
+          "bill": {
+            "tariffScope": {
+              "voltageLevel": "",
+              "userCategory": "",
+              "userType": "",
+              "billingMode": "",
+              "taxIncluded": ""
+            },
+            "months": [],
+            "loadPolicy": null,
+            "spotNodeId": null
+          },
+          "load": null,
+          "climate": null,
+          "evaluation": {
+            "operatingYears": null,
+            "discountRate": null
+          }
+        },
+        "editor": {
+          "session": {
+            "models": {},
+            "evaluation": []
+          },
+          "economic": {},
+          "reference": {},
+          "pvManualCapacity": false,
+          "billMonths": []
+        },
+        "adopted": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,1141 @@
+{
+  "readyForProductionImport": false,
+  "originalBytesVerified": false,
+  "records": [
+    {
+      "countryCode": "CN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000120",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "STANDARD_INDIVIDUAL",
+      "displayName": "浙江·一户一表普通户",
+      "currency": "CNY",
+      "energyUnit": "CNY/kWh",
+      "taxTreatment": "INCLUDED",
+      "cycle": {
+        "kind": "CALENDAR_YEAR"
+      },
+      "seasons": [
+        {
+          "seasonId": "ALL_YEAR",
+          "applicability": {
+            "kind": "ALL_YEAR"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "KNOWN",
+              "intervals": [
+                {
+                  "startMinute": 480,
+                  "endMinute": 1320
+                }
+              ]
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "KNOWN",
+              "intervals": [
+                {
+                  "startMinute": 1320,
+                  "endMinute": 1440
+                },
+                {
+                  "startMinute": 0,
+                  "endMinute": 480
+                }
+              ]
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": "2760",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "0.5380"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "KNOWN",
+                  "value": "0.5680"
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "KNOWN",
+                  "value": "0.2880"
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "2760",
+              "upperInclusiveKwh": "4800",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "0.5880"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "KNOWN",
+                  "value": "0.6180"
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "KNOWN",
+                  "value": "0.3380"
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "4800",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "0.8380"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "KNOWN",
+                  "value": "0.8680"
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "KNOWN",
+                  "value": "0.5880"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SOURCE_REVIEW",
+        "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+        "recordId": "CN-ZJ-residential-individual-meter",
+        "version": "1",
+        "researchCutoff": "2026-10-02",
+        "readyForProductionImport": false,
+        "fieldPaths": {
+          "countryCode": "country",
+          "currency": "currency",
+          "energyUnit": "energy_unit + currency",
+          "taxTreatment": "tax_status",
+          "cycle": "tier_period",
+          "seasons/0/applicability": "season_display (explicit 全年; not season_rule null)",
+          "seasons/0/periods": "tou_windows + tiers/0/rate_state + unavailable_periods/tou_status",
+          "seasons/0/tiers": "tiers: usage_*_kwh, rates, rate_state (all digits retained)",
+          "priceAreaObjectId": "SYNTHETIC test identity; not official region ID",
+          "priceAreaReleaseId": "SYNTHETIC test identity; not official region ID",
+          "voltageBand": "product_voltage_filter (user product constraint)",
+          "effectiveFromMonth": "billing_effective_from",
+          "effectiveToMonthExclusive": "billing_effective_to_exclusive"
+        }
+      },
+      "sourceNotes": "{\"source_document\": \"浙发改价格〔2023〕139号\", \"source_url\": \"https://zjjcmspublicnew.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/cms_files/jcms1/web3549/site/attach/0/ab6d3c1fc0c244258723abcd01ba85b1.pdf?fileName=ab6d3c1fc0c244258723abcd01ba85b1.pdf\", \"source_locator\": \"PDF physical page 3, attachment 1, residential rows and note 2\", \"source_ids\": [\"Z1\", \"Z2\", \"Z3\", \"Z4\", \"Z5\", \"Z6\"], \"history_status\": \"standard_sample_supported; exceptions_and_all_intervening_changes_not_exhaustively_audited\", \"utility_scope\": \"浙江省居民目录价；具体供区例外需保留\", \"rate_plan_choices\": [\"non_tou\", \"optional_tou\"], \"tier_aggregation\": \"all_energy_including_peak_and_off_peak\", \"separate_records_required\": [\"低压合表居民0.5580元/kWh；不可混为一户一表第三阶梯\", \"一户多人口调整\", \"社会救助免费电量\", \"新装或变更用户不足全年折算\"], \"end_date_status\": \"not_identified_in_this_research\", \"policyMonthNormalization\": {\"authority\": \"2026-10-03用户规则修订\", \"originalEffectiveFrom\": \"2012-07-01\", \"originalEffectiveToExclusive\": null, \"businessFromMonth\": \"2023-01\", \"businessToMonthExclusive\": null, \"note\": \"缺开始或早于2023归2023-01；其余按明确月份。原始政策日期保留，系统月份不是修改后的政策日期。\"}}",
+      "effectiveFromMonth": "2023-01",
+      "effectiveToMonthExclusive": null
+    },
+    {
+      "countryCode": "VN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000220",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000221",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "STANDARD_INDIVIDUAL",
+      "displayName": "越南·全国标准居民零售",
+      "currency": "VND",
+      "energyUnit": "VND/kWh",
+      "taxTreatment": "EXCLUDED",
+      "cycle": {
+        "kind": "BILLING_MONTH",
+        "boundaryDescription": "普通完整账单月；具体抄表日未知，未推定为自然月。"
+      },
+      "seasons": [
+        {
+          "seasonId": "ALL_YEAR",
+          "applicability": {
+            "kind": "ALL_YEAR"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": "50",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1678"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "50",
+              "upperInclusiveKwh": "100",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1734"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "100",
+              "upperInclusiveKwh": "200",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2014"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "200",
+              "upperInclusiveKwh": "300",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2536"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "300",
+              "upperInclusiveKwh": "400",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2834"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "400",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2927"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SOURCE_REVIEW",
+        "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+        "recordId": "VN-residential-standard-retail-648-2019",
+        "version": "1",
+        "researchCutoff": "2026-10-02",
+        "readyForProductionImport": false,
+        "fieldPaths": {
+          "countryCode": "country",
+          "currency": "currency",
+          "energyUnit": "energy_unit + currency",
+          "taxTreatment": "tax_status",
+          "cycle": "tier_period",
+          "seasons/0/applicability": "season_display (explicit 全年; not season_rule null)",
+          "seasons/0/periods": "tou_windows + tiers/0/rate_state + unavailable_periods/tou_status",
+          "seasons/0/tiers": "tiers: usage_*_kwh, rates, rate_state (all digits retained)",
+          "priceAreaObjectId": "SYNTHETIC test identity; not official region ID",
+          "priceAreaReleaseId": "SYNTHETIC test identity; not official region ID",
+          "voltageBand": "product_voltage_filter (user product constraint)",
+          "effectiveFromMonth": "billing_effective_from",
+          "effectiveToMonthExclusive": "billing_effective_to_exclusive"
+        }
+      },
+      "sourceNotes": "{\"source_document\": \"648/QĐ-BCT 2019\", \"source_url\": \"https://www.evn.com.vn/userfile/User/tcdl/files/2019/3/648.pdf\", \"source_locator\": \"648/QĐ-BCT 原件，第2页日期/税，第3页生产，第4页居民\", \"source_ids\": [\"VN-S01\"], \"history_status\": \"historical_version_official_original_verified\", \"sample_applicability\": \"One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules\", \"rate_plan_choices\": [\"non_tou\"], \"exclude_from_this_sample\": [\"4.2 prepaid-meter residential tariff\", \"wholesale residential resale schedules\", \"new 14/2025 structure before billing applicability trigger\"], \"end_date_status\": \"derived_from_next_billing_version_start\", \"policyMonthNormalization\": {\"authority\": \"2026-10-03用户规则修订\", \"originalEffectiveFrom\": \"2019-03-20\", \"originalEffectiveToExclusive\": \"2023-05-04\", \"businessFromMonth\": \"2023-01\", \"businessToMonthExclusive\": \"2023-05\", \"note\": \"缺开始或早于2023归2023-01；其余按明确月份。原始政策日期保留，系统月份不是修改后的政策日期。\"}}",
+      "effectiveFromMonth": "2023-01",
+      "effectiveToMonthExclusive": "2023-05"
+    },
+    {
+      "countryCode": "VN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000220",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000221",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "STANDARD_INDIVIDUAL",
+      "displayName": "越南·全国标准居民零售",
+      "currency": "VND",
+      "energyUnit": "VND/kWh",
+      "taxTreatment": "EXCLUDED",
+      "cycle": {
+        "kind": "BILLING_MONTH",
+        "boundaryDescription": "普通完整账单月；具体抄表日未知，未推定为自然月。"
+      },
+      "seasons": [
+        {
+          "seasonId": "ALL_YEAR",
+          "applicability": {
+            "kind": "ALL_YEAR"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": "50",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1728"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "50",
+              "upperInclusiveKwh": "100",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1786"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "100",
+              "upperInclusiveKwh": "200",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2074"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "200",
+              "upperInclusiveKwh": "300",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2612"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "300",
+              "upperInclusiveKwh": "400",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2919"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "400",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3015"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SOURCE_REVIEW",
+        "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+        "recordId": "VN-residential-standard-retail-1062-2023",
+        "version": "1",
+        "researchCutoff": "2026-10-02",
+        "readyForProductionImport": false,
+        "fieldPaths": {
+          "countryCode": "country",
+          "currency": "currency",
+          "energyUnit": "energy_unit + currency",
+          "taxTreatment": "tax_status",
+          "cycle": "tier_period",
+          "seasons/0/applicability": "season_display (explicit 全年; not season_rule null)",
+          "seasons/0/periods": "tou_windows + tiers/0/rate_state + unavailable_periods/tou_status",
+          "seasons/0/tiers": "tiers: usage_*_kwh, rates, rate_state (all digits retained)",
+          "priceAreaObjectId": "SYNTHETIC test identity; not official region ID",
+          "priceAreaReleaseId": "SYNTHETIC test identity; not official region ID",
+          "voltageBand": "product_voltage_filter (user product constraint)",
+          "effectiveFromMonth": "billing_effective_from",
+          "effectiveToMonthExclusive": "billing_effective_to_exclusive"
+        }
+      },
+      "sourceNotes": "{\"source_document\": \"1062/QĐ-BCT 2023\", \"source_url\": \"https://evn.com.vn/userfile/User/tcdl/files/Quy%20dinh%20gia%20ban%20dien%202023%20-%20new.pdf\", \"source_locator\": \"1062/QĐ-BCT 原件，第2页日期/税，第3页生产，第4页居民\", \"source_ids\": [\"VN-S02\"], \"history_status\": \"historical_version_official_original_verified\", \"sample_applicability\": \"One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules\", \"rate_plan_choices\": [\"non_tou\"], \"exclude_from_this_sample\": [\"4.2 prepaid-meter residential tariff\", \"wholesale residential resale schedules\", \"new 14/2025 structure before billing applicability trigger\"], \"end_date_status\": \"derived_from_next_billing_version_start\", \"policyMonthNormalization\": {\"authority\": \"2026-10-03用户规则修订\", \"originalEffectiveFrom\": \"2023-05-04\", \"originalEffectiveToExclusive\": \"2023-11-09\", \"businessFromMonth\": \"2023-05\", \"businessToMonthExclusive\": \"2023-11\", \"note\": \"缺开始或早于2023归2023-01；其余按明确月份。原始政策日期保留，系统月份不是修改后的政策日期。\"}}",
+      "effectiveFromMonth": "2023-05",
+      "effectiveToMonthExclusive": "2023-11"
+    },
+    {
+      "countryCode": "VN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000220",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000221",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "STANDARD_INDIVIDUAL",
+      "displayName": "越南·全国标准居民零售",
+      "currency": "VND",
+      "energyUnit": "VND/kWh",
+      "taxTreatment": "EXCLUDED",
+      "cycle": {
+        "kind": "BILLING_MONTH",
+        "boundaryDescription": "普通完整账单月；具体抄表日未知，未推定为自然月。"
+      },
+      "seasons": [
+        {
+          "seasonId": "ALL_YEAR",
+          "applicability": {
+            "kind": "ALL_YEAR"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": "50",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1806"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "50",
+              "upperInclusiveKwh": "100",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1866"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "100",
+              "upperInclusiveKwh": "200",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2167"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "200",
+              "upperInclusiveKwh": "300",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2729"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "300",
+              "upperInclusiveKwh": "400",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3050"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "400",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3151"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SOURCE_REVIEW",
+        "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+        "recordId": "VN-residential-standard-retail-2941-2023",
+        "version": "1",
+        "researchCutoff": "2026-10-02",
+        "readyForProductionImport": false,
+        "fieldPaths": {
+          "countryCode": "country",
+          "currency": "currency",
+          "energyUnit": "energy_unit + currency",
+          "taxTreatment": "tax_status",
+          "cycle": "tier_period",
+          "seasons/0/applicability": "season_display (explicit 全年; not season_rule null)",
+          "seasons/0/periods": "tou_windows + tiers/0/rate_state + unavailable_periods/tou_status",
+          "seasons/0/tiers": "tiers: usage_*_kwh, rates, rate_state (all digits retained)",
+          "priceAreaObjectId": "SYNTHETIC test identity; not official region ID",
+          "priceAreaReleaseId": "SYNTHETIC test identity; not official region ID",
+          "voltageBand": "product_voltage_filter (user product constraint)",
+          "effectiveFromMonth": "billing_effective_from",
+          "effectiveToMonthExclusive": "billing_effective_to_exclusive"
+        }
+      },
+      "sourceNotes": "{\"source_document\": \"2941/QĐ-BCT 2023\", \"source_url\": \"https://www.evn.com.vn/userfile/User/tcdl/files/2023-11-08%20QD%202941-QD-BCT%20quy%20dinh%20ve%20gia%20ban%20dien.PDF\", \"source_locator\": \"2941/QĐ-BCT 原件，第2页日期/税/废止1062，第3页生产，第4页居民\", \"source_ids\": [\"VN-S03\"], \"history_status\": \"historical_version_official_original_verified\", \"sample_applicability\": \"One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules\", \"rate_plan_choices\": [\"non_tou\"], \"exclude_from_this_sample\": [\"4.2 prepaid-meter residential tariff\", \"wholesale residential resale schedules\", \"new 14/2025 structure before billing applicability trigger\"], \"end_date_status\": \"derived_from_next_billing_version_start\", \"policyMonthNormalization\": {\"authority\": \"2026-10-03用户规则修订\", \"originalEffectiveFrom\": \"2023-11-09\", \"originalEffectiveToExclusive\": \"2024-10-11\", \"businessFromMonth\": \"2023-11\", \"businessToMonthExclusive\": \"2024-10\", \"note\": \"缺开始或早于2023归2023-01；其余按明确月份。原始政策日期保留，系统月份不是修改后的政策日期。\"}}",
+      "effectiveFromMonth": "2023-11",
+      "effectiveToMonthExclusive": "2024-10"
+    },
+    {
+      "countryCode": "VN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000220",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000221",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "STANDARD_INDIVIDUAL",
+      "displayName": "越南·全国标准居民零售",
+      "currency": "VND",
+      "energyUnit": "VND/kWh",
+      "taxTreatment": "EXCLUDED",
+      "cycle": {
+        "kind": "BILLING_MONTH",
+        "boundaryDescription": "普通完整账单月；具体抄表日未知，未推定为自然月。"
+      },
+      "seasons": [
+        {
+          "seasonId": "ALL_YEAR",
+          "applicability": {
+            "kind": "ALL_YEAR"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": "50",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1893"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "50",
+              "upperInclusiveKwh": "100",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1956"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "100",
+              "upperInclusiveKwh": "200",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2271"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "200",
+              "upperInclusiveKwh": "300",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2860"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "300",
+              "upperInclusiveKwh": "400",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3197"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "400",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3302"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SOURCE_REVIEW",
+        "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+        "recordId": "VN-residential-standard-retail-2699-2024",
+        "version": "1",
+        "researchCutoff": "2026-10-02",
+        "readyForProductionImport": false,
+        "fieldPaths": {
+          "countryCode": "country",
+          "currency": "currency",
+          "energyUnit": "energy_unit + currency",
+          "taxTreatment": "tax_status",
+          "cycle": "tier_period",
+          "seasons/0/applicability": "season_display (explicit 全年; not season_rule null)",
+          "seasons/0/periods": "tou_windows + tiers/0/rate_state + unavailable_periods/tou_status",
+          "seasons/0/tiers": "tiers: usage_*_kwh, rates, rate_state (all digits retained)",
+          "priceAreaObjectId": "SYNTHETIC test identity; not official region ID",
+          "priceAreaReleaseId": "SYNTHETIC test identity; not official region ID",
+          "voltageBand": "product_voltage_filter (user product constraint)",
+          "effectiveFromMonth": "billing_effective_from",
+          "effectiveToMonthExclusive": "billing_effective_to_exclusive"
+        }
+      },
+      "sourceNotes": "{\"source_document\": \"2699/QĐ-BCT 2024\", \"source_url\": \"https://www.evn.com.vn/userfile/User/tcdl/files/2024_10_11_QD2699_QD_BCT_quydinhvegiadien%281%29.pdf\", \"source_locator\": \"2699/QĐ-BCT 原件，第2页日期/税，第3页生产，第4页居民\", \"source_ids\": [\"VN-S04\"], \"history_status\": \"historical_version_official_original_verified\", \"sample_applicability\": \"One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules\", \"rate_plan_choices\": [\"non_tou\"], \"exclude_from_this_sample\": [\"4.2 prepaid-meter residential tariff\", \"wholesale residential resale schedules\", \"new 14/2025 structure before billing applicability trigger\"], \"end_date_status\": \"derived_from_next_billing_version_start\", \"policyMonthNormalization\": {\"authority\": \"2026-10-03用户规则修订\", \"originalEffectiveFrom\": \"2024-10-11\", \"originalEffectiveToExclusive\": \"2025-05-10\", \"businessFromMonth\": \"2024-10\", \"businessToMonthExclusive\": \"2025-05\", \"note\": \"缺开始或早于2023归2023-01；其余按明确月份。原始政策日期保留，系统月份不是修改后的政策日期。\"}}",
+      "effectiveFromMonth": "2024-10",
+      "effectiveToMonthExclusive": "2025-05"
+    },
+    {
+      "countryCode": "VN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000220",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000221",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "STANDARD_INDIVIDUAL",
+      "displayName": "越南·全国标准居民零售",
+      "currency": "VND",
+      "energyUnit": "VND/kWh",
+      "taxTreatment": "EXCLUDED",
+      "cycle": {
+        "kind": "BILLING_MONTH",
+        "boundaryDescription": "普通完整账单月；具体抄表日未知，未推定为自然月。"
+      },
+      "seasons": [
+        {
+          "seasonId": "ALL_YEAR",
+          "applicability": {
+            "kind": "ALL_YEAR"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": "50",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "1984"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "50",
+              "upperInclusiveKwh": "100",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2050"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "100",
+              "upperInclusiveKwh": "200",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2380"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "200",
+              "upperInclusiveKwh": "300",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "2998"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "300",
+              "upperInclusiveKwh": "400",
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3350"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            },
+            {
+              "lowerExclusiveKwh": "400",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "3460"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SOURCE_REVIEW",
+        "libraryFileId": "libfile_282a626c9f048191aaec7652487ad199",
+        "recordId": "VN-residential-standard-retail-1279-2025",
+        "version": "1",
+        "researchCutoff": "2026-10-02",
+        "readyForProductionImport": false,
+        "fieldPaths": {
+          "countryCode": "country",
+          "currency": "currency",
+          "energyUnit": "energy_unit + currency",
+          "taxTreatment": "tax_status",
+          "cycle": "tier_period",
+          "seasons/0/applicability": "season_display (explicit 全年; not season_rule null)",
+          "seasons/0/periods": "tou_windows + tiers/0/rate_state + unavailable_periods/tou_status",
+          "seasons/0/tiers": "tiers: usage_*_kwh, rates, rate_state (all digits retained)",
+          "priceAreaObjectId": "SYNTHETIC test identity; not official region ID",
+          "priceAreaReleaseId": "SYNTHETIC test identity; not official region ID",
+          "voltageBand": "product_voltage_filter (user product constraint)",
+          "effectiveFromMonth": "billing_effective_from",
+          "effectiveToMonthExclusive": "billing_effective_to_exclusive"
+        }
+      },
+      "sourceNotes": "{\"source_document\": \"1279/QĐ-BCT 2025\", \"source_url\": \"https://www.evn.com.vn/userfile/User/tcdl/files/2025/5/QD1279-QD-BCT-20250509163514982.pdf\", \"source_locator\": \"1279/QĐ-BCT 原件，第1–2页税/日期，第3页生产，第4页居民\", \"source_ids\": [\"VN-S05\", \"VN-S06\", \"VN-S07\", \"VN-S08\", \"VN-S14\"], \"history_status\": \"current_standard_sample_supported_no_later_replacement_identified\", \"sample_applicability\": \"One standard household and a normal full billing month; aggregated households, tenants and partial-month proration require separate implementation rules\", \"rate_plan_choices\": [\"non_tou\"], \"exclude_from_this_sample\": [\"4.2 prepaid-meter residential tariff\", \"wholesale residential resale schedules\", \"new 14/2025 structure before billing applicability trigger\"], \"current_status\": \"As of 2026-10-02, searched official sources and current EVN/utility quotation pages still show 1279/2025; no later replacement located. Current directories may lag and this is a research finding, not proof that every implementing circular was exhaustively checked.\", \"end_date_status\": \"not_identified_through_research_cutoff\", \"policyMonthNormalization\": {\"authority\": \"2026-10-03用户规则修订\", \"originalEffectiveFrom\": \"2025-05-10\", \"originalEffectiveToExclusive\": null, \"businessFromMonth\": \"2025-05\", \"businessToMonthExclusive\": null, \"note\": \"缺开始或早于2023归2023-01；其余按明确月份。原始政策日期保留，系统月份不是修改后的政策日期。\"}}",
+      "effectiveFromMonth": "2025-05",
+      "effectiveToMonthExclusive": null
+    }
+  ]
+}

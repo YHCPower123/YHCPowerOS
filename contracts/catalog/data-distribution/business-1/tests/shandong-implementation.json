@@ -1,0 +1,115 @@
+{
+  "projection": "business-1",
+  "release": {
+    "businessEndMonth": null,
+    "businessMonth": "2026-10",
+    "categoryCode": "TOU_PLAN",
+    "contractVersion": "1.0.0",
+    "objectId": "5afd7fd5-80b8-5835-808d-3d0d6e5a655e",
+    "ownerOemId": null,
+    "releaseId": "0de7d303-1965-41fe-945d-f56151bf7d3b",
+    "schemaVersion": "3.0.0",
+    "scopeType": "GLOBAL",
+    "sourceRefs": [
+      {
+        "sourceTypeCode": "ADMIN_CONFIRMED",
+        "sourceId": "9e69a4d3-7ebc-4456-a61d-4413d701ace3"
+      }
+    ],
+    "status": "PUBLISHED",
+    "stoppedFromMonth": null,
+    "touPublishOrder": 3,
+    "validFrom": "2026-10-01T00:00:00Z",
+    "validTo": null,
+    "version": 2
+  },
+  "data": {
+    "applicableCities": [
+      "ALL"
+    ],
+    "applicableUserCategories": [
+      "工商业用电"
+    ],
+    "applicableUserTypes": [
+      "单一制",
+      "两部制"
+    ],
+    "displayName": "山东省网 · 鲁发改价格函〔2026〕68号（2026-10起）",
+    "periods": [
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 540,
+        "month": 10,
+        "order": 80,
+        "startMinute": 0,
+        "tierCode": "FLAT"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 660,
+        "month": 10,
+        "order": 81,
+        "startMinute": 540,
+        "tierCode": "VALLEY"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 840,
+        "month": 10,
+        "order": 82,
+        "startMinute": 660,
+        "tierCode": "DEEP_VALLEY"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 900,
+        "month": 10,
+        "order": 83,
+        "startMinute": 840,
+        "tierCode": "VALLEY"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 960,
+        "month": 10,
+        "order": 84,
+        "startMinute": 900,
+        "tierCode": "FLAT"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 1020,
+        "month": 10,
+        "order": 85,
+        "startMinute": 960,
+        "tierCode": "PEAK"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 1200,
+        "month": 10,
+        "order": 86,
+        "startMinute": 1020,
+        "tierCode": "SHARP"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 1320,
+        "month": 10,
+        "order": 87,
+        "startMinute": 1200,
+        "tierCode": "PEAK"
+      },
+      {
+        "dayTypeCode": "ALL_DAYS",
+        "endMinute": 1440,
+        "month": 10,
+        "order": 88,
+        "startMinute": 1320,
+        "tierCode": "FLAT"
+      }
+    ],
+    "priceAreaObjectId": "61f118e7-9306-5f30-bca0-0184d96debfe",
+    "priceAreaReleaseId": "ef32c7d4-85be-5a05-aab0-7f77e4936ecc"
+  }
+}

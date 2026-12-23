@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/calculation/v1/schema.json",
+  "title": "YHCPowerOS Calculation Identity References v1",
+  "$defs": {
+    "CalculationCoreReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "calculationCoreVersion"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "calculationCoreVersion": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "not": {
+            "enum": [
+              "latest",
+              "current"
+            ]
+          }
+        }
+      }
+    },
+    "CalculationRunIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "runId",
+        "projectVersionId",
+        "locationSnapshotId",
+        "snapshotId",
+        "parameterSnapshotId",
+        "calculationCore",
+        "modelPluginReleases"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "runId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "projectVersionId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "locationSnapshotId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "snapshotId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "parameterSnapshotId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "calculationCore": {
+          "$ref": "#/$defs/CalculationCoreReference"
+        },
+        "modelPluginReleases": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://contracts.yhcpower.local/plugins/v1/schema.json#/$defs/ModelPluginReleaseReference"
+          }
+        }
+      }
+    },
+    "CalculationResultReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "resultVersionId",
+        "runId"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "resultVersionId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "runId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    }
+  }
+}

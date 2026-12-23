@@ -1,0 +1,15 @@
+import type {HomeAiAnswer,AiCitation} from '../../src/application/homeConversation';
+import type {KnowledgeSnapshot,KnowledgeVisualReference} from '../../../../../packages/domain/src/platformKnowledge';
+// In-process synthetic UI fixtures only. These IDs are not real account or publication grants.
+export const ratio:AiCitation={articleId:'QA-PV-RATIO',version:1,title:'〔合成〕自用率与用电覆盖率',sourceVersion:'fixture-only',excerptId:'ratio-definitions',section:'两个不同的分母',text:'光伏自用率＝现场使用的光伏电量÷光伏发电量；用电覆盖率＝光伏供给负荷的电量÷总负荷。',sources:[]};
+export const units:AiCitation={articleId:'QA-ENERGY-UNITS',version:3,title:'〔合成〕功率与电量单位',sourceVersion:'fixture-only',excerptId:'units',section:'MWh 是电量单位',text:'MWh 是电量单位，不能与功率单位 MW 混用。',sources:[]};
+export const visual:KnowledgeVisualReference={articleId:'QA-STORAGE-VISUAL',articleVersion:2,assetVersion:'V62',assetId:'storage-ci-cabinet',label:'〔合成〕储能接入图解路由',path:'/visual-v62/storage-systems.html?scene=storage-ci-cabinet'};
+export const visualCitation:AiCitation={...ratio,articleId:visual.articleId,version:2,title:'〔合成〕储能接入说明',excerptId:'storage',section:'接入边界',text:'这里仅验证图解入口与引用身份。',sources:[]};
+export const question='只按知识库回答：工厂用电 100 MWh，光伏发电 40 MWh，其中厂内用了 30 MWh，消纳率和覆盖全厂用电的比例分别是多少？';
+export const ratioAnswer:HomeAiAnswer={kind:'KNOWLEDGE',text:'按现场自用口径，消纳率为 **75%**（30÷40）；覆盖全厂用电的比例为 **30%**（30÷100）。两项分母不同，不能互换。\n\n[查看两种比例的定义](knowledge:QA-PV-RATIO) · [核对电量单位](knowledge:QA-ENERGY-UNITS)',citations:[ratio,units],relatedQuestions:[]};
+export const imageAnswer:HomeAiAnswer={...ratioAnswer,knowledgeMedia:[{articleId:ratio.articleId,version:ratio.version,excerptId:ratio.excerptId,thumbnail:'/knowledge-v2/assets/thumbs/qa-landscape.jpg',image:'/knowledge-v2/assets/covers/qa-landscape.jpg'}]};
+export const visualAnswer:HomeAiAnswer={kind:'KNOWLEDGE',text:'请先核对储能的实际接入边界，再判断能服务的负荷范围。可打开相关图解查看接入位置。',citations:[visualCitation],visualReferences:[visual]};
+export const insufficientAnswer:HomeAiAnswer={kind:'INSUFFICIENT',text:'当前知识库没有足够依据回答这个问题。',citations:[]};
+const identities=[ratio,units,visualCitation];
+export const snapshot:KnowledgeSnapshot & {audience:"GUEST"}={schemaVersion:1,audience:"GUEST",revision:1,categories:[{id:'QA',label:'合成验收资料',position:1}],cards:identities.map(c=>({id:c.articleId,version:c.version,title:c.title,sourceVersion:c.sourceVersion,categoryId:'QA',kind:'KNOWLEDGE',visibility:'GUEST',canRead:true,summary:c.section,sources:[],externalSource:null,layers:[{id:'A',text:'## '+c.section+'\n\n'+c.text}],publishedAt:'2026-12-03T00:00:00Z',reader:{order:c.version},...(c.articleId===visual.articleId?{visualReferences:[visual]}:{})})),retrieval:identities.map(c=>({id:c.articleId,title:c.title,version:c.version,sourceVersion:c.sourceVersion,categoryId:'QA',aliases:[c.title],excerpts:[{id:c.excerptId,section:c.section,text:c.text,sources:[]}]}))};
+export const conversationDefaults={objective:'',draftAvailable:true,draftBusy:false,conversationBusy:false,sending:false,conversationMessage:'',aiAvailable:false,projectSuggestion:null,retryTurn:null,knowledgeAvailable:true,knowledgeConnected:false};

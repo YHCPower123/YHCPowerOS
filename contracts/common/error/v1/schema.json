@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/common/error/v1/schema.json",
+  "title": "YHCPowerOS Catalog Error Response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "code", "message", "details"],
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "SCHEMA_INVALID",
+        "SCOPE_OWNER_MISMATCH",
+        "VERSION_CONFLICT",
+        "ILLEGAL_STATE_TRANSITION",
+        "PUBLISHED_RELEASE_IMMUTABLE",
+        "SOURCE_REQUIRED",
+        "NO_EFFECTIVE_RELEASE",
+        "COVERAGE_INSUFFICIENT",
+        "AMBIGUOUS_MATCH",
+        "REGION_GRID_INCOMPATIBLE",
+        "CONTRACT_VERSION_INCOMPATIBLE"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "categoryCode": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode"
+    },
+    "fieldPath": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scopeType", "ownerOemId"],
+      "properties": {
+        "scopeType": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/ScopeType"
+        },
+        "ownerOemId": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scopeType": {
+                "const": "GLOBAL"
+              }
+            },
+            "required": ["scopeType"]
+          },
+          "then": {
+            "properties": {
+              "ownerOemId": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scopeType": {
+                "const": "OEM"
+              }
+            },
+            "required": ["scopeType"]
+          },
+          "then": {
+            "properties": {
+              "ownerOemId": {
+                "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestedFrom", "requestedTo", "availableFrom", "availableTo"],
+      "properties": {
+        "requestedFrom": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestedTo": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "availableFrom": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "availableTo": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "details": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "fieldPath": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        }
+      }
+    },
+    "traceId": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+    }
+  }
+}

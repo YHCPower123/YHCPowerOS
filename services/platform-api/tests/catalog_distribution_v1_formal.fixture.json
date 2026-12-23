@@ -1,0 +1,30 @@
+{
+  "revision": 42,
+  "catalogs": {
+    "geo-grid": {
+      "records": [{
+        "release": {"contractVersion":"1.0.0","categoryCode":"REGION_PRICE_AREA_BINDING","schemaVersion":"2.0.0","objectId":"00000000-0000-4000-8000-000000000001","releaseId":"00000000-0000-4000-8000-000000000002","version":1,"scopeType":"GLOBAL","ownerOemId":null,"status":"PUBLISHED","validFrom":"2023-01-01T00:00:00Z","validTo":null,"sourceRefs":[{"sourceId":"00000000-0000-4000-8000-000000000023","sourceTypeCode":"APPROVED_BASE_TABLE","locator":"test/geo"}],"createdAt":"2023-01-01T00:00:00Z","createdBy":"00000000-0000-4000-8000-000000000003","publishedAt":"2023-01-01T00:00:00Z","publishedBy":"00000000-0000-4000-8000-000000000003"},
+        "data": {"regionObjectId":"00000000-0000-4000-8000-000000000004","gridAreaObjectId":null,"priceAreaObjectId":"00000000-0000-4000-8000-000000000005","coverageType":"PROVINCE_DEFAULT","isDefault":true}
+      }],
+      "absences": [{"absenceId":"00000000-0000-4000-8000-000000000006","categoryCode":"REGION_PRICE_AREA_BINDING","businessKey":{"regionObjectId":"00000000-0000-4000-8000-000000000007","coverageType":"PROVINCE_DEFAULT"},"validFrom":"2025-01-01T00:00:00Z","validTo":null,"deletedReleaseId":"00000000-0000-4000-8000-000000000008"}]
+    },
+    "tou-plans": {
+      "records": [{
+        "release": {"contractVersion":"1.0.0","categoryCode":"TOU_PLAN","schemaVersion":"3.0.0","objectId":"00000000-0000-4000-8000-000000000009","releaseId":"00000000-0000-4000-8000-000000000010","version":2,"scopeType":"GLOBAL","ownerOemId":null,"status":"PUBLISHED","validFrom":"2023-01-01T00:00:00Z","validTo":null,"touPublishOrder":6,"sourceRefs":[{"sourceId":"00000000-0000-4000-8000-000000000011","sourceTypeCode":"APPROVED_BASE_TABLE","locator":"test/tou"}],"createdAt":"2023-01-01T00:00:00Z","createdBy":"00000000-0000-4000-8000-000000000003","publishedAt":"2023-01-01T00:00:00Z","publishedBy":"00000000-0000-4000-8000-000000000003"},
+        "data": {"priceAreaObjectId":"00000000-0000-4000-8000-000000000005","priceAreaReleaseId":"00000000-0000-4000-8000-000000000012","displayName":"测试分时","applicableCities":[],"applicableUserCategories":[],"applicableUserTypes":[],"periods":[{"month":1,"dayTypeCode":"ORDINARY","startMinute":0,"endMinute":1440,"tierCode":"FLAT","order":1}]}
+      }],
+      "sourceMappings": [{"targetPriceAreaObjectId":"00000000-0000-4000-8000-000000000013","sourcePriceAreaObjectId":"00000000-0000-4000-8000-000000000005"}],
+      "absences": [{"absenceId":"00000000-0000-4000-8000-000000000014","categoryCode":"TOU_PLAN","businessKey":{"sourcePriceAreaObjectId":"00000000-0000-4000-8000-000000000022"},"validFrom":"2026-01-31T16:00:00Z","validTo":null,"deletedReleaseId":"00000000-0000-4000-8000-000000000015"}],
+      "monthlyStops": [{"stopId":"00000000-0000-4000-8000-000000000016","targetReleaseId":"00000000-0000-4000-8000-000000000010","sourcePriceAreaObjectId":"00000000-0000-4000-8000-000000000005","validFrom":"2026-02-28T16:00:00Z","stopOrder":7}]
+    },
+    "proxy-tariffs": {
+      "records": [{
+        "release": {"contractVersion":"1.0.0","categoryCode":"PROXY_TARIFF","schemaVersion":"3.0.0","objectId":"00000000-0000-4000-8000-000000000017","releaseId":"00000000-0000-4000-8000-000000000018","version":1,"scopeType":"GLOBAL","ownerOemId":null,"status":"PUBLISHED","validFrom":"2026-01-01T00:00:00Z","validTo":null,"sourceRefs":[{"sourceId":"00000000-0000-4000-8000-000000000024","sourceTypeCode":"APPROVED_BASE_TABLE","locator":"test/tariff-v22"}],"createdAt":"2026-01-01T00:00:00Z","createdBy":"00000000-0000-4000-8000-000000000003","publishedAt":"2026-01-01T00:00:00Z","publishedBy":"00000000-0000-4000-8000-000000000003"},
+        "data": {"priceAreaObjectId":"00000000-0000-4000-8000-000000000005","priceAreaReleaseId":"00000000-0000-4000-8000-000000000012","city":null,"gridZone":null,"userCategory":"工商业用电","userType":"常规代理购电","voltageLevel":"10千伏","billingMode":"单一制","capacityBand":null,"billingPeriod":"2026-01","touPlanReleaseId":null,"currency":"CNY","energyUnit":"CNY/kWh","taxIncluded":true,"rates":[{"tierCode":"FLAT","energyPrice":"0"},{"tierCode":"PEAK","energyPrice":"0.100000"}],"components":[{"componentCode":"LINE_LOSS_FEE","energyPrice":"0.012300"}],"capacityPriceCnyPerKvaMonth":null,"demandPriceCnyPerKwMonth":null,"pendingComponentCodes":[],"priceComponent":"TOTAL_RETAIL_TOU","dataStatus":"V22_APPROVED","sourceLevel":"OFFICIAL","sourceName":"测试来源","sourceUrl":null,"publishDate":null,"collectDate":null,"sourcePriceAreaName":"测试区域","provinceCode":"TEST","agencyPurchasePriceCnyPerKwh":"0.030100","pendingAgencyPriceText":"","otherAreaMonthCategoryText":"","sourceWorkbookSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sourceSheetRow":2,"sourceLocator":"test-sheet!A2","baseReleaseId":null,"draftRevision":1}
+      }, {
+        "release": {"contractVersion":"1.0.0","categoryCode":"PROXY_TARIFF","schemaVersion":"2.0.0","objectId":"00000000-0000-4000-8000-000000000019","releaseId":"00000000-0000-4000-8000-000000000020","version":1,"scopeType":"GLOBAL","ownerOemId":null,"status":"INACTIVE","validFrom":"2023-01-01T00:00:00Z","validTo":"2024-01-01T00:00:00Z","sourceRefs":[{"sourceId":"00000000-0000-4000-8000-000000000025","sourceTypeCode":"APPROVED_BASE_TABLE","locator":"test/tariff-legacy"}],"createdAt":"2023-01-01T00:00:00Z","createdBy":"00000000-0000-4000-8000-000000000003","publishedAt":"2023-01-01T00:00:00Z","publishedBy":"00000000-0000-4000-8000-000000000003"},
+        "data": {"regionReleaseId":"00000000-0000-4000-8000-000000000021","gridAreaReleaseId":null,"city":null,"gridZone":null,"userCategory":null,"userType":null,"voltageLevel":null,"billingMode":null,"capacityBand":null,"billingPeriod":null,"touPlanReleaseId":null,"currency":"CNY","energyUnit":"CNY/kWh","taxIncluded":true,"rates":[],"components":[],"capacityPriceCnyPerKvaMonth":null,"demandPriceCnyPerKwMonth":null,"priceComponent":null,"dataStatus":null,"sourceLevel":null,"sourceName":null,"sourceUrl":null,"publishDate":null,"collectDate":null}
+      }]
+    }
+  }
+}

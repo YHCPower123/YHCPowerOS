@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/retail-tou-tariff/v1/schema.json",
+  "title": "Country-scoped retail TOU tariff",
+  "$defs": {
+    "RetailTouRate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tierCode", "energyPrice"],
+      "properties": {
+        "tierCode": { "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+        "energyPrice": { "type": "string", "pattern": "^[0-9]+(?:\\.[0-9]+)?$" }
+      }
+    },
+    "RetailTouTariffData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["countryCode", "priceAreaObjectId", "priceAreaReleaseId", "billingPeriod", "usePurpose", "voltageBand", "voltageBandLabel", "currency", "energyUnit", "taxIncluded", "rates"],
+      "properties": {
+        "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "priceAreaObjectId": { "type": "string", "format": "uuid" },
+        "priceAreaReleaseId": { "type": "string", "format": "uuid" },
+        "billingPeriod": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        "usePurpose": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+        "voltageBand": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+        "voltageBandLabel": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "\\S" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "energyUnit": { "type": "string", "pattern": "^[A-Z]{3}/kWh$" },
+        "taxIncluded": { "type": "boolean" },
+        "rates": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/RetailTouRate" } }
+      }
+    },
+    "RetailTouTariffReleaseRecord": {
+      "type": "object", "additionalProperties": false,
+      "required": ["release", "data"],
+      "properties": {
+        "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" },
+        "data": { "$ref": "#/$defs/RetailTouTariffData" }
+      },
+      "allOf": [{ "properties": { "release": { "properties": {
+        "categoryCode": { "const": "RETAIL_TOU_TARIFF" },
+        "schemaVersion": { "const": "1.0.0" },
+        "scopeType": { "const": "GLOBAL" },
+        "ownerOemId": { "type": "null" }
+      } } } }]
+    }
+  }
+}

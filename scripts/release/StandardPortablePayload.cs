@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+internal sealed class StandardPortablePayload : IDisposable
+{
+    private const string PackageFile = "程序压缩包.zip";
+    private const string ManifestFile = "SHA256SUMS.txt";
+    private const int MaxManifestBytes = 32 * 1024 * 1024;
+    private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+    private static readonly Regex ReservedDevice = new Regex(
+        @"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal readonly string Version;
+    internal readonly OemDesktopPackage Brand;
+    internal readonly bool InvalidBrand;
+    private readonly FileStream stream;
+    private readonly ZipArchive archive;
+    private readonly Dictionary<string, ReleaseFile> files;
+    private readonly byte[] manifest;
+    private long totalBytes;
+
+    internal StandardPortablePayload(string installerPath)
+    {
+        string manifestSha;
+        using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("YHCPowerOS.PortableRelease"))
+        using (var reader = new StreamReader(resource, Utf8))
+        {
+            Version = reader.ReadLine();
+            manifestSha = reader.ReadLine();
+
+        }
+
+        stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(installerPath), PackageFile));
+        try
+        {
+            archive = new ZipArchive(stream, ZipArchiveMode.Read, true);
+            ZipArchiveEntry manifestEntry = archive.GetEntry(ManifestFile);
+            if (manifestEntry == null || manifestEntry.Length < 1 || manifestEntry.Length > MaxManifestBytes)
+                throw InvalidPackage();
+
+            using (var input = manifestEntry.Open())
+            using (var reader = new BinaryReader(input))
+            {
+                manifest = reader.ReadBytes((int)manifestEntry.Length);
+                if (manifest.Length != manifestEntry.Length || input.ReadByte() != -1)
+                    throw InvalidPackage();
+            }
+            using (var sha = SHA256.Create())
+                if (Hex(sha.ComputeHash(manifest)) != manifestSha)
+                    throw InvalidPackage();
+
+            files = ReadManifest();
+            var brandEntries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
+            bool duplicateBrand = false;
+            bool foundManifest = false;
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                string name = entry.FullName;
+                if (name == ManifestFile && !foundManifest)
+                    foundManifest = true;
+                else if (OemDesktopPackage.IsDisplayEntry(name))
+                {
+                    if (brandEntries.ContainsKey(name))
+                        duplicateBrand = true;
+                    else
+                        brandEntries.Add(name, entry);
+                }
+                else
+                {
+                    ReleaseFile file;
+                    if (!files.TryGetValue(name, out file) || file.Entry != null || file.Length != entry.Length)
+                        throw InvalidPackage();
+                    file.Entry = entry;
+                }
+            }
+            foreach (ReleaseFile file in files.Values)
+                if (file.Entry == null)
+                    throw InvalidPackage();
+
+            InvalidBrand = duplicateBrand;
+            if (!InvalidBrand && brandEntries.Count != 0)
+            {
+                try { Brand = OemDesktopPackage.ReadDisplayEntries(installerPath, brandEntries); }
+                catch (IOException) { InvalidBrand = true; }
+                catch (InvalidDataException) { InvalidBrand = true; }
+                catch (ArgumentException) { InvalidBrand = true; }
+                catch (InvalidOperationException) { InvalidBrand = true; }
+                catch (CryptographicException) { InvalidBrand = true; }
+            }
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    private Dictionary<string, ReleaseFile> ReadManifest()
+    {
+        var releaseFiles = new Dictionary<string, ReleaseFile>(StringComparer.Ordinal);
+        var windowsNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ManifestFile };
+        using (var input = new StringReader(Utf8.GetString(manifest)))
+        {
+            string line;
+            while ((line = input.ReadLine()) != null)
+            {
+                string[] parts = line.Split('\t');
+                long length;
+                if (parts.Length != 3 || !Regex.IsMatch(parts[0], "^[0-9a-f]{64}$") ||
+                    !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out length) ||
+                    !IsSafeRelativePath(parts[2]) || !windowsNames.Add(parts[2]))
+                    throw InvalidPackage();
+
+                totalBytes = checked(totalBytes + length);
+                releaseFiles.Add(parts[2], new ReleaseFile(parts[0], length));
+            }
+        }
+        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName) || !releaseFiles.ContainsKey(PortableDesktop.AppFileName + ".minisig"))
+            throw InvalidPackage();
+        return releaseFiles;
+    }
+
+    private static bool IsSafeRelativePath(string name)
+    {
+        string[] parts = name.Split('/');
+        if (string.Equals(parts[0], ".oem", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(parts[0], "installation-source", StringComparison.OrdinalIgnoreCase))
+            return false;
+        foreach (string part in parts)
+        {
+            if (part.Length == 0 || part.EndsWith(".") || part.EndsWith(" ") ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                ReservedDevice.IsMatch(part.Split('.')[0].TrimEnd(' ')))
+                return false;
+        }
+        return true;
+    }
+
+    internal static string DestinationPath(string selected)
+    {
+        string path = selected.Trim();
+        if (!Path.IsPathRooted(path) || Path.GetPathRoot(path).Length <= 2 ||
+            path.StartsWith(@"\\?\") || path.StartsWith(@"\\.\"))
+            throw new IOException("请选择有效的绝对安装路径。");
+        string target = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrEmpty(Path.GetDirectoryName(target)))
+            throw new IOException("请选择磁盘中的文件夹。");
+        return target;
+    }
+
+    // Explicit extended paths work even when Windows long paths are disabled for other apps.
+    private static string WindowsFilePath(string path)
+    {
+        return path.StartsWith(@"\\", StringComparison.Ordinal)
+            ? @"\\?\UNC\" + path.Substring(2)
+            : @"\\?\" + path;
+    }
+
+    internal void Install(string destination, Action<int> report, CancellationToken cancellation)
+    {
+        string target = WindowsFilePath(DestinationPath(destination));
+        if (Directory.Exists(target) || File.Exists(target))
+            throw new IOException("请选择一个尚未使用的安装目录。");
+
+        string parent = Path.GetDirectoryName(target);
+        for (string current = parent; current != null; current = Path.GetDirectoryName(current))
+            if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("安装路径包含重定向目录。请选择其他位置。");
+        Directory.CreateDirectory(parent);
+        string staging = Path.Combine(parent, ".yhcpower-extract-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        try
+        {
+            // Only manifest-listed entries can reach disk, and the destination is promoted once all match.
+            string prefix = staging + Path.DirectorySeparatorChar;
+            var buffer = new byte[128 * 1024];
+            long processed = 0;
+            int percent = 0;
+            foreach (KeyValuePair<string, ReleaseFile> item in files)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                string path = Path.GetFullPath(Path.Combine(staging, item.Key.Replace('/', Path.DirectorySeparatorChar)));
+                if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    throw InvalidPackage();
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                ReleaseFile expected = item.Value;
+                using (var sha = SHA256.Create())
+                using (var input = expected.Entry.Open())
+                using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+                using (var validated = new CryptoStream(output, sha, CryptoStreamMode.Write))
+                {
+                    long written = 0;
+                    int read;
+                    while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        written += read;
+                        if (written > expected.Length)
+                            throw InvalidPackage();
+                        validated.Write(buffer, 0, read);
+                        processed += read;
+                        int progress = (int)(processed * 100.0 / totalBytes);
+                        if (progress > percent)
+                        {
+                            percent = progress;
+                            report(progress);
+                        }
+                    }
+                    validated.FlushFinalBlock();
+                    if (written != expected.Length || Hex(sha.Hash) != expected.Hash)
+                        throw InvalidPackage();
+                }
+            }
+            File.WriteAllBytes(Path.Combine(staging, ManifestFile), manifest);
+            if (Brand != null)
+                Brand.WriteShortcutIcon(staging);
+            cancellation.ThrowIfCancellationRequested();
+            Directory.Move(staging, target);
+        }
+        finally
+        {
+            if (Directory.Exists(staging))
+                Directory.Delete(staging, true);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (archive != null)
+            archive.Dispose();
+        stream.Dispose();
+    }
+
+    private static string Hex(byte[] value)
+    {
+        return BitConverter.ToString(value).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static InvalidDataException InvalidPackage()
+    {
+        return new InvalidDataException("程序压缩包校验失败。请重新获取完整的安装文件夹。");
+    }
+
+    private sealed class ReleaseFile
+    {
+        internal readonly string Hash;
+        internal readonly long Length;
+        internal ZipArchiveEntry Entry;
+
+        internal ReleaseFile(string hash, long length)
+        {
+            Hash = hash;
+            Length = length;
+        }
+    }
+}

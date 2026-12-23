@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Model Plugin Release Reference Contract",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "ModelPluginReleaseReference": {
+        "$ref": "../plugins/v1/schema.json#/$defs/ModelPluginReleaseReference"
+      }
+    }
+  }
+}

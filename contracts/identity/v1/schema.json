@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/identity/v1/schema.json",
+  "title": "YHCPowerOS Identity References v1",
+  "$defs": {
+    "UserReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "userId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "userId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "OemReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "oemId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "oemId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "RoleReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "roleId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "roleId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "MembershipReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "membershipId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "membershipId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "EntitlementReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "entitlementId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "entitlementId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    }
+  }
+}

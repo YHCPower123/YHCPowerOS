@@ -1,0 +1,76 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "YHCPowerOS Backend Catalog API", "version": "1.0.0" },
+  "paths": {
+    "/api/v1/admin/catalog/{catalogType}": {
+      "get": { "operationId": "listAdminCatalog", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }], "responses": { "200": { "$ref": "#/components/responses/AdminCatalogList" }, "503": { "$ref": "#/components/responses/CatalogError" } } },
+      "post": { "operationId": "createCatalogDraft", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogDraftRequest" } } } }, "responses": { "201": { "$ref": "#/components/responses/CatalogRecord" }, "422": { "$ref": "#/components/responses/CatalogError" }, "503": { "$ref": "#/components/responses/CatalogError" } } }
+    },
+    "/api/v1/admin/catalog/{catalogType}/{releaseId}": {
+      "get": { "operationId": "getAdminCatalogRelease", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/ReleaseId" }], "responses": { "200": { "$ref": "#/components/responses/CatalogRecord" }, "404": { "$ref": "#/components/responses/CatalogError" } } },
+      "put": { "operationId": "updateCatalogDraft", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/ReleaseId" }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogDraftRequest" } } } }, "responses": { "200": { "$ref": "#/components/responses/CatalogRecord" }, "409": { "$ref": "#/components/responses/CatalogError" }, "422": { "$ref": "#/components/responses/CatalogError" } } }
+    },
+    "/api/v1/admin/catalog/{catalogType}/{releaseId}/validation": { "get": { "operationId": "validateAdminCatalogRelease", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/ReleaseId" }], "responses": { "200": { "$ref": "#/components/responses/CatalogValidation" }, "404": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/admin/catalog/{catalogType}/{releaseId}/copy": { "post": { "operationId": "copyCatalogRelease", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/ReleaseId" }], "responses": { "201": { "$ref": "#/components/responses/CatalogRecord" }, "404": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/admin/catalog/{catalogType}/{releaseId}/publish": { "post": { "operationId": "publishCatalogRelease", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/ReleaseId" }], "responses": { "200": { "$ref": "#/components/responses/CatalogRecord" }, "409": { "$ref": "#/components/responses/CatalogError" }, "422": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/admin/catalog/{catalogType}/{releaseId}/inactivate": { "post": { "operationId": "inactivateCatalogRelease", "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/ReleaseId" }], "responses": { "200": { "$ref": "#/components/responses/CatalogRecord" }, "409": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/catalog/geo-grid/resolve": { "post": { "operationId": "resolveGeoGrid", "deprecated": true, "description": "Legacy current-value route is closed. Use /api/v2/catalog/geo-grid/resolve; response carries Deprecation: true.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../geo-grid/v1/schema.json#/$defs/LocationResolutionRequest" } } } }, "responses": { "410": { "$ref": "#/components/responses/CatalogError" }, "422": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/catalog/tou-plans": { "get": { "operationId": "listTouPlanCandidates", "deprecated": true, "description": "Legacy current-value route is closed. Use /api/v2/catalog/tou-plans/effective; response carries Deprecation: true.", "parameters": [{ "$ref": "#/components/parameters/RegionReleaseId" }, { "$ref": "#/components/parameters/GridAreaReleaseId" }, { "$ref": "#/components/parameters/UserCategoryCode" }, { "$ref": "#/components/parameters/VoltageLevelCode" }, { "$ref": "#/components/parameters/UserCategory" }, { "$ref": "#/components/parameters/VoltageLevel" }], "responses": { "410": { "$ref": "#/components/responses/CatalogError" }, "422": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/catalog/tou-plans/effective": { "get": { "operationId": "selectTouPlanForSimulationMonth", "deprecated": true, "description": "Legacy current-value route is closed. Use /api/v2/catalog/tou-plans/effective. Pinned exact release detail remains available by ID; response carries Deprecation: true.", "parameters": [{ "$ref": "#/components/parameters/RequiredRegionReleaseId" }, { "$ref": "#/components/parameters/GridAreaReleaseId" }, { "$ref": "#/components/parameters/SimulationMonth" }], "responses": { "410": { "$ref": "#/components/responses/CatalogError" }, "422": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/catalog/tou-plans/{releaseId}": { "get": { "operationId": "getTouPlanByReleaseId", "parameters": [{ "$ref": "#/components/parameters/ReleaseId" }], "responses": { "200": { "$ref": "#/components/responses/ExactCatalogView" }, "404": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/catalog/proxy-tariffs": { "get": { "operationId": "listProxyTariffCandidates", "deprecated": true, "description": "Legacy current-value route is closed. Use /api/v2/catalog/proxy-tariffs/effective; response carries Deprecation: true.", "parameters": [{ "$ref": "#/components/parameters/RegionReleaseId" }, { "$ref": "#/components/parameters/GridAreaReleaseId" }, { "$ref": "#/components/parameters/BillingPeriod" }, { "$ref": "#/components/parameters/UserCategoryCode" }, { "$ref": "#/components/parameters/VoltageLevelCode" }, { "$ref": "#/components/parameters/UserCategory" }, { "$ref": "#/components/parameters/VoltageLevel" }], "responses": { "410": { "$ref": "#/components/responses/CatalogError" }, "422": { "$ref": "#/components/responses/CatalogError" } } } },
+    "/api/v1/catalog/proxy-tariffs/{releaseId}": { "get": { "operationId": "getProxyTariffByReleaseId", "parameters": [{ "$ref": "#/components/parameters/ReleaseId" }], "responses": { "200": { "$ref": "#/components/responses/ExactCatalogView" }, "404": { "$ref": "#/components/responses/CatalogError" } } } }
+  },
+  "components": {
+    "parameters": {
+      "ActorId": { "name": "X-YHCPower-Actor-Id", "in": "header", "required": true, "description": "M2.5 local audit reference only; this header is not authentication.", "schema": { "type": "string", "format": "uuid" } },
+      "CatalogType": { "name": "catalogType", "in": "path", "required": true, "schema": { "type": "string", "enum": ["geo-grid", "tou-plans", "proxy-tariffs", "retail-tou-tariffs"] } },
+      "ReleaseId": { "name": "releaseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "RegionReleaseId": { "name": "regionReleaseId", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } },
+      "RequiredRegionReleaseId": { "name": "regionReleaseId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "GridAreaReleaseId": { "name": "gridAreaReleaseId", "in": "query", "required": false, "schema": { "type": "string", "format": "uuid" } },
+      "SimulationMonth": { "name": "simulationMonth", "in": "query", "required": true, "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
+      "BillingPeriod": { "name": "billingPeriod", "in": "query", "required": false, "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
+      "UserCategoryCode": { "name": "userCategoryCode", "in": "query", "required": false, "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" } },
+      "VoltageLevelCode": { "name": "voltageLevelCode", "in": "query", "required": false, "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" } },
+      "UserCategory": { "name": "userCategory", "in": "query", "required": false, "schema": { "type": "string", "minLength": 1, "maxLength": 128 } },
+      "VoltageLevel": { "name": "voltageLevel", "in": "query", "required": false, "schema": { "type": "string", "minLength": 1, "maxLength": 128 } }
+    },
+    "schemas": {
+      "CatalogDraftRequest": {
+        "type": "object", "additionalProperties": false,
+        "required": ["categoryCode", "objectId", "scopeType", "ownerOemId", "validFrom", "validTo", "sourceRefs", "data"],
+        "properties": {
+          "countryCode": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$", "description": "Explicit existing country for creation of a new GLOBAL actual price area; persisted as identity in the same draft transaction, never inferred from a price month." },
+          "categoryCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+          "objectId": { "type": ["string", "null"], "format": "uuid" },
+          "scopeType": { "type": "string", "enum": ["GLOBAL", "OEM"] },
+          "ownerOemId": { "type": ["string", "null"], "format": "uuid" },
+          "validFrom": { "type": "string", "format": "date-time" },
+          "validTo": { "type": ["string", "null"], "format": "date-time" },
+          "businessMonth": { "type": ["string", "null"], "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+          "businessEndMonth": { "type": ["string", "null"], "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$", "description": "Exclusive end month; null is open-ended. Monthly prices use the next billing month." },
+          "sourceRefs": { "type": "array", "minItems": 1, "items": { "type": "object" } },
+          "data": { "type": "object", "description": "Validated by the exact category contract selected by categoryCode and schemaVersion." }
+        }
+      },
+      "CatalogRecord": { "oneOf": [{ "$ref": "../geo-grid/v1/schema.json#/$defs/GeoGridReleaseRecord" }, { "$ref": "../geo-grid/v2/schema.json#/$defs/CountryAdminRegionReleaseRecord" }, { "$ref": "../geo-grid/v2/schema.json#/$defs/RegionPriceAreaBindingReleaseRecord" }, { "$ref": "../tou-period/v1/schema.json#/$defs/TouPlanReleaseRecord" }, { "$ref": "../tou-period/v2/schema.json#/$defs/TouPlanReleaseRecord" }, { "$ref": "../tou-period/v3/schema.json#/$defs/TouPlanReleaseRecord" }, { "$ref": "../tou-period/v4/schema.json#/$defs/TouPlanReleaseRecord" }, { "$ref": "../proxy-tariff/v1/schema.json#/$defs/ProxyTariffReleaseRecord" }, { "$ref": "../proxy-tariff/v2/schema.json#/$defs/ProxyTariffReleaseRecord" }, { "$ref": "../proxy-tariff/v3/schema.json#/$defs/ProxyTariffReleaseRecord" }, { "$ref": "../retail-tou-tariff/v1/schema.json#/$defs/RetailTouTariffReleaseRecord" }] },
+      "CatalogIssue": { "type": "object", "additionalProperties": false, "required": ["severity", "code", "message", "fieldPath"], "properties": { "severity": { "type": "string", "enum": ["BLOCK", "WARNING", "INFO"] }, "code": { "type": "string" }, "message": { "type": "string" }, "fieldPath": { "type": "string" } } },
+      "CatalogError": { "$ref": "../common/error/v1/schema.json" },
+      "CatalogValidation": { "type": "object", "additionalProperties": false, "required": ["record", "issues"], "properties": { "record": { "$ref": "#/components/schemas/CatalogRecord" }, "issues": { "type": "array", "items": { "$ref": "#/components/schemas/CatalogIssue" } } } },
+      "AdminCatalogList": { "type": "object", "additionalProperties": false, "required": ["items"], "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/CatalogRecord" } } } },
+      "CatalogCandidateList": { "type": "object", "additionalProperties": false, "required": ["items", "selection"], "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/CatalogRecord" } }, "selection": { "const": "EXPLICIT_REQUIRED" } } },
+      "EffectiveTouSelection": { "type": "object", "additionalProperties": false, "required": ["releaseId", "effectiveMonth", "publishedAt"], "properties": { "releaseId": { "type": "string", "format": "uuid" }, "effectiveMonth": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" }, "publishedAt": { "type": "string", "format": "date-time" } } },
+      "ExactCatalogView": { "type": "object", "additionalProperties": false, "required": ["record", "issues"], "properties": { "record": { "$ref": "#/components/schemas/CatalogRecord" }, "issues": { "type": "array", "items": { "$ref": "#/components/schemas/CatalogIssue" } } } }
+    },
+    "responses": {
+      "CatalogRecord": { "description": "Exact catalog release", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogRecord" } } } },
+      "AdminCatalogList": { "description": "Admin catalog releases", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AdminCatalogList" } } } },
+      "CatalogCandidateList": { "description": "Candidates requiring explicit selection", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogCandidateList" } } } },
+      "EffectiveTouSelection": { "description": "Exact TOU release selected for a new project simulation month", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EffectiveTouSelection" } } } },
+      "ExactCatalogView": { "description": "Exact published or inactive release with issues", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExactCatalogView" } } } },
+      "CatalogValidation": { "description": "Release plus fresh deterministic validation issues", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogValidation" } } } },
+      "CatalogError": { "description": "Stable catalog error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogError" } } } }
+    }
+  }
+}

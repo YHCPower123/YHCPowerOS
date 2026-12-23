@@ -1,0 +1,33 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Project Sync Difference Contract",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "ProjectSyncLinkState": {
+        "$ref": "../sync/v1/schema.json#/$defs/ProjectSyncLinkState"
+      },
+      "SyncProjectVersionReference": {
+        "$ref": "../sync/v1/schema.json#/$defs/SyncProjectVersionReference"
+      },
+      "SyncFieldValue": {
+        "$ref": "../sync/v1/schema.json#/$defs/SyncFieldValue"
+      },
+      "ProjectSyncFieldDifference": {
+        "$ref": "../sync/v1/schema.json#/$defs/ProjectSyncFieldDifference"
+      },
+      "ProjectSyncDifferenceSet": {
+        "$ref": "../sync/v1/schema.json#/$defs/ProjectSyncDifferenceSet"
+      },
+      "ProjectSyncConflictResolution": {
+        "$ref": "../sync/v1/schema.json#/$defs/ProjectSyncConflictResolution"
+      },
+      "ProjectSyncResolutionSet": {
+        "$ref": "../sync/v1/schema.json#/$defs/ProjectSyncResolutionSet"
+      }
+    }
+  }
+}

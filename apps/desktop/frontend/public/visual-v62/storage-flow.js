@@ -1,0 +1,35 @@
+import {createSceneRenderer} from './scene-quality.js';
+import * as T from './vendor/three.module.js';
+import {OrbitControls} from './vendor/controls/OrbitControls.js';
+import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
+import {buildStorageFlow,detailFor,renderStorageDiagram} from './storage-flow-model.js';
+import {createDiagramViewport} from './diagram-viewport.js';
+
+const $=id=>document.getElementById(id),host=$('canvas'),scene=new T.Scene();scene.background=new T.Color('#eaf0f3');
+const camera=new T.PerspectiveCamera(42,1,.1,500);let renderer,renderError='';try{renderer=createSceneRenderer(T,{antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;host.prepend(renderer.domElement)}catch(e){renderError=e.message;renderer=null;}
+const controls=renderer?new OrbitControls(camera,renderer.domElement):{target:new T.Vector3(),update(){}};controls.enableDamping=true;scene.add(new T.HemisphereLight(0xffffff,0x667b85,2));const sun=new T.DirectionalLight(0xffffff,2.5);sun.position.set(10,30,20);scene.add(sun);
+const loader=new GLTFLoader(),cache=new Map(),viewport=createDiagramViewport($('diagram'));let root,flow,mode=renderer?'3d':'topology',selected='storage-cell',generation=0;
+const ground=new T.Mesh(new T.PlaneGeometry(42,26),new T.MeshStandardMaterial({color:'#d5e0e5',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.set(15,-.06,4.5);scene.add(ground);
+function frame(){controls.target.set(15,0,4.5);camera.position.set(18,29,35);controls.update()}
+function resize(){if(!renderer)return;const r=host.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(host);
+function choose(id){const d=detailFor(id,$('course').value);if(!d)return;selected=id;$('title').textContent=d.title;$('note').textContent=d.note+' '+flow.note;$('detail').hidden=!d.href;if(d.href)$('detail').href=d.href;for(const b of $('stages').children)b.classList.toggle('active',b.dataset.stage===id);$('label').textContent=d.title+' · 点击右侧链接进入单体组成';}
+function label(text){const c=document.createElement('canvas');c.width=640;c.height=100;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,640,100);x.fillStyle='#284651';x.font='30px sans-serif';x.textAlign='center';x.fillText(text,320,60);const m=new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false});const s=new T.Sprite(m);s.scale.set(5.5,.86,1);return s;}
+function representative(id){
+ const g=new T.Group(),mat=new T.MeshStandardMaterial({color:id==='protection'?0xbd775c:0x97abb5,roughness:.8});
+ const box=(w,h,d,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.userData.ownedGeometry=true;g.add(m);return m};
+ if(id==='container'){box(4,.1,2,0,.05,0);box(4,2,.1,0,1,-1);box(.1,2,2,-2,1,0);box(.1,2,2,2,1,0);box(4,.1,2,0,2,0);for(let i=0;i<3;i++)box(.7,1.5,.65,i-1,.8,.15);}
+ else if(id==='cooling'){box(1.7,1.5,.6,0,.75,0);const ring=new T.Mesh(new T.TorusGeometry(.5,.08,8,24),mat);ring.position.set(0,.8,.4);ring.userData.ownedGeometry=true;g.add(ring);for(let i=0;i<4;i++){const blade=box(.6,.15,.05,0,.8,.43);blade.rotation.z=i*Math.PI/2;}}
+ else{box(1.4,1.8,.7,0,.9,0);box(.7,.4,.08,0,1.3,.4);}
+ g.userData.representative=true;return g;
+}
+function disposeGroup(g){g.traverse(o=>{if(o.userData.ownedGeometry)o.geometry?.dispose();if(o.userData.ownedMaterial)o.material?.dispose();if(o.isSprite){o.material.map?.dispose();o.material.dispose()}})}
+async function build(){const ticket=++generation;flow=buildStorageFlow($('course').value);const next=new T.Group();$('status').textContent='加载储能层级与系统功能模型';$('stages').replaceChildren(...flow.nodes.map(n=>{const b=document.createElement('button');b.dataset.stage=n.id;b.textContent=n.title;b.onclick=()=>choose(n.id);return b}));let failed=[];if(!renderer){choose(selected);$('status').textContent='三维不可用：'+renderError+'；仍可查看拓扑、成品接线和单体说明。';updateView();return;}
+await Promise.all(flow.nodes.map(async n=>{const g=new T.Group();g.position.set(n.x,0,n.z);g.userData.stage=n.id;try{let object;if(n.asset){if(!cache.has(n.asset))cache.set(n.asset,loader.loadAsync(n.asset).then(v=>v.scene));object=(await cache.get(n.asset)).clone(true);const box=new T.Box3().setFromObject(object),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),scale=3.1/Math.max(size.x,size.y,size.z);object.scale.multiplyScalar(scale);object.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale)}else object=representative(n.id);g.add(object);}catch(e){failed.push(n.title)}const tag=label(n.title);tag.position.set(0,3.8,0);g.add(tag);next.add(g)}));
+for(const e of flow.edges){const a=flow.nodes.find(n=>n.id===e.from),b=flow.nodes.find(n=>n.id===e.to),start=new T.Vector3(a.x,.15,a.z),end=new T.Vector3(b.x,.15,b.z),dir=end.clone().sub(start);const arrow=new T.ArrowHelper(dir.clone().normalize(),start,dir.length(),({hierarchy:0x8b7c5b,power:0xad5941,control:0x4775a5,support:0x498874})[e.type],.55,.28);next.add(arrow)}
+if(ticket!==generation){disposeGroup(next);return}if(root){scene.remove(root);disposeGroup(root)}root=next;scene.add(root);choose(flow.nodes.some(n=>n.id===selected)?selected:flow.nodes[0].id);$('status').textContent=failed.length?'部分模型加载失败：'+failed.join('、'):'储能流程已加载 · 组成 / 功率 / 控制 / 冷却保护分色，不是生产线';updateView();}
+function updateView(){if(!flow)flow=buildStorageFlow($('course').value);if(!renderer&&mode==='3d')mode='topology';host.hidden=mode!=='3d';$('diagram').hidden=mode==='3d';if(mode==='topology')viewport.setContent(renderStorageDiagram(flow,'topology'),{key:'chain-'+flow.course});if(mode==='wiring'){viewport.setContent(renderStorageDiagram(flow,'wiring'),{key:'finished-electrical'});$('title').textContent=flow.title+' · 功率示意';$('note').textContent=flow.note;$('detail').hidden=true}resize()}
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{mode=b.dataset.view;updateView()};$('course').onchange=build;$('fit').onclick=()=>mode==='3d'?frame():viewport.fit();
+$('diagram').addEventListener('click',e=>{const n=e.target.closest('[data-stage]');if(n)choose(n.dataset.stage)});$('diagram').addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){const n=e.target.closest('[data-stage]');if(n){e.preventDefault();choose(n.dataset.stage)}}});
+const ray=new T.Raycaster();let down;if(renderer){renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);renderer.domElement.addEventListener('click',e=>{if(!root||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);for(const hit of ray.intersectObject(root,true)){let o=hit.object;while(o&&!o.userData.stage)o=o.parent;if(o){choose(o.userData.stage);break}}});
+}
+frame();resize();build();function loop(){requestAnimationFrame(loop);if(renderer&&mode==='3d'){controls.update();renderer.render(scene,camera)}}loop();

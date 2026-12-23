@@ -1,0 +1,934 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/data-recognition/v1/schema.json",
+  "title": "Load and bill recognition rules and intake receipts v1",
+  "$defs": {
+    "AiRules": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "const": "DISCONNECTED",
+          "title": "State",
+          "type": "string"
+        },
+        "stages": {
+          "items": {
+            "$ref": "#/$defs/AiStage"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Stages",
+          "type": "array"
+        },
+        "loadPrompt": {
+          "anyOf": [
+            {
+              "maxLength": 16000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Loadprompt"
+        },
+        "billPrompt": {
+          "anyOf": [
+            {
+              "maxLength": 16000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Billprompt"
+        },
+        "candidateVersion": {
+          "const": "1.0.0",
+          "title": "Candidateversion",
+          "type": "string"
+        },
+        "requireConfirmation": {
+          "const": true,
+          "title": "Requireconfirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "stages",
+        "loadPrompt",
+        "billPrompt",
+        "candidateVersion",
+        "requireConfirmation"
+      ],
+      "title": "AiRules",
+      "type": "object"
+    },
+    "AiStage": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "VISION",
+            "STRUCTURE"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "QWEN",
+            "DEEPSEEK"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "modelVersion": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Modelversion"
+        }
+      },
+      "required": [
+        "role",
+        "provider",
+        "modelVersion"
+      ],
+      "title": "AiStage",
+      "type": "object"
+    },
+    "BillFieldRule": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "month",
+            "totalKwh",
+            "bandKwh",
+            "bandPrices",
+            "basicChargeMethod",
+            "maximumDemandKw",
+            "tariffScope",
+            "loadPolicy",
+            "spotNodeId",
+            "touPlan"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Label",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Aliases",
+          "type": "array"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "aliases",
+        "required"
+      ],
+      "title": "BillFieldRule",
+      "type": "object"
+    },
+    "BillRules": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "method": {
+          "const": "BILL_ENTRY_NORMALIZATION_V1",
+          "title": "Method",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/BillFieldRule"
+          },
+          "maxItems": 10,
+          "minItems": 10,
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "method",
+        "fields"
+      ],
+      "title": "BillRules",
+      "type": "object"
+    },
+    "LoadField": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "DATETIME",
+            "DATE",
+            "TIME",
+            "DATA"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Label",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Aliases",
+          "type": "array"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "aliases",
+        "required"
+      ],
+      "title": "LoadField",
+      "type": "object"
+    },
+    "LoadRules": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "method": {
+          "const": "LOAD_IMPORT_HOURLY_V1",
+          "title": "Method",
+          "type": "string"
+        },
+        "inputTypes": {
+          "items": {
+            "enum": [
+              "CUMULATIVE",
+              "POWER",
+              "ENERGY"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Inputtypes",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "formats": {
+          "items": {
+            "enum": [
+              "WIDE",
+              "LONG"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Formats",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "intervals": {
+          "items": {
+            "enum": [
+              15,
+              30,
+              60
+            ],
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Intervals",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "defaultType": {
+          "enum": [
+            "CUMULATIVE",
+            "POWER",
+            "ENERGY"
+          ],
+          "title": "Defaulttype",
+          "type": "string"
+        },
+        "defaultFormat": {
+          "enum": [
+            "WIDE",
+            "LONG"
+          ],
+          "title": "Defaultformat",
+          "type": "string"
+        },
+        "defaultInterval": {
+          "enum": [
+            15,
+            30,
+            60
+          ],
+          "title": "Defaultinterval",
+          "type": "integer"
+        },
+        "maxFileBytes": {
+          "maximum": 33554432,
+          "minimum": 1,
+          "title": "Maxfilebytes",
+          "type": "integer"
+        },
+        "maxRows": {
+          "maximum": 100000,
+          "minimum": 2,
+          "title": "Maxrows",
+          "type": "integer"
+        },
+        "maxColumns": {
+          "maximum": 128,
+          "minimum": 2,
+          "title": "Maxcolumns",
+          "type": "integer"
+        },
+        "maxCells": {
+          "maximum": 2000000,
+          "minimum": 4,
+          "title": "Maxcells",
+          "type": "integer"
+        },
+        "maxExpandedBytes": {
+          "maximum": 268435456,
+          "minimum": 1,
+          "title": "Maxexpandedbytes",
+          "type": "integer"
+        },
+        "previewRows": {
+          "const": 50,
+          "title": "Previewrows",
+          "type": "integer"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/LoadField"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "method",
+        "inputTypes",
+        "formats",
+        "intervals",
+        "defaultType",
+        "defaultFormat",
+        "defaultInterval",
+        "maxFileBytes",
+        "maxRows",
+        "maxColumns",
+        "maxCells",
+        "maxExpandedBytes",
+        "previewRows",
+        "fields"
+      ],
+      "title": "LoadRules",
+      "type": "object"
+    },
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "pluginCode": {
+          "const": "LOAD_BILL_RECOGNITION",
+          "title": "Plugincode",
+          "type": "string"
+        },
+        "load": {
+          "$ref": "#/$defs/LoadRules"
+        },
+        "bill": {
+          "$ref": "#/$defs/BillRules"
+        },
+        "ai": {
+          "$ref": "#/$defs/AiRules"
+        }
+      },
+      "required": [
+        "pluginCode",
+        "load",
+        "bill",
+        "ai"
+      ],
+      "title": "Parameters",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "title": "Sourceid",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "Configuration": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "const": "DATA_RECOGNITION_PLUGIN",
+          "title": "Category",
+          "type": "string"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "LOAD_BILL_RECOGNITION",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "projectTypes": {
+          "items": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL_INDUSTRIAL",
+              "UTILITY_SCALE"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Projecttypes",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "DATA_RECOGNITION_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 100,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "parameters": {
+          "$ref": "#/$defs/Parameters"
+        }
+      },
+      "required": [
+        "category",
+        "countryCode",
+        "presetKey",
+        "name",
+        "projectTypes",
+        "contractVersion",
+        "methodVersion",
+        "sourceRefs",
+        "parameters"
+      ],
+      "title": "Configuration",
+      "type": "object"
+    },
+    "PluginReference": {
+      "additionalProperties": false,
+      "properties": {
+        "objectId": {
+          "title": "Objectid",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "releaseId": {
+          "title": "Releaseid",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "LOAD_BILL_RECOGNITION",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "DATA_RECOGNITION_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "contentSha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Contentsha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objectId",
+        "releaseId",
+        "version",
+        "countryCode",
+        "presetKey",
+        "contractVersion",
+        "methodVersion",
+        "contentSha256"
+      ],
+      "title": "PluginReference",
+      "type": "object"
+    },
+    "BusinessPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Start",
+          "type": "string"
+        },
+        "endExclusive": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Endexclusive",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "endExclusive"
+      ],
+      "title": "BusinessPeriod",
+      "type": "object"
+    },
+    "ImportSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "FILE",
+            "MANUAL"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "fileName": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filename"
+        },
+        "fileSha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filesha256"
+        },
+        "sheetName": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sheetname"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LoadSettings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "fileName",
+        "fileSha256",
+        "sheetName",
+        "settings"
+      ],
+      "title": "ImportSource",
+      "type": "object"
+    },
+    "LoadSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "dataType": {
+          "enum": [
+            "CUMULATIVE",
+            "POWER",
+            "ENERGY"
+          ],
+          "title": "Datatype",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "kWh",
+            "kW",
+            "MWh"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "minutes": {
+          "enum": [
+            15,
+            30,
+            60
+          ],
+          "title": "Minutes",
+          "type": "integer"
+        },
+        "multiplier": {
+          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$",
+          "title": "Multiplier",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "WIDE",
+            "LONG"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "headerRow": {
+          "maximum": 99999,
+          "minimum": 0,
+          "title": "Headerrow",
+          "type": "integer"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "IGNORE",
+              "DATETIME",
+              "DATE",
+              "TIME",
+              "DATA"
+            ],
+            "type": "string"
+          },
+          "maxItems": 128,
+          "minItems": 2,
+          "title": "Roles",
+          "type": "array"
+        },
+        "period": {
+          "$ref": "#/$defs/BusinessPeriod"
+        }
+      },
+      "required": [
+        "dataType",
+        "unit",
+        "minutes",
+        "multiplier",
+        "format",
+        "headerRow",
+        "roles",
+        "period"
+      ],
+      "title": "LoadSettings",
+      "type": "object"
+    },
+    "ImportReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "capability": {
+          "enum": [
+            "LOAD",
+            "BILL"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/PluginReference"
+        },
+        "method": {
+          "enum": [
+            "LOAD_IMPORT_HOURLY_V1",
+            "BILL_ENTRY_NORMALIZATION_V1"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "appliedAt": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Appliedat",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ImportSource"
+        },
+        "outputSha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Outputsha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "capability",
+        "reference",
+        "method",
+        "appliedAt",
+        "source",
+        "outputSha256"
+      ],
+      "title": "ImportReceipt",
+      "type": "object"
+    },
+    "CandidateField": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "sourceLocator": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sourcelocator"
+        },
+        "status": {
+          "enum": [
+            "CANDIDATE",
+            "MISSING",
+            "CONFLICT"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "value",
+        "unit",
+        "sourceLocator",
+        "status"
+      ],
+      "title": "CandidateField",
+      "type": "object"
+    },
+    "AiCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "capability": {
+          "enum": [
+            "LOAD",
+            "BILL"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/CandidateField"
+          },
+          "maxItems": 200000,
+          "title": "Fields",
+          "type": "array"
+        },
+        "confirmed": {
+          "const": false,
+          "title": "Confirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "capability",
+        "fields",
+        "confirmed"
+      ],
+      "title": "AiCandidate",
+      "type": "object"
+    }
+  }
+}

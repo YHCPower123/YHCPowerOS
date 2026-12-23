@@ -1,0 +1,54 @@
+.rooftop-editor { color: var(--yhc-text, #17394f); }
+.rooftop-project { margin: 0 0 .75rem; color: var(--yhc-text-muted, #526d80); }
+.rooftop-layout { display: grid; grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.rooftop-settings, .rooftop-workspace { min-width: 0; padding: .9rem; background: var(--yhc-surface, #fff); border: 1px solid var(--yhc-line, #dce6ee); border-radius: var(--yhc-radius-card, .85rem); }
+.rooftop-settings { display: grid; gap: .68rem; }
+.rooftop-settings h3, .rooftop-settings p { margin: 0; }
+.rooftop-settings label { display: grid; min-width: 0; gap: .3rem; }
+.rooftop-settings .roof-upload { position: relative; justify-content: center; padding: .55rem; border: 1px solid #7eaccd; border-radius: .48rem; background: var(--yhc-surface-tint, #e8f2fa); color: var(--yhc-blue-action, #176197); cursor: pointer; }
+.roof-upload:focus-within { outline: 2px solid var(--yhc-focus-color, #14649b); outline-offset: 2px; }
+.roof-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.roof-filename { overflow-wrap: anywhere; color: var(--yhc-text-muted, #526d80); }
+.roof-rule { border-top: 1px solid var(--yhc-line, #dce6ee); }
+.roof-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .62rem; }
+.rooftop-editor :is(button, input:not([type=range]), select) { font: inherit; color: inherit; box-sizing: border-box; min-width: 0; padding: .43rem .6rem; min-height: 2.1rem; background: var(--yhc-surface, #fff); border: 1px solid var(--yhc-line, #dce6ee); border-radius: .48rem; }
+.rooftop-editor button:not(:disabled) { cursor: pointer; }
+.rooftop-editor button:disabled { opacity: .55; }
+.rooftop-editor :is(button, input, select):focus-visible { outline: 2px solid var(--yhc-focus-color, #14649b); outline-offset: 2px; }
+.rooftop-editor button[aria-pressed=true] { background: var(--yhc-surface-tint, #e8f2fa); border-color: #7eaccd; color: var(--yhc-blue-action, #176197); }
+.rooftop-editor .roof-primary { background: var(--yhc-blue-action, #176197); color: #fff; border-color: var(--yhc-blue-action, #176197); }
+.roof-view-header, .roof-toolbar, .roof-selection { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; }
+.roof-view-header { justify-content: space-between; margin-bottom: .72rem; }
+.roof-view-header [role=group] { display: flex; gap: .38rem; }
+.roof-view-header p { margin: 0; font-variant-numeric: tabular-nums; color: var(--yhc-blue-action, #176197); }
+.roof-toolbar label, .roof-selection label { display: flex; align-items: center; gap: .36rem; }
+.roof-toolbar input { width: 6rem; }
+.roof-note { margin: .6rem 0; color: var(--yhc-text-muted, #526d80); }
+.roof-error { color: var(--yhc-danger, #b52d36); }
+.roof-empty, .roof-canvas { min-height: 21rem; background: var(--yhc-surface-tint, #e8f2fa); border: 1px solid var(--yhc-line, #dce6ee); border-radius: .55rem; }
+.roof-empty { display: grid; place-items: center; padding: 1rem; text-align: center; color: var(--yhc-text-muted, #526d80); }
+.roof-canvas { display: block; width: 100%; height: clamp(21rem, 55vh, 43rem); touch-action: none; }
+.roof-canvas.drawing { cursor: crosshair; }
+.roof-map { position: relative; }
+.roof-north { position: absolute; top: .6rem; right: .65rem; display: grid; justify-items: center; width: 2.5rem; padding: .25rem; border-radius: .5rem; background: #fffffff0; box-shadow: 0 1px 4px #1a3a5533; color: #194063; pointer-events: none; }
+.roof-north svg { display: block; width: 100%; }
+.roof-north span { font-size: .8rem; }
+.roof-region-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.roof-boundary { fill: #38bca132; stroke: #0b6f60; }
+.roof-boundary.roof-inactive { fill: #3696c332; stroke: #245b8b; }
+.roof-exclusion { fill: #fa856978; stroke: #a74439; }
+.roof-reference { stroke: #e8a222; fill: none; }
+.roof-module { fill: #126fbee5; stroke: #b2d7eb; cursor: pointer; }
+.roof-module.selected { fill: #ffb543; stroke: #7c4a09; }
+.roof-pending { fill: none; stroke: #155b93; stroke-dasharray: 5 4; }
+.roof-point { fill: #fff; stroke: #155b93; cursor: grab; }
+.drawing :is(.roof-point, .roof-module) { cursor: crosshair; }
+.drawing .roof-module { pointer-events: none; }
+.roof-canvas :is(polygon, polyline, circle) { vector-effect: non-scaling-stroke; stroke-width: 1.6px; }
+.roof-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .45rem; margin: .8rem 0 0; }
+.roof-metrics div { background: var(--yhc-surface-tint, #e8f2fa); border-radius: .5rem; padding: .6rem; }
+.roof-metrics dt { color: var(--yhc-text-muted, #526d80); }
+.roof-metrics dd { margin: .24rem 0 0; font-weight: 600; }
+.roof-selection { margin-top: .75rem; }
+.roof-selection input { max-width: 7rem; }
+@media (max-width: 58rem) { .rooftop-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,26 @@
+{
+  "contractVersion": "1.0.0",
+  "categoryCode": "ADMIN_REGION",
+  "objectId": "87547844-137f-4f66-9696-e597292f3cbc",
+  "releaseId": "51f88711-6d72-4f08-8fd7-9f11bddfa4d5",
+  "version": 1,
+  "scopeType": "GLOBAL",
+  "ownerOemId": null,
+  "status": "DRAFT",
+  "validFrom": "2026-09-21T00:00:00Z",
+  "validTo": null,
+  "sourceRefs": [
+    {
+      "sourceId": "3c514833-61a1-4a27-aeff-df0196eaeefe",
+      "sourceTypeCode": "ADMIN_ENTRY",
+      "locator": "admin://catalog/draft/example",
+      "version": "2026-09-21",
+      "sha256": "34f4afef47b9f5f5008936390948c36e32d79bd6fea39a80dceecf2991b594d2"
+    }
+  ],
+  "createdAt": "2026-09-21T00:00:00Z",
+  "createdBy": "7a1d6d13-c771-4af8-9fb9-f987177f3ec0",
+  "publishedAt": null,
+  "publishedBy": null,
+  "schemaVersion": "1.0.0"
+}

@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>储能基础场景</title><link rel="stylesheet" href="./pv-systems.css"></head>
+<body>
+<div id="viewport" aria-label="储能三维场景"><div id="labels"></div></div>
+<header><a href="./dashboard.html">‹ 元素库</a><h1 id="scene-title">磷酸铁锂储能 · 基础场景</h1><p id="scene-summary"></p></header>
+<nav id="view-tabs" aria-label="场景视图"><button data-view="3d" aria-pressed="true">3D</button><button data-view="topology" aria-pressed="false">拓扑图</button><button data-view="wiring" aria-pressed="false">接线图</button></nav>
+<button id="scene-menu-toggle" aria-expanded="true" aria-controls="scene-menu">场景 ▴</button>
+<nav id="scene-menu" aria-label="基础场景">
+ <h2>储能基础场景</h2>
+ <a href="?scene=storage-home">户用 · 并网储能</a>
+ <a href="?scene=storage-ci-cabinet">工商业 · 单体储能柜</a>
+ <a href="?scene=storage-ci-container">工商业 · 集装箱储能</a>
+ <a href="?scene=storage-grid-forming">集中式 · 输配电侧构网型</a>
+ <a href="?scene=storage-generation-side">集中式 · 新能源电源侧配储</a>
+ <hr><a href="./storage-flow.html">储能组成与运行流程</a><a href="./storage-interior.html?asset=cabinet">一体储能柜 · 外观与内部走线</a><a href="./storage-interior.html?asset=container">集装箱电池舱 · 外观与内部走线</a><a href="./storage-industry.html">磷酸铁锂储能产业链</a><a href="./storage-foundations.html">设备底座 · 混凝土与钢结构</a>
+</nav>
+<button id="inspector-toggle" aria-expanded="true" aria-controls="inspector">收起侧栏 ›</button>
+<aside id="inspector">
+ <h2>运行示意</h2><label>场景运行<select id="flow-mode"></select></label>
+ <p id="mode-note" class="note"></p>
+ <label id="day-control" hidden>日照 <span id="time-label"></span><input id="hour" type="range" min="6" max="18" step=".25" value="12"></label>
+ <div class="checks"><label><input id="names" type="checkbox" checked>名称</label><label><input id="leaders" type="checkbox" checked>虚线</label><label><input id="wires" type="checkbox" checked>线路</label><label><input id="flow" type="checkbox" checked>能流</label></div>
+ <section><h2>设备与端口</h2><select id="device" aria-label="选择单个设备"><option value="">全部设备</option></select><p id="device-note"></p><div id="connected"></div><p id="storage-device-links" hidden><a id="storage-device-interior">查看内部结构 ›</a><br><a id="storage-device-foundation">查看设备底座 ›</a></p></section>
+ <section><h2>线路图例</h2><ul id="legend"></ul><small id="scene-note"></small></section>
+</aside>
+<div id="diagram" hidden></div>
+<nav id="camera-tools" aria-label="底部视角切换">
+ <button data-cam="angle" title="角度" aria-label="角度">◈</button><button data-cam="top" title="顶视图" aria-label="顶视图">▤</button><button data-cam="left" title="左视图" aria-label="左视图">◧</button><button data-cam="right" title="右视图" aria-label="右视图">◨</button><button id="north" aria-expanded="false" aria-controls="north-info" title="北"><span id="north-arrow" aria-hidden="true">↑</span> 北</button>
+ <div id="north-info" hidden>教学场景默认北向固定；顶视图上北右东。本场景不使用项目方位或实测坐标。</div>
+</nav>
+<p id="status" role="status">正在加载当前教学场景…</p>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./pv-systems.js"></script>
+</body></html>

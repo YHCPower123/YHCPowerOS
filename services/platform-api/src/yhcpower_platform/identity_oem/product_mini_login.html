@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源和储微信登录</title>
+<style nonce="__NONCE__">
+  body{margin:0;background:#f1f6fa;color:#13314a;font:16px/1.55 system-ui,sans-serif}
+  main{margin:2rem auto;padding:1.5rem;width:min(28rem,calc(100% - 4rem));background:white;border-radius:1rem}
+  button{font:inherit;padding:.65rem 1rem}
+</style>
+<main>
+  <h1>源和储微信登录</h1>
+  <p id="status" role="status">正在核验微信身份…</p>
+  <a id="login" href="/login?bind=1" hidden>验证已有账号</a>
+  <button id="bind" type="button" hidden>绑定到当前账号</button>
+</main>
+<script nonce="__NONCE__">
+  const base = '/api/v2/account/web-login';
+  const status = document.getElementById('status');
+  const login = document.getElementById('login');
+  const bind = document.getElementById('bind');
+  const raw = location.hash.slice(1);
+  const returning = raw.endsWith('.return') || sessionStorage.getItem('mini-return') === '1';
+  const miniOnly = __MINI_PRODUCT_ENABLED__;
+  if(miniOnly) sessionStorage.removeItem('mini-link');
+  const ticket = raw.replace(/\.return$/, '') || (!miniOnly && sessionStorage.getItem('mini-link'));
+  const linking = !location.hash && Boolean(ticket);
+  history.replaceState(null, '', '/mini-login');
+  if (returning) sessionStorage.setItem('mini-return', '1');
+  let registering = false;
+  async function redeem(link) {
+    bind.disabled = true;
+    try {
+      const res = await fetch(base + '/mini/session', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(registering ? {ticket,register:true} : {ticket, link}), credentials:'same-origin', cache:'no-store', redirect:'error'});
+      if (!res.ok) throw new Error();
+      const result = await res.json();
+      if (result.state === 'confirmed') {
+        sessionStorage.removeItem('mini-link');
+        sessionStorage.removeItem('mini-return');
+        sessionStorage.setItem('mini-entry', '1');
+        return location.replace('/workspace?entry=mini' + (returning ? '&return=1' : ''));
+      }
+      if (result.state === 'register-required') {
+        registering = true;
+        sessionStorage.removeItem('mini-link');
+        status.textContent = '此小程序微信身份尚未注册。注册只用于登录，消息订阅由你另行选择。';
+        bind.textContent = '注册源和储并登录';
+        bind.hidden = bind.disabled = false;
+        return;
+      }
+      sessionStorage.setItem('mini-link', ticket);
+      await offerLink();
+    } catch {
+      sessionStorage.removeItem('mini-link');
+      status.textContent = '微信授权已失效或账号不匹配。请返回小程序重新登录。';
+      bind.hidden = true;
+    }
+  }
+  async function offerLink() {
+    const session = await fetch(base + '/session', {credentials:'same-origin', cache:'no-store'});
+    if (session.ok) {
+      const account = await session.json();
+      status.textContent = '确认将该微信绑定到「' + account.displayName + '」。';
+      bind.hidden = bind.disabled = false;
+    } else {
+      status.textContent = '请验证已有账号，再确认绑定。';
+      login.hidden = false;
+    }
+  }
+  bind.addEventListener('click', () => redeem(true));
+  if (!/^[A-Za-z0-9_-]{43}$/.test(ticket || '')) status.textContent = '请返回小程序重新登录。';
+  else if (linking) offerLink().catch(() => { status.textContent = '暂时无法核对账号。'; });
+  else redeem(false);
+</script>
+</html>

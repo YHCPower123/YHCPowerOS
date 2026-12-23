@@ -1,0 +1,610 @@
+{
+  "$defs": {
+    "CatalogReleaseEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "categoryCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Categorycode",
+          "type": "string"
+        },
+        "objectId": {
+          "format": "uuid",
+          "title": "Objectid",
+          "type": "string"
+        },
+        "releaseId": {
+          "format": "uuid",
+          "title": "Releaseid",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "scopeType": {
+          "$ref": "#/$defs/ScopeType"
+        },
+        "ownerOemId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Owneroemid"
+        },
+        "status": {
+          "$ref": "#/$defs/ReleaseStatus"
+        },
+        "validFrom": {
+          "title": "Validfrom",
+          "type": "string"
+        },
+        "validTo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Validto"
+        },
+        "businessMonth": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Businessmonth"
+        },
+        "businessEndMonth": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Businessendmonth"
+        },
+        "stoppedFromMonth": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stoppedfrommonth"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "createdBy": {
+          "format": "uuid",
+          "title": "Createdby",
+          "type": "string"
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Publishedat"
+        },
+        "publishedBy": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Publishedby"
+        },
+        "schemaVersion": {
+          "enum": [
+            "1.0.0",
+            "2.0.0",
+            "3.0.0",
+            "4.0.0"
+          ],
+          "title": "Schemaversion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "categoryCode",
+        "objectId",
+        "releaseId",
+        "version",
+        "scopeType",
+        "ownerOemId",
+        "status",
+        "validFrom",
+        "validTo",
+        "sourceRefs",
+        "createdAt",
+        "createdBy",
+        "publishedAt",
+        "publishedBy",
+        "schemaVersion"
+      ],
+      "title": "CatalogReleaseEnvelope",
+      "type": "object"
+    },
+    "ComponentParticipation": {
+      "additionalProperties": false,
+      "properties": {
+        "transmissionDistribution": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transmissiondistribution"
+        },
+        "lineLoss": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lineloss"
+        },
+        "systemOperation": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Systemoperation"
+        },
+        "governmentFund": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Governmentfund"
+        },
+        "otherFees": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Otherfees"
+        }
+      },
+      "title": "ComponentParticipation",
+      "type": "object"
+    },
+    "ProxyTariffRuleData": {
+      "additionalProperties": false,
+      "properties": {
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "regionObjectId": {
+          "format": "uuid",
+          "title": "Regionobjectid",
+          "type": "string"
+        },
+        "displayName": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Displayname",
+          "type": "string"
+        },
+        "effectiveFromMonth": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "title": "Effectivefrommonth",
+          "type": "string"
+        },
+        "effectiveToMonthExclusive": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effectivetomonthexclusive"
+        },
+        "applicability": {
+          "$ref": "#/$defs/RuleApplicability"
+        },
+        "ruleDescription": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ruledescription"
+        },
+        "calculation": {
+          "$ref": "#/$defs/RuleCalculation"
+        }
+      },
+      "required": [
+        "countryCode",
+        "regionObjectId",
+        "displayName",
+        "effectiveFromMonth",
+        "effectiveToMonthExclusive",
+        "applicability",
+        "ruleDescription",
+        "calculation"
+      ],
+      "title": "ProxyTariffRuleData",
+      "type": "object"
+    },
+    "ReleaseStatus": {
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "INACTIVE"
+      ],
+      "title": "ReleaseStatus",
+      "type": "string"
+    },
+    "RuleApplicability": {
+      "additionalProperties": false,
+      "properties": {
+        "priceAreaObjectId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priceareaobjectid"
+        },
+        "userCategory": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Usercategory"
+        },
+        "userType": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Usertype"
+        },
+        "voltageLevel": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voltagelevel"
+        },
+        "billingMode": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Billingmode"
+        },
+        "taxIncluded": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Taxincluded"
+        }
+      },
+      "title": "RuleApplicability",
+      "type": "object"
+    },
+    "RuleCalculation": {
+      "additionalProperties": false,
+      "properties": {
+        "peakUpliftRatio": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,8})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Peakupliftratio"
+        },
+        "sharpEnabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sharpenabled"
+        },
+        "sharpUpliftRatio": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,8})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sharpupliftratio"
+        },
+        "sharpBase": {
+          "anyOf": [
+            {
+              "enum": [
+                "PEAK",
+                "FLAT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sharpbase"
+        },
+        "valleyReductionRatio": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,8})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Valleyreductionratio"
+        },
+        "deepValleyEnabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deepvalleyenabled"
+        },
+        "deepValleyReductionRatio": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,8})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deepvalleyreductionratio"
+        },
+        "deepValleyBase": {
+          "anyOf": [
+            {
+              "enum": [
+                "VALLEY",
+                "FLAT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deepvalleybase"
+        },
+        "componentParticipation": {
+          "$ref": "#/$defs/ComponentParticipation"
+        }
+      },
+      "required": [
+        "componentParticipation"
+      ],
+      "title": "RuleCalculation",
+      "type": "object"
+    },
+    "ScopeType": {
+      "enum": [
+        "GLOBAL",
+        "OEM"
+      ],
+      "title": "ScopeType",
+      "type": "string"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "format": "uuid",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release": {
+      "$ref": "#/$defs/CatalogReleaseEnvelope"
+    },
+    "data": {
+      "$ref": "#/$defs/ProxyTariffRuleData"
+    }
+  },
+  "required": [
+    "release",
+    "data"
+  ],
+  "title": "ProxyTariffRuleRecord",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yhcpower.local/contracts/catalog/proxy-tariff-rules/v1/schema.json"
+}

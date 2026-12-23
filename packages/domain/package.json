@@ -1,0 +1,27 @@
+{
+  "name": "@yhcpower/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./version": "./src/version.ts",
+    "./catalog-core": "./src/catalogCore.ts",
+    "./geo-grid": "./src/geoGrid.ts",
+    "./tou-period": "./src/touPeriod.ts",
+    "./proxy-tariff": "./src/proxyTariff.ts",
+    "./local-project": "./src/localProject.ts",
+    "./identity-reference": "./src/identityReference.ts",
+    "./plugin-reference": "./src/pluginReference.ts",
+    "./calculation-identity": "./src/calculationIdentity.ts",
+    "./sync-difference": "./src/syncDifference.ts",
+    "./grid-capacity": "./src/gridCapacity.ts"
+  },
+  "scripts": {
+    "test": "node --test src/version.test.ts src/catalogCore.test.ts src/geoGrid.test.ts src/touPeriod.test.ts src/proxyTariff.test.ts src/localProject.test.ts src/identityReference.test.ts src/pluginReference.test.ts src/calculationIdentity.test.ts src/syncDifference.test.ts src/gridCapacity.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "24.7.2",
+    "typescript": "5.9.2"
+  }
+}

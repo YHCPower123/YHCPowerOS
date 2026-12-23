@@ -1,0 +1,250 @@
+{
+  "kind": "SYNTHETIC",
+  "note": "Contract examples only; no official tariff, GEO or imported catalog facts. Retained history preserves the entire approved reference array.",
+  "record": {
+    "release": {
+      "contractVersion": "1.0.0",
+      "categoryCode": "RETAIL_TOU_TARIFF",
+      "objectId": "00000000-0000-4000-8000-000000000901",
+      "releaseId": "00000000-0000-4000-8000-000000000902",
+      "version": 1,
+      "scopeType": "GLOBAL",
+      "ownerOemId": null,
+      "status": "PUBLISHED",
+      "businessMonth": "2023-01",
+      "businessEndMonth": null,
+      "stoppedFromMonth": null,
+      "validFrom": "2023-01-01T00:00:00Z",
+      "validTo": null,
+      "sourceRefs": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000903",
+          "sourceTypeCode": "SYNTHETIC_SOURCE",
+          "locator": "synthetic://residential-geo-references"
+        }
+      ],
+      "createdAt": "2026-10-05T00:00:00Z",
+      "createdBy": "00000000-0000-4000-8000-000000000900",
+      "publishedAt": "2026-10-05T00:00:00Z",
+      "publishedBy": "00000000-0000-4000-8000-000000000900",
+      "schemaVersion": "2.0.0"
+    },
+    "data": {
+      "countryCode": "CN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000120",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "SYNTHETIC_STANDARD",
+      "displayName": "SYNTHETIC example",
+      "effectiveFromMonth": "2023-01",
+      "effectiveToMonthExclusive": null,
+      "currency": "CNY",
+      "energyUnit": "CNY/kWh",
+      "taxTreatment": "UNKNOWN",
+      "cycle": {
+        "kind": "UNKNOWN"
+      },
+      "seasons": [
+        {
+          "seasonId": "SYNTHETIC",
+          "applicability": {
+            "kind": "UNKNOWN"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "0.0000"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SYNTHETIC",
+        "recordId": "synthetic-only",
+        "version": "1",
+        "fieldPaths": {}
+      },
+      "priceAreaReferences": [
+        {
+          "fromMonth": "2023-01",
+          "toMonthExclusive": "2025-01",
+          "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121"
+        },
+        {
+          "fromMonth": "2025-01",
+          "toMonthExclusive": null,
+          "priceAreaReleaseId": "00000000-0000-4000-8000-000000000122"
+        }
+      ]
+    }
+  },
+  "retainedRecord": {
+    "release": {
+      "contractVersion": "1.0.0",
+      "categoryCode": "RETAIL_TOU_TARIFF",
+      "objectId": "00000000-0000-4000-8000-000000000901",
+      "releaseId": "00000000-0000-4000-8000-000000000904",
+      "version": 1,
+      "scopeType": "GLOBAL",
+      "ownerOemId": null,
+      "status": "PUBLISHED",
+      "businessMonth": "2023-01",
+      "businessEndMonth": "2024-01",
+      "stoppedFromMonth": null,
+      "validFrom": "2023-01-01T00:00:00Z",
+      "validTo": "2024-01-01T00:00:00Z",
+      "sourceRefs": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000903",
+          "sourceTypeCode": "SYNTHETIC_SOURCE",
+          "locator": "synthetic://residential-geo-references"
+        }
+      ],
+      "createdAt": "2026-10-05T00:00:00Z",
+      "createdBy": "00000000-0000-4000-8000-000000000900",
+      "publishedAt": "2026-10-05T00:00:00Z",
+      "publishedBy": "00000000-0000-4000-8000-000000000900",
+      "schemaVersion": "2.0.0"
+    },
+    "data": {
+      "countryCode": "CN",
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000120",
+      "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121",
+      "usePurpose": "RESIDENTIAL",
+      "voltageBand": "LT_1_KV",
+      "schemeCode": "SYNTHETIC_STANDARD",
+      "displayName": "SYNTHETIC example",
+      "effectiveFromMonth": "2023-01",
+      "effectiveToMonthExclusive": "2024-01",
+      "currency": "CNY",
+      "energyUnit": "CNY/kWh",
+      "taxTreatment": "UNKNOWN",
+      "cycle": {
+        "kind": "UNKNOWN"
+      },
+      "seasons": [
+        {
+          "seasonId": "SYNTHETIC",
+          "applicability": {
+            "kind": "UNKNOWN"
+          },
+          "periods": {
+            "PEAK": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "FLAT": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            },
+            "VALLEY": {
+              "status": "NOT_APPLICABLE",
+              "intervals": []
+            }
+          },
+          "tiers": [
+            {
+              "lowerExclusiveKwh": "0",
+              "upperInclusiveKwh": null,
+              "allDayPrice": {
+                "status": "KNOWN",
+                "value": "0.0000"
+              },
+              "prices": {
+                "PEAK": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "FLAT": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                },
+                "VALLEY": {
+                  "status": "NOT_APPLICABLE",
+                  "value": null
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "kind": "SYNTHETIC",
+        "recordId": "synthetic-only",
+        "version": "1",
+        "fieldPaths": {}
+      },
+      "priceAreaReferences": [
+        {
+          "fromMonth": "2023-01",
+          "toMonthExclusive": "2025-01",
+          "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121"
+        },
+        {
+          "fromMonth": "2025-01",
+          "toMonthExclusive": null,
+          "priceAreaReleaseId": "00000000-0000-4000-8000-000000000122"
+        }
+      ]
+    }
+  },
+  "selections": [
+    {
+      "businessMonth": "2024-12",
+      "priceAreaReference": {
+        "fromMonth": "2023-01",
+        "toMonthExclusive": "2025-01",
+        "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121"
+      }
+    },
+    {
+      "businessMonth": "2025-01",
+      "priceAreaReference": {
+        "fromMonth": "2025-01",
+        "toMonthExclusive": null,
+        "priceAreaReleaseId": "00000000-0000-4000-8000-000000000122"
+      }
+    },
+    {
+      "businessMonth": "2026-10",
+      "priceAreaReference": {
+        "fromMonth": "2025-01",
+        "toMonthExclusive": null,
+        "priceAreaReleaseId": "00000000-0000-4000-8000-000000000122"
+      }
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+import type { ModuleIcon } from '../../../../packages/ui-components/src/moduleIcons';
+
+/** The one list of admin pages. The sidebar, the cards, page titles, help texts and staff roles all read it. */
+export type AdminRole = 'DATA' | 'RULES' | 'PRODUCTS' | 'CONTENT' | 'OPERATIONS';
+/** `role`: who besides the owner may open the page; null is everybody, OWNER nobody else. `tools`: the desktop tools that use it. */
+export type MenuPage = Readonly<{ key: string; title: string; help: readonly string[]; role: AdminRole | 'OWNER' | null; icon: ModuleIcon; text: string;
+  section?: string; tools?: readonly ModuleIcon[] }>;
+export type MenuGroup = Readonly<{ key: string; title: string; icon: ModuleIcon; pages: readonly MenuPage[] }>;
+
+export const roleTitles: Readonly<Record<AdminRole, string>> = { DATA: '基础数据', RULES: '测算规则与参数', PRODUCTS: '产品与场景', CONTENT: '方案与知识', OPERATIONS: '用户与运营' };
+
+const draftFirst = '修改后先保存草稿，核对无误再发布。发布前，用户看到的还是原来的内容。';
+const oldProjects = '发布后只影响新的测算。已保存的项目保留原来的结果，打开时会提示有新规则可用。';
+
+export const adminMenu: readonly MenuGroup[] = [
+  { key: 'home', title: '首页', icon: 'home', pages: [
+    { key: 'home', role: null, icon: 'home', text: '各项汇总',
+      title: '首页', help: ['注册用户、充值、内容发布和系统运行的汇总，每次打开都是最新的。', '收款按微信和支付宝实际到账统计，用余额付款的不重复计算。日期按北京时间。', '没有对应权限的人员看不到用户、收款和系统运行的内容。'] },
+  ] },
+  { key: 'data', title: '基础数据', icon: 'price', pages: [
+    { key: 'regions', role: 'DATA', icon: 'geo', text: '省、市、区县，以及各地使用的电价区域', section: '地区',
+      title: '行政区与电网', help: ['全国省、市、区县，以及每个地区使用哪个电价区域。其他电价数据都按这里的对应关系查找。'] },
+    { key: 'region-rule', role: 'DATA', icon: 'coupling', text: '没有本地数据时，用哪里的数据代替', section: '地区',
+      title: '地区取数规则', help: ['用户选的地区没有某类数据时，系统用哪个地区的数据代替。所有基础数据都按这一张表查找，避免因为缺数据而无法测算。', '政府所在区县可以逐个修改，先保存草稿，再发布。', oldProjects] },
+    { key: 'tou', role: 'DATA', icon: 'clock', text: '各地每月的尖、峰、平、谷时段', section: '电价', tools: ['price'],
+      title: '分时时段', help: ['每个电价区域各月份的尖、峰、平、谷、深谷时段。', '政策变化时，新增一段从某月开始生效的时段，旧时段保留给以前的月份。'] },
+    { key: 'proxy-tariffs', role: 'DATA', icon: 'price', text: '每月公布的代理购电价和各项费用', section: '电价', tools: ['price'],
+      title: '代理购电价', help: ['各省每月公布的代理购电价，包括输配电价、线损、系统运行费、基金附加和基本电费。', '每月电网公布新价格后，在这里新增当月数据。', '选择“居民用电”可以查看和修改居民阶梯电价。'] },
+    { key: 'spot', role: 'DATA', icon: 'load', text: '各省逐小时电价和每日曲线', section: '电价', tools: ['price'],
+      title: '实时电价', help: ['各省逐小时电价，用于计算置信出力和现货收益。', '可以上传表格补充或更换某个月份。标注“模拟”的月份不是真实成交价。'] },
+    { key: 'residential', role: 'DATA', icon: 'account', text: '居民阶梯电价和峰谷电价', section: '电价', tools: ['price'],
+      title: '居民电价', help: ['各省居民阶梯电价和峰谷电价，户用项目测算时使用。', '少数城市单独公布电价，其余城市用所在省的数据。'] },
+    { key: 'grid-prices', role: 'DATA', icon: 'billing', text: '机制电价、上网参考价和全国碳价', section: '电价', tools: ['esg'],
+      title: '机制电价与上网电价', help: ['各省机制电价，以及没有机制电价时使用的上网交易参考价和全国碳价。', '先选省份再查看机制电价。城市没有单独数据时，使用所在省的数据。', '测算使用所选月份以前最近一次发布的价格。'] },
+    { key: 'weather', role: 'DATA', icon: 'climate', text: '太阳辐射、风速、气温，光伏参考值和修正系数', section: '资源与批量维护', tools: ['climate'],
+      title: '风光资源', help: ['各地区全年逐小时的太阳辐射、风速和气温，用于计算发电量。数据按年份整体更新，这里主要用于查看和核对。', '用户只选到省或市时用哪个区县的数据，在“地区取数规则”里设置。'] },
+    { key: 'carbon', role: 'DATA', icon: 'esg', text: '电网碳排放因子和储能收益参考', section: '资源与批量维护', tools: ['esg'],
+      title: '碳排放与储能收益', help: ['各省电网碳排放因子，以及储能参与辅助服务、容量补偿等的收益参考。', '没有数据的项目显示为空，不影响发电量和电费收益的测算。'] },
+    { key: 'imports', role: 'DATA', icon: 'table', text: '下载表格，改好后一次上传整月数据', section: '资源与批量维护',
+      title: '表格导入', help: ['用 Excel 表格一次维护整月的数据：先下载当前数据，在表格里修改或添加，再上传核对。', '上传后逐行显示是新增、修改还是有问题。没有出现在表格里的数据不会被删除。', '同事上传并提交后，由负责人发布才生效。发布后桌面端自动更新，已保存的项目保持原来的结果。', '每次导入都有记录；需要时负责人可以把修改过的数值恢复回去。'] },
+  ] },
+  { key: 'plugins', title: '能力包与插件', icon: 'coupling', pages: [
+    { key: 'load', role: 'RULES', icon: 'load', text: '生产排班、节假日和负荷浮动', section: '模拟测算', tools: ['load'],
+      title: '排班与负荷', help: ['生产排班、节假日和负荷浮动，用来生成全年每小时的用电负荷。', '在日历里可以调整放假和调休的日期。', oldProjects] },
+    { key: 'params-pv', role: 'RULES', icon: 'pv', text: '户用、工商业、集中式的默认参数', section: '模拟测算', tools: ['pv'],
+      title: '光伏参数', help: ['户用、工商业、集中式各一套默认参数。新建光伏测算时自动带出，用户可以修改。', draftFirst] },
+    { key: 'params-storage', role: 'RULES', icon: 'storage', text: '充放电效率、换电芯方式和收益默认值', section: '模拟测算', tools: ['storage'],
+      title: '储能参数', help: ['运营年限、换电芯方式、充放电效率等默认值，以及储能的投资和收益默认值。'] },
+    { key: 'params-wind', role: 'RULES', icon: 'wind', text: '发电利用率、每年衰减和运营年限', section: '模拟测算', tools: ['wind'],
+      title: '风电参数', help: ['户用、工商业、集中式的发电利用率、每年衰减和运营年限等默认值。'] },
+    { key: 'params-charging', role: 'RULES', icon: 'charging', text: '充电策略、车辆需求和设备能力', section: '模拟测算', tools: ['charging'],
+      title: '充电桩参数', help: ['充电站的默认充电策略、车辆需求和设备能力。没有把握的数字可以留空，由用户填写。'] },
+    { key: 'params-diesel', role: 'RULES', icon: 'diesel', text: '油耗、运行方式和场景默认值', section: '模拟测算', tools: ['diesel'],
+      title: '柴油发电参数', help: ['柴油发电机的油耗、运行方式和场景默认值。没有把握的数字可以留空，由用户填写。'] },
+    { key: 'params-cable', role: 'RULES', icon: 'cable', text: '不同电缆和距离下的线路损耗', section: '模拟测算', tools: ['cable'],
+      title: '线损参数', help: ['不同电缆和距离下的线路损耗参数，光伏参数会引用这里的内容。', draftFirst] },
+    { key: 'params-coupled', role: 'RULES', icon: 'coupling', text: '多种设备一起测算时共用的参数', section: '模拟测算', tools: ['coupling'],
+      title: '组合项目参数', help: ['光伏、储能、风电等一起测算时共用的年限、折现率、供电优先顺序和流动资金。', draftFirst] },
+    { key: 'finance', role: 'RULES', icon: 'finance', text: '增值税、所得税、附加税等税率', section: '收益分析', tools: ['finance'],
+      title: '财务税率', help: ['增值税、所得税、附加税等税率。所得税分档界限在“测算规则”的“消纳、税率分档与核对”里。', draftFirst] },
+    { key: 'optimization', role: 'RULES', icon: 'optimization', text: '寻找最佳容量时每次变动多少', section: '收益分析', tools: ['optimization'],
+      title: '寻优与敏感性', help: ['寻找最佳容量时每次变动多少，以及对哪些设备生效。', draftFirst] },
+    { key: 'proposal-templates', role: 'CONTENT', icon: 'proposal', text: '用户导出方案时可以选择的模板', section: '方案、识别与 AI', tools: ['proposal'],
+      title: '方案模板', help: ['用户导出方案时可以选择的模板。', draftFirst] },
+    { key: 'companies', role: 'CONTENT', icon: 'company', text: '企业简介、案例、标志和业务员名片', section: '方案、识别与 AI', tools: ['company'],
+      title: '企业信息与名片', help: ['方案里使用的企业简介、案例、标志、二维码和业务员名片。', draftFirst] },
+    { key: 'recognition', role: 'CONTENT', icon: 'recognition', text: '从负荷表和电费单里读取哪些内容', section: '方案、识别与 AI', tools: ['recognition'],
+      title: '资料识别规则', help: ['从用户上传的负荷表和电费单里读取哪些内容，以及单位怎么换算。', draftFirst] },
+    { key: 'ai-rules', role: 'CONTENT', icon: 'message', text: 'AI 回答的角色、语气和参考范围', section: '方案、识别与 AI',
+      title: 'AI 问答规则', help: ['AI 回答问题时的角色、语气和参考范围。', draftFirst] },
+  ] },
+  { key: 'rules', title: '测算规则', icon: 'finance', pages: [
+    { key: 'rule-capacity', role: 'RULES', icon: 'charging', text: '变压器、受电上限和升压站的大小',
+      title: '用电与接入容量', help: ['按用电量推算工商业变压器和户用受电上限，按装机容量推算集中式升压站。', oldProjects] },
+    { key: 'rule-month-energy', role: 'RULES', icon: 'load', text: '按月份权重推算其他月份的用电量',
+      title: '单月用电量推全年', help: ['用户只填一个月用电量时，按这里的月份权重推算其他月份。', oldProjects] },
+    { key: 'rule-month-price', role: 'RULES', icon: 'price', text: '按各省规则推算全年分时电价',
+      title: '单月电价推全年', help: ['用户只填一个月电价时，按各省的峰谷比例和各月费用推算全年电价。', oldProjects] },
+    { key: 'rule-measures', role: 'RULES', icon: 'finance', text: '消纳档位、所得税分档和核对误差',
+      title: '消纳、税率分档与核对', help: ['消纳比例档位、所得税分档界限、电费单核对误差和储能最低价差。', oldProjects] },
+  ] },
+  { key: 'products', title: '产品管理', icon: 'product', pages: [
+    { key: 'products', role: 'PRODUCTS', icon: 'product', text: '组件、逆变器、储能、风机等的参数和价格', tools: ['rooftop-visual'],
+      title: '产品库', help: ['组件、逆变器、储能、风机、变压器、线缆等产品的参数和价格。', '价格修改后需要发布。已保存的项目仍使用当时的价格。'] },
+    { key: 'scenes', role: 'PRODUCTS', icon: 'scene', text: '每个场景推荐哪些产品', tools: ['scene'],
+      title: '应用场景', help: ['每个应用场景推荐哪些产品，用户选择场景后自动匹配。'] },
+    { key: 'scene-products', role: 'PRODUCTS', icon: 'coupling', text: '场景里可选的产品和先后顺序', tools: ['scene'],
+      title: '场景产品匹配', help: ['设置场景里各类设备可选的产品和先后顺序，排在前面的优先使用。', draftFirst] },
+    { key: 'tiers', role: 'PRODUCTS', icon: 'optimization', text: '按场景核对各设备的容量档位', tools: ['scene'],
+      title: '容量档位', help: ['按场景预览光伏、储能、风电的容量档位，核对推荐产品和测算结果是否合理。'] },
+  ] },
+  { key: 'models3d', title: '3D管理', icon: 'rooftop-visual', pages: [
+    { key: 'visual-3d', role: 'PRODUCTS', icon: 'rooftop-visual', text: '是否开放生成、默认光线和画面要求', tools: ['rooftop-visual'],
+      title: 'AI效果图', help: ['用户在 AI效果图 里摆好建筑和光伏，再由 AI 生成一张写实图片。这里设置打开时的默认光线，以及对 AI 画面的要求。',
+        '关闭生成后，用户仍然可以摆放和保存 3D 场景，只是不能生成图片。', '每张图片收多少源力点，在“账号管理”的“套餐与收费”里设置。', draftFirst] },
+    { key: 'models-3d', role: 'PRODUCTS', icon: 'product', text: '产品的 3D 外观，产品库和效果图共用', tools: ['rooftop-visual'],
+      title: '3D模型库', help: ['产品详情、AI效果图和典型场景都用这一套模型。模型和产品按产品编号对应，一个模型可以给多个产品用。',
+        '上传的模型会先在您的电脑上自动缩小，再保存。', '模型随安装包提供，发布后只下载有变化的部分，桌面端和网页端几分钟内更新。',
+        '用户在“我的产品”里上传的模型只有自己能看到，不在这里。', draftFirst] },
+    { key: 'scenes-3d', role: 'PRODUCTS', icon: 'scene', text: '知识库和 AI 回答里的 3D 场景',
+      title: '3D场景', help: ['知识库文章和 AI 回答里可以打开的 3D 场景。可以改名、调整先后，或者先不给用户看。', draftFirst] },
+  ] },
+  { key: 'accounts', title: '账号管理', icon: 'account', pages: [
+    { key: 'accounts', role: 'OPERATIONS', icon: 'account', text: '查看和开通账号，处理提现和退款',
+      title: '用户账号', help: ['查看和开通用户账号，处理推广提现和退款核对。'] },
+    { key: 'account-access', role: 'OPERATIONS', icon: 'settings', text: '各类用户能用哪些模块，云端项目的数量和保存时间',
+      title: '用户权限与云端项目', help: ['先定几条共用规则，再给每个模块选一条，桌面端和网页端分开选。改一条规则，用到它的模块一起变。',
+        '“可以使用”：能打开也能操作。“只能查看”：能打开页面，操作时提示登录、开通 OEM 或下载桌面端。“不显示”：入口也看不到。',
+        '同时有几种身份的用户，按权限更多的一种计算。', '有些功能本身需要登录，有些页面在网页端只能展示，这些模块只列出能选的规则。',
+        '云端项目超过保存时间后，用户不能再从云端打开，也不再占用数量。电脑上的项目不受影响。',
+        '开通 OEM 后，还在云端的项目自动转为长期保存。OEM 到期后，已长期保存的项目不删除，新项目按注册用户的数量和时间计算。',
+        '修改保存时间只影响之后保存的项目，已保存的项目到期时间不变；改为长期保存后，还没到期的项目也会长期保存。'] },
+    { key: 'billing', role: 'OPERATIONS', icon: 'billing', text: '套餐价格、支付方式和按量扣费单价',
+      title: '套餐与收费', help: ['套餐价格、支付方式和按量扣费的单价。修改后立即生效，请先核对。'] },
+  ] },
+  { key: 'knowledge', title: '知识库', icon: 'proposal', pages: [
+    { key: 'knowledge', role: 'CONTENT', icon: 'proposal', text: '给用户看的文章和 AI 的回答依据',
+      title: '知识库', help: ['给用户阅读的知识文章，也是 AI 回答问题的依据。', '可以分别决定一篇文章是否给用户看、是否给 AI 使用。'] },
+  ] },
+  { key: 'messages', title: '消息管理', icon: 'message', pages: [
+    { key: 'notices', role: 'OPERATIONS', icon: 'notice', text: '用户端首页信息、登录公告和联系方式',
+      title: '首页与公告', help: ['用户端首页信息、登录公告和平台联系方式。'] },
+    { key: 'user-messages', role: 'OPERATIONS', icon: 'message', text: '到账、项目到期、文章和告警怎么发给用户',
+      title: '用户消息', help: ['注册用户会收到四类消息：账户到账、云端临时项目到期、文章和平台通知、能碳告警。每位用户在小程序里自己选择用小程序还是公众号接收，默认是小程序。',
+        '所有消息都会留在小程序的“消息”里。要弹出微信通知，需要先在微信公众平台申请模板，再在这里选择。小程序通知每次都要用户同意，用户同意一次，微信只允许发一条。',
+        '微信不允许公众号用模板发送文章和推广内容，所以文章只发到小程序。', '发送文章或通知后不能撤回，请先核对标题和内容。'] },
+    { key: 'work-notices', role: 'OWNER', icon: 'notice', text: '每日运营情况、收款和系统提醒发到企业微信群',
+      title: '企业微信通知', help: ['把每日运营情况、收款、提现申请和系统提醒发到企业微信群，给管理人员看。',
+        '在企业微信群的设置里添加机器人，复制它的地址，粘贴到这里保存。地址相当于密码，保存后不再显示，请不要发给别人。', '每日运营情况统计的是前一天，按北京时间。'] },
+  ] },
+  { key: 'energy', title: '能碳管理', icon: 'iot', pages: [
+    { key: 'energy-users', role: 'OPERATIONS', icon: 'iot', text: '每个用户建立了多少企业和园区', tools: ['iot'],
+      title: '用户的能碳管理', help: ['每个用户都有自己的能碳管理，互相看不到。这里只显示数量和最近修改时间，不显示企业名称和用能数据。', '设备和读数保存在用户自己的电脑上，不会上传。'] },
+    { key: 'energy', role: 'OPERATIONS', icon: 'company', text: '桌面端展示的示例项目和数据更新', tools: ['iot'],
+      title: '示例项目', help: ['所有用户在桌面端都能看到的示例项目，以及它们的计量点和数据更新情况。示例和用户自己的企业分开。'] },
+  ] },
+  { key: 'system', title: '系统管理', icon: 'settings', pages: [
+    { key: 'publications', role: null, icon: 'release', text: '每类内容发布了多少、还有哪些草稿',
+      title: '发布与同步', help: ['每类内容现在发布了多少、还有没有草稿没发布、最近一次更新是什么时候。', '发布后桌面端会自动更新，不需要用户操作。已保存的项目保持原来的结果。'] },
+    { key: 'staff', role: 'OWNER', icon: 'account', text: '添加业务人员，选择能打开的内容',
+      title: '后台人员', help: ['添加业务人员，选择他们能打开哪些菜单。', '业务人员可以修改和试算，发布、停用、删除需要负责人操作。'] },
+    { key: 'logs', role: 'OWNER', icon: 'table', text: '谁在什么时候修改、发布或登录过',
+      title: '操作与登录日志', help: ['谁在什么时候修改、发布或登录过。日志只能查看，不能修改。'] },
+    { key: 'settings', role: 'OWNER', icon: 'settings', text: '检查更新的时间、AI 模型和文章同步',
+      title: '系统设置', help: ['软件检查更新的时间、AI 模型和公众号文章同步。'] },
+    { key: 'versions', role: 'OWNER', icon: 'release', text: '桌面端版本和后台服务情况',
+      title: '版本状态', help: ['桌面端已发布的版本和后台服务的运行情况。'] },
+  ] },
+];
+
+export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(page => [page.key, { ...page, group }] as const)));
+
+/** Pages that take effect as soon as they are saved, so only the owner can change them. */
+export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users']);
+
+export type AdminPerson = Readonly<{ owner: boolean; roles: readonly AdminRole[] }>;
+/** Before the person is known everything shows; the server decides what they may do in any case. */
+export const mayOpen = (person: AdminPerson | null, page: MenuPage): boolean => !person || person.owner
+  || (page.role !== 'OWNER' && (page.role === null || person.roles.includes(page.role)));
+/** The address of a group's own page with its cards. A group with one page needs none. */
+export const groupKey = (group: MenuGroup): string => `all-${group.key}`;

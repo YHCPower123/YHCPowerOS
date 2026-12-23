@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/common/primitives/v1/schema.json",
+  "title": "YHCPowerOS Catalog Core Primitives v1",
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "UtcTimestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "CategoryCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+    },
+    "UnitCode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "ScopeType": {
+      "type": "string",
+      "enum": ["GLOBAL", "OEM"]
+    },
+    "ReleaseStatus": {
+      "type": "string",
+      "enum": ["DRAFT", "PUBLISHED", "INACTIVE"]
+    },
+    "SourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceId", "sourceTypeCode", "locator"],
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "sourceTypeCode": {
+          "$ref": "#/$defs/CategoryCode"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

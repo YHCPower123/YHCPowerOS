@@ -1,0 +1,15 @@
+{
+  "entryPagePath": "pages/workspace/index",
+  "pages": [
+    "pages/workspace/index",
+    "pages/alarm/index",
+    "pages/messages/index",
+    "pages/notification/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "源和储",
+    "navigationBarBackgroundColor": "#f4f7f6",
+    "navigationBarTextStyle": "black"
+  },
+  "lazyCodeLoading": "requiredComponents"
+}

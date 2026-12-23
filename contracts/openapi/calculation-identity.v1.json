@@ -1,0 +1,21 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Calculation Identity Contract",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "CalculationCoreReference": {
+        "$ref": "../calculation/v1/schema.json#/$defs/CalculationCoreReference"
+      },
+      "CalculationRunIdentity": {
+        "$ref": "../calculation/v1/schema.json#/$defs/CalculationRunIdentity"
+      },
+      "CalculationResultReference": {
+        "$ref": "../calculation/v1/schema.json#/$defs/CalculationResultReference"
+      }
+    }
+  }
+}

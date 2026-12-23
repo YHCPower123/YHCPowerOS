@@ -1,0 +1,37 @@
+{
+  "release": {
+    "contractVersion": "1.0.0",
+    "categoryCode": "TOU_PLAN",
+    "objectId": "21000000-0000-4000-8000-000000000001",
+    "releaseId": "21000000-0000-4000-8000-000000000002",
+    "version": 1,
+    "scopeType": "GLOBAL",
+    "ownerOemId": null,
+    "status": "PUBLISHED",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "validTo": null,
+    "sourceRefs": [
+      {
+        "sourceId": "21000000-0000-4000-8000-000000000003",
+        "sourceTypeCode": "SYNTHETIC_SOURCE",
+        "locator": "synthetic://tou-plan/example"
+      }
+    ],
+    "createdAt": "2026-01-01T00:00:00Z",
+    "createdBy": "21000000-0000-4000-8000-000000000004",
+    "publishedAt": "2026-01-02T00:00:00Z",
+    "publishedBy": "21000000-0000-4000-8000-000000000004",
+    "schemaVersion": "1.0.0"
+  },
+  "data": {
+    "regionReleaseId": "21000000-0000-4000-8000-000000000010",
+    "gridAreaReleaseId": null,
+    "displayName": "Synthetic TOU plan",
+    "userCategoryCode": "INDUSTRIAL_GENERAL",
+    "voltageLevelCode": "VOLTAGE_SYNTHETIC",
+    "periods": [
+      { "month": 1, "dayTypeCode": "ALL_DAYS", "startMinute": 0, "endMinute": 480, "tierCode": "VALLEY", "order": 1 },
+      { "month": 1, "dayTypeCode": "ALL_DAYS", "startMinute": 480, "endMinute": 1440, "tierCode": "FLAT", "order": 2 }
+    ]
+  }
+}

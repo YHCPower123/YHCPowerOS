@@ -1,0 +1,27 @@
+{
+  "name": "yhcpoweros-rebuild",
+  "version": "0.1.89",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.18.0",
+  "scripts": {
+    "test": "pnpm run test:contract && pnpm run test:workspace && pnpm run test:database && pnpm run test:integration",
+    "test:contract": "node --test tests/contract/version-contract.test.mjs tests/contract/release-version.test.mjs tests/contract/catalog-core-contract.test.mjs tests/contract/geo-grid-contract.test.mjs tests/contract/tou-period-contract.test.mjs tests/contract/proxy-tariff-contract.test.mjs tests/contract/backend-catalog-api-contract.test.mjs tests/contract/local-project-contract.test.mjs tests/contract/identity-reference-contract.test.mjs tests/contract/plugin-reference-contract.test.mjs tests/contract/calculation-identity-contract.test.mjs tests/contract/sync-difference-contract.test.mjs",
+    "test:workspace": "pnpm --filter @yhcpower/domain test && pnpm --filter @yhcpower/ui-components test && pnpm --filter @yhcpower/admin-web test",
+    "test:database": "node --test --test-concurrency=1 tests/integration/catalog-core-postgres.test.mjs tests/integration/geo-grid-postgres.test.mjs tests/integration/backend-catalog-postgres.test.mjs tests/integration/catalog-import-review-postgres.test.mjs tests/integration/catalog-import-publication-postgres.test.mjs tests/integration/catalog-ui-generation-postgres.test.mjs tests/integration/local-project-sqlite.test.mjs",
+    "test:integration": "node --test tests/integration/environment-separation.test.mjs",
+    "typecheck": "pnpm --filter @yhcpower/domain typecheck && pnpm --filter @yhcpower/ui-components typecheck && pnpm --filter @yhcpower/admin-web typecheck",
+    "build": "pnpm --filter @yhcpower/admin-web build",
+    "integration": "pnpm run test:integration",
+    "version:next": "node scripts/release/version.mjs next",
+    "release:build-manifest": "node scripts/release/build-manifest.mjs",
+    "release:verify-manifest": "node scripts/release/verify-manifest.mjs",
+    "release:verify-environment": "node scripts/release/verify-environment-separation.mjs",
+    "release:verify": "pnpm run release:verify-manifest && pnpm run release:verify-environment",
+    "release": "pnpm run release:verify"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1"
+  }
+}

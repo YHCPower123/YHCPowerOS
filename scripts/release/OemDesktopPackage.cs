@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
+
+internal sealed class OemDesktopPackage
+{
+    internal const string InstallerFile = "YHCPowerOS-Setup.exe";
+    internal const string InstallerSignatureFile = InstallerFile + ".minisig";
+    private const string DescriptorFile = "oem-brand.json";
+    private const string SignatureFile = "oem-brand.sig";
+    private const string LogoFile = "oem-logo.png";
+    private const string PublicKeyResource = "YHCPowerOS.OemBrandPublicKey";
+    private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+
+    private readonly byte[] descriptor;
+    private readonly byte[] signature;
+    private readonly byte[] logo;
+    private readonly byte[] icon;
+    private readonly byte[] installerSignature;
+    internal readonly Guid OrganizationId;
+    internal readonly string Name;
+
+    private OemDesktopPackage(Func<string, int, byte[]> readFile, Stream installer)
+    {
+        descriptor = readFile(DescriptorFile, 4096);
+        signature = readFile(SignatureFile, 512);
+        VerifyDescriptor(descriptor, signature);
+
+        var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
+        object schema;
+        Guid organizationId;
+        if (values == null || values.Count != 7 || !values.TryGetValue("schemaVersion", out schema) ||
+            !(schema is int) || (int)schema != 1 ||
+            !Guid.TryParseExact(ReadString(values, "organizationId"), "D", out organizationId) || organizationId == Guid.Empty ||
+            ReadString(values, "environment") != PortableDesktop.EnvironmentName)
+            throw Invalid();
+
+        OrganizationId = organizationId;
+        Name = ReadString(values, "displayName");
+        if (Name.Length > 80 || string.IsNullOrWhiteSpace(Name) || Name != Name.Trim() || Array.Exists(Name.ToCharArray(), char.IsControl))
+            throw Invalid();
+
+        logo = readFile(LogoFile, 4 * 1024 * 1024);
+        installerSignature = readFile(InstallerSignatureFile, 4096);
+        using (var sha = SHA256.Create())
+        {
+            CheckHash(sha.ComputeHash(logo), ReadString(values, "logoSha256"));
+            CheckHash(sha.ComputeHash(installerSignature), ReadString(values, "installerSignatureSha256"));
+            CheckHash(sha.ComputeHash(installer), ReadString(values, "installerSha256"));
+        }
+        icon = MakeIcon(logo);
+    }
+
+#if !YHC_LEGACY_EMBEDDED
+    internal static bool IsDisplayEntry(string name)
+    {
+        return name == ".oem/" + DescriptorFile || name == ".oem/" + SignatureFile ||
+            name == ".oem/" + LogoFile || name == ".oem/installer.minisig";
+    }
+
+    internal static OemDesktopPackage ReadDisplayEntries(string installerPath, IDictionary<string, ZipArchiveEntry> entries)
+    {
+        if (entries.Count != 4)
+            throw Invalid();
+        using (var installer = File.OpenRead(installerPath))
+        {
+            return new OemDesktopPackage((name, limit) => {
+                string key = ".oem/" + (name == InstallerSignatureFile ? "installer.minisig" : name);
+                ZipArchiveEntry entry;
+                if (!entries.TryGetValue(key, out entry))
+                    throw Invalid();
+                using (var stream = entry.Open())
+                    return ReadBytes(stream, entry.Length, limit);
+            }, installer);
+        }
+    }
+
+    internal Image CreateLogo()
+    {
+        using (var stream = new MemoryStream(logo, false))
+        using (var image = Image.FromStream(stream, false, true))
+            return new Bitmap(image);
+    }
+
+    internal Icon CreateIcon()
+    {
+        using (var stream = new MemoryStream(icon, false))
+        using (var image = new Icon(stream))
+            return (Icon)image.Clone();
+    }
+
+    // Installation provenance is shell artwork, never a runtime OEM entitlement.
+    internal void WriteShortcutIcon(string root)
+    {
+        string folder = Path.Combine(root, "installation-source");
+        Directory.CreateDirectory(folder);
+        using (var file = new FileStream(Path.Combine(folder, "icon.ico"), FileMode.CreateNew, FileAccess.Write))
+            file.Write(icon, 0, icon.Length);
+    }
+#else
+    internal static OemDesktopPackage ReadAdjacent(string installerPath)
+    {
+        string folder = Path.GetDirectoryName(installerPath);
+        if (!File.Exists(Path.Combine(folder, DescriptorFile)) &&
+            !File.Exists(Path.Combine(folder, SignatureFile)) &&
+            !File.Exists(Path.Combine(folder, LogoFile)))
+            return null;
+
+        using (var installer = File.OpenRead(installerPath))
+            return new OemDesktopPackage((name, limit) => ReadFile(folder, name, limit), installer);
+    }
+
+    internal static void CreateZip(string installerPath, string brandFolder, string outputPath)
+    {
+        if (!Path.IsPathRooted(brandFolder) || Path.GetPathRoot(brandFolder).Length <= 2 ||
+            !Path.IsPathRooted(outputPath) || Path.GetPathRoot(outputPath).Length <= 2 ||
+            !string.Equals(Path.GetExtension(outputPath), ".zip", StringComparison.OrdinalIgnoreCase))
+            throw Invalid();
+
+        string output = Path.GetFullPath(outputPath);
+        string temp = Path.Combine(Path.GetDirectoryName(output), ".yhc-oem-" + Guid.NewGuid().ToString("N") + ".tmp");
+        bool created = false;
+        try
+        {
+            using (var installer = File.OpenRead(installerPath))
+            {
+                var brand = new OemDesktopPackage((name, limit) => ReadFile(brandFolder, name, limit), installer);
+                installer.Position = 0;
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    created = true;
+                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+                    {
+                        using (var entry = zip.CreateEntry(InstallerFile, CompressionLevel.NoCompression).Open())
+                            installer.CopyTo(entry);
+                        Add(zip, InstallerSignatureFile, brand.installerSignature);
+                        Add(zip, DescriptorFile, brand.descriptor);
+                        Add(zip, SignatureFile, brand.signature);
+                        Add(zip, LogoFile, brand.logo);
+                    }
+                }
+            }
+            File.Move(temp, output);
+        }
+        finally
+        {
+            if (created && File.Exists(temp))
+                File.Delete(temp);
+        }
+    }
+
+    internal void WriteInstalledBrand(string root)
+    {
+        string folder = Path.Combine(root, "brand");
+        Directory.CreateDirectory(folder);
+        var config = new JavaScriptSerializer().Serialize(new {
+            name = Name, logo = "logo.png", icon = "icon.ico", testBrand = PortableDesktop.EnvironmentName == "staging"
+        });
+        WriteNew(folder, "config.json", Utf8.GetBytes(config));
+        WriteNew(folder, "logo.png", logo);
+        WriteNew(folder, "icon.ico", icon);
+    }
+
+    internal string ShortcutName(string editionName)
+    {
+        string name = string.Join("_", Name.Split(Path.GetInvalidFileNameChars()));
+        return name + " YHCPowerOS " + editionName + " (" + OrganizationId.ToString("N").Substring(0, 8) + ").lnk";
+    }
+
+#endif
+
+    private static void VerifyDescriptor(byte[] body, byte[] signature)
+    {
+        using (var keyFile = Assembly.GetExecutingAssembly().GetManifestResourceStream(PublicKeyResource))
+        {
+            if (keyFile == null)
+                throw Invalid();
+            using (var reader = new StreamReader(keyFile, Utf8))
+            using (var key = new RSACryptoServiceProvider())
+            {
+                key.PersistKeyInCsp = false;
+                key.FromXmlString(reader.ReadToEnd());
+                if (signature.Length != key.KeySize / 8 ||
+                    !key.VerifyData(body, CryptoConfig.MapNameToOID("SHA256"), signature))
+                    throw Invalid();
+            }
+        }
+    }
+
+    private static byte[] MakeIcon(byte[] png)
+    {
+        byte[] magic = { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82 };
+        if (png.Length < 33)
+            throw Invalid();
+        for (int index = 0; index < magic.Length; index++)
+            if (png[index] != magic[index])
+                throw Invalid();
+
+        int width = ReadDimension(png, 16), height = ReadDimension(png, 20);
+        const int size = 128;
+        using (var stream = new MemoryStream(png, false))
+        using (var image = Image.FromStream(stream, false, true))
+        using (var canvas = new Bitmap(size, size, PixelFormat.Format32bppArgb))
+        using (var resized = new MemoryStream())
+        using (var iconFile = new MemoryStream())
+        {
+            if (image.Width != width || image.Height != height || image.RawFormat.Guid != ImageFormat.Png.Guid)
+                throw Invalid();
+            double scale = (double)size / Math.Max(width, height);
+            int scaledWidth = Math.Max(1, (int)Math.Round(width * scale));
+            int scaledHeight = Math.Max(1, (int)Math.Round(height * scale));
+            using (var graphics = Graphics.FromImage(canvas))
+            {
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.DrawImage(image, (size - scaledWidth) / 2, (size - scaledHeight) / 2, scaledWidth, scaledHeight);
+            }
+            canvas.Save(resized, ImageFormat.Png);
+            using (var writer = new BinaryWriter(iconFile))
+            {
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)1);
+                writer.Write((byte)size);
+                writer.Write((byte)size);
+                writer.Write((ushort)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)32);
+                writer.Write((uint)resized.Length);
+                writer.Write((uint)22);
+                writer.Write(resized.ToArray());
+            }
+            return iconFile.ToArray();
+        }
+    }
+
+    private static int ReadDimension(byte[] data, int offset)
+    {
+        if (data[offset] != 0 || data[offset + 1] != 0)
+            throw Invalid();
+        int value = (data[offset + 2] << 8) | data[offset + 3];
+        if (value < 1 || value > 1024)
+            throw Invalid();
+        return value;
+    }
+
+#if YHC_LEGACY_EMBEDDED
+    private static byte[] ReadFile(string folder, string name, int maxBytes)
+    {
+        string path = Path.Combine(folder, name);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw Invalid();
+        using (var stream = File.OpenRead(path))
+            return ReadBytes(stream, stream.Length, maxBytes);
+    }
+#endif
+
+    private static byte[] ReadBytes(Stream stream, long length, int maxBytes)
+    {
+        if (length < 1 || length > maxBytes)
+            throw Invalid();
+        using (var reader = new BinaryReader(stream))
+        {
+            byte[] bytes = reader.ReadBytes((int)length);
+            if (bytes.Length != length || stream.ReadByte() != -1)
+                throw Invalid();
+            return bytes;
+        }
+    }
+
+    private static string ReadString(Dictionary<string, object> values, string key)
+    {
+        object value;
+        if (!values.TryGetValue(key, out value) || !(value is string))
+            throw Invalid();
+        return (string)value;
+    }
+
+    private static void CheckHash(byte[] actual, string expected)
+    {
+        string digest = BitConverter.ToString(actual).Replace("-", "").ToLowerInvariant();
+        if (digest != expected)
+            throw Invalid();
+    }
+
+#if YHC_LEGACY_EMBEDDED
+    private static void Add(ZipArchive archive, string name, byte[] bytes)
+    {
+        using (var output = archive.CreateEntry(name).Open())
+            output.Write(bytes, 0, bytes.Length);
+    }
+
+    private static void WriteNew(string directory, string name, byte[] bytes)
+    {
+        using (var output = new FileStream(Path.Combine(directory, name), FileMode.CreateNew, FileAccess.Write))
+            output.Write(bytes, 0, bytes.Length);
+    }
+
+#endif
+
+    private static InvalidDataException Invalid()
+    {
+        return new InvalidDataException("无法验证 OEM 品牌资料。请重新获取安装包。");
+    }
+}

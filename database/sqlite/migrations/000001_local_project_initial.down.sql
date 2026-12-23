@@ -1,0 +1,41 @@
+PRAGMA foreign_keys = ON;
+
+BEGIN;
+
+DROP TRIGGER project_data_snapshot_item_delete_immutable;
+DROP TRIGGER project_data_snapshot_item_update_immutable;
+DROP TRIGGER project_data_snapshot_delete_immutable;
+DROP TRIGGER project_data_snapshot_update_immutable;
+DROP TRIGGER project_data_choice_delete_immutable;
+DROP TRIGGER project_data_choice_update_immutable;
+DROP TRIGGER project_location_issue_detail_delete_immutable;
+DROP TRIGGER project_location_issue_detail_update_immutable;
+DROP TRIGGER project_location_issue_delete_immutable;
+DROP TRIGGER project_location_issue_update_immutable;
+DROP TRIGGER project_location_resource_delete_immutable;
+DROP TRIGGER project_location_resource_update_immutable;
+DROP TRIGGER project_location_snapshot_delete_immutable;
+DROP TRIGGER project_location_snapshot_update_immutable;
+DROP TRIGGER project_version_delete_immutable;
+DROP TRIGGER project_version_update_immutable;
+DROP TRIGGER project_data_snapshot_item_consistency_insert;
+DROP TRIGGER project_data_snapshot_consistency_insert;
+DROP TRIGGER project_location_resource_consistency_insert;
+DROP TRIGGER project_location_snapshot_consistency_insert;
+DROP TRIGGER project_version_lineage_insert;
+
+DROP TABLE project_data_snapshot_item;
+DROP TABLE project_data_snapshot;
+DROP TABLE project_data_choice;
+DROP TABLE project_location_issue_detail;
+DROP TABLE project_location_issue;
+DROP TABLE project_location_resource_snapshot;
+DROP TABLE project_location_snapshot;
+DROP TABLE project_version;
+DROP TABLE project;
+
+DELETE FROM schema_migration
+WHERE version = '000001_local_project_initial';
+DROP TABLE schema_migration;
+
+COMMIT;

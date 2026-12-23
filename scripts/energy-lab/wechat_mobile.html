@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>源和储 · 微信告警手机仿真</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eaf0f4;font:15px/1.55 "Microsoft YaHei UI",sans-serif;color:#17394a}
+main{width:min(100%,452px);margin:auto;background:#f4f7f8;min-height:100vh;box-shadow:0 0 48px #26465c11}
+header{background:#0a3841;color:#fff;padding:24px 21px;border-radius:0 0 18px 18px}
+h1{font-size:23px;margin:8px 0}header small{color:#98e4db;letter-spacing:1px}
+#name{float:right;font-size:14px}#status{color:#caf5ec;font-size:13px}
+section{padding:12px 15px}article{background:white;border:1px solid #dce7e7;border-radius:14px;box-shadow:0 5px 18px #0f435205;padding:17px;margin-bottom:12px}
+p{margin:6px 0;overflow-wrap:anywhere}b{font-size:16px}time,.note{font-size:13px;color:#607982}
+em{display:inline-block;font-size:12px;font-style:normal;margin-right:9px;padding:3px 9px;border-radius:5px;background:#e8f2ff;color:#035a96}
+.g2{background:#fff2da;color:#905008}.g3{background:#ffeaea;color:#ad2630}
+button{display:block;width:100%;padding:11px 0;margin-top:14px;font:inherit;font-weight:600;border:none;border-radius:9px;background:#057463;color:white;cursor:pointer}
+button:disabled{opacity:.6}button.back{color:#435769;background:#edf2f6}
+.done{color:#00695c;background:#e9f8f3;padding:10px;border-radius:8px;font-size:14px;margin-top:10px}
+#info{padding:12px 18px 0;font-size:13px;color:#607982}#result{padding:0 18px;color:#086752}#result:empty{display:none}
+@media(min-width:600px){main{margin:26px auto;min-height:680px;border-radius:18px;overflow:hidden}}
+</style>
+</head>
+<body><main>
+<header><span id="name"></span><small>源和储　/　能碳管理</small><h1>微信告警 · 手机仿真</h1><div id="status" role="status">正在连接本机仿真…</div></header>
+<div id="info">仅本机 · 15 分钟内有效。查看消息不会确认。确认后停止本条告警的桌面重复提醒，不解除异常。</div>
+<p id="result" role="status"></p>
+<section id="cards" aria-label="微信仿真收件箱"></section>
+</main>
+<script>
+'use strict';
+const key=location.hash.slice(1);
+history.replaceState(null,'','/');
+const by=id=>document.getElementById(id);
+let last='',ready=null,busy=false,closed=false,misses=0,queued=null;
+async function request(endpoint,data){
+  if(!key)throw Error('stale');
+  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Lab':key},
+    cache:'no-store',credentials:'omit',body:JSON.stringify(data),signal:AbortSignal.timeout(3500)});
+  if(!r.ok)throw Error(r.status===403?'stale':'offline');
+  return r.json();
+}
+function item(parent,tag,text,cls=''){
+  const e=document.createElement(tag);
+  e.textContent=text;e.className=cls;parent.appendChild(e);return e;
+}
+function draw(list){
+  const id=JSON.stringify([ready,list]);
+  if(id===last)return;
+  last=id;
+  const el=by('cards');el.replaceChildren();
+  if(!list.length)item(el,'article','暂无消息。已开启的等级触发新告警时，消息将出现在这里。');
+  for(const m of list){
+    const card=item(el,'article','');
+    item(card,'em',m.grade,'g'+m.level);
+    item(card,'b',m.title+'　#'+m.event);
+    item(card,'p',m.label);
+    if(m.reading)item(card,'p',m.reading);
+    item(card,'time',m.at+' 触发');
+    if(m.state!=='new'){
+      item(card,'div',(m.ended?'已结束':'告警中')+(m.confirmed?' · '+m.actor+' 已确认':' · 无需再确认'),'done');
+      continue;
+    }
+    if(ready===m.id){
+      item(card,'p','将以当前接收人身份确认 #'+m.event+'，并同步到桌面。','note');
+      item(card,'button','提交确认').onclick=()=>sync(m.id);
+      item(card,'button','取消','back').onclick=()=>{ready=null;draw(list)};
+    }else{
+      item(card,'button','确认告警 #'+m.event).onclick=()=>{ready=m.id;by('result').textContent='';draw(list)};
+    }
+  }
+  item(el,'p','优先显示待确认消息，最多展示 30 条。完整记录见桌面历史告警。','note');
+}
+async function sync(confirmId){
+  if(closed)return;
+  if(busy){if(confirmId)queued=confirmId;return;}
+  busy=true;
+  try{
+    if(confirmId){
+      const ack=await request('/confirm',{id:confirmId});
+      by('result').textContent=ack.state==='ack'?'该告警已确认，桌面不再重复提醒。':'该告警已结束，没有新增确认。';
+      ready=null;
+    }
+    const data=await request('/inbox',{});
+    by('name').textContent=data.name+' · 仿真接收人';
+    by('status').textContent='同步正常　·　待确认 '+data.items.filter(m=>m.state==='new').length+' 条'+(data.items.length===30?'（当前页）':'');
+    draw(data.items);misses=0;
+  }catch(e){
+    misses++;last='';ready=null;by('cards').replaceChildren();by('name').textContent='';
+    if(confirmId)by('result').textContent='暂未核实确认结果，请刷新记录后核对。';
+    closed=e.message==='stale'||misses>=3;
+    by('status').textContent=closed?'会话已失效，请从配置管理重新打开。':'连接暂不可用，正在重新核对…';
+  }finally{busy=false;if(queued){const id=queued;queued=null;if(ready===id)sync(id)}}
+}
+sync();setInterval(()=>sync(),1500);
+</script></body></html>

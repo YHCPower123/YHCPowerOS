@@ -1,0 +1,104 @@
+.meters{display:flex;flex-direction:column;flex:1;gap:var(--g);min-height:0;color:#dceffd;--surface:color-mix(in srgb,var(--accent) 12%,#0b1e35)}
+.meters *{box-sizing:border-box}
+.meters .identity,.meters h2,.meters .pick,.meters .lead,.meters .links,.meters .temp-key,.meters h3{display:flex;align-items:center;gap:.7em;flex-wrap:wrap}
+.meters .identity{color:var(--muted);font-size:.9em}
+.identity b{color:#e4f5ff;max-width:23em;overflow-wrap:anywhere}
+.identity em{font-style:normal;color:var(--accent);border-left:1px solid #436380;padding-left:.78em}
+.identity .note{margin-left:auto}
+.meters button{color:#bcdaec;padding:.25em .66em;background:#0e2a43;border:1px solid #33536c;font-size:inherit;line-height:1.25;cursor:pointer;margin:0;border-radius:4px;box-shadow:none;min-height:0}
+.meters button:hover,.meters button[aria-pressed="true"]{background:var(--surface);color:#fff;border-color:var(--accent)}
+.meters .canvas{display:grid;flex:1;min-height:0;gap:var(--g);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+.electricity .canvas{grid-template-columns:32fr 41fr 27fr;grid-template-areas:"head trend read" "head steps bands"}
+.water .canvas{grid-template-columns:56fr 44fr;grid-template-areas:"head read" "trend steps";grid-template-rows:minmax(0,1.13fr) minmax(0,1fr)}
+.cooling .canvas{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:"head head head head head head head temps temps temps temps temps" "read read read read trend trend trend trend steps steps steps steps";grid-template-rows:minmax(0,1.22fr) minmax(0,1fr)}
+.heating .canvas{grid-template-columns:27fr 40fr 33fr;grid-template-areas:"read trend head" "steps temps head"}
+.meters article,.meters .book{display:flex;flex-direction:column;gap:.65em;min-width:0;min-height:0;padding:var(--p);background:linear-gradient(132deg,#112b44e6,#091b30);border:1px solid #284964;border-radius:9px}
+.meters .headmeter{grid-area:head;background:radial-gradient(ellipse at 50% 60%,var(--surface),transparent 74%),linear-gradient(155deg,#0d273e,#09192f)}
+.meters .readout{grid-area:read;justify-content:space-between}
+.meters .trend{grid-area:trend}.meters .quantity{grid-area:steps}
+.meters .bands{grid-area:bands;justify-content:space-between}
+.meters .temps{grid-area:temps}
+.meters h2,.meters h3{font-size:1.1em!important;line-height:1.35;margin:0;padding:0;color:#effaff;font-weight:600;gap:.48em}
+.meters h2:before{content:'';width:.24em;height:1em;transform:skewX(-13deg);background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 35%,transparent)}
+.meters small,.meters p,.meters .temp-key,.meters .lead>span,.meters .strip>span,.meters .comp,.meters .band{font-size:clamp(12px,.83cqw,17px);font-weight:400;color:#aac6de}
+.meters p{margin:0;line-height:1.45}
+.meters h2 small,.meters h3 small{margin-left:auto}
+.meters h2 button,.meters .pick{font-size:13px;font-weight:500}
+.meters .pick{gap:3px}.meters .pick button{font-size:1em}
+.meters .lead{justify-content:space-between;gap:.25em}
+.meters .lead strong{display:block;color:var(--accent);font:650 clamp(26px,2.34cqw,52px)/1.2 'Segoe UI',sans-serif}
+.meters .lead strong small{font-size:.46em;color:#d1e7f5}
+.meters .lead b{font-size:1.26em;color:#f4fbff}
+.meters .strip{display:flex;align-items:start;gap:1em}
+.meters .strip span{flex:1;min-width:0;overflow-wrap:anywhere}
+.meters .strip span+span{border-left:1px solid #31506a;padding-left:1em}
+.strip b,.comp b,.band b{font:600 1.43em/1.38 "Segoe UI","Microsoft YaHei",sans-serif;color:#e8f7ff;display:block}
+.strip.totals b{font-size:1.64em;letter-spacing:.01em}
+.strip.totals [data-delta]{color:var(--accent)}
+.meter-stats,.meters h3{border-top:1px solid #29465e;padding-top:.95em}
+.meters .gauge,.meters .pipe{position:relative;flex:1;min-height:0}
+.gauge svg,.pipe svg{position:absolute;inset:0;width:100%;height:100%}
+.gauge svg{stroke-width:13;fill:none}.gauge text{text-anchor:middle;fill:#cfe6ff;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+.meters .branch{margin-top:.4em;padding:.55em .7em;text-align:center}
+.band span,.comp span{display:flex;align-items:baseline;justify-content:space-between;gap:1em}
+.band b{font-size:1.1em}.band div{margin-top:.42em;height:.52em;border-radius:1em;background:#1e405d}
+.band i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#777dea,#bfceff)}
+.meters .comp{display:grid;gap:.5em}
+.meters .comp b{font-size:1.32em}
+.fresh .jet{animation:flow 1.5s linear infinite}
+.fresh .impeller{animation:meter 3.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-96}}
+@keyframes meter{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.meters .jet,.meters .impeller{animation:none}}
+.meters .temp-key{gap:.82em;font-size:clamp(12px,.83cqw,16px)}
+.temp-key span:nth-child(2){color:#a1bcff}
+.meters .book{flex:1}
+.meters .ledger{flex:1;overflow:auto;min-height:120px}
+.meters table{width:100%;border-collapse:collapse;font:inherit;text-align:right}
+.meters td,.meters th{padding:.62em;border-bottom:1px solid #21435e}
+.meters td:first-child,.meters th:first-child{text-align:left}
+.meters thead th{font-weight:500;position:sticky;top:0;background:#15324d;color:#b9d3e7;text-align:right}
+.meters tr:first-child td,.meters tr:hover td{color:var(--accent)}
+.meters .links{font-size:.91em}
+@container (min-width:1111px){
+ .meters:not(.immersive) .canvas{min-height:max(620px,39cqw)}
+ .meters:not(.immersive) .ledger{max-height:54vh}
+}
+@media(max-height:850px),(min-aspect-ratio:19/10){
+ .meters article{gap:.38em;padding:10px}
+ .meters .identity,.meters p,.meters small,.meters h2 button,.meters .pick,.meters .strip>span,.meters .temp-key{font-size:12px}
+ .meters h2,.meters h3{font-size:15px!important}
+ .meters .strip b{font-size:1.3em}.meters .strip.totals b{font-size:1.47em}
+ .meters .lead strong{font-size:25px}
+ .meters h3,.meters .meter-stats{padding-top:.53em}
+ .meters .comp{gap:.2em}
+ .meters .temp-key{gap:.55em}
+ .meters .pick button{padding:.23em .45em}
+}
+@container(max-width:1110px){
+ .meters .canvas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;grid-auto-rows:minmax(260px,auto)}
+ .electricity .canvas{grid-template-areas:"head read" "head bands" "trend steps"}
+ .cooling .canvas{grid-template-areas:"head head" "temps read" "trend steps"}
+ .heating .canvas{grid-template-areas:"read head" "trend head" "steps temps"}
+ .meters .identity .note{margin-left:0}
+ .meters .ledger{max-height:60vh}
+ .meters .circuit{min-height:140px}
+ .meters .pipe{min-height:100px}
+ .meters .gauge{min-height:184px}
+}
+@container(max-width:790px){
+ .meters .canvas{display:flex;flex-direction:column}
+ .meters article{min-height:236px}
+ .meters .lead strong{font-size:24px}
+ .meters .strip.totals b{font-size:1.34em}
+ .meters .identity button{margin-left:auto}
+ .meters .identity .note{order:4;flex-basis:100%}
+ .electricity .headmeter,.heating .headmeter{min-height:420px}
+ .meters h2,.meters h3{font-size:14px!important}
+ .heating .circuit{min-height:260px}
+ .meters .ledger{font-size:12px}
+ .meters td,.meters th{padding:.38em .24em}
+ .meters .pick{font-size:12px}
+ .meters .band b{font-size:1.05em}
+ .meters .temp-key{gap:.6em}
+}

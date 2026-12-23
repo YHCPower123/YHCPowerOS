@@ -1,0 +1,42 @@
+@import "results.wxss";
+.page.library{padding-top:4rpx;padding-bottom:calc(48rpx + env(safe-area-inset-bottom))}
+.lib-tools,.lib-search,.lib-switch,.lib-counts,.lib-links,.lib-row,.lib-cap,.lib-group{display:flex;align-items:center}
+.lib-tools{justify-content:space-between;margin-bottom:12rpx}
+.lib-tools button,.lib-info button{color:#006651;font-size:29rpx;line-height:80rpx;font-weight:600}
+.lib-tools .lib-refresh{font-size:26rpx;padding:0 12rpx}
+.lib-hero{position:relative;overflow:hidden;border-radius:30rpx;color:#fff;padding:29rpx 36rpx 31rpx;background:linear-gradient(118deg,#074d46,#087460)}
+.lib-hero::after{content:"";position:absolute;right:-170rpx;top:-129rpx;border-radius:50%;width:340rpx;height:340rpx;border:34rpx solid rgba(184,255,223,.08);box-shadow:0 0 0 30rpx rgba(184,255,223,.055);pointer-events:none}
+.lib-cap,.lib-fine{font-size:25rpx;color:#d6f8ef;line-height:40rpx}
+.lib-cloud{width:12rpx;height:12rpx;background:#8ce9cd;border-radius:12rpx;margin-right:18rpx;box-shadow:0 0 0 6rpx rgba(176,254,215,.13)}
+.lib-counts{margin-top:16rpx;position:relative;z-index:1}
+.lib-counts button{flex:1;text-align:left;font-size:27rpx;color:#e4fff7;display:flex;align-items:baseline}
+.lib-counts button+button{padding-left:32rpx;border-left:1rpx solid #7eb5a4}
+.lib-counts text{font-size:52rpx;margin-right:16rpx;font-weight:650;color:white}
+.lib-title{font-size:42rpx;line-height:1.4;margin:18rpx 0;font-weight:650;word-break:break-all}
+.lib-search,.lib-card,.lib-info{background:#fff;border-radius:24rpx;box-shadow:0 6rpx 26rpx rgba(16,57,53,.04)}
+.lib-search{padding:0 28rpx;height:90rpx;margin:26rpx 0 20rpx}
+.lib-search input{flex:1;min-width:0;height:76rpx;font-size:29rpx}
+.lib-search button{width:68rpx;font-size:39rpx;color:#55736c}
+.lib-lens{width:21rpx;height:21rpx;border:3rpx solid #537c74;border-radius:50%;position:relative;margin:0 26rpx 6rpx 0}
+.lib-lens::after{content:"";background:#537c74;width:12rpx;height:3rpx;position:absolute;right:-10rpx;bottom:-4rpx;transform:rotate(45deg)}
+.lib-switch{padding:7rpx;border-radius:21rpx;background:#e6efec}
+.lib-switch button,.lib-links button{flex:1;font-size:27rpx;font-weight:550;line-height:74rpx;color:#40635e}
+.lib-switch .lib-chosen{border-radius:16rpx;background:#fff;color:#006453;box-shadow:0 3rpx 11rpx rgba(16,60,53,.06)}
+.lib-group{margin:32rpx 2rpx 18rpx;font-weight:650;font-size:32rpx;justify-content:space-between}
+.lib-group text{font-size:25rpx;color:#54736e;font-weight:400}
+.lib-card{overflow:hidden}
+.lib-row{box-sizing:border-box;width:100%;padding:28rpx 26rpx;text-align:left}
+.lib-row+.lib-row,.lib-links{border-top:1rpx solid #e6efed}
+.lib-row image,.lib-info image{width:76rpx;height:76rpx;margin-right:22rpx;flex:none}
+.lib-body{flex:1;min-width:0}
+.lib-name{font-size:32rpx;font-weight:650;line-height:1.48;word-break:break-all}
+.lib-small,.lib-help{margin-top:9rpx;font-size:24rpx;line-height:1.6;color:#57716e}
+.lib-help{margin:32rpx 12rpx 0}
+.lib-tag{background:#fff3df;color:#734b13;border-radius:10rpx;padding:4rpx 12rpx;margin-right:14rpx}
+.lib-tag.live{background:#def6ed;color:#006451}
+.lib-arrow{font-size:42rpx;color:#688983;margin-left:16rpx}
+.lib-links{padding:6rpx 0}
+.lib-links button{color:#006651}
+.lib-info{margin:18rpx 0;padding:32rpx;color:#536c68;font-size:28rpx;line-height:1.7}
+.lib-info .main{color:#fff}
+.lib-pulse{display:inline-block;width:14rpx;height:14rpx;border-radius:50%;background:#148570;margin-right:16rpx}

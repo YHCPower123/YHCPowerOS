@@ -1,0 +1,32 @@
+{
+  "calculationCore": {
+    "contractVersion": "1.0.0",
+    "calculationCoreVersion": "core-1"
+  },
+  "runIdentity": {
+    "contractVersion": "1.0.0",
+    "runId": "61111111-1111-4111-8111-111111111111",
+    "projectVersionId": "62222222-2222-4222-8222-222222222222",
+    "locationSnapshotId": "63333333-3333-4333-8333-333333333333",
+    "snapshotId": "64444444-4444-4444-8444-444444444444",
+    "parameterSnapshotId": "66666666-6666-4666-8666-666666666666",
+    "calculationCore": {
+      "contractVersion": "1.0.0",
+      "calculationCoreVersion": "core-1"
+    },
+    "modelPluginReleases": [
+      {
+        "contractVersion": "1.0.0",
+        "pluginId": "51111111-1111-4111-8111-111111111111",
+        "pluginReleaseId": "52222222-2222-4222-8222-222222222222",
+        "pluginCode": "SYNTHETIC_MODEL",
+        "version": 1
+      }
+    ]
+  },
+  "resultReference": {
+    "contractVersion": "1.0.0",
+    "resultVersionId": "65555555-5555-4555-8555-555555555555",
+    "runId": "61111111-1111-4111-8111-111111111111"
+  }
+}

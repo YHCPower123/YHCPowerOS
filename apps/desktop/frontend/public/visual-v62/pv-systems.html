@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>中国光伏并网</title><link rel="stylesheet" href="./pv-systems.css"></head>
+<body>
+<div id="viewport" aria-label="光伏三维场景"><div id="labels"></div></div>
+<header><a href="./dashboard.html">‹ 元素库</a><h1 id="scene-title">中国光伏并网</h1><p id="scene-summary"></p></header>
+<nav id="view-tabs" aria-label="场景视图"><button data-view="3d" aria-pressed="true">3D</button><button data-view="topology" aria-pressed="false">拓扑图</button><button data-view="wiring" aria-pressed="false">接线图</button><button data-view="controls" aria-pressed="false">四可与通信</button></nav>
+<button id="scene-menu-toggle" aria-expanded="true" aria-controls="scene-menu">场景 ▴</button>
+<nav id="scene-menu" aria-label="基础场景">
+ <h2>光伏基础场景</h2>
+ <a href="?scene=household-flat">户用 · 平屋面</a><a href="?scene=household-tile">户用 · 瓦屋面</a>
+ <a href="?scene=commercial-lv">工商业 · 用户低压接入</a><a href="?scene=commercial-mv">工商业 · 独立升压</a>
+ <a href="?scene=utility">集中式 · 固定地面</a><a href="?scene=utility-floating">集中式 · 水面电站</a><hr><a href="./index.html">标准样板 · 支架与场地编辑</a>
+</nav>
+<button id="inspector-toggle" aria-expanded="true" aria-controls="inspector">收起侧栏 ›</button>
+<aside id="inspector">
+ <h2>运行示意</h2><label>场景运行<select id="flow-mode"></select></label>
+ <p id="mode-note" class="note"></p>
+ <label id="day-control">日照 <span id="time-label"></span><input id="hour" type="range" min="6" max="18" step=".25" value="12"></label>
+ <div class="checks"><label><input id="names" type="checkbox" checked>名称</label><label><input id="leaders" type="checkbox" checked>虚线</label><label><input id="wires" type="checkbox" checked>线路</label><label><input id="flow" type="checkbox" checked>能流</label></div>
+ <section><h2>线路分层</h2><div class="checks"><label><input id="pv-wire-dc" type="checkbox" checked>直流 ＋/−</label><label><input id="pv-wire-ac" type="checkbox" checked>交流电力</label><label><input id="pv-wire-signal" type="checkbox">信号线 · 3D</label></div><p class="note">信号不属于一次接线。在「四可与通信」查看完整信号关系。</p></section>
+ <section><h2>设备与端口</h2><select id="device" aria-label="选择单个设备"><option value="">全部设备</option></select><p id="device-note"></p><div id="connected"></div></section>
+ <section id="pv-3d-groups"><h2>分区和功能设备组</h2><label><input id="pv-room-toggle" type="checkbox" checked> 设备区 / 配电室线框</label><label><input id="pv-comm-toggle" type="checkbox" checked> 四可现场设备</label><label><input id="pv-monitor-mode" type="checkbox"> 工商业防逆流方案（按需示例）</label><p class="note">虚线框区分光伏设备、用户配电及监控范围，不是实体外壳。企业云和电网调控在「四可与通信」中查看。</p></section>
+ <section id="pv-monitor-section" hidden><h2>四可与通信</h2><label>调控接入路径<select id="pv-dispatch-path"><option value="direct">按调管关系直接接入</option><option value="aggregator">通过获准聚合平台</option></select></label><p id="pv-monitor-detail" class="note">点击图中的设备或通信节点查看说明。</p><a href="./pv-china-grid-guide.html">中国并网示意与参考依据 ›</a></section>
+ <section id="pv-peripherals" hidden><h2>辅助设备与边界</h2><div id="pv-peripheral-list"></div></section>
+ <section><h2>线路图例</h2><ul id="legend"></ul><small id="scene-note"></small></section>
+</aside>
+<div id="diagram" hidden></div>
+<nav id="camera-tools" aria-label="底部视角切换">
+ <button data-cam="angle" title="角度" aria-label="角度">◈</button><button data-cam="top" title="顶视图" aria-label="顶视图">▤</button><button data-cam="left" title="左视图" aria-label="左视图">◧</button><button data-cam="right" title="右视图" aria-label="右视图">◨</button><button id="north" aria-expanded="false" aria-controls="north-info" title="北"><span id="north-arrow" aria-hidden="true">↑</span> 北</button>
+ <div id="north-info" hidden>教学场景默认北向固定；顶视图上北右东。编辑北向请使用标准样板的场地副本。</div>
+</nav>
+<p id="status" role="status">正在加载当前教学场景…</p>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./pv-systems.js"></script>
+</body></html>

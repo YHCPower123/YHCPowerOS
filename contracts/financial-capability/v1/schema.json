@@ -1,0 +1,486 @@
+{
+  "$defs": {
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "pluginCode": {
+          "const": "COUNTRY_FINANCE_DEFAULT",
+          "title": "Plugincode",
+          "type": "string"
+        },
+        "taxMethodVersion": {
+          "anyOf": [
+            {
+              "const": "CN_FIRST_YEAR_PROFIT_TIERS_V1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Taxmethodversion"
+        },
+        "tiers": {
+          "$ref": "#/$defs/TaxTiers"
+        }
+      },
+      "required": [
+        "pluginCode",
+        "taxMethodVersion",
+        "tiers"
+      ],
+      "title": "Parameters",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "format": "uuid",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "TaxRates": {
+      "additionalProperties": false,
+      "properties": {
+        "vatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Vatratio"
+        },
+        "localEducationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Localeducationratio"
+        },
+        "cityConstructionRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cityconstructionratio"
+        },
+        "educationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Educationratio"
+        },
+        "propertyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Propertyratio"
+        },
+        "landUseRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Landuseratio"
+        },
+        "incomeTaxRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Incometaxratio"
+        }
+      },
+      "required": [
+        "vatRatio",
+        "localEducationRatio",
+        "cityConstructionRatio",
+        "educationRatio",
+        "propertyRatio",
+        "landUseRatio",
+        "incomeTaxRatio"
+      ],
+      "title": "TaxRates",
+      "type": "object"
+    },
+    "TaxTiers": {
+      "additionalProperties": false,
+      "properties": {
+        "LOW": {
+          "$ref": "#/$defs/TaxRates"
+        },
+        "MIDDLE": {
+          "$ref": "#/$defs/TaxRates"
+        },
+        "HIGH": {
+          "$ref": "#/$defs/TaxRates"
+        }
+      },
+      "required": [
+        "LOW",
+        "MIDDLE",
+        "HIGH"
+      ],
+      "title": "TaxTiers",
+      "type": "object"
+    },
+    "FinancialReference": {
+      "additionalProperties": false,
+      "properties": {
+        "objectId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Objectid",
+          "type": "string"
+        },
+        "releaseId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Releaseid",
+          "type": "string"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "COUNTRY_FINANCE_DEFAULT",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "contentSha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Contentsha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objectId",
+        "releaseId",
+        "version",
+        "countryCode",
+        "presetKey",
+        "name",
+        "contractVersion",
+        "methodVersion",
+        "contentSha256"
+      ],
+      "title": "FinancialReference",
+      "type": "object"
+    },
+    "FinancialBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/FinancialReference"
+        },
+        "taxMethodVersion": {
+          "const": "CN_FIRST_YEAR_PROFIT_TIERS_V1",
+          "title": "Taxmethodversion",
+          "type": "string"
+        },
+        "financeMethodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+          "title": "Financemethodversion",
+          "type": "string"
+        },
+        "runtimeIdentity": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Runtimeidentity",
+          "type": "string"
+        },
+        "adoptionRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Adoptionrevision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "countryCode",
+        "reference",
+        "taxMethodVersion",
+        "financeMethodVersion",
+        "runtimeIdentity",
+        "adoptionRevision"
+      ],
+      "title": "FinancialBinding",
+      "type": "object"
+    },
+    "Configuration": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "const": "FINANCIAL_CALCULATION_PLUGIN",
+          "title": "Category",
+          "type": "string"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "COUNTRY_FINANCE_DEFAULT",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "projectTypes": {
+          "items": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL_INDUSTRIAL",
+              "UTILITY_SCALE"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Projecttypes",
+          "type": "array"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 100,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "parameters": {
+          "$ref": "#/$defs/Parameters"
+        }
+      },
+      "required": [
+        "category",
+        "countryCode",
+        "presetKey",
+        "name",
+        "projectTypes",
+        "contractVersion",
+        "methodVersion",
+        "sourceRefs",
+        "parameters"
+      ],
+      "title": "Configuration",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "const": "FINANCIAL_CALCULATION_PLUGIN",
+      "title": "Category",
+      "type": "string"
+    },
+    "countryCode": {
+      "pattern": "^[A-Z]{2}$",
+      "title": "Countrycode",
+      "type": "string"
+    },
+    "presetKey": {
+      "const": "COUNTRY_FINANCE_DEFAULT",
+      "title": "Presetkey",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Name",
+      "type": "string"
+    },
+    "projectTypes": {
+      "items": {
+        "enum": [
+          "RESIDENTIAL",
+          "COMMERCIAL_INDUSTRIAL",
+          "UTILITY_SCALE"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Projecttypes",
+      "type": "array"
+    },
+    "contractVersion": {
+      "const": "1.0.0",
+      "title": "Contractversion",
+      "type": "string"
+    },
+    "methodVersion": {
+      "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+      "title": "Methodversion",
+      "type": "string"
+    },
+    "sourceRefs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "maxItems": 100,
+      "title": "Sourcerefs",
+      "type": "array"
+    },
+    "parameters": {
+      "$ref": "#/$defs/Parameters"
+    }
+  },
+  "required": [
+    "category",
+    "countryCode",
+    "presetKey",
+    "name",
+    "projectTypes",
+    "contractVersion",
+    "methodVersion",
+    "sourceRefs",
+    "parameters"
+  ],
+  "title": "Configuration",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/financial-capability/v1/schema.json",
+  "$ref": "#/$defs/Configuration"
+}

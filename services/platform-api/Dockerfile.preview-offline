@@ -1,0 +1,8 @@
+# Local-only, offline preview rebuild when the Python registry is unavailable.
+# Reuses the already present dependency image, but replaces the application
+# source with the reviewed checkout. Never use as a production release image.
+FROM yhcpower/platform-api:m25-city-county-chain-20260928
+USER root
+COPY services/platform-api/src /app/src
+ENV PYTHONPATH=/app/src
+USER platform-api

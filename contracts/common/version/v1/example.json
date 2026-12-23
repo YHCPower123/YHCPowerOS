@@ -1,0 +1,10 @@
+{
+  "contractVersion": "1.0.0",
+  "applicationVersion": "0.1.0",
+  "environment": "dev",
+  "gitCommit": "20c70f019601353bcf0cf7df940cfe0a5e732d02",
+  "buildId": "example-build-20260921",
+  "artifactSha256": "34f4afef47b9f5f5008936390948c36e32d79bd6fea39a80dceecf2991b594d2",
+  "builtAt": "2026-09-21T00:00:00Z",
+  "schemaVersion": "0001"
+}

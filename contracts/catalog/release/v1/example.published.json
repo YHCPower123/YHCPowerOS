@@ -1,0 +1,26 @@
+{
+  "contractVersion": "1.0.0",
+  "categoryCode": "ADMIN_REGION",
+  "objectId": "d87c06c9-9e12-4c86-8cb4-71f7485803a7",
+  "releaseId": "aa23b9a4-3888-42f6-8a53-24e814d52f4f",
+  "version": 1,
+  "scopeType": "OEM",
+  "ownerOemId": "ca6a5fe1-88f0-4ba1-b8b7-c6dd9f19ddaf",
+  "status": "PUBLISHED",
+  "validFrom": "2026-09-21T00:00:00Z",
+  "validTo": "2027-09-21T00:00:00Z",
+  "sourceRefs": [
+    {
+      "sourceId": "8545f0f7-a30f-4161-b64e-03c88ad0830d",
+      "sourceTypeCode": "ADMIN_ENTRY",
+      "locator": "admin://catalog/published/example",
+      "version": "2026-09-21",
+      "sha256": "23a1fdb7b833378e765b858de3a51ef8f1a76f56128a321d967243067b4828e4"
+    }
+  ],
+  "createdAt": "2026-09-21T00:00:00Z",
+  "createdBy": "8c752c72-3cb9-4fca-92b6-59fb80c4219c",
+  "publishedAt": "2026-09-21T01:00:00Z",
+  "publishedBy": "8c752c72-3cb9-4fca-92b6-59fb80c4219c",
+  "schemaVersion": "1.0.0"
+}

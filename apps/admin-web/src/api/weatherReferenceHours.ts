@@ -1,0 +1,22 @@
+import {catalogFetch} from '../lib/acceptanceSession';
+export interface WeatherReferenceHoursRow{regionObjectId:string;parentRegionObjectId:string|null;level:'PROVINCE'|'CITY'|'COUNTY';inheritedFrom:{regionObjectId:string;displayName:string;level:string}|null;displayName:string;resourceVersion:string|null;referenceHours:string|null;resourceHours:string|null;correctionRatio:string|null;sourceNote:string;sourceKind:string;originalReferenceHours:string|null;draftRevision:number;draft:{hours:string;sourceNote:string;resourceVersion:string}|null}
+export interface WeatherReferenceHoursList{countryCode:string;sourceYear:number;relationBusinessMonth:string;revision:number;items:WeatherReferenceHoursRow[]}
+const obj=(v:unknown):v is Record<string,any>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const quantity=(v:unknown)=>typeof v==='string'&&/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)&&Number(v)>0&&Number.isFinite(Number(v));
+const uuid=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
+function row(v:unknown):v is WeatherReferenceHoursRow{return obj(v)&&uuid(v.regionObjectId)&&['PROVINCE','CITY','COUNTY'].includes(v.level)&&(v.inheritedFrom===null||obj(v.inheritedFrom)&&uuid(v.inheritedFrom.regionObjectId)&&typeof v.inheritedFrom.displayName==='string')&&typeof v.displayName==='string'&&[v.referenceHours,v.resourceHours,v.correctionRatio,v.originalReferenceHours].every(x=>x===null||quantity(x))&&(v.resourceVersion===null||typeof v.resourceVersion==='string'&&/^[a-f0-9]{64}$/.test(v.resourceVersion))&&typeof v.sourceNote==='string'&&typeof v.sourceKind==='string'&&Number.isSafeInteger(v.draftRevision)&&v.draftRevision>=0&&(v.draft===null||obj(v.draft)&&quantity(v.draft.hours)&&typeof v.draft.sourceNote==='string'&&typeof v.draft.resourceVersion==='string'&&/^[a-f0-9]{64}$/.test(v.draft.resourceVersion));}
+export function weatherReferenceHoursApi(countryCode:string,sourceYear:number,relationBusinessMonth:string,fetcher:typeof fetch=catalogFetch){
+ const root='/api/v2/admin/weather-reference-hours',query=new URLSearchParams({countryCode,year:String(sourceYear),relationBusinessMonth});
+ async function call(path:string,method='GET',payload?:unknown,province?:string){
+  const response=await fetcher(path+'?'+query+(province?'&provinceObjectId='+encodeURIComponent(province):''),{method,...(payload===undefined?{}:{headers:{'content-type':'application/json'},body:JSON.stringify(payload)})});
+  if(!response.ok)throw Error(response.status===409?'资料或草稿已变化，请重新读取后再操作。':response.status===401||response.status===403?'请恢复后台登录并检查维护权限。':response.status===422?'请填写有效参考小时值和来源说明。':'参考值暂时无法处理，请稍后重试。');
+  const value:unknown=await response.json();if(!obj(value)||value.countryCode!==countryCode||value.sourceYear!==sourceYear||value.relationBusinessMonth!==relationBusinessMonth||!path.endsWith('/resource-hours')&&(!Number.isSafeInteger(value.revision)||value.revision<0))throw Error('参考值响应与当前范围不一致。');return value;
+ }
+ async function mutate(action:'save'|'publish'|'delete',selected:WeatherReferenceHoursRow,revision:number,configuration?:{hours:string;sourceNote:string}){
+  const path=root+'/'+encodeURIComponent(selected.regionObjectId)+(action==='publish'?'/publish':'');
+  const v=await call(path,action==='save'?'PUT':action==='publish'?'POST':'DELETE',{expectedRevision:revision,expectedDraftRevision:selected.draftRevision,...(action==='save'?{configuration}:action==='delete'?{confirmed:true}:{})});
+  if(!row(v.item)||v.item.regionObjectId!==selected.regionObjectId)throw Error('参考值响应与当前地区不一致。');return v as unknown as Omit<WeatherReferenceHoursList,'items'>&{item:WeatherReferenceHoursRow};
+ }
+ return {async resourceHours(region:string):Promise<string>{const v=await call(root+'/'+encodeURIComponent(region)+'/resource-hours');if(v.regionObjectId!==region||!quantity(v.resourceHours))throw Error('参考值响应与当前地区不一致。');return v.resourceHours;},
+  async list(province?:string):Promise<WeatherReferenceHoursList>{const v=await call(root,'GET',undefined,province);if(!Array.isArray(v.items)||!v.items.every(row)||new Set(v.items.map(x=>x.regionObjectId)).size!==v.items.length)throw Error('参考值列表不完整。');return v as unknown as WeatherReferenceHoursList;},save:(selected:WeatherReferenceHoursRow,revision:number,value:{hours:string;sourceNote:string})=>mutate('save',selected,revision,value),publish:(selected:WeatherReferenceHoursRow,revision:number)=>mutate('publish',selected,revision),remove:(selected:WeatherReferenceHoursRow,revision:number)=>mutate('delete',selected,revision)};
+}

@@ -1,0 +1,27 @@
+{
+  "release": {
+    "contractVersion": "1.0.0",
+    "categoryCode": "REGION_PRICE_AREA_BINDING",
+    "objectId": "30000000-0000-4000-8000-000000000001",
+    "releaseId": "30000000-0000-4000-8000-000000000002",
+    "version": 1,
+    "scopeType": "GLOBAL",
+    "ownerOemId": null,
+    "status": "PUBLISHED",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "validTo": null,
+    "sourceRefs": [{ "sourceId": "30000000-0000-4000-8000-000000000003", "sourceTypeCode": "ADMIN_REGION_DERIVATION", "locator": "catalog://admin-region/CN_P_11", "version": "1" }],
+    "createdAt": "2026-01-01T00:00:00Z",
+    "createdBy": "30000000-0000-4000-8000-000000000004",
+    "publishedAt": "2026-01-02T00:00:00Z",
+    "publishedBy": "30000000-0000-4000-8000-000000000004",
+    "schemaVersion": "2.0.0"
+  },
+  "data": {
+    "regionObjectId": "30000000-0000-4000-8000-000000000005",
+    "gridAreaObjectId": null,
+    "priceAreaObjectId": "30000000-0000-4000-8000-000000000006",
+    "coverageType": "PROVINCE_DEFAULT",
+    "isDefault": true
+  }
+}

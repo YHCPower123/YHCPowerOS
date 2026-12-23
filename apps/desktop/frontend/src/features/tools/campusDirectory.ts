@@ -1,0 +1,116 @@
+import type {Accounting} from './enterpriseSettings'
+import {shallowRef,watch} from 'vue'
+import type {Station} from './plantReceiver'
+import {owner,readOwn} from './energyOwner'
+export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting}
+export type Campus={id:string;name:string;members:string[];sample?:boolean}
+/** `examples` holds only this account's own calculation settings for the two sample projects. */
+export type Directory={companies:Enterprise[];parks:Campus[];removed:string[];examples?:Enterprise[]}
+export const configureEnterprise=shallowRef('')
+export const directoryKey='yhcpower.energy.directory.v1'
+// The two projects that everyone sees as an example. They are never among an account's own enterprises.
+const sampleNames:Record<string,string>={'plant-90a65aad47324fb9aa150d4938e1b529':'某大型汽车零部件生产厂','plant-27b528982bae4815b4c9c4fc05f50469':'中山光储项目'}
+export const sampleKeys:readonly string[]=Object.keys(sampleNames)
+const examplesOf=(kept:Enterprise[]=[]):Enterprise[]=>sampleKeys.map(source=>
+ ({...kept.find(c=>c.source===source),id:'sample:'+source,name:sampleNames[source]!,source,sample:true}))
+export const isSample=(s:Station)=>sampleKeys.includes(s.siteKey??'')
+export const factoryId=(s:Station)=>s.siteKey||'plan:'+s.plan
+export const emptyBook=():Directory=>({companies:[],parks:[],removed:[]})
+export const saved=shallowRef<Directory>(emptyBook())
+export let directoryFault=false
+export function valid(d:Directory){
+ const clean=(s:string)=>typeof s==='string'&&!!s.trim()&&s.length<=48
+ if(!d||![d.companies,d.parks,d.removed].every(Array.isArray))return false
+ const unique=(ids:string[])=>new Set(ids).size===ids.length
+ const ids=d.companies.map(c=>c.id)
+ if(d.examples!==undefined&&!Array.isArray(d.examples))return false
+ return unique(ids)&&unique(d.parks.map(p=>p.id))&&unique(d.companies.map(c=>c.source).filter(Boolean))&&
+  [...d.companies,...d.examples??[]].every(c=>clean(c.name)&&typeof c.source==='string'&&typeof c.id==='string'&&!!c.id&&
+    (c.accounting===undefined||!!c.accounting&&['electricity','gas'].includes(c.accounting.basis)&&
+     typeof c.accounting.link==='string'&&Number.isFinite(c.accounting.factor)&&(c.accounting.factor>0||c.accounting.catalog!=null&&c.accounting.factor===0)))&&
+  d.parks.every(p=>!!p.id&&clean(p.name)&&Array.isArray(p.members)&&unique(p.members)&&p.members.every(id=>ids.includes(id)))&&
+  d.removed.every(s=>typeof s==='string')
+}
+// Earlier versions stored the samples as if they were the user's. One with own equipment stays, as an own enterprise.
+function withoutSamples(d:Directory):Directory{
+ const used=new Set<string>()
+ try{
+  const book=JSON.parse(readOwn('yhc.desktop.energy.connections.v1')??'{}')
+  for(const item of [...book.devices??[],...book.gateways??[]])if(item.enterpriseId)used.add(item.enterpriseId)
+ }catch{for(const c of d.companies)used.add(c.id)}
+ const companies=d.companies.flatMap(c=>!sampleKeys.includes(c.source)?[c]:used.has(c.id)?[{...c,source:'',standalone:true}]:[])
+ const ids=new Set(companies.map(c=>c.id))
+ const parks=d.parks.map(p=>({...p,members:p.members.filter(id=>ids.has(id))}))
+ const examples=d.examples??d.companies.filter(c=>sampleKeys.includes(c.source)).map(({hidden:_h,standalone:_s,...c})=>
+  c.lifePower?{...c,lifePower:{...c.lifePower,company:'sample:'+c.source}}:c)
+ return {...d,examples,companies,parks:parks.filter(p=>p.id!=='auto'||p.members.length)}
+}
+export function loadDirectory(){
+ directoryFault=false
+ try{
+  const raw=readOwn(directoryKey),data=raw?JSON.parse(raw):emptyBook()
+  if(!valid(data))throw Error()
+  saved.value=discover(withoutSamples(data),[])
+ }catch{directoryFault=true;saved.value=discover(emptyBook(),[])}
+}
+loadDirectory()
+watch(owner,loadDirectory,{flush:'sync'})
+/** The samples as enterprises of one example park. */
+export function samplesOf(d:Directory,sites:Station[]):Directory{
+ const companies=examplesOf(d.examples).filter(c=>sites.some(s=>factoryId(s)===c.source))
+ return {companies,removed:[],parks:companies.length?[{id:'samples',name:'制造业示范园区',members:companies.map(c=>c.id),sample:true}]:[]}
+}
+/** Own enterprises first, then the samples. For display only. */
+export function withSamples(d:Directory,sites:Station[]):Directory{
+ const own=discover(d,sites),samples=samplesOf(d,sites)
+ return {companies:[...own.companies,...samples.companies],parks:[...own.parks,...samples.parks],removed:own.removed}
+}
+export function discover(d:Directory,sites:Station[]):Directory{
+ const result:Directory=JSON.parse(JSON.stringify(d))
+ result.examples=examplesOf(result.examples)
+ for(const site of sites){
+  if(isSample(site))continue
+  const source=factoryId(site)
+  if(result.companies.some(c=>c.source===source))continue
+  const id='feed:'+source
+  result.companies.push({id,name:site.name,source})
+  // Only the two prearranged projects are joint members by default.
+  if(site.cloudProject||(site.name==='某大型汽车零部件生产厂'&&site.park==='制造业示范园区'&&site.labels.length===4)){
+   if(result.removed.includes('auto'))continue
+   let park=result.parks.find(p=>p.id==='auto')
+   if(!park){park={id:'auto',name:'制造业示范园区',members:[]};result.parks.push(park)}
+   if(!park.members.includes(id))park.members.push(id)
+  }
+ }
+ return result
+}
+export function listings(d:Directory,sites:Station[]){
+ return d.companies.flatMap((c,i)=>{
+  if(c.hidden)return []
+  const actual=sites.find(s=>factoryId(s)===c.source)
+  const empty:Station={plan:i+1,name:c.name,park:'独立企业',labels:[],frames:[],state:'unlinked'}
+  const membership=d.parks.filter(p=>p.members.includes(c.id)).map(p=>p.name)
+  return [{...(actual??empty),park:membership.join('、')||(!c.standalone&&actual?.park)||'独立企业',name:c.name,enterprise:c.id,sample:!!c.sample}]
+ })
+}
+export function membersOf(campus:Campus,list:ReturnType<typeof listings>){
+ return campus.members.flatMap(id=>list.filter(s=>s.enterprise===id))
+}
+export function combined(park:Campus,sites:Station[],index:number):Station{
+ const labels=sites.flatMap((s,i)=>s.labels.map(label=>(i+1)+' · '+label))
+ const capacities=sites.flatMap(s=>s.labels.map((_,i)=>s.cloudProject?300:[240,320,360,280][i%4]!))
+ const plan=1_000_000+index
+ const shell:Station={plan,streamPlan:plan,park:'零碳园区',name:park.name,labels,capacities,state:'running',frames:[],campus:true}
+ if(!sites.length||sites.length!==park.members.length||sites.some(s=>!s.live||s.state!=='running'||s.streamPlan==null))return shell
+ const clocks=sites.map(s=>new Map([...(s.live!.tail??[]),s.live!].map(x=>[x.at,x.rows])))
+ const latest=Math.min(...sites.map(s=>s.live!.at))
+ const tail=[]
+ for(let at=latest;at>latest-90;at--){
+  const readings=clocks.map(c=>c.get(at))
+  if(readings.some((rows,i)=>!rows||rows.length!==sites[i]!.labels.length))break
+  tail.push({at,rows:readings.flatMap(rows=>rows!)})
+ }
+ const end=tail.shift()
+ if(end)shell.live={...end,ref:latest,tail:tail.reverse()}
+ return shell
+}

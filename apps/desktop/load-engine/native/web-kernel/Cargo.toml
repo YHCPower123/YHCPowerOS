@@ -1,0 +1,22 @@
+[package]
+name = "yhcpower-web-kernel"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "coupled-kernel for the browser: the same source, compiled to WebAssembly"
+
+[lib]
+name = "web_kernel"
+crate-type = ["cdylib"]
+
+[dependencies]
+yhcpower-coupled-kernel = { path = "../coupled-kernel" }
+
+# The checks stay on, as in the desktop library.
+[profile.release]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true
+lto = true
+codegen-units = 1
+strip = true

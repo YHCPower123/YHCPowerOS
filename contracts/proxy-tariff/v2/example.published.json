@@ -1,0 +1,16 @@
+{
+  "release": {
+    "contractVersion": "1.0.0", "categoryCode": "PROXY_TARIFF", "objectId": "00000000-0000-4000-8000-000000000011", "releaseId": "00000000-0000-4000-8000-000000000012", "version": 1,
+    "scopeType": "GLOBAL", "ownerOemId": null, "status": "PUBLISHED", "validFrom": "2026-01-01T00:00:00Z", "validTo": null,
+    "sourceRefs": [{ "sourceId": "00000000-0000-4000-8000-000000000013", "sourceTypeCode": "REVIEW_CANDIDATE", "locator": "review://candidate/example" }],
+    "createdAt": "2026-01-01T00:00:00Z", "createdBy": "00000000-0000-4000-8000-000000000004", "publishedAt": "2026-01-02T00:00:00Z", "publishedBy": "00000000-0000-4000-8000-000000000004", "schemaVersion": "2.0.0"
+  },
+  "data": {
+    "regionReleaseId": "00000000-0000-4000-8000-000000000010", "gridAreaReleaseId": null, "city": "全省", "gridZone": "PROVINCE_44",
+    "userCategory": "工商业用电", "userType": "两部制", "voltageLevel": "1-10千伏", "billingMode": "CAPACITY_OR_DEMAND", "capacityBand": "ALL",
+    "billingPeriod": "2026-01", "touPlanReleaseId": "00000000-0000-4000-8000-000000000002", "currency": "CNY", "energyUnit": "CNY/kWh", "taxIncluded": true,
+    "rates": [{ "tierCode": "FLAT", "energyPrice": 0.686292 }], "capacityPriceCnyPerKvaMonth": 32, "demandPriceCnyPerKwMonth": 51,
+    "components": [{ "componentCode": "proxyPurchase", "energyPrice": 0.419625 }], "priceComponent": "官方代理购电价表", "dataStatus": "parsed",
+    "sourceLevel": "official_grid_company", "sourceName": "95598", "sourceUrl": "https://example.invalid/source.pdf", "publishDate": null, "collectDate": "2026-07-05"
+  }
+}

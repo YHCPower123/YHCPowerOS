@@ -1,0 +1,2191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yhcpower.local/contracts/coupled-simulation/v1.5/schema.json",
+  "title": "First-year actual / statistical lifetime / unified finance V1.4",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "$defs": {
+    "climateHours": {
+      "type": "array",
+      "minItems": 8760,
+      "maxItems": 8760,
+      "items": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "climateOverride": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "series"
+      ],
+      "properties": {
+        "origin": {
+          "const": "USER_INPUT"
+        },
+        "series": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "maxProperties": 3,
+          "properties": {
+            "ghi_w_m2": {
+              "$ref": "#/$defs/climateHours"
+            },
+            "wind_speed_m_s": {
+              "$ref": "#/$defs/climateHours"
+            },
+            "temperature_c": {
+              "$ref": "#/$defs/climateHours"
+            }
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "countryCode",
+        "projectType",
+        "sessionId"
+      ],
+      "properties": {
+        "scope": {
+          "const": "TOOL"
+        },
+        "countryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "projectType": {
+          "enum": [
+            "RESIDENTIAL",
+            "COMMERCIAL_INDUSTRIAL",
+            "UTILITY_SCALE"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        }
+      }
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "endExclusive"
+      ],
+      "properties": {
+        "start": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-01$"
+        },
+        "endExclusive": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-01$"
+        }
+      }
+    },
+    "rational": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^(?:0|-?[1-9][0-9]*)$"
+        },
+        "denominator": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[1-9][0-9]*$"
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operatingYears",
+        "discountRate",
+        "sourceAllocation",
+        "financeMethodVersion",
+        "cashTurnoverDays",
+        "receivableTurnoverDays",
+        "inventoryTurnoverDays",
+        "payableTurnoverDays",
+        "workingCapitalDaysPerYear"
+      ],
+      "properties": {
+        "operatingYears": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "discountRate": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+        },
+        "sourceAllocation": {
+          "enum": [
+            "WIND_FIRST",
+            "PV_FIRST",
+            "BALANCED"
+          ]
+        },
+        "financeMethodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1"
+        },
+        "cashTurnoverDays": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receivableTurnoverDays": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inventoryTurnoverDays": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payableTurnoverDays": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workingCapitalDaysPerYear": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "presetRelease": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objectId",
+        "releaseId",
+        "version",
+        "countryCode",
+        "category",
+        "presetKey",
+        "status",
+        "configuration",
+        "contentSha256",
+        "updatedBy"
+      ],
+      "properties": {
+        "objectId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "releaseId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "countryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "category": {
+          "const": "COUPLED_SIMULATION_PROFILE"
+        },
+        "presetKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "const": "PUBLISHED"
+        },
+        "configuration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "category",
+            "countryCode",
+            "presetKey",
+            "name",
+            "projectTypes",
+            "contractVersion",
+            "methodVersion",
+            "sourceRefs",
+            "parameters"
+          ],
+          "properties": {
+            "category": {
+              "const": "COUPLED_SIMULATION_PROFILE"
+            },
+            "countryCode": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "presetKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "projectTypes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "contractVersion": {
+              "const": "1.0.0"
+            },
+            "methodVersion": {
+              "const": "COUPLED_FORMAL_FIRST_YEAR_V1"
+            },
+            "sourceRefs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sourceId",
+                  "sourceTypeCode",
+                  "locator",
+                  "version",
+                  "sha256"
+                ],
+                "properties": {
+                  "sourceId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                  },
+                  "sourceTypeCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                  },
+                  "locator": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sha256": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "minItems": 1
+            },
+            "parameters": {
+              "$ref": "#/$defs/parameters"
+            }
+          }
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "publishedBy": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        }
+      }
+    },
+    "timestamps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00$"
+      },
+      "minItems": 8760,
+      "maxItems": 8760
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "requestId",
+        "context",
+        "profile",
+        "overrides",
+        "location",
+        "period",
+        "timestamps",
+        "baseLoadKwh",
+        "gridImportLimitKw",
+        "gridExportLimitKw",
+        "chargingIncludedInBaseLoad",
+        "valuation",
+        "models",
+        "numericPolicy",
+        "statisticalBasis",
+        "monthlyGridImportLimitKw"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.5.0"
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "profile": {
+          "$ref": "#/$defs/presetRelease"
+        },
+        "overrides": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "operatingYears": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "discountRate": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            },
+            "sourceAllocation": {
+              "enum": [
+                "WIND_FIRST",
+                "PV_FIRST",
+                "BALANCED"
+              ]
+            }
+          }
+        },
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provinceObjectId",
+            "cityObjectId",
+            "countyObjectId"
+          ],
+          "properties": {
+            "provinceObjectId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cityObjectId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "countyObjectId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "timestamps": {
+          "$ref": "#/$defs/timestamps"
+        },
+        "baseLoadKwh": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minItems": 8760,
+          "maxItems": 8760
+        },
+        "gridImportLimitKw": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+        },
+        "gridExportLimitKw": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+        },
+        "chargingIncludedInBaseLoad": {
+          "type": "boolean"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modelCode",
+                  "consumptionMode",
+                  "input"
+                ],
+                "properties": {
+                  "modelCode": {
+                    "const": "WIND"
+                  },
+                  "consumptionMode": {
+                    "enum": [
+                      "ONSITE",
+                      "FULL_EXPORT",
+                      "ONSITE_CURTAIL"
+                    ]
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "contractVersion",
+                      "requestId",
+                      "context",
+                      "period",
+                      "timestamps",
+                      "capacityKw",
+                      "wind",
+                      "equipment",
+                      "lifecycle",
+                      "loadKwh",
+                      "classification",
+                      "confidenceClassification",
+                      "sources"
+                    ],
+                    "properties": {
+                      "contractVersion": {},
+                      "requestId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "context": {
+                        "$ref": "#/$defs/context"
+                      },
+                      "period": {
+                        "$ref": "#/$defs/period"
+                      },
+                      "timestamps": {
+                        "$ref": "#/$defs/timestamps"
+                      },
+                      "capacityKw": {},
+                      "wind": {},
+                      "equipment": {},
+                      "lifecycle": {},
+                      "loadKwh": {},
+                      "classification": {},
+                      "confidenceClassification": {},
+                      "sources": {}
+                    },
+                    "$comment": "The nested professional values are additionally validated by the unchanged WIND contract and exact Native source binding. This schema does not replace that authority."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modelCode",
+                  "consumptionMode",
+                  "input"
+                ],
+                "properties": {
+                  "modelCode": {
+                    "const": "PV"
+                  },
+                  "consumptionMode": {
+                    "enum": [
+                      "ONSITE",
+                      "FULL_EXPORT",
+                      "ONSITE_CURTAIL"
+                    ]
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "contractVersion",
+                      "requestId",
+                      "context",
+                      "defaults",
+                      "cableProfiles",
+                      "overrides",
+                      "period",
+                      "timestamps",
+                      "loadKwh",
+                      "radiation",
+                      "installedCapacityKw",
+                      "equipment"
+                    ],
+                    "properties": {
+                      "contractVersion": {},
+                      "requestId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "context": {
+                        "$ref": "#/$defs/context"
+                      },
+                      "defaults": {},
+                      "cableProfiles": {},
+                      "overrides": {},
+                      "period": {
+                        "$ref": "#/$defs/period"
+                      },
+                      "timestamps": {
+                        "$ref": "#/$defs/timestamps"
+                      },
+                      "loadKwh": {},
+                      "radiation": {},
+                      "installedCapacityKw": {},
+                      "equipment": {},
+                      "projection": {}
+                    },
+                    "$comment": "The nested professional values are additionally validated by the unchanged PV contract and exact Native source binding. This schema does not replace that authority."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modelCode",
+                  "input"
+                ],
+                "properties": {
+                  "modelCode": {
+                    "const": "STORAGE"
+                  },
+                  "input": {
+                    "$ref": "../../storage-formal/v1.2/schema.json#/$defs/request"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modelCode",
+                  "input"
+                ],
+                "properties": {
+                  "modelCode": {
+                    "const": "CHARGING"
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "contractVersion",
+                      "requestId",
+                      "context",
+                      "period",
+                      "timestamps",
+                      "equipment",
+                      "demand",
+                      "strategy",
+                      "baseLoadKwh",
+                      "importLimitKw",
+                      "auxiliary",
+                      "prices",
+                      "sources",
+                      "overrides"
+                    ],
+                    "properties": {
+                      "contractVersion": {},
+                      "requestId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "context": {
+                        "$ref": "#/$defs/context"
+                      },
+                      "period": {
+                        "$ref": "#/$defs/period"
+                      },
+                      "timestamps": {
+                        "$ref": "#/$defs/timestamps"
+                      },
+                      "equipment": {},
+                      "demand": {},
+                      "strategy": {},
+                      "baseLoadKwh": {},
+                      "importLimitKw": {},
+                      "auxiliary": {},
+                      "prices": {},
+                      "sources": {},
+                      "overrides": {}
+                    },
+                    "$comment": "The nested professional values are additionally validated by the unchanged CHARGING contract and exact Native source binding. This schema does not replace that authority."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modelCode",
+                  "input"
+                ],
+                "properties": {
+                  "modelCode": {
+                    "const": "DIESEL"
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "contractVersion",
+                      "requestId",
+                      "context",
+                      "period",
+                      "timestamps",
+                      "equipment",
+                      "strategy",
+                      "fuelSupplyMode",
+                      "loadKwh",
+                      "outages",
+                      "noOutage",
+                      "criticalLoadRatio",
+                      "peakShavingLimitKw",
+                      "parameters",
+                      "sources",
+                      "overrides"
+                    ],
+                    "properties": {
+                      "contractVersion": {},
+                      "requestId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "context": {
+                        "$ref": "#/$defs/context"
+                      },
+                      "period": {
+                        "$ref": "#/$defs/period"
+                      },
+                      "timestamps": {
+                        "$ref": "#/$defs/timestamps"
+                      },
+                      "equipment": {},
+                      "strategy": {},
+                      "fuelSupplyMode": {},
+                      "loadKwh": {},
+                      "outages": {},
+                      "noOutage": {},
+                      "criticalLoadRatio": {},
+                      "peakShavingLimitKw": {},
+                      "parameters": {},
+                      "sources": {},
+                      "overrides": {}
+                    },
+                    "$comment": "The nested professional values are additionally validated by the unchanged DIESEL contract and exact Native source binding. This schema does not replace that authority."
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "climateOverride": {
+          "$ref": "#/$defs/climateOverride"
+        },
+        "valuation": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceIdentity",
+                "priceCnyPerKwh"
+              ],
+              "properties": {
+                "sourceIdentity": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "priceCnyPerKwh": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "$ref": "#/$defs/rational"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minItems": 8760,
+                  "maxItems": 8760
+                },
+                "renewableStoragePricesCnyPerKwh": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "PV": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,24})?$"
+                    },
+                    "WIND": {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,24})?$"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "numericPolicy": {
+          "$ref": "#/$defs/numericPolicy"
+        },
+        "statisticalBasis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "methodVersion",
+            "classification"
+          ],
+          "properties": {
+            "methodVersion": {
+              "const": "FIRST_YEAR_BAND_STATISTICS_V1"
+            },
+            "classification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/statisticalClassification"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "storageFirstReplacementYear": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 100
+            },
+            "billingClassification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/statisticalClassification"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "monthlyGridImportLimitKw": {
+          "type": "object",
+          "minProperties": 12,
+          "maxProperties": 12,
+          "patternProperties": {
+            "^[0-9]{4}-(0[1-9]|1[0-2])$": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "sourceFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "sink",
+        "energyKwhExact"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "WIND",
+            "PV",
+            "DIESEL",
+            "STORAGE",
+            "GRID",
+            "INITIAL_STORAGE"
+          ]
+        },
+        "sink": {
+          "enum": [
+            "BASE_LOAD",
+            "CHARGING",
+            "STORAGE",
+            "GRID",
+            "CURTAILMENT"
+          ]
+        },
+        "energyKwhExact": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rational"
+          },
+          "minItems": 8760,
+          "maxItems": 8760
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "methodVersion",
+        "requestId",
+        "context",
+        "runId",
+        "inputSha256",
+        "period",
+        "timestamps",
+        "hourly",
+        "sourceFlows",
+        "models",
+        "projection",
+        "missingIndexes",
+        "warnings",
+        "numericPolicy",
+        "numericRemainders"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.5.0"
+        },
+        "methodVersion": {
+          "const": "COUPLED_FIRST_YEAR_STATISTICAL_LIFETIME_V1"
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "runId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "inputSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "timestamps": {
+          "$ref": "#/$defs/timestamps"
+        },
+        "hourly": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "baseLoadKwh",
+            "servedBaseKwh",
+            "unservedBaseKwh",
+            "chargingRequestedKwh",
+            "chargingDeliveredKwh",
+            "chargingUnmetKwh",
+            "gridImportKwh",
+            "gridExportKwh",
+            "storageChargeKwh",
+            "storageDischargeKwh",
+            "dieselGenerationKwh",
+            "dumpedKwh"
+          ],
+          "properties": {
+            "baseLoadKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "servedBaseKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "unservedBaseKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "chargingRequestedKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "chargingDeliveredKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "chargingUnmetKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "gridImportKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "gridExportKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "storageChargeKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "storageDischargeKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "dieselGenerationKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            },
+            "dumpedKwh": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+              },
+              "minItems": 8760,
+              "maxItems": 8760
+            }
+          }
+        },
+        "sourceFlows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sourceFlow"
+          },
+          "minItems": 0,
+          "maxItems": 36
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "modelCode",
+              "physical",
+              "actual",
+              "annualSummary"
+            ],
+            "properties": {
+              "modelCode": {
+                "enum": [
+                  "WIND",
+                  "PV",
+                  "STORAGE",
+                  "DIESEL",
+                  "CHARGING"
+                ]
+              },
+              "physical": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "capacityKw",
+                  "capacityKwh",
+                  "missingIndexes"
+                ],
+                "properties": {
+                  "capacityKw": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                  },
+                  "capacityKwh": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "missingIndexes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8759
+                    },
+                    "minItems": 0
+                  }
+                }
+              },
+              "actual": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "outputKwh",
+                  "inputKwh",
+                  "toSiteLoadKwh"
+                ],
+                "properties": {
+                  "outputKwh": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                    },
+                    "minItems": 8760,
+                    "maxItems": 8760
+                  },
+                  "inputKwh": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                    },
+                    "minItems": 8760,
+                    "maxItems": 8760
+                  },
+                  "toSiteLoadKwh": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                    },
+                    "minItems": 8760,
+                    "maxItems": 8760
+                  }
+                }
+              },
+              "annualSummary": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "year",
+                    "outputKwh",
+                    "inputKwh",
+                    "toSiteLoadKwh"
+                  ],
+                  "properties": {
+                    "year": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "outputKwh": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                    },
+                    "inputKwh": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                    },
+                    "toSiteLoadKwh": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,29})\\.[0-9]{4}$"
+                    }
+                  }
+                },
+                "minItems": 1
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "missingIndexes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8759
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0
+        },
+        "projection": {
+          "$ref": "#/$defs/projection"
+        },
+        "numericPolicy": {
+          "$ref": "#/$defs/numericPolicy"
+        },
+        "numericRemainders": {
+          "type": "array",
+          "maxItems": 0,
+          "items": false,
+          "$comment": "V1.3 has no invented future-hour source-path residues; first-year exact facts remain complete."
+        }
+      }
+    },
+    "quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^(?:0|[1-9][0-9]*)$"
+        },
+        "denominator": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[1-9][0-9]*$"
+        }
+      }
+    },
+    "valuedFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "sink",
+        "energyKwhExact",
+        "purchaseValueCnyExact"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "WIND",
+            "PV",
+            "DIESEL",
+            "STORAGE",
+            "GRID",
+            "INITIAL_STORAGE"
+          ]
+        },
+        "sink": {
+          "enum": [
+            "BASE_LOAD",
+            "CHARGING",
+            "STORAGE",
+            "GRID",
+            "CURTAILMENT"
+          ]
+        },
+        "energyKwhExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "purchaseValueCnyExact": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/rational"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "monthTotals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseLoadKwh",
+        "servedBaseKwh",
+        "unservedBaseKwh",
+        "chargingRequestedKwh",
+        "chargingDeliveredKwh",
+        "chargingUnmetKwh",
+        "gridImportKwh",
+        "gridExportKwh",
+        "storageChargeKwh",
+        "storageDischargeKwh",
+        "dieselGenerationKwh",
+        "dumpedKwh",
+        "dieselFuelLiters"
+      ],
+      "properties": {
+        "baseLoadKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "servedBaseKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "unservedBaseKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "chargingRequestedKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "chargingDeliveredKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "chargingUnmetKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "gridImportKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "gridExportKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "storageChargeKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "storageDischargeKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "dieselGenerationKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "dumpedKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "dieselFuelLiters": {
+          "$ref": "#/$defs/quantity"
+        }
+      }
+    },
+    "storageYear": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "startSohExact",
+        "endSohExact",
+        "energyFactorExact",
+        "cyclesExact",
+        "cumulativeCyclesExact",
+        "initialInventoryDischargeKwhExact",
+        "replacedAtStart",
+        "replacementNextYear"
+      ],
+      "properties": {
+        "startSohExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "endSohExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "energyFactorExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "cyclesExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "cumulativeCyclesExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "initialInventoryDischargeKwhExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "replacedAtStart": {
+          "type": "boolean"
+        },
+        "replacementNextYear": {
+          "type": "boolean"
+        }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operatingYears",
+        "years",
+        "methodVersion",
+        "firstYearStatistics"
+      ],
+      "properties": {
+        "operatingYears": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "years": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "year",
+              "months",
+              "storage",
+              "basis"
+            ],
+            "properties": {
+              "year": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "month",
+                    "totals",
+                    "generationKwh",
+                    "flows",
+                    "bands"
+                  ],
+                  "properties": {
+                    "month": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                    },
+                    "totals": {
+                      "$ref": "#/$defs/monthTotals"
+                    },
+                    "generationKwh": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "WIND",
+                        "PV",
+                        "DIESEL"
+                      ],
+                      "properties": {
+                        "WIND": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "PV": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "DIESEL": {
+                          "$ref": "#/$defs/quantity"
+                        }
+                      }
+                    },
+                    "flows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/valuedFlow"
+                      },
+                      "minItems": 0,
+                      "maxItems": 36
+                    },
+                    "bands": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 6,
+                      "items": {
+                        "$ref": "#/$defs/statisticalBand"
+                      }
+                    },
+                    "billingDeliveredKwhByBand": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "minProperties": 1,
+                      "properties": {
+                        "SHARP_PEAK": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "PEAK": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "FLAT": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "VALLEY": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "DEEP_VALLEY": {
+                          "$ref": "#/$defs/quantity"
+                        },
+                        "UNCLASSIFIED": {
+                          "$ref": "#/$defs/quantity"
+                        }
+                      }
+                    }
+                  }
+                },
+                "minItems": 12,
+                "maxItems": 12
+              },
+              "storage": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/storageYear"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "basis": {
+                "enum": [
+                  "FIRST_YEAR_ACTUAL",
+                  "FIRST_YEAR_BAND_STATISTICS"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "year": {
+                      "const": 1
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "basis": {
+                      "const": "FIRST_YEAR_ACTUAL"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "basis": {
+                      "const": "FIRST_YEAR_BAND_STATISTICS"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1
+        },
+        "methodVersion": {
+          "const": "FIRST_YEAR_BAND_STATISTICS_V1"
+        },
+        "firstYearStatistics": {
+          "$ref": "#/$defs/firstYearStatistics"
+        }
+      }
+    },
+    "numericPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy",
+        "guardPlaces",
+        "implementationVersion"
+      ],
+      "properties": {
+        "policy": {
+          "const": "COUPLED_RESIDENT_FINITE_SPIKE_V4"
+        },
+        "guardPlaces": {
+          "const": 12
+        },
+        "implementationVersion": {
+          "const": "V10_SELECTED_20261025"
+        }
+      }
+    },
+    "residentDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "installedCapacityKw"
+      ],
+      "properties": {
+        "installedCapacityKw": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,4})?$"
+        },
+        "operatingYears": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "statisticalClassification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "minuteCounts",
+        "sourceReferences"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "TOU",
+            "SPOT"
+          ]
+        },
+        "minuteCounts": {
+          "type": "array",
+          "minItems": 8760,
+          "maxItems": 8760,
+          "items": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60
+            }
+          }
+        },
+        "sourceReferences": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "countryCode",
+                  "releaseId"
+                ],
+                "properties": {
+                  "countryCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  },
+                  "releaseId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "countryCode",
+                  "sourceKind",
+                  "importId",
+                  "sourceSha256"
+                ],
+                "properties": {
+                  "countryCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  },
+                  "sourceKind": {
+                    "const": "PROJECT_USER_SPOT"
+                  },
+                  "importId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                  },
+                  "sourceSha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "statisticalBand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "band",
+        "hoursExact",
+        "totals",
+        "generationKwh",
+        "flows",
+        "storageCyclesExact",
+        "referencePriceCnyPerKwhExact"
+      ],
+      "properties": {
+        "band": {
+          "enum": [
+            "SHARP_PEAK",
+            "PEAK",
+            "FLAT",
+            "VALLEY",
+            "DEEP_VALLEY",
+            "UNCLASSIFIED",
+            "RESIDENTIAL"
+          ]
+        },
+        "hoursExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "totals": {
+          "$ref": "#/$defs/monthTotals"
+        },
+        "generationKwh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "WIND",
+            "PV",
+            "DIESEL"
+          ],
+          "properties": {
+            "WIND": {
+              "$ref": "#/$defs/quantity"
+            },
+            "PV": {
+              "$ref": "#/$defs/quantity"
+            },
+            "DIESEL": {
+              "$ref": "#/$defs/quantity"
+            }
+          }
+        },
+        "flows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/valuedFlow"
+          },
+          "minItems": 0,
+          "maxItems": 36
+        },
+        "storageCyclesExact": {
+          "$ref": "#/$defs/quantity"
+        },
+        "referencePriceCnyPerKwhExact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/rational"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "statisticalBasisStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "initialSoh",
+        "firstCycles",
+        "firstChargeKwh",
+        "firstDischargeKwh",
+        "initialInventoryDischargeKwh",
+        "repeatDischargeKwh",
+        "cyclesPerPercent",
+        "cycleLife",
+        "sohThreshold",
+        "repeatChargeBySourceKwh",
+        "replacementMode"
+      ],
+      "properties": {
+        "initialSoh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "firstCycles": {
+          "$ref": "#/$defs/quantity"
+        },
+        "firstChargeKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "firstDischargeKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "initialInventoryDischargeKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "repeatDischargeKwh": {
+          "$ref": "#/$defs/quantity"
+        },
+        "cyclesPerPercent": {
+          "$ref": "#/$defs/quantity"
+        },
+        "cycleLife": {
+          "$ref": "#/$defs/quantity"
+        },
+        "sohThreshold": {
+          "$ref": "#/$defs/quantity"
+        },
+        "repeatChargeBySourceKwh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "WIND",
+            "PV",
+            "GRID"
+          ],
+          "properties": {
+            "WIND": {
+              "$ref": "#/$defs/quantity"
+            },
+            "PV": {
+              "$ref": "#/$defs/quantity"
+            },
+            "GRID": {
+              "$ref": "#/$defs/quantity"
+            }
+          }
+        },
+        "replacementMode": {
+          "enum": [
+            "SOH_THRESHOLD",
+            "CUMULATIVE_EFC"
+          ]
+        },
+        "firstReplacementYear": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100
+        }
+      }
+    },
+    "firstYearStatistics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "methodVersion",
+        "classification",
+        "sourceAllocation",
+        "valuationSourceIdentity",
+        "models",
+        "modelCodes",
+        "months",
+        "storage"
+      ],
+      "properties": {
+        "methodVersion": {
+          "const": "FIRST_YEAR_BAND_STATISTICS_V1"
+        },
+        "classification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "sourceReferences"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "TOU",
+                "SPOT",
+                "UNCLASSIFIED",
+                "RESIDENTIAL"
+              ]
+            },
+            "sourceReferences": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "countryCode",
+                      "releaseId"
+                    ],
+                    "properties": {
+                      "countryCode": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      },
+                      "releaseId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "countryCode",
+                      "sourceKind",
+                      "importId",
+                      "sourceSha256"
+                    ],
+                    "properties": {
+                      "countryCode": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      },
+                      "sourceKind": {
+                        "const": "PROJECT_USER_SPOT"
+                      },
+                      "importId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "sourceSha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "sourceAllocation": {
+          "enum": [
+            "WIND_FIRST",
+            "PV_FIRST",
+            "BALANCED"
+          ]
+        },
+        "valuationSourceIdentity": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "models": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "WIND": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "annualDegradation",
+                "consumptionMode"
+              ],
+              "properties": {
+                "annualDegradation": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/quantity"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "consumptionMode": {
+                  "enum": [
+                    "ONSITE",
+                    "FULL_EXPORT",
+                    "ONSITE_CURTAIL"
+                  ]
+                }
+              }
+            },
+            "PV": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "annualDegradation",
+                "consumptionMode"
+              ],
+              "properties": {
+                "annualDegradation": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/quantity"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "consumptionMode": {
+                  "enum": [
+                    "ONSITE",
+                    "FULL_EXPORT",
+                    "ONSITE_CURTAIL"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "modelCodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          }
+        },
+        "months": {
+          "type": "array",
+          "minItems": 12,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "month",
+              "bands"
+            ],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              },
+              "bands": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "$ref": "#/$defs/statisticalBand"
+                }
+              },
+              "billingDeliveredKwhByBand": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "SHARP_PEAK": {
+                    "$ref": "#/$defs/quantity"
+                  },
+                  "PEAK": {
+                    "$ref": "#/$defs/quantity"
+                  },
+                  "FLAT": {
+                    "$ref": "#/$defs/quantity"
+                  },
+                  "VALLEY": {
+                    "$ref": "#/$defs/quantity"
+                  },
+                  "DEEP_VALLEY": {
+                    "$ref": "#/$defs/quantity"
+                  },
+                  "UNCLASSIFIED": {
+                    "$ref": "#/$defs/quantity"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "storage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/statisticalBasisStorage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "billingClassification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "sourceReferences"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "TOU",
+                "UNCLASSIFIED"
+              ]
+            },
+            "sourceReferences": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "countryCode",
+                  "releaseId"
+                ],
+                "properties": {
+                  "countryCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  },
+                  "releaseId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1665 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Actual Price Area Catalog API",
+    "version": "2.0.0",
+    "description": "New-project canonical catalog routes. Saved projects retain exact releaseId reads on the v1 detail routes."
+  },
+  "paths": {
+    "/api/v2/admin/catalog/retail-tou-tariffs/imports/template": {
+      "get": {
+        "operationId": "residentImportTemplate",
+        "description": "Download country-specific Chinese value-only Excel template V1. Requires existing trusted country/RETAIL_TOU_TARIFF/MAINTAIN GLOBAL context; logged-in Admin uses same-origin Cookie, CSRF and trusted actor. No new authentication or grants. The old unscoped catalog-import API remains closed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel template or scoped review/receipt result."
+          },
+          "403": {
+            "description": "Country, feature, operation, owner or CSRF denied."
+          },
+          "409": {
+            "description": "Import busy, stale approval or exact readback conflict."
+          },
+          "422": {
+            "description": "Invalid template or confirmation."
+          },
+          "503": {
+            "description": "Authentication or storage unavailable."
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/retail-tou-tariffs/imports/preview": {
+      "post": {
+        "operationId": "residentImportPreview",
+        "description": "Upload raw xlsx (8 MiB maximum). Stage scoped review candidates and immutable preview; no formal publication. Return ADD/UPDATE/SKIP/HOLD with cell issues, differences and receipt. Other-country rows are held, never published. Requires existing trusted country/RETAIL_TOU_TARIFF/MAINTAIN GLOBAL context; logged-in Admin uses same-origin Cookie, CSRF and trusted actor. No new authentication or grants. The old unscoped catalog-import API remains closed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel template or scoped review/receipt result."
+          },
+          "403": {
+            "description": "Country, feature, operation, owner or CSRF denied."
+          },
+          "409": {
+            "description": "Import busy, stale approval or exact readback conflict."
+          },
+          "422": {
+            "description": "Invalid template or confirmation."
+          },
+          "503": {
+            "description": "Authentication or storage unavailable."
+          },
+          "413": {
+            "description": "Workbook exceeds the bounded upload or expanded resource limit."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/retail-tou-tariffs/imports/batches": {
+      "get": {
+        "operationId": "residentImportHistory",
+        "description": "List the latest 20 import receipts for this explicit country. Requires existing trusted country/RETAIL_TOU_TARIFF/MAINTAIN GLOBAL context; logged-in Admin uses same-origin Cookie, CSRF and trusted actor. No new authentication or grants. The old unscoped catalog-import API remains closed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel template or scoped review/receipt result."
+          },
+          "403": {
+            "description": "Country, feature, operation, owner or CSRF denied."
+          },
+          "409": {
+            "description": "Import busy, stale approval or exact readback conflict."
+          },
+          "422": {
+            "description": "Invalid template or confirmation."
+          },
+          "503": {
+            "description": "Authentication or storage unavailable."
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/retail-tou-tariffs/imports/{batch_id}": {
+      "get": {
+        "operationId": "residentImportReceipt",
+        "description": "Read a durable receipt for this country; includes the already-confirmed group selection for safe resume. Requires existing trusted country/RETAIL_TOU_TARIFF/MAINTAIN GLOBAL context; logged-in Admin uses same-origin Cookie, CSRF and trusted actor. No new authentication or grants. The old unscoped catalog-import API remains closed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          },
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel template or scoped review/receipt result."
+          },
+          "403": {
+            "description": "Country, feature, operation, owner or CSRF denied."
+          },
+          "409": {
+            "description": "Import busy, stale approval or exact readback conflict."
+          },
+          "422": {
+            "description": "Invalid template or confirmation."
+          },
+          "503": {
+            "description": "Authentication or storage unavailable."
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/retail-tou-tariffs/imports/{batch_id}/confirm": {
+      "post": {
+        "operationId": "residentImportConfirm",
+        "description": "Explicitly confirm selected groups and every selected UPDATE. Each request advances at most one group through normal atomic publication, with exact readback and durable recovery. Repeated requests cannot duplicate publication. Reject stale changes; retain partial success. Requires existing trusted country/RETAIL_TOU_TARIFF/MAINTAIN GLOBAL context; logged-in Admin uses same-origin Cookie, CSRF and trusted actor. No new authentication or grants. The old unscoped catalog-import API remains closed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          },
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel template or scoped review/receipt result."
+          },
+          "403": {
+            "description": "Country, feature, operation, owner or CSRF denied."
+          },
+          "409": {
+            "description": "Import busy, stale approval or exact readback conflict."
+          },
+          "422": {
+            "description": "Invalid template or confirmation."
+          },
+          "503": {
+            "description": "Authentication or storage unavailable."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "previewSha256",
+                  "groupIds",
+                  "updateGroupIds"
+                ],
+                "properties": {
+                  "previewSha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "groupIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "updateGroupIds": {
+                    "type": "array",
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/catalog/retail-tou-tariffs/residential/effective": {
+      "get": {
+        "operationId": "residentialTariffEffective",
+        "description": "Select GLOBAL residential retail v2 facts by explicit country, real price area, scheme, business month and voltage below 1 kV. Requires trusted country/RETAIL_TOU_TARIFF/READ grants. Never falls back to industrial data. Policy windows use YYYY-MM with right-open end months. Missing/pre-2023 starts normalize to 2023-01; later starts use their stated month. Admin trace notes never enter consumer responses. When the record has priceAreaReferences, priceAreaReference selects the exact segment for businessMonth; record remains identical to the immutable catalog/package projection. Supply exactly one of businessMonth or repeated businessMonths (1–12). Batch results preserve requested order, use one request snapshot, and apply identical authorization and selection for every month.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CountryCode"
+          },
+          {
+            "name": "priceAreaObjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "businessMonth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "schemeCode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+            }
+          },
+          {
+            "name": "voltageKv",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+              "description": "Decimal string satisfying 0 <= voltageKv < 1."
+            }
+          },
+          {
+            "name": "businessMonths",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": {
+                "$ref": "#/components/schemas/YearMonth"
+              }
+            }
+          }
+        , {"$ref":"#/components/parameters/ConsumerProjection"}],
+        "responses": {
+          "200": {
+            "description": "Exact record or explicit absence. Source policy cutoff is carried by provenance.",
+            "content": {
+              "application/json": {
+                "schema": {"oneOf":[{
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "record"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "status": {
+                          "const": "RESOLVED"
+                        },
+                        "record": {
+                          "$ref": "../retail-tou-tariff/v2/schema.json"
+                        },
+                        "priceAreaReference": {
+                          "$ref": "../retail-tou-tariff/v2/schema.json#/$defs/PriceAreaReference"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "record"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "status": {
+                          "const": "MISSING"
+                        },
+                        "record": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "months"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "months": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "status",
+                                  "record",
+                                  "businessMonth"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "status": {
+                                    "const": "RESOLVED"
+                                  },
+                                  "record": {
+                                    "$ref": "../retail-tou-tariff/v2/schema.json"
+                                  },
+                                  "priceAreaReference": {
+                                    "$ref": "../retail-tou-tariff/v2/schema.json#/$defs/PriceAreaReference"
+                                  },
+                                  "businessMonth": {
+                                    "$ref": "#/components/schemas/YearMonth"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "status",
+                                  "record",
+                                  "businessMonth"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "status": {
+                                    "const": "MISSING"
+                                  },
+                                  "record": {
+                                    "type": "null"
+                                  },
+                                  "businessMonth": {
+                                    "$ref": "#/components/schemas/YearMonth"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }, {"$ref":"../catalog/data-distribution/business-1/schema.json#/$defs/residentialResponse"}]}
+              }
+            }
+          },
+          "403": {
+            "description": "Trusted country, feature or operation grant denied."
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "503": {
+            "description": "Trusted access provider not configured."
+          }
+        }
+      }
+    },
+    "/api/v2/catalog/geo-grid/options": {
+      "get": {
+        "operationId": "publishedGeoOptions",
+        "description": "Read authorized formal geography for an explicit country. Optional businessMonth selects relationships by YYYY-MM; omission browses base metadata. Audit timestamps and time zones never select the month.",
+        "parameters": [
+          { "$ref": "#/components/parameters/CountryCode" },
+          { "name": "businessMonth", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/YearMonth" } }
+        ],
+        "responses": {
+          "200": { "description": "Country-scoped regions and price areas, with authorized country choices", "content": { "application/json": { "schema": { "type": "object", "required": ["countryCode", "status", "countries", "regions", "priceAreas"], "properties": {
+            "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+            "status": { "enum": ["RESOLVED", "MISSING"] },
+            "countries": { "type": "array", "items": { "type": "object" } },
+            "regions": { "type": "array", "items": { "type": "object" } },
+            "priceAreas": { "type": "array", "items": { "type": "object" } },
+            "residentialAreaBindings": { "type": "array", "description": "Only for month-free identity metadata: existing published administrative/price-area relationships for residential navigation, not historical GEO coverage. Industrial and proxy consumers retain monthly GEO resolution.", "items": { "type": "object", "additionalProperties": false, "required": ["regionObjectId", "priceAreaObjectId", "coverageType"], "properties": { "regionObjectId": {"type":"string","format":"uuid"}, "priceAreaObjectId": {"type":"string","format":"uuid"}, "coverageType": {"enum":["PROVINCE_DEFAULT","COMBINATION"]} } } }
+          } } } } },
+          "403": { "description": "Trusted subject is not authorized for this country and source" },
+          "422": { "$ref": "#/components/responses/CatalogError" },
+          "503": { "description": "Trusted catalog access adapter is not configured" }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/create": {
+      "post": {
+        "operationId": "createCatalogMonthRangeGroup",
+        "description": "Create one mutable group from explicitly supplied monthly rows only. No Cartesian product, implicit source cloning, prices or formal revision. This is selected-month creation, not a continuous policy.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMonthRangeCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mutable supplied group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeDraftGroup"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/preview": {
+      "post": {
+        "operationId": "previewCatalogMonthRange",
+        "description": "Resolve the captured country, module, month and dimensions. Shared TOU sources are deduplicated and all affected areas shown. UPDATE/DELETE affects only the selected month; STOP starts at that month inside selected policies. RESTORE makes the selected month of stopped proxy tariffs available again with unchanged prices.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMonthRangePreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resolve the captured country, module, month and dimensions. Shared TOU sources are deduplicated and all affected areas shown. UPDATE/DELETE affects only the selected month; STOP starts at that month inside selected policies. RESTORE makes the selected month of stopped proxy tariffs available again with unchanged prices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangePreview"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/drafts": {
+      "post": {
+        "operationId": "saveCatalogMonthRangeGroup",
+        "description": "One atomic mutable Save; no formal revision. Initial Save binds the UPDATE preview. Subsequent Save binds the loaded group fingerprint and original range. Submit either a common sparse patch or memberPatches keyed by every captured draft releaseId; omitted fields, null and zero differ.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMonthRangeSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One atomic mutable Save; no formal revision. Initial Save binds the UPDATE preview. Subsequent Save binds the loaded group fingerprint and original range. Submit either a common sparse patch or memberPatches keyed by every captured draft releaseId; omitted fields, null and zero differ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeDraftGroup"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/drafts/{groupId}": {
+      "get": {
+        "operationId": "reloadCatalogMonthRangeGroup",
+        "description": "Reload the existing captured mutable group; never re-filter or add new members.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reload the existing captured mutable group; never re-filter or add new members.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeDraftGroup"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "abandonCatalogMonthRangeGroup",
+        "description": "Abandon only this group's mutable drafts; not formal deletion.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogGroupConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Owned mutable drafts abandoned"
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/drafts/{groupId}/publication/preview": {
+      "post": {
+        "operationId": "previewCatalogMonthRangeGroupPublication",
+        "description": "Review the actual last saved values and affected areas at the current formal revision.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review the actual last saved values and affected areas at the current formal revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangePreview"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/drafts/{groupId}/publish": {
+      "post": {
+        "operationId": "publishCatalogMonthRangeGroup",
+        "description": "Atomic review-publish of the whole group. Failed publication preserves last Save. Consumes owned draft metadata, physically replaces errors and preserves untouched months.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogGroupConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Atomic review-publish of the whole group. Failed publication preserves last Save. Consumes owned draft metadata, physically replaces errors and preserves untouched months.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeApplied"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range/stop": {
+      "post": {
+        "operationId": "stopCatalogMonthRange",
+        "description": "One atomic stop-from-month action, using the STOP preview fingerprint. Proxy tariffs need MAINTAIN on the exact target and can be restored; other catalogs also need the existing local administrator unlock.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMonthRangeConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One atomic stop-from-month action, using the STOP preview fingerprint. Proxy tariffs need MAINTAIN on the exact target and can be restored; other catalogs also need the existing local administrator unlock.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeApplied"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/proxy-tariffs/month-range/restore": {
+      "post": {
+        "operationId": "restoreProxyTariffMonthRange",
+        "description": "One atomic restore of the selected month for stopped proxy tariffs, using the RESTORE preview fingerprint. Prices are unchanged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ActorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMonthRangeConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One atomic restore of the selected month for stopped proxy tariffs, using the RESTORE preview fingerprint. Prices are unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeApplied"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}/month-range": {
+      "delete": {
+        "operationId": "deleteCatalogMonthRange",
+        "description": "Permanent selected-month deletion in one transaction. Untouched months remain; missing data never falls back. Distinct from country/area all-history deletion. Existing local administrator unlock applies.",
+        "parameters": [
+          {
+            "name": "catalogType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ActorId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMonthRangeConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Permanent selected-month deletion in one transaction. Untouched months remain; missing data never falls back. Distinct from country/area all-history deletion. Existing local administrator unlock applies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMonthRangeApplied"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/CatalogError"
+          },
+          "422": {
+            "$ref": "#/components/responses/CatalogError"
+          }
+        }
+      }
+    },
+    "/api/v2/catalog/geo-grid/resolve": {
+      "post": {
+        "operationId": "resolveActualPriceArea",
+        "description": "Resolve one effective price-area identity from the administrative hierarchy and explicitly published administrative combinations before selecting TOU or proxy tariff. Grid information is descriptive only and never changes matching, conflict detection or publication. A matching combination takes precedence over the province default, including when the combination has no data for the requested month.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "../geo-grid/v2/schema.json#/$defs/ActualPriceAreaResolutionRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Single month or explicitly requested batch; exact matched releases from one read snapshot", "content": { "application/json": { "schema": { "oneOf": [{"$ref":"../geo-grid/v2/schema.json#/$defs/ActualPriceAreaResolutionResult"},{"$ref":"../geo-grid/v2/schema.json#/$defs/ActualPriceAreaMonthsResolutionResult"}] } } } },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v2/catalog/tou-plans/effective": {
+      "get": {
+        "operationId": "selectActualPriceAreaTouPlan",
+        "description": "Select the latest reviewed v3 release for a new project and simulation month. MISSING may retain the published record as evidence of a missing month, or return record null when no release exists; a saved project reads its pinned releaseId through the exact detail route. APPROVED_BASE_TABLE releases are the normal-day source matrix selected by exact price area and effective month; optional userCategory, userType and city query parameters do not filter these approved base tables. Their source applicability prose and special-day notes remain in Admin and are not calculated by this API. Other v3 TOU releases retain their existing applicability filtering.",
+        "parameters": [
+          { "$ref": "#/components/parameters/PriceAreaObjectId" },
+          { "$ref": "#/components/parameters/SimulationMonth" },
+          { "$ref": "#/components/parameters/CountryCode" },
+          { "$ref": "#/components/parameters/ScopeType" },
+          { "$ref": "#/components/parameters/OwnerOemId" },
+          { "$ref": "#/components/parameters/UserCategory" },
+          { "$ref": "#/components/parameters/UserType" },
+          { "$ref": "#/components/parameters/City" }
+        , {"$ref":"#/components/parameters/ConsumerProjection"}],
+        "responses": {
+          "200": { "description": "Effective release or explicit missing month in the selected country", "content": { "application/json": { "schema": {"oneOf":[{ "type": "object", "additionalProperties": false, "required": ["status", "priceAreaObjectId", "countryCode", "simulationMonth", "record"], "properties": { "status": { "type": "string", "enum": ["RESOLVED", "MISSING", "STOPPED"] }, "priceAreaObjectId": { "type": "string", "format": "uuid" }, "sourcePriceAreaObjectId": { "type": "string", "format": "uuid" }, "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" }, "timeZone": { "type": "string" }, "simulationMonth": { "$ref": "#/components/schemas/YearMonth" }, "matchType": { "type": "string", "enum": ["AREA_DEFAULT", "EXACT_COMBINATION"] }, "record": { "oneOf": [{ "$ref": "../tou-period/v3/schema.json#/$defs/TouPlanReleaseRecord" }, { "$ref": "../tou-period/v4/schema.json#/$defs/TouPlanReleaseRecord" }, { "type": "null" }] }, "sourceIssues": { "type": "array", "items": { "$ref": "#/components/schemas/CatalogSourceIssue" } }, "dataScope": { "type": "string", "enum": ["STANDARD_DAY_BASE"] }, "notes": { "type": "array", "items": { "type": "string", "enum": ["SPECIAL_DAY_RULES_NOT_CALCULATED"] } } } }, {"$ref":"../catalog/data-distribution/business-1/schema.json#/$defs/touSelection"}]} } } },
+          "409": { "$ref": "#/components/responses/CatalogError" },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v2/catalog/tou-plans/effective-year": {
+      "get": {
+        "operationId": "selectActualPriceAreaTouYear",
+        "description": "Read the twelve calendar months using one explicitly assigned published TOU source for the requested price area. The requested and source area identities are separate. Each month has its own release identity and only that month's periods; there is no implicit cross-area fallback or newly merged release.",
+        "parameters": [
+          { "$ref": "#/components/parameters/PriceAreaObjectId" },
+          { "name": "year", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 2023, "maximum": 9998 } },
+          { "$ref": "#/components/parameters/CountryCode" },
+          { "$ref": "#/components/parameters/ScopeType" },
+          { "$ref": "#/components/parameters/OwnerOemId" },
+          { "$ref": "#/components/parameters/UserCategory" },
+          { "$ref": "#/components/parameters/UserType" },
+          { "$ref": "#/components/parameters/City" }
+        , {"$ref":"#/components/parameters/ConsumerProjection"}],
+        "responses": {
+          "200": { "description": "Twelve independently resolved month rows in the selected country", "content": { "application/json": { "schema": {"oneOf":[{ "type": "object", "additionalProperties": false, "required": ["priceAreaObjectId", "sourcePriceAreaObjectId", "countryCode", "year", "months"], "properties": { "priceAreaObjectId": { "type": "string", "format": "uuid" }, "sourcePriceAreaObjectId": { "type": "string", "format": "uuid" }, "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" }, "timeZone": { "type": "string" }, "year": { "type": "integer" }, "months": { "type": "array", "minItems": 12, "maxItems": 12, "items": { "$ref": "#/components/schemas/TouEffectiveMonth" } } } }, {"$ref":"../catalog/data-distribution/business-1/schema.json#/$defs/touYear"}]} } } },
+          "409": { "$ref": "#/components/responses/CatalogError" },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v2/catalog/proxy-tariffs/effective": {
+      "get": {
+        "operationId": "selectActualPriceAreaProxyTariff",
+        "description": "Select the latest reviewed v3 price release for the exact area and billing period. Empty or partial price rows stay as published; no province-default fallback occurs after a combination area is resolved.",
+        "parameters": [
+          { "$ref": "#/components/parameters/CountryCode" },
+          { "$ref": "#/components/parameters/PriceAreaObjectId" },
+          { "$ref": "#/components/parameters/BillingPeriod" },
+          { "$ref": "#/components/parameters/ScopeType" },
+          { "$ref": "#/components/parameters/OwnerOemId" },
+          { "$ref": "#/components/parameters/UserCategory" },
+          { "$ref": "#/components/parameters/UserType" },
+          { "$ref": "#/components/parameters/City" },
+          { "$ref": "#/components/parameters/GridZone" },
+          { "$ref": "#/components/parameters/VoltageLevel" },
+          { "$ref": "#/components/parameters/BillingMode" },
+          { "$ref": "#/components/parameters/CapacityBand" },
+          { "$ref": "#/components/parameters/PriceComponent" },
+          { "$ref": "#/components/parameters/TaxIncluded" }
+        , {"$ref":"#/components/parameters/ConsumerProjection"}],
+        "responses": {
+          "200": { "description": "Effective release, explicit stop, or missing period", "content": { "application/json": { "schema": {"oneOf":[{ "type": "object", "additionalProperties": false, "required": ["status", "priceAreaObjectId", "simulationMonth", "record"], "properties": { "status": { "type": "string", "enum": ["RESOLVED", "STOPPED", "MISSING"] }, "priceAreaObjectId": { "type": "string", "format": "uuid" }, "simulationMonth": { "$ref": "#/components/schemas/YearMonth" }, "record": { "oneOf": [{ "$ref": "../proxy-tariff/v3/schema.json#/$defs/ProxyTariffReleaseRecord" }, { "type": "null" }] } } }, {"$ref":"../catalog/data-distribution/business-1/schema.json#/$defs/proxySelection"}]} } } },
+          "409": { "$ref": "#/components/responses/CatalogError" },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v1/catalog/retail-tou-tariffs/effective": {
+      "get": {
+        "operationId": "selectVietnamProductionRetailTouTariff",
+        "description": "Select the exact published retail TOU price for the explicit country, area, month, use purpose and voltage band using normalized business month boundaries. It is independent of Chinese proxy-purchase tariffs. A missing month never carries a prior value forward.",
+        "parameters": [
+          { "$ref": "#/components/parameters/CountryCode" },
+          { "$ref": "#/components/parameters/PriceAreaObjectId" },
+          { "$ref": "#/components/parameters/BillingPeriod" },
+          { "name": "usePurpose", "in": "query", "required": true, "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" } },
+          { "name": "voltageBand", "in": "query", "required": true, "schema": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" } }
+        , {"$ref":"#/components/parameters/ConsumerProjection"}],
+        "responses": {
+          "200": { "description": "Exact retail TOU price, explicit stop, missing, or ambiguous formal value", "content": { "application/json": { "schema": {"oneOf":[{
+            "type": "object", "additionalProperties": false,
+            "required": ["contractVersion", "countryCode", "priceAreaObjectId", "billingPeriod", "usePurpose", "voltageBand", "status", "record"],
+            "properties": {
+              "contractVersion": { "const": "1.0.0" }, "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+              "priceAreaObjectId": { "type": "string", "format": "uuid" },
+              "billingPeriod": { "$ref": "#/components/schemas/YearMonth" },
+              "usePurpose": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+              "voltageBand": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+              "status": { "enum": ["RESOLVED", "STOPPED", "MISSING", "AMBIGUOUS_MATCH"] },
+              "record": { "oneOf": [{ "$ref": "../retail-tou-tariff/v1/schema.json#/$defs/RetailTouTariffReleaseRecord" }, { "type": "null" }] }
+            }
+          }, {"$ref":"../catalog/data-distribution/business-1/schema.json#/$defs/retailSelection"}]} } } },
+          "409": { "$ref": "#/components/responses/CatalogError" },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v1/catalog/retail-tou-tariffs/{releaseId}": {
+      "get": {
+        "operationId": "getExactVietnamRetailTouTariffRelease",
+        "description": "Read an exact pinned formal release. Drafts remain invisible; an inactive release is returned only by its exact release ID with a warning, never as a current fallback.",
+        "parameters": [{ "name": "releaseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }, {"$ref":"#/components/parameters/ConsumerProjection"}],
+        "responses": {
+          "200": { "description": "Exact release and issues", "content": { "application/json": { "schema": {"oneOf":[{ "type": "object", "required": ["record", "issues"], "properties": {
+            "record": { "$ref": "../retail-tou-tariff/v1/schema.json#/$defs/RetailTouTariffReleaseRecord" },
+            "issues": { "type": "array", "items": { "type": "object" } }
+          } }, {"$ref":"../catalog/data-distribution/business-1/schema.json#/$defs/consumerDetail"}]} } } },
+          "404": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/{catalogType}": {
+      "post": {
+        "operationId": "createActualPriceAreaCatalogDraft",
+        "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "$ref": "#/components/parameters/CatalogType" }, { "$ref": "#/components/parameters/SchemaVersion" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "backend-catalog-api.v1.json#/components/schemas/CatalogDraftRequest" } } } },
+        "responses": { "201": { "description": "Draft release", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/V2CatalogRecord" } } } }, "422": { "$ref": "#/components/responses/CatalogError" } }
+      }
+    },
+    "/api/v2/admin/catalog/retail-tou-tariffs/{releaseId}/current-delete/preview": {
+      "get": {
+        "operationId": "previewRetailTouCurrentDelete",
+        "description": "Local development only. Returns the exact published retail release and a confirmation fingerprint; no old value is selected as a replacement.",
+        "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "name": "releaseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "Exact target and selection fingerprint", "content": { "application/json": { "schema": { "type": "object", "required": ["targetReleaseId", "fingerprint"], "properties": { "targetReleaseId": { "type": "string", "format": "uuid" }, "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{32}$" } } } } } }, "404": { "$ref": "#/components/responses/CatalogError" } }
+      }
+    },
+    "/api/v2/admin/catalog/retail-tou-tariffs/{releaseId}/current-delete": {
+      "delete": {
+        "operationId": "deleteRetailTouCurrentExact",
+        "description": "Local development only; physical deletion of the exact retail release and its child rows in one transaction. Subsequent effective reads return MISSING, never an older value.",
+        "parameters": [{ "$ref": "#/components/parameters/ActorId" }, { "name": "releaseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["expectedFingerprint"], "properties": { "expectedFingerprint": { "type": "string", "pattern": "^[0-9a-f]{32}$" } } } } } },
+        "responses": { "200": { "description": "Selected release physically deleted", "content": { "application/json": { "schema": { "type": "object", "required": ["status", "targetReleaseId", "deletionId"], "properties": { "status": { "const": "DELETED" }, "targetReleaseId": { "type": "string", "format": "uuid" }, "deletionId": { "type": "string", "format": "uuid" } } } } } }, "409": { "$ref": "#/components/responses/CatalogError" } }
+      }
+    },
+    "/api/v2/admin/catalog/geo-grid/{releaseId}/monthly-stop/preview": {
+      "get": {
+        "operationId": "previewGeoMonthlyStop",
+        "description": "Local development administrator preview for one published GEO object and an explicit UTC business month. Historical months remain readable; no older formal value is selected after the stop month.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ActorId" },
+          { "name": "releaseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "effectiveMonth", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/YearMonth" } }
+        ],
+        "responses": {
+          "200": { "description": "Exact target, month, blocked state, and confirmation fingerprint", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GeoMonthlyStopPreview" } } } },
+          "404": { "$ref": "#/components/responses/CatalogError" },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/geo-grid/{releaseId}/monthly-stop": {
+      "post": {
+        "operationId": "stopGeoMonthly",
+        "description": "Local development administrator action: insert one STOPPED effective boundary for the exact GEO business key, without deleting prior-month history or restoring an older candidate.",
+        "parameters": [
+          { "$ref": "#/components/parameters/ActorId" },
+          { "name": "releaseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["effectiveMonth", "expectedFingerprint"], "properties": { "effectiveMonth": { "$ref": "#/components/schemas/YearMonth" }, "expectedFingerprint": { "type": "string", "pattern": "^[0-9a-f]{32}$" } } } } } },
+        "responses": {
+          "200": { "description": "Monthly GEO stop recorded", "content": { "application/json": { "schema": { "type": "object", "required": ["status", "stopId", "targetReleaseId", "effectiveMonth"], "properties": { "status": { "const": "STOPPED" }, "stopId": { "type": "string", "format": "uuid" }, "targetReleaseId": { "type": "string", "format": "uuid" }, "effectiveMonth": { "$ref": "#/components/schemas/YearMonth" } } } } } },
+          "409": { "$ref": "#/components/responses/CatalogError" },
+          "422": { "$ref": "#/components/responses/CatalogError" }
+        }
+      }
+    },
+    "/api/v2/admin/catalog/geo-grid/province-price-area-baseline/preview": {
+      "get": {
+        "operationId": "previewProvincePriceAreaBaseline",
+        "parameters": [{ "$ref": "#/components/parameters/ActorId" }],
+        "responses": { "200": { "description": "Thirty-four province candidates, identity conflicts and fingerprint; no publish side effect", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProvinceBaselinePreview" } } } } }
+      }
+    },
+    "/api/v2/admin/catalog/geo-grid/province-price-area-baseline/publish": {
+      "post": {
+        "operationId": "publishProvincePriceAreaBaseline",
+        "parameters": [{ "$ref": "#/components/parameters/ActorId" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["fingerprint"], "properties": { "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } } } } },
+        "responses": { "200": { "description": "Atomic, idempotent publication summary", "content": { "application/json": { "schema": { "type": "object", "required": ["provinceCount", "publishedProvinceCount", "releaseCount", "status"], "properties": { "provinceCount": { "type": "integer" }, "publishedProvinceCount": { "type": "integer" }, "releaseCount": { "type": "integer" }, "status": { "const": "PUBLISHED" } } } } } }, "409": { "$ref": "#/components/responses/CatalogError" } }
+      }
+    },
+    "/api/v1/admin/catalog/{catalog_type}": {
+      "get": {
+        "operationId": "listAuthorizedAdminCatalog",
+        "description": "Existing maintenance list. Optional exact priceAreaObjectId requires countryCode and applies a [fromMonth,toMonthExclusive) policy window plus schema/scope/owner filters to retail, TOU or proxy. Country is verified against the actual identity; normal MAINTAIN grants apply per captured record. Without area, returns the existing authorized list. Residential sourceNotes are omitted by default; exact Admin GET and draft operations retain full trace. This list is a read projection, never a full draft replacement.",
+        "parameters": [
+          {
+            "name": "catalog_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "geo-grid",
+                "tou-plans",
+                "proxy-tariffs",
+                "retail-tou-tariffs"
+              ]
+            }
+          },
+          {
+            "name": "X-YHCPower-Actor-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "countryCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "priceAreaObjectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schemaVersion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1.0.0",
+                "2.0.0",
+                "3.0.0",
+                "4.0.0"
+              ]
+            }
+          },
+          {
+            "name": "fromMonth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/YearMonth"
+            }
+          },
+          {
+            "name": "toMonthExclusive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/YearMonth"
+            }
+          },
+          {
+            "name": "scopeType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GLOBAL",
+                "OEM"
+              ],
+              "default": "GLOBAL"
+            }
+          },
+          {
+            "name": "ownerOemId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized business records in items; sourceNotes omitted."
+          },
+          "403": {
+            "description": "Country, feature, operation or owner denied."
+          },
+          "422": {
+            "description": "Invalid scope, identity, schema or month range."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "ActorId": { "name": "X-YHCPower-Actor-Id", "in": "header", "required": true, "description": "Local audit reference only; not authentication.", "schema": { "type": "string", "format": "uuid" } },
+      "CatalogType": { "name": "catalogType", "in": "path", "required": true, "schema": { "type": "string", "enum": ["geo-grid", "tou-plans", "proxy-tariffs", "retail-tou-tariffs"] } },
+      "SchemaVersion": { "name": "schemaVersion", "in": "query", "required": true, "schema": { "type": "string", "enum": ["2.0.0", "3.0.0", "4.0.0"] } },
+      "PriceAreaObjectId": { "name": "priceAreaObjectId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "ScopeType": { "name": "scopeType", "in": "query", "required": false, "description": "Must match the GEO v2 resolved price-area scope; defaults to GLOBAL.", "schema": { "type": "string", "enum": ["GLOBAL", "OEM"], "default": "GLOBAL" } },
+      "OwnerOemId": { "name": "ownerOemId", "in": "query", "required": false, "description": "Exact OEM owner from GEO v2 scope when scopeType is OEM.", "schema": { "type": "string", "format": "uuid" } },
+      "SimulationMonth": { "name": "simulationMonth", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/YearMonth" } },
+      "CountryCode": { "name": "countryCode", "in": "query", "required": true, "description": "Explicit country of the requested formal price area; missing country never implies China.", "schema": { "type": "string", "pattern": "^[A-Z]{2}$" } },
+      "BillingPeriod": { "name": "billingPeriod", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/YearMonth" } },
+      "UserCategory": { "name": "userCategory", "in": "query", "required": false, "schema": { "type": "string" } },
+      "UserType": { "name": "userType", "in": "query", "required": false, "schema": { "type": "string" } },
+      "City": { "name": "city", "in": "query", "required": false, "schema": { "type": "string" } },
+      "GridZone": { "name": "gridZone", "in": "query", "required": false, "deprecated": true, "description": "Legacy descriptive source context only; ignored for v2 matching and publication decisions.", "schema": { "type": "string" } },
+      "VoltageLevel": { "name": "voltageLevel", "in": "query", "required": false, "schema": { "type": "string" } },
+      "BillingMode": { "name": "billingMode", "in": "query", "required": false, "schema": { "type": "string" } },
+      "CapacityBand": { "name": "capacityBand", "in": "query", "required": false, "schema": { "type": "string" } },
+      "PriceComponent": { "name": "priceComponent", "in": "query", "required": false, "schema": { "type": "string" } },
+      "TaxIncluded": { "name": "taxIncluded", "in": "query", "required": false, "schema": { "type": "boolean" } }
+    ,
+      "ConsumerProjection": {"name": "projection", "in": "query", "required": false, "schema": {"type": "string", "enum": ["legacy", "business-1"], "default": "legacy"}, "description": "Explicit consumer projection. Omitted preserves full legacy bytes. business-1 retains business facts and compact sources; it requires the business-1 schema. Unknown values are rejected."}
+    },
+    "schemas": {
+      "CatalogMonthRangeCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "range",
+          "rows"
+        ],
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/CatalogMonthRange"
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schemaVersion",
+                "draft"
+              ],
+              "properties": {
+                "schemaVersion": {
+                  "enum": [
+                    "1.0.0",
+                    "3.0.0",
+                    "4.0.0"
+                  ]
+                },
+                "draft": {
+                  "$ref": "backend-catalog-api.v1.json#/components/schemas/CatalogDraftRequest"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CatalogMonthRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "countryCode",
+          "month",
+          "scopeType",
+          "ownerOemId"
+        ],
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "month": {
+            "$ref": "#/components/schemas/YearMonth"
+          },
+          "scopeType": {
+            "enum": [
+              "GLOBAL",
+              "OEM"
+            ]
+          },
+          "ownerOemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "priceAreaObjectIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          },
+          "dimensions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "default": {}
+          }
+        }
+      },
+      "CatalogGroupConfirm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedFingerprint"
+        ],
+        "properties": {
+          "expectedFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "CatalogMonthRangeConfirm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "range",
+          "expectedFingerprint"
+        ],
+        "properties": {
+          "expectedFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "range": {
+            "$ref": "#/components/schemas/CatalogMonthRange"
+          }
+        }
+      },
+      "CatalogMonthRangePreviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "range",
+          "operation"
+        ],
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/CatalogMonthRange"
+          },
+          "operation": {
+            "enum": [
+              "UPDATE",
+              "DELETE",
+              "STOP",
+              "RESTORE"
+            ]
+          },
+          "patch": {
+            "type": "object",
+            "additionalProperties": true,
+            "default": {}
+          }
+        }
+      },
+      "CatalogMonthRangeSaveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "range",
+          "expectedFingerprint"
+        ],
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/CatalogMonthRange"
+          },
+          "expectedFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "groupId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "patch": {
+            "type": "object",
+            "additionalProperties": true,
+            "default": {}
+          },
+          "memberPatches": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": true,
+              "default": {}
+            },
+            "default": null
+          }
+        }
+      },
+      "CatalogMonthRangePreview": {
+        "type": "object",
+        "required": [
+          "countryCode",
+          "month",
+          "fingerprint",
+          "formalRevision",
+          "targetCount",
+          "changeCount",
+          "impactedPriceAreaObjectIds"
+        ],
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "month": {
+            "$ref": "#/components/schemas/YearMonth"
+          },
+          "operation": {
+            "enum": [
+              "UPDATE",
+              "DELETE",
+              "STOP",
+              "RESTORE"
+            ]
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "formalRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targetCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changeCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requestedPriceAreaObjectIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "impactedPriceAreaObjectIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "missingPriceAreaObjectIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "CatalogMonthRangeDraftGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "groupId",
+          "catalogType",
+          "operation",
+          "range",
+          "resolvedPriceAreaObjectIds",
+          "draftRevision",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy",
+          "members",
+          "fingerprint"
+        ],
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogType": {
+            "enum": [
+              "tou-plans",
+              "proxy-tariffs",
+              "retail-tou-tariffs"
+            ]
+          },
+          "operation": { "enum": ["CREATE", "UPDATE"] },
+          "range": {
+            "$ref": "#/components/schemas/CatalogMonthRange"
+          },
+          "resolvedPriceAreaObjectIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "draftRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceReleaseId",
+                "record"
+              ],
+              "properties": {
+                "sourceReleaseId": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "record": {
+                  "type": "object",
+                  "required": [
+                    "release",
+                    "data"
+                  ],
+                  "properties": {
+                    "release": {
+                      "type": "object"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "CatalogMonthRangeApplied": {
+        "type": "object",
+        "required": [
+          "records"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "release",
+                "data"
+              ]
+            }
+          }
+        }
+      },
+      "YearMonth": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+      "GeoMonthlyStopPreview": { "type": "object", "required": ["targetReleaseId", "categoryCode", "businessKey", "effectiveMonth", "blocked", "fingerprint"], "properties": { "targetReleaseId": { "type": "string", "format": "uuid" }, "categoryCode": { "enum": ["ADMIN_REGION", "PRICE_AREA", "REGION_PRICE_AREA_BINDING"] }, "businessKey": { "type": "object" }, "effectiveMonth": { "$ref": "#/components/schemas/YearMonth" }, "blocked": { "type": "boolean" }, "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{32}$" } } },
+      "TouEffectiveMonth": { "type": "object", "additionalProperties": false, "required": ["simulationMonth", "status", "releaseId", "sourceVersion", "effectiveMonth", "validFrom", "publishedAt", "periods"], "properties": { "simulationMonth": { "$ref": "#/components/schemas/YearMonth" }, "status": { "type": "string", "enum": ["RESOLVED", "MISSING", "STOPPED"] }, "matchType": { "type": ["string", "null"], "enum": ["AREA_DEFAULT", "EXACT_COMBINATION", null] }, "releaseId": { "type": ["string", "null"], "format": "uuid" }, "sourceVersion": { "type": ["string", "null"] }, "sourceIssues": { "type": "array", "items": { "$ref": "#/components/schemas/CatalogSourceIssue" } }, "effectiveMonth": { "oneOf": [{ "$ref": "#/components/schemas/YearMonth" }, { "type": "null" }] }, "validFrom": { "type": ["string", "null"], "format": "date-time" }, "publishedAt": { "type": ["string", "null"], "format": "date-time" }, "periods": { "type": "array", "items": { "$ref": "../tou-period/v3/schema.json#/$defs/TouPeriod" } }, "dataScope": { "type": "string", "enum": ["STANDARD_DAY_BASE"] } } },
+      "CatalogSourceIssue": { "type": "object", "additionalProperties": false, "required": ["severity", "code", "sourceId"], "properties": { "severity": { "const": "WARNING" }, "code": { "const": "EFFECTIVE_DATE_USER_CONFIRMED_PUBLIC_NOTICE_DIFF" }, "sourceId": { "type": "string", "format": "uuid" } } },
+      "V2CatalogRecord": { "oneOf": [{ "$ref": "../geo-grid/v2/schema.json#/$defs/CountryAdminRegionReleaseRecord" }, { "$ref": "../geo-grid/v2/schema.json#/$defs/RegionPriceAreaBindingReleaseRecord" }, { "$ref": "../tou-period/v3/schema.json#/$defs/TouPlanReleaseRecord" }, { "$ref": "../proxy-tariff/v3/schema.json#/$defs/ProxyTariffReleaseRecord" }, { "$ref": "../retail-tou-tariff/v1/schema.json#/$defs/RetailTouTariffReleaseRecord" }] },
+      "ProvinceBaselinePreview": { "type": "object", "required": ["fingerprint", "provinceCount", "pendingCount", "publishedCount", "conflictCount", "items"], "properties": { "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "provinceCount": { "type": "integer" }, "pendingCount": { "type": "integer" }, "publishedCount": { "type": "integer" }, "conflictCount": { "type": "integer" }, "items": { "type": "array", "items": { "type": "object", "required": ["provinceObjectId", "provinceReleaseId", "provinceValidFrom", "provinceCode", "provinceName", "priceAreaObjectId", "priceAreaCode", "bindingObjectId", "status"], "properties": { "provinceObjectId": { "type": "string", "format": "uuid" }, "provinceReleaseId": { "type": "string", "format": "uuid" }, "provinceValidFrom": { "type": "string", "format": "date-time" }, "provinceCode": { "type": "string" }, "provinceName": { "type": "string" }, "priceAreaObjectId": { "type": "string", "format": "uuid" }, "priceAreaCode": { "type": ["string", "null"] }, "bindingObjectId": { "type": "string", "format": "uuid" }, "status": { "type": "string", "enum": ["PENDING", "PUBLISHED", "CONFLICT"] } } } } } },
+      "CatalogError": { "$ref": "../common/error/v1/schema.json" }
+    },
+    "responses": {
+      "CatalogError": { "description": "Stable catalog error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CatalogError" } } } }
+    }
+  }
+}

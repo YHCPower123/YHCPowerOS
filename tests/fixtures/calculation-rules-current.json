@@ -1,0 +1,119 @@
+{
+ "countryCode": "CN",
+ "contractVersion": "1.0.0",
+ "revision": 1,
+ "gridCapacity": {
+  "COMMERCIAL_INDUSTRIAL": {
+   "enabled": true,
+   "safetyRatio": "0.9",
+   "factor": "3.5",
+   "tiers": [
+    "315",
+    "500",
+    "630",
+    "800",
+    "1000",
+    "1200",
+    "1250",
+    "1600",
+    "2000",
+    "2500",
+    "3000"
+   ],
+   "step": "1000"
+  },
+  "RESIDENTIAL": {
+   "enabled": true,
+   "safetyRatio": "1",
+   "factor": "12",
+   "tiers": [
+    "8",
+    "12",
+    "16",
+    "20",
+    "25",
+    "30",
+    "40",
+    "50"
+   ],
+   "step": "10"
+  },
+  "UTILITY_SCALE": {
+   "enabled": true,
+   "safetyRatio": "0.9",
+   "lines": [
+    {
+     "upperMw": "50",
+     "upperIncluded": false,
+     "voltageKv": "10",
+     "alternativeVoltageKv": null,
+     "tiers": [
+      "1000",
+      "1250",
+      "1600",
+      "2000",
+      "2500",
+      "3150",
+      "4000",
+      "5000",
+      "6300",
+      "8000",
+      "10000",
+      "12500",
+      "16000",
+      "20000",
+      "25000",
+      "31500",
+      "40000",
+      "50000",
+      "63000"
+     ],
+     "step": "10000"
+    },
+    {
+     "upperMw": "100",
+     "upperIncluded": true,
+     "voltageKv": "35",
+     "alternativeVoltageKv": null,
+     "tiers": [
+      "63000",
+      "80000",
+      "100000",
+      "120000"
+     ],
+     "step": "20000"
+    },
+    {
+     "upperMw": null,
+     "upperIncluded": false,
+     "voltageKv": "110",
+     "alternativeVoltageKv": "220",
+     "tiers": [
+      "120000",
+      "150000",
+      "180000",
+      "240000",
+      "300000",
+      "360000"
+     ],
+     "step": "60000"
+    }
+   ]
+  }
+ },
+ "monthWeights": [
+  "85",
+  "70",
+  "95",
+  "100",
+  "105",
+  "110",
+  "115",
+  "115",
+  "110",
+  "100",
+  "95",
+  "100"
+ ],
+ "weatherSeats": {}
+}

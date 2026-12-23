@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/proxy-tariff/v1/schema.json",
+  "title": "YHCPowerOS Proxy Tariff Contract v1",
+  "$defs": {
+    "TariffRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tierCode", "energyPrice"],
+      "properties": {
+        "tierCode": { "type": "string", "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+        "energyPrice": { "type": "number", "minimum": 0 }
+      }
+    },
+    "ProxyTariffData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "userCategoryCode", "voltageLevelCode", "billingPeriod", "touPlanReleaseId", "currency", "energyUnit", "taxIncluded", "rates"],
+      "properties": {
+        "regionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "gridAreaReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "userCategoryCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "voltageLevelCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "billingPeriod": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        "touPlanReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "currency": { "const": "CNY" },
+        "energyUnit": { "const": "CNY/kWh" },
+        "taxIncluded": { "type": "boolean" },
+        "rates": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/TariffRate" },
+          "allOf": [
+            { "contains": { "type": "object", "properties": { "tierCode": { "const": "SHARP" } }, "required": ["tierCode"] }, "minContains": 0, "maxContains": 1 },
+            { "contains": { "type": "object", "properties": { "tierCode": { "const": "PEAK" } }, "required": ["tierCode"] }, "minContains": 0, "maxContains": 1 },
+            { "contains": { "type": "object", "properties": { "tierCode": { "const": "FLAT" } }, "required": ["tierCode"] }, "minContains": 0, "maxContains": 1 },
+            { "contains": { "type": "object", "properties": { "tierCode": { "const": "VALLEY" } }, "required": ["tierCode"] }, "minContains": 0, "maxContains": 1 },
+            { "contains": { "type": "object", "properties": { "tierCode": { "const": "DEEP_VALLEY" } }, "required": ["tierCode"] }, "minContains": 0, "maxContains": 1 }
+          ]
+        }
+      }
+    },
+    "ProxyTariffReleaseRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["release", "data"],
+      "properties": {
+        "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" },
+        "data": { "$ref": "#/$defs/ProxyTariffData" }
+      },
+      "allOf": [
+        { "type": "object", "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "PROXY_TARIFF" }, "schemaVersion": { "const": "1.0.0" } } } } }
+      ]
+    }
+  }
+}

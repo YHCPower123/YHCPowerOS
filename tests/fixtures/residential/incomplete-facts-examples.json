@@ -1,0 +1,151 @@
+{
+  "kind": "SYNTHETIC",
+  "examples": [
+    {
+      "name": "unknown bounds and not-applicable cycle",
+      "data": {
+        "countryCode": "CN",
+        "priceAreaObjectId": "00000000-0000-4000-8000-000000000120",
+        "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121",
+        "usePurpose": "RESIDENTIAL",
+        "voltageBand": "LT_1_KV",
+        "schemeCode": "SYNTHETIC_STANDARD",
+        "displayName": "SYNTHETIC example",
+        "effectiveFromMonth": "2025-05",
+        "effectiveToMonthExclusive": null,
+        "currency": "CNY",
+        "energyUnit": "CNY/kWh",
+        "taxTreatment": "UNKNOWN",
+        "cycle": {
+          "kind": "NOT_APPLICABLE"
+        },
+        "seasons": [
+          {
+            "seasonId": "SYNTHETIC",
+            "applicability": {
+              "kind": "UNKNOWN"
+            },
+            "periods": {
+              "PEAK": {
+                "status": "NOT_APPLICABLE",
+                "intervals": []
+              },
+              "FLAT": {
+                "status": "NOT_APPLICABLE",
+                "intervals": []
+              },
+              "VALLEY": {
+                "status": "NOT_APPLICABLE",
+                "intervals": []
+              }
+            },
+            "tiers": [
+              {
+                "lowerExclusiveKwh": "UNKNOWN",
+                "upperInclusiveKwh": "UNKNOWN",
+                "allDayPrice": {
+                  "status": "KNOWN",
+                  "value": "0.0000"
+                },
+                "prices": {
+                  "PEAK": {
+                    "status": "NOT_APPLICABLE",
+                    "value": null
+                  },
+                  "FLAT": {
+                    "status": "NOT_APPLICABLE",
+                    "value": null
+                  },
+                  "VALLEY": {
+                    "status": "NOT_APPLICABLE",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "provenance": {
+          "kind": "SYNTHETIC",
+          "recordId": "SYNTHETIC unknown bounds, known zero price, no tier accumulation cycle",
+          "version": "1",
+          "fieldPaths": {}
+        },
+        "sourceNotes": "SYNTHETIC"
+      }
+    },
+    {
+      "name": "known zero lower, unbounded upper and unknown cycle",
+      "data": {
+        "countryCode": "CN",
+        "priceAreaObjectId": "00000000-0000-4000-8000-000000000120",
+        "priceAreaReleaseId": "00000000-0000-4000-8000-000000000121",
+        "usePurpose": "RESIDENTIAL",
+        "voltageBand": "LT_1_KV",
+        "schemeCode": "SYNTHETIC_STANDARD",
+        "displayName": "SYNTHETIC example",
+        "effectiveFromMonth": "2025-05",
+        "effectiveToMonthExclusive": null,
+        "currency": "CNY",
+        "energyUnit": "CNY/kWh",
+        "taxTreatment": "UNKNOWN",
+        "cycle": {
+          "kind": "UNKNOWN"
+        },
+        "seasons": [
+          {
+            "seasonId": "SYNTHETIC",
+            "applicability": {
+              "kind": "UNKNOWN"
+            },
+            "periods": {
+              "PEAK": {
+                "status": "NOT_APPLICABLE",
+                "intervals": []
+              },
+              "FLAT": {
+                "status": "NOT_APPLICABLE",
+                "intervals": []
+              },
+              "VALLEY": {
+                "status": "NOT_APPLICABLE",
+                "intervals": []
+              }
+            },
+            "tiers": [
+              {
+                "lowerExclusiveKwh": "0",
+                "upperInclusiveKwh": null,
+                "allDayPrice": {
+                  "status": "KNOWN",
+                  "value": "0.0000"
+                },
+                "prices": {
+                  "PEAK": {
+                    "status": "NOT_APPLICABLE",
+                    "value": null
+                  },
+                  "FLAT": {
+                    "status": "NOT_APPLICABLE",
+                    "value": null
+                  },
+                  "VALLEY": {
+                    "status": "NOT_APPLICABLE",
+                    "value": null
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "provenance": {
+          "kind": "SYNTHETIC",
+          "recordId": "SYNTHETIC unknown bounds, known zero price, no tier accumulation cycle",
+          "version": "1",
+          "fieldPaths": {}
+        },
+        "sourceNotes": "SYNTHETIC"
+      }
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>源和储 · 场景出图</title><link rel="stylesheet" href="./site-canvas.css?load=3"><link rel="stylesheet" href="./site-canvas-reference.css?load=2"><link rel="stylesheet" href="./site-canvas-render-gallery.css"></head>
+<body>
+<svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><symbol id="sc-flat" viewBox="0 0 24 24"><path d="M3 9h18v11H3z M2 8h20 M7 13h3v3H7z M14 13h3v3h-3z"/></symbol><symbol id="sc-gable" viewBox="0 0 24 24"><path d="M2 9l10-6 10 6 M4 8v12h16V8 M9 20v-6h6v6"/></symbol><symbol id="sc-shed" viewBox="0 0 24 24"><path d="M2 9l20-5 M4 9v11h16V5 M8 14h4v3H8z"/></symbol><symbol id="sc-office" viewBox="0 0 24 24"><path d="M5 3h14v18H5z M8 7h2m4 0h2M8 11h2m4 0h2M8 15h2m4 0h2"/></symbol><symbol id="sc-carport" viewBox="0 0 24 24"><path d="M2 8h20l-3-3H5L2 8zm3 0v12m14-12v12M8 17h8m-7 0v2m6-2v2"/></symbol><symbol id="sc-grass" viewBox="0 0 24 24"><path d="M3 18h18M6 18l-3-6m6 6l1-9m3 9l4-10m0 10l3-4"/></symbol><symbol id="sc-hedge" viewBox="0 0 24 24"><path d="M4 17h16v-4a4 4 0 00-3.5-4 5 5 0 00-9 0A4 4 0 004 13v4zm-1 3h18"/></symbol><symbol id="sc-tree" viewBox="0 0 24 24"><path d="M12 16v5m-2 0h4m-6-5a4 4 0 01-.8-6 5 5 0 019.6 0 4 4 0 01-.8 6z"/></symbol><symbol id="sc-pointer" viewBox="0 0 24 24"><path d="m5 3 14 10-6 1-3 6z"/></symbol><symbol id="sc-marquee" viewBox="0 0 24 24"><path stroke-dasharray="2.2 2" d="M4 4h16v16H4z"/></symbol><symbol id="sc-line" viewBox="0 0 24 24"><path d="M5 18L19 6M4 17h3v3H4zM17 4h3v3h-3z"/></symbol><symbol id="sc-box" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/></symbol><symbol id="sc-circle" viewBox="0 0 24 24"><path d="M12 4a8 8 0 100 16 8 8 0 000-16z"/></symbol><symbol id="sc-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm0-5v2m0 14v2M3 12h2m14 0h2M5.5 5.5L7 7m10 10 1.5 1.5m0-13L17 7M7 17l-1.5 1.5"/></symbol></svg>
+<main aria-label="项目效果图编辑器">
+ <div id="viewport" aria-label="项目三维画布"></div><div id="diagram" hidden></div>
+ <header><a data-standalone href="./dashboard.html">‹ 元素与场景库</a><h1>项目效果图</h1><small id="autosave-state" aria-live="polite">修改后自动保存</small></header>
+ <nav class="modes" aria-label="图纸模式" hidden><button data-mode="3d" aria-pressed="true">3D</button><button data-mode="topology" aria-pressed="false">拓扑图</button><button data-mode="wiring" aria-pressed="false">接线图</button></nav>
+ <button id="toggle-left" class="open left" aria-controls="editor-left" aria-expanded="true">收起 ‹</button>
+ <aside id="editor-left" class="left panel" aria-label="导入与编辑">
+  <div class="switch" role="group" aria-label="左栏工具"><button data-edit="building" aria-pressed="true" >1 画场地</button><button data-edit="devices" aria-pressed="false" >2 放设备</button><button data-edit="final" aria-pressed="false">3 出效果图</button></div>
+  <section id="building-tools" aria-label="建筑环境"><h2>画建筑和环境</h2>
+   <input type="hidden" id="building-shape" value="flat"><input type="hidden" id="green-kind" value="grass">
+   <div class="template-palette" role="group" aria-label="建筑大类"><button type="button" data-building-template="factory" title="厂房" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-flat"></use></svg><span>厂房</span></button><button type="button" data-building-template="house" title="住宅" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-gable"></use></svg><span>住宅</span></button><button type="button" data-building-template="office" title="办公楼" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-office"></use></svg><span>办公楼</span></button><button type="button" data-building-template="carport" title="停车棚" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-carport"></use></svg><span>停车棚</span></button><button type="button" data-building-template="warehouse" title="仓库" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-gable"></use></svg><span>仓库</span></button><button type="button" data-building-template="apartment" title="住宅楼" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-office"></use></svg><span>住宅楼</span></button><button type="button" data-building-template="school" title="教学楼" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-office"></use></svg><span>教学楼</span></button><button type="button" data-building-template="mall" title="商场" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-flat"></use></svg><span>商场</span></button></div>
+   <div class="template-palette environment" role="group" aria-label="环境模板"><button type="button" data-green-template="grass" title="草地" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-grass"></use></svg><span>草地</span></button><button type="button" data-green-template="hedge" title="绿篱" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-hedge"></use></svg><span>绿篱</span></button><button type="button" data-green-template="tree" title="树木" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-tree"></use></svg><span>树木</span></button><button type="button" data-green-template="road" title="路面" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-line"></use></svg><span>路面</span></button></div>
+   <button data-tool="guide" hidden>旧版参考线</button>
+   <p class="quiet">点一种，再在画面上拖出大小。画好后点中它，右侧可以改长宽高和颜色。</p>
+   <button id="finish-open-green" hidden>沿线布置绿化</button>
+  </section>
+  <section id="real-references" aria-label="照着图片画"><details id="reference-fold"><summary>照着图片画（可不用）</summary><div id="reference-panel-host"></div>
+   <div id="reference-alignment" aria-label="参考图对齐" hidden>
+    <h3 id="reference-alignment-title">参考图对齐</h3>
+    <div class="button-row" role="group" aria-label="参考图调整方式">
+     <button type="button" data-reference-tool="move" aria-pressed="true">移动</button>
+     <button type="button" data-reference-tool="scale" aria-pressed="false">等比缩放</button>
+     <button type="button" data-reference-tool="rotate" aria-pressed="false">旋转</button>
+     <button type="button" id="delete-reference">删除</button>
+    </div>
+    <p class="quiet" id="reference-alignment-hint"></p>
+    <div class="field-grid">
+     <label>参考图宽度（米）<input id="reference-alignment-width" type="number" min="0.1" max="10000" step="any"></label>
+     <label>旋转角度（°）<input id="reference-alignment-angle" type="number" step="any"></label>
+    </div>
+    <button type="button" id="finish-reference-alignment">完成对齐</button>
+   </div>
+   <details class="legacy-reference-settings" hidden><summary>正投影参考图比例</summary>
+   <div class="ref" data-ref="top"><label>平面参考图<input type="file" data-photo="top" accept="image/png,image/jpeg" hidden></label><label class="check"><input type="checkbox" data-visible="top" checked> 显示</label><label>显示宽度（米）<input type="number" min="0.1" max="10000" step="0.1" value="60" data-imgwidth="top"></label><small data-file-label="top">未导入</small></div>
+   <div class="ref" data-ref="left"><label>左视参考图<input type="file" data-photo="left" accept="image/png,image/jpeg" hidden></label><label class="check"><input type="checkbox" data-visible="left" checked> 显示</label><label>显示宽度（米）<input type="number" min="0.1" max="10000" step="0.1" value="60" data-imgwidth="left"></label><small data-file-label="left">未导入</small></div>
+   <div class="ref" data-ref="right"><label>右视参考图<input type="file" data-photo="right" accept="image/png,image/jpeg" hidden></label><label class="check"><input type="checkbox" data-visible="right" checked> 显示</label><label>显示宽度（米）<input type="number" min="0.1" max="10000" step="0.1" value="60" data-imgwidth="right"></label><small data-file-label="right">未导入</small></div>
+   <p class="quiet">图片只作当前视图背景；默认显示宽度不是实测比例。可录入已知宽度与参考线尺寸进行对照。</p>
+  </details></details></section>
+  <section id="device-tools" hidden aria-label="设备布置"><h2>放光伏和设备</h2>
+   <button id="auto-roof" type="button" class="primary">屋顶自动铺满光伏</button>
+   <label>组件<select id="module-profile"><option value="module550">550 W 常用组件</option><option value="module650">650 W 常用组件</option><option value="custom">自己填尺寸和功率</option></select></label>
+   <div id="module-custom" hidden class="field-grid"><label>宽 m<input id="module-width" type="number" min=".1" max="20" step=".01" value="1.1"></label><label>长 m<input id="module-depth" type="number" min=".1" max="20" step=".01" value="2.2"></label><label>功率 W<input id="module-watts" type="number" min="1" max="10000" step="1" value="550"></label></div>
+   <button type="button" id="pv-tools-toggle" aria-expanded="false" aria-controls="pv-area-tools">自己画光伏区域</button>
+   <div id="pv-area-tools" hidden>
+    <div class="button-row"><button data-tool="pv" aria-pressed="false">铺光伏</button><button data-tool="walkway" aria-pressed="false">留走道</button><button data-tool="obstacle" aria-pressed="false">不铺</button></div>
+    <p class="quiet">从上往下看着画。画好后点中它，右侧可以改朝向和间距。</p>
+   </div>
+   <h3>放设备</h3><div class="button-row devices"><button data-tool="storage-device">储能柜</button><button data-tool="charger-device">充电桩</button><button data-tool="inverter">逆变器</button><button data-tool="bus">并网柜</button></div>
+   <p class="quiet">点一种，再点画面上的位置。要用具体型号，请点上方「从产品库布置」。</p>
+   <details><summary>成片布置和连线</summary><div class="button-row"><button data-tool="storage">画储能区</button><button data-tool="charger">画充电区</button><button data-tool="pcs">PCS</button><button data-tool="pcc">并网位置</button><button data-tool="grid">电网位置</button></div><p class="quiet">放好并网位置后，可以自动画出设备之间的连线。</p><button id="proposal" type="button">自动连线</button></details>
+   <div class="button-row"><button id="finish-zone" hidden>画好了</button><button id="finish-open" hidden>只留作参考线</button></div>
+  </section>
+  <section id="final-tools" hidden><h2>出效果图</h2><p class="quiet">把画面转到满意的角度，再点下面的按钮。不满意可以换个角度再出一张。</p><button type="button" id="final-sun">调整时间和天气</button><button type="button" id="save-view" class="primary">保存当前视图</button><div id="render-gallery"></div></section>
+  <div class="step-actions"><button type="button" id="undo" disabled>撤销</button><button type="button" id="next-step" class="primary">下一步</button></div>
+  <div class="footer">
+   <button id="confirm-meters" hidden>确认尺寸</button><details data-standalone><summary>草稿与进阶</summary><button id="new-blank">新建空白草稿</button> <label>最近草稿<select id="recent-drafts"><option value="">选择草稿</option></select></label><label class="file-button">打开旧草稿文件<input id="open-draft" type="file" accept=".json,application/json"></label><p class="quiet">草稿和参考图保存在当前浏览器。换浏览器或本地端口不会共用记录。</p></details>
+   <details><summary>更多导出</summary><div class="button-row"><button data-export="png">当前画面图片</button><button data-export="glb">3D 模型文件</button><button data-export="topology">系统连接图</button><button data-export="wiring">接线示意图</button></div></details>
+  </div>
+ </aside>
+ <button id="toggle-right" class="open right" aria-controls="inspector-right" aria-expanded="true">› 收起</button>
+ <aside id="inspector-right" class="right panel" aria-label="查看">
+    <section id="object-edit" hidden aria-label="选中对象编辑">
+   <h2 id="selected-title">已选择</h2><div id="object-info"></div>
+   <div class="button-row"><button data-transform="move" aria-pressed="false">移动</button><button data-transform="rotate" aria-pressed="false">旋转</button><button id="remove-right" disabled title="也可以按 Delete 键，删错了可以撤销">删除</button><button id="deselect">完成</button></div>
+   <section id="pv-array-inspector" hidden aria-label="光伏阵列参数">
+    <details class="after"><summary>支架和基础</summary>
+    <div class="field-grid">
+     <label>支架类型<select id="pv-rack-type"><option value="auto">随阵列自动</option><option value="low-profile">贴面支架</option><option value="tilt">固定倾角</option><option value="raised-flat">加高平铺</option><option value="raised-tilt">加高斜铺</option></select></label>
+     <label>支架高度 m<input id="pv-height" type="number" min="0" max="20" step=".01" value=".12"></label>
+     <label>基础类型<select id="pv-base-type"><option value="auto">按安装面选择</option><option value="concrete-piers">独立混凝土墩</option><option value="anchor-plate">机械锚板</option><option id="pv-rivet-option" value="riveted-bracket">铆接支座（屋面）</option></select></label>
+     <label>横向列数<input id="pv-rack-columns" title="沿组件行，0 为自动" type="number" min="0" max="64" step="1" value="0"></label>
+     <label>纵向排数<input id="pv-rack-rows" title="沿组件排布进深，0 为自动" type="number" min="0" max="32" step="1" value="0"></label>
+     <label>杆件粗细 ×<input id="pv-rack-scale" type="number" min=".7" max="1.4" step=".01" value="1"></label>
+    </div>
+    <small id="pv-rack-hint">0 为自动。数量和粗细只改支架，不改组件的摆法。</small></details>
+    <h3>组件怎么摆</h3>
+    <div class="field-grid">
+     <label>横铺／竖铺<select id="pv-orientation"><option value="portrait">竖铺</option><option value="landscape">横铺</option></select></label>
+     <label>间距 cm<input id="pv-gap" type="number" min="0" max="500" step=".1" value="3"></label>
+     <label>倾角 °<input id="pv-tilt" type="number" min="0" max="60" step="1" value="0"></label>
+     <label>方位 °<input id="pv-azimuth" type="number" min="0" max="360" step="1" value="180"></label>
+     <label>摆放方式<select id="pv-mount-mode"><option value="auto">自动选</option><option value="parallel">贴着屋面</option><option value="tilted">自己定角度</option></select></label>
+    </div>
+    <details><summary>分组留缝</summary>
+    <div class="field-grid">
+     <label>每组排数<select id="pv-group-rows"><option value="0" selected>不分排</option><option value="1">1 排</option><option value="2">2 排</option><option value="3">3 排</option><option value="4">4 排</option></select></label>
+     <label>每组列数<input id="pv-group-columns" type="number" min="0" max="250" step="1" value="0" title="0 随可用宽度排满；指定列数则分组"></label>
+     <label>桥架预留 mm<input id="pv-group-gap" type="number" min="300" max="5000" step="1" value="300"></label>
+     <label>参考太阳高度角 °<input id="pv-group-sun" type="number" min="5" max="85" step="1" value="30" title="用于斜铺排间留距示意，不随场景光照时刻变化"></label>
+    </div>
+    <small id="pv-group-hint" aria-live="polite">列数 0 随可用宽度；平铺按桥架宽度留缝。</small>
+    <small>北 0°、东 90°、南 180°。贴面支架沿实际坡面，加高平铺保持水平。</small></details>
+    <div class="button-row"><button id="pv-maximize" type="button">换成能放最多的摆法</button></div><small id="pv-choice" aria-live="polite"></small>
+   </section>
+   <section id="environment-inspector" hidden aria-label="环境参数">
+    <label id="environment-type-row" hidden>模型样式<select id="environment-type"></select></label>
+    <div class="field-grid">
+     <label><span id="environment-height-label">高度 m</span><input id="environment-height" type="number" min=".01" step=".01"></label>
+     <label id="environment-width-row"><span id="environment-width-label">宽度 m</span><input id="environment-width" type="number" min=".1" step=".05"></label>
+     <label id="environment-spacing-row" hidden>株距 m<input id="environment-spacing" type="number" min=".6" max="100" step=".1"></label>
+     <label>颜色<input id="environment-color" type="color"></label>
+    </div>
+    <small id="environment-footprint"></small>
+   </section>
+   <button id="remove-object" hidden>删除</button>
+   <details id="building-profile" hidden><summary>屋顶、楼层和颜色</summary>
+    <div id="profile-estimate" hidden><p class="quiet">此建筑是从图片估出来的，请核对长宽高和朝向。</p><button type="button" id="profile-confirm-estimate">尺寸和朝向没问题</button></div>
+    <label>建筑类别<select id="profile-category"><option value="factory">厂房</option><option value="house">住宅</option><option value="office">办公楼</option><option value="carport">停车棚</option></select></label>
+    <label id="profile-style-row">具体样子<select id="profile-style"></select></label>
+    <label>屋顶形态<select id="profile-roof"><option value="flat">平顶</option><option value="gable">双坡</option><option value="shed">单坡</option></select></label>
+    <label class="check"><input id="profile-parapet" type="checkbox">女儿墙</label>
+    <div id="profile-stories" class="field-grid"><label>层数<input type="number" id="profile-floors" min="1" max="60" step="1"></label><label>层高 m<input type="number" id="profile-floor-height" min=".3" max="30" step=".1"></label></div>
+    <label class="check"><input id="profile-stair-enabled" type="checkbox">楼梯井</label><button id="profile-stair-pick" type="button" hidden aria-pressed="false">选择楼梯井</button>
+    <div id="profile-stair-fields" class="field-grid" hidden>
+     <label>横向位置 m<input type="number" data-stair="x" step=".1"></label><label>纵向位置 m<input type="number" data-stair="z" step=".1"></label>
+     <label>长 m<input type="number" data-stair="w" step=".1"></label><label>宽 m<input type="number" data-stair="d" step=".1"></label><label>高 m<input type="number" data-stair="h" step=".1"></label><label>楼梯井屋顶<select data-stair="roof"><option value="flat">平顶</option><option value="shed">单坡</option><option value="gable">双坡</option></select></label>
+    </div>
+    <div class="field-grid profile-colors">
+     <label>屋顶<input type="color" id="profile-roof-color"></label><label>墙体<input type="color" id="profile-wall-color"></label>
+     <label>门<input type="color" id="profile-door-color"></label><label>窗<input type="color" id="profile-window-color"></label>
+    </div>
+    <details><summary>门窗尺寸与位置</summary>
+     <button id="profile-add-door" type="button">添加门</button> <button id="profile-add-window" type="button">添加窗</button>
+     <p class="quiet">位置相对所选立面中心；离地高度从建筑底部量起。</p><div id="profile-openings"></div>
+    </details>
+   </details>
+   <div id="building-dimensions" hidden class="field-grid">
+    <label>长 m<input data-dim="w" type="number" min=".5" max="1000" step=".1"></label><label>宽 m<input data-dim="d" type="number" min=".5" max="1000" step=".1"></label><label>高 m<input data-dim="h" type="number" min=".5" max="300" step=".1"></label>
+   </div>
+   <label id="guide-dimension" hidden>参考线已知长度（米，可不填）<input id="guide-length" type="number" min="0.01" step="0.1" placeholder="只记录，不自动拉伸底图"></label>
+  </section>
+  <section id="sun-inspector" hidden aria-label="太阳与天气"><h2>太阳与天气</h2><label>日照时刻 <output id="sun-value">12:00</output><input id="sun-time" type="range" min="0" max="24" step=".25" value="12"></label>
+   <input type="hidden" id="weather" value="sunny"><div class="button-row" role="group" aria-label="天气"><button data-weather="sunny" aria-pressed="true">晴天</button><button data-weather="cloudy" aria-pressed="false">多云</button><button data-weather="rain" aria-pressed="false">阴雨</button></div></section>
+  <details id="scene-items"><summary>场景里的物品</summary><label class="check"><input type="checkbox" id="multi"> 一次选多个</label><div id="element-list" class="element-list"></div></details>
+  <details><summary>容量和提醒</summary><ul id="readings"></ul><ul id="warnings"></ul></details>
+  <details><summary>画面上显示什么</summary>
+   <label class="check"><input type="checkbox" id="view-labels"> 名称</label><label class="check"><input type="checkbox" id="links-visible"> 设备之间的连线</label><label class="check"><input type="checkbox" id="zones-visible" checked> 布置区域的边线</label><label class="check"><input type="checkbox" id="guides-visible" checked> 参考线</label></details>
+ </aside>
+ <div class="rail-resizer left" id="resize-left" role="separator" tabindex="0" aria-label="调整左侧栏宽度" aria-controls="editor-left" aria-orientation="vertical"></div>
+ <div class="rail-resizer right" id="resize-right" role="separator" tabindex="0" aria-label="调整右侧栏宽度" aria-controls="inspector-right" aria-orientation="vertical"></div>
+ <nav class="edge-rail left" id="draw-rail" aria-label="指针与绘制工具"><button type="button" data-pointer="normal" title="点选物体；在空白处拖动可以转动画面" aria-label="指针" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-pointer"></use></svg></button><button type="button" data-pointer="marquee" title="拖一个框，一次选中多个" aria-label="框选" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-marquee"></use></svg></button><button type="button" data-shape="line" title="画线" aria-label="画线" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-line"></use></svg></button><button type="button" data-shape="box" title="画框" aria-label="画框" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-box"></use></svg></button><button type="button" data-shape="circle" title="画圆" aria-label="画圆" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-circle"></use></svg></button></nav>
+ <nav class="edge-rail right" id="object-rail" aria-label="场景对象快捷选择"><button type="button" id="select-sun" title="太阳与天气" aria-label="太阳与天气" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sc-sun"></use></svg></button><div id="building-shortcuts"></div></nav>
+ <div id="selection-marquee" hidden aria-hidden="true"></div><div id="canvas-annotations" aria-label="画布中选中对象"><div id="point-tools" hidden><button id="move-handle" title="拖动移动" aria-label="拖动移动">✥</button><button id="rotate-handle" title="拖动旋转" aria-label="拖动旋转">⟳</button></div><div id="item-labels"></div><div id="shape-handles"></div><form id="inline-length" hidden aria-label="调整选中边长度"><label><span id="edge-measure-label">边长</span> <input type="number" id="edge-meters" min=".01" max="10000" step="any"> m</label><small>其余边等比调整</small></form>
+  <div id="reference-canvas-tools" role="group" aria-label="画布参考图工具" hidden>
+   <button type="button" data-reference-tool="move" aria-pressed="false" title="拖动移动参考图">✥ 移动</button>
+   <button type="button" data-reference-tool="scale" aria-pressed="false" title="向左或向右拖动，等比缩放参考图">⤢ 缩放</button>
+   <button type="button" data-reference-tool="rotate" aria-pressed="false" title="绕图片中心拖动旋转参考图">⟳ 旋转</button>
+  </div>
+ </div>
+ <nav class="cameras" aria-label="3D 视角"><button data-camera="angle" title="角度视图" aria-label="角度视图" aria-pressed="true">斜看</button><button data-camera="top" title="顶视图" aria-label="顶视图" aria-pressed="false">俯视</button><button data-camera="left" title="左视图" aria-label="左视图" aria-pressed="false">左侧</button><button data-camera="right" title="右视图" aria-label="右视图" aria-pressed="false">右侧</button><button id="north" title="指北：校正视图方向" aria-label="北">正北</button><button id="fit" title="全图适配" aria-label="全图适配">全景</button></nav>
+ <nav id="diagram-controls" hidden aria-label="图纸缩放"><button id="diagram-minus" aria-label="缩小图纸">−</button><button id="diagram-reset">适配</button><button id="diagram-plus" aria-label="放大图纸">＋</button></nav>
+ <p id="status" class="status" role="status">先画一栋建筑，再点「下一步」。</p>
+</main>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./site-canvas.js?load=11"></script>
+</body></html>

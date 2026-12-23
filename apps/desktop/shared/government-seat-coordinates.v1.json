@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "methodVersion": "VERIFIED_GOVERNMENT_SEAT_COORDINATES_V1",
+  "records": [
+    {
+      "recordId": "CN-441900-NANCHENG-GEONAMES-7001855-20261201",
+      "methodVersion": "VERIFIED_GOVERNMENT_SEAT_COORDINATES_V1",
+      "countryCode": "CN",
+      "regionObjectId": "34b73c75-559b-5810-bedc-d455366112ba",
+      "regionLevel": "CITY",
+      "regionName": "东莞市",
+      "seatName": "南城街道",
+      "pointScope": "STREET_REPRESENTATIVE_POINT",
+      "coordinateSystem": "WGS84",
+      "coordinates": [23.02486, 113.74373],
+      "coordinateSource": "GeoNames 7001855 · 南城街道代表点 · WGS84 · CC BY 4.0",
+      "attribution": "GeoNames, CC BY 4.0, https://www.geonames.org/7001855/",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "verifiedOn": "2026-12-01",
+      "scopeNote": "南城街道是东莞市政府所在地；此点为街道代表点，不是鸿福路99号办公楼测绘坐标。不使用同名COUNTY东莞市资源冒充南城。",
+      "geonames": {"id": "7001855", "featureCode": "P.PPLA4", "parentADM2": "1812532", "parentName": "Dongguan Shi", "modified": "2021-09-20"},
+      "sources": [
+        {"purpose": "government-seat", "title": "东莞市人民政府南城街道：走进南城", "url": "https://www.dg.gov.cn/nancheng/zjnc/mindex.html", "sha256": "17446421c69ef3098bcc30f3b6aafdc58a76da9efce50661bd792af8cab9868f"},
+        {"purpose": "administrative-scope", "title": "东莞市行政区划", "url": "https://www.dg.gov.cn/zjdz/dzgk/xzqh/content/mpost_2824924.html", "sha256": "d68c351b38a789e5b4555ef7c235c06a9ef3d50f879567bed03e274dd78283f4"},
+        {"purpose": "coordinate-point", "title": "GeoNames 7001855 Nancheng Jiedao", "url": "https://sws.geonames.org/7001855/about.rdf", "sha256": "6a3aa65bd8211e0e957b65f6854fae73338f94b27582f833b58087ab5e62b1fe"},
+        {"purpose": "coordinate-system-and-license", "title": "GeoNames Gazetteer field definition and CC BY 4.0 license", "url": "https://download.geonames.org/export/dump/readme.txt", "sha256": "b1957379b6c1242c700c98ac9a8aa0a09f56c3c0a50ee72175527005f48ef2c5"}
+      ]
+    },
+    {
+      "recordId": "CN-442000-DONGQU-GEONAMES-8334020-20261215",
+      "methodVersion": "VERIFIED_GOVERNMENT_SEAT_COORDINATES_V1",
+      "countryCode": "CN",
+      "regionObjectId": "1bd58b71-c969-518a-9ffe-29c032cc163a",
+      "regionLevel": "CITY",
+      "regionName": "中山市",
+      "seatName": "东区街道",
+      "pointScope": "STREET_REPRESENTATIVE_POINT",
+      "coordinateSystem": "WGS84",
+      "coordinates": [22.51694, 113.40426],
+      "coordinateSource": "GeoNames 8334020 · 东区街道代表点 · WGS84 · CC BY 4.0",
+      "attribution": "GeoNames, CC BY 4.0, https://www.geonames.org/8334020/",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "verifiedOn": "2026-12-15",
+      "scopeNote": "中山市人民政府驻东区街道。仅在市级气象时序缺坐标时采用街道代表点，保留原市级时序。此点不代表建筑物或项目实测位置。",
+      "geonames": {"id": "8334020", "featureCode": "P.PPLA4", "parentADM2": "1784313", "parentName": "Zhongshan City", "modified": "2021-09-20"},
+      "sources": [
+        {"purpose": "government-seat", "title": "中山市人民政府门户网站 · 东区简介", "url": "https://www.zs.gov.cn/dq/zjdq/dqgk/content/mpost_2149701.html", "sha256": "17cd47e7f5d5602dcc1e6ba49f3f02cb29dbce6351febac1a00965332f5b2ef4"},
+        {"purpose": "administrative-scope", "title": "中山市人民政府门户网站 · 东区自然地理", "url": "https://www.zs.gov.cn/dq/zjdq/dqgk/content/mpost_1250668.html", "sha256": "89978e4dd6a29efe7ee998a11b2804359719394f97dd9cd09658b15b65c6b441"},
+        {"purpose": "coordinate-point", "title": "GeoNames 8334020 Dongqu", "url": "https://sws.geonames.org/8334020/about.rdf", "sha256": "9bf04e256c88917009faf24dbf195cc4f848b23ea00a2ffa259ef2bfefca9f08"},
+        {"purpose": "coordinate-parent", "title": "GeoNames 1784313 Zhongshan City", "url": "https://sws.geonames.org/1784313/about.rdf", "sha256": "08c558df8794b0b787191f9caf2bbcd8d6451b58f81686769a83b099784f7ed4"},
+        {"purpose": "coordinate-system-and-license", "title": "GeoNames Gazetteer field definition and CC BY 4.0 license", "url": "https://download.geonames.org/export/dump/readme.txt", "sha256": "b1957379b6c1242c700c98ac9a8aa0a09f56c3c0a50ee72175527005f48ef2c5"}
+      ]
+    }
+  ]
+}

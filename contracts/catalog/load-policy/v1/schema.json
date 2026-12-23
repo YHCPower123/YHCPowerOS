@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/catalog/load-policy/v1/schema.json",
+  "title": "Load initialization policy current — Module Boundary",
+  "description": "Initialization with optional explicitly published monthly profile and production calendar source material, not computation. Legacy omission is preserved. Nine-field policySnapshot unchanged. Explicit country and no implicit defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "countryCode",
+    "scope",
+    "status",
+    "revision",
+    "policySnapshot",
+    "defaultParameters"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "countryCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scopeType",
+        "ownerOemId"
+      ],
+      "properties": {
+        "scopeType": {
+          "const": "GLOBAL"
+        },
+        "ownerOemId": {
+          "type": "null"
+        }
+      }
+    },
+    "status": {
+      "enum": [
+        "MISSING",
+        "PUBLISHED"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "policySnapshot": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PolicySnapshot"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "defaultParameters": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/DefaultParameters"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "RatioRange":{"type":"object","additionalProperties":false,"required":["low","high"],"properties":{"low":{"type":"string","pattern":"^[0-9]+(?:\\.[0-9]{1,6})?$"},"high":{"type":"string","pattern":"^[0-9]+(?:\\.[0-9]{1,6})?$"}}},
+    "ProductionSettings":{"type":"object","additionalProperties":false,
+      "required":["shiftType","shifts","restLoadRatio","weekendRatio","weeklyRestType","statutoryHolidayEnabled","statutoryHolidayRatio"],
+      "properties":{"shiftType":{"type":"string"},"restLoadRatio":{"$ref":"#/$defs/UnitRatio"},"weekendRatio":{"$ref":"#/$defs/UnitRatio"},"statutoryHolidayRatio":{"$ref":"#/$defs/UnitRatio"},
+        "weeklyRestType":{"enum":["无休","单休","双休"]},"statutoryHolidayEnabled":{"type":"boolean"},
+        "holidaySelections":{"type":"object","propertyNames":{"pattern":"^[A-Z]{2}-[0-9]{1,4}-.+$"},"additionalProperties":{"type":"boolean"}},
+        "shifts":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["id","enabled","startHour","endHour"],"dependentRequired":{"baseLoadRatioPercent":["newProjectRandomAmplitudePercent"],"newProjectRandomAmplitudePercent":["baseLoadRatioPercent"]},"not":{"type":"object","required":["startHour","endHour"],"properties":{"startHour":{"const":24},"endHour":{"const":0}}},"properties":{"id":{"enum":["morning","afternoon","evening","night"]},"enabled":{"type":"boolean"},"startHour":{"type":"integer","minimum":0,"maximum":24},"endHour":{"type":"integer","minimum":0,"maximum":24},"baseLoadRatioPercent":{"$ref":"#/$defs/Percentage"},"newProjectRandomAmplitudePercent":{"$ref":"#/$defs/Percentage"}}}}}},
+    "Percentage":{"type":"string","maxLength":64,"pattern":"^[0-9]+(?:\\.[0-9]{1,6})?$"},
+    "UnitRatio":{"type":"string","pattern":"^(?:0(?:\\.[0-9]{1,6})?|1(?:\\.0{1,6})?)$"},
+    "ProductionCalendar": {
+      "type":"object","additionalProperties":false,
+      "required":["countryCode","calendarVersion","years"],
+      "properties":{
+        "countryCode":{"type":"string","pattern":"^[A-Z]{2}$"},
+        "calendarVersion":{"type":"string","minLength":1},
+        "years":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/CalendarYear"}}
+      }
+    },
+    "CalendarYear": {
+      "type":"object","additionalProperties":false,
+      "required":["year","documentNumber","publishedDate","sourceUrl","evidenceUrl","coverageStatus","holidays","adjustedWorkdays","holidayGroups"],
+      "properties":{
+        "year":{"type":"integer","minimum":1,"maximum":9999},
+        "sourceKind":{"enum":["MANUAL","SIMULATED"]},
+        "documentNumber":{"type":"string"},
+        "publishedDate":{"type":["string","null"],"format":"date"},
+        "sourceUrl":{"type":["string","null"],"pattern":"^https://\\S+$"},
+        "evidenceUrl":{"type":["string","null"],"pattern":"^https://\\S+$"},
+        "coverageStatus":{"const":"COMPLETE"},
+        "holidays":{"type":"array","uniqueItems":true,"items":{"type":"string","format":"date"}},
+        "adjustedWorkdays":{"type":"array","uniqueItems":true,"items":{"type":"string","format":"date"}},
+        "holidayGroups":{"type":"array","items":{"$ref":"#/$defs/HolidayGroup"}}
+      }
+    },
+    "HolidayGroup": {
+      "type":"object","additionalProperties":false,
+      "required":["id","name","year","startDate","endDate","dates"],
+      "properties":{
+        "id":{"type":"string","minLength":1},"name":{"type":"string","minLength":1},
+        "year":{"type":"integer","minimum":1,"maximum":9999},
+        "startDate":{"type":"string","format":"date"},"endDate":{"type":"string","format":"date"},
+        "dates":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"date"}}
+      }
+    },
+    "PolicySnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policyId",
+        "policyVersion",
+        "loadAlgorithmVersion",
+        "initializationAlgorithm",
+        "distribution",
+        "ratioDecimalPlaces",
+        "afternoon",
+        "evening",
+        "night"
+      ],
+      "properties": {
+        "policyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policyVersion": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "loadAlgorithmVersion": {
+          "const": "5.0.0"
+        },
+        "initializationAlgorithm": {
+          "const": "SHA256_TRIANGLE_V1"
+        },
+        "distribution": {
+          "const": "SYMMETRIC_TRIANGLE"
+        },
+        "ratioDecimalPlaces": {
+          "const": 6
+        },
+        "monthly": {"$ref":"#/$defs/RatioRange"},
+        "afternoon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "low",
+            "high"
+          ],
+          "properties": {
+            "low": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+            },
+            "high": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+            }
+          }
+        },
+        "evening": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "low",
+            "high"
+          ],
+          "properties": {
+            "low": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+            },
+            "high": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+            }
+          }
+        },
+        "night": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "low",
+            "high"
+          ],
+          "properties": {
+            "low": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+            },
+            "high": {
+              "type": "string",
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"
+            }
+          }
+        }
+      }
+    },
+    "DefaultParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "productionSchedule"
+      ],
+      "properties": {
+        "configurationInfo":{"type":"object","additionalProperties":false,"required":["description","shiftCategory"],"properties":{"description":{"type":"string","maxLength":1000},"shiftCategory":{"enum":["正常白班","白班+晚班","晚班+夜班","三班两倒","其他排班"]}}},
+        "productionSettings":{"$ref":"#/$defs/ProductionSettings"},
+        "monthlyProfile": {
+          "type": "object", "additionalProperties": false,
+          "required": ["profileId", "baseRatiosPercent"],
+          "properties": {
+            "profileId": {"const": "NATIONAL_GENERAL_CI_MONTHLY_PROFILE_V1"},
+            "newProjectRandomAmplitudePercent": {"type": "array", "minItems": 12, "maxItems": 12,
+              "items": {"type": "string", "maxLength": 64, "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$"}},
+            "baseRatiosPercent": {"type": "array", "minItems": 12, "maxItems": 12,
+              "items": {"type": "string", "maxLength": 64, "pattern": "^[0-9]+(?:\\.[0-9]{1,6})?$", "not": {"pattern": "^0+(?:\\.0+)?$"}}}
+          }
+        },
+        "productionCalendar": {"$ref":"#/$defs/ProductionCalendar"},
+        "productionSchedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "normalDailyVariation",
+            "normalHourlyVariation",
+            "holidayDailyVariation",
+            "holidayHourlyVariation",
+            "nonProductionLoadRatio"
+          ],
+          "properties": {
+            "normalDailyVariation": {
+              "type": "string",
+              "pattern": "^0*0(?:\\.[0-4][0-9]{0,5}|\\.50{0,5})?$"
+            },
+            "normalHourlyVariation": {
+              "type": "string",
+              "pattern": "^0*0(?:\\.[0-4][0-9]{0,5}|\\.50{0,5})?$"
+            },
+            "holidayDailyVariation": {
+              "type": "string",
+              "pattern": "^0*0(?:\\.[0-4][0-9]{0,5}|\\.50{0,5})?$"
+            },
+            "holidayHourlyVariation": {
+              "type": "string",
+              "pattern": "^0*0(?:\\.[0-4][0-9]{0,5}|\\.50{0,5})?$"
+            },
+            "nonProductionLoadRatio": {
+              "type": "string",
+              "pattern": "^0*(?:0(?:\\.[0-9]{1,6})?|1(?:\\.0{1,6})?)$"
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "MISSING"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "policySnapshot": {
+            "type": "null"
+          },
+          "defaultParameters": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "policySnapshot": {
+            "$ref": "#/$defs/PolicySnapshot"
+          },
+          "defaultParameters": {
+            "$ref": "#/$defs/DefaultParameters"
+          }
+        }
+      }
+    }
+  ]
+}

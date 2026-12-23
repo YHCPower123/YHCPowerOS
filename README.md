@@ -1,0 +1,102 @@
+# 源和储 YHCPowerOS
+
+光伏、风电、储能、充电一体的新能源项目测算系统：录入项目，匹配气象和电价，算出发电量、储能收益和投资回报，再生成方案。包含桌面端、网页端、微信小程序、总后台和服务端，测算核心也在这里。
+
+**为什么开源：** 降低能耗、减少碳排放，不该只靠一家做。开源让更多人参与进来，商业授权的收入用来长期维护和迭代。
+
+## 为什么做源和储
+
+我是一名新能源从业者，主导投资过大型光伏和风电站、工商业光伏、储能电站和充电场站。从 PVsyst 开始，各家的光伏、储能测算软件和能碳管理平台，我大多用过。
+
+它们各有所长，但在日常业务和售前阶段，我需要的是响应快、结果相对准确，而且不需要深厚技术功底也能上手的工具。大部分软件很难同时做到。
+
+于是我组织团队自己开发。后来遇上 2025 年“531”新能源政策变动，之前的测算逻辑不再适用于后续项目。我决定重新开始，一个人借助 AI 开发，累计消耗 800 多亿 Token，才有了现在的版本。简单算过账，算力花费约 10 万元，如果请团队开发，人员费用大约要 100-200 万元。
+
+今天把它开源，是希望更多人一起使用和改进，为新能源事业持续出力，也为降碳贡献一份力量。
+
+—— YHCPower
+
+## 使用许可
+
+| 您的情况 | 需要做什么 |
+| --- | --- |
+| 自己使用、学习、研究 | 免费，直接用 |
+| 用于商业，愿意公开修改后的源码 | 免费，遵守 [AGPL-3.0](LICENSE) |
+| 用于商业，不想公开修改 | 需要商业授权，请联系我们 |
+
+AGPL-3.0 的要点：可以使用、修改和商用；把修改后的版本发给别人，或者放在网上给别人用，就要向这些使用者提供完整源码，并保留原来的版权和许可说明。以 [LICENSE](LICENSE) 原文为准。
+
+许可只针对代码。“源和储”“YHCPowerOS”的名称和标识不在许可范围内，见 [TRADEMARK.md](TRADEMARK.md)。
+
+## 联系我们
+
+商业授权、合作和其他问题，请加微信：**YHCPower**
+
+<img src="docs/wechat-contact.png" alt="微信二维码，微信号 YHCPower" width="240">
+
+二维码失效时，请直接搜索微信号 YHCPower。
+
+## 仓库里有什么，没有什么
+
+有：全部程序代码，包括测算引擎、数据库结构、接口约定和测试。
+
+没有，需要自己准备：
+
+- **基础数据**：电价、气象、分时时段、产品库等。官方版本由源和储服务器提供。自己部署时，请在总后台录入或导入。
+- **经验数值**：城市光伏资源的上调比例在这里都是 0，风电、光伏的参考小时数也没有附带。请按自己的项目经验设置。
+- **知识库文章、会员内容、3D 产品模型和效果图**：没有对应文件时，相关页面会缺少内容。
+- **品牌图片**：换成了蓝色占位图。
+- **Windows 桌面版的计算运行环境**：`apps/desktop/src-tauri/resources/` 下的 Python 运行文件和数据包没有收录，所以目前不能直接从这里打出完整的安装包。想直接使用桌面版，请到 <https://yhcpower.com/download> 下载。
+
+测算结果供参考，投资决策请自行核实。
+
+## 目录
+
+| 目录 | 内容 |
+| --- | --- |
+| `apps/desktop/frontend` | 桌面端和网页端界面（Vue） |
+| `apps/desktop/src-tauri` | 桌面端程序（Rust、Tauri） |
+| `apps/desktop/load-engine` | 测算引擎（Python、Rust、WebAssembly） |
+| `apps/admin-web` | 总后台（Vue） |
+| `apps/mini-program` | 微信小程序 |
+| `apps/energy-simulator` | 能源设备模拟器 |
+| `services/platform-api` | 服务端（FastAPI、PostgreSQL） |
+| `packages`、`contracts` | 共用组件、数据格式约定 |
+| `database` | 数据库结构 |
+
+## 开发
+
+需要 Node.js 22 以上、pnpm 11.18、Python 3.12 以上；桌面端程序另需 Rust 1.88 以上。
+
+```bash
+pnpm install
+
+# 网页界面：类型检查和构建
+pnpm --filter @yhcpower/desktop-frontend typecheck
+pnpm --filter @yhcpower/desktop-frontend build
+pnpm --filter @yhcpower/admin-web typecheck
+pnpm --filter @yhcpower/admin-web build
+
+# 接口约定测试
+pnpm run test:contract
+
+# 服务端
+cd services/platform-api
+pip install -e ".[test]"
+python -m pytest tests
+```
+
+说明：
+
+- 一个依赖（SheetJS）从 `cdn.sheetjs.com` 下载，安装时要能访问这个网址。
+- 部分测试需要数据库、Windows 或上面没有收录的文件，在普通电脑上会失败。提交修改时，请对比修改前后的结果。
+- 改动 `apps/desktop/frontend/public/visual-v62` 或 `packages/ui-components/src/model3d` 之后，运行 `node scripts/models3d/sync.mjs`。
+- 代码里的默认服务地址是官方的 `yhcpower.com`。自己部署时请换成自己的地址，不要让自己的用户连到官方服务器。
+
+## 参与
+
+欢迎提问题和修改建议，先看 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请不要公开发布，见 [SECURITY.md](SECURITY.md)。
+
+第三方组件和数据的许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+Copyright (C) 2025-2026 YHCPower

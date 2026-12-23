@@ -1,0 +1,289 @@
+/* The first grid row replaces the Windows caption. Keep it independent of
+   project font size and of both the global and contextual rail states. */
+.approved-shell.compact-desktop {
+  --caption-height: 32px;
+  --sidebar-track: var(--context-sidebar-width,272px);
+  grid-template-columns: var(--rail-width) var(--sidebar-track) minmax(0,1fr);
+  grid-template-rows: var(--caption-height) minmax(0,1fr);
+}
+.approved-shell.compact-desktop.sidebar-hidden {
+  grid-template-columns: var(--rail-width) 0 minmax(0,1fr);
+}
+.compact-desktop .approved-topbar {
+  grid-area: 1 / 1 / 2 / -1;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:0;
+  font-size:12px;
+  line-height:1.2;
+  color:#264565;
+  user-select:none;
+  background:linear-gradient(to bottom,#fff,#f7fafc);
+  overflow:visible;
+}
+.compact-desktop .approved-topbar button:focus-visible,
+.desktop-caption button:focus-visible,
+.compact-desktop .approved-topbar select:focus-visible {
+  outline:2px solid #0771be;
+  outline-offset:-2px;
+}
+.compact-desktop .approved-topbar .rail-cycle,
+.compact-desktop .approved-topbar .approved-sidebar-toggle,
+.compact-desktop .approved-topbar .catalog-update-icon {
+  display:grid;
+  place-items:center;
+  margin:0;
+  padding:0;
+  height:26px;
+  min-height:0;
+  width:28px;
+  background:transparent;
+  border:0;
+  border-radius:5px;
+  flex:none;
+}
+.compact-desktop .approved-topbar .rail-cycle {
+  width:max(30px,var(--rail-width));
+  height:100%;
+  border-radius:0;
+  color:#16486c;
+  border-right:1px solid var(--approved-line);
+}
+/* Match the two tracks below without inserting a toolbar gap before the
+   breadcrumb. The rail button remains accessible when its track is zero. */
+.compact-desktop .caption-location {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  height:100%;
+}
+.compact-desktop .caption-context {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  flex:none;
+}
+.compact-desktop:not(.sidebar-hidden) .caption-context {
+  container:sidebar-actions / inline-size;
+  width:var(--sidebar-track);
+}
+.compact-desktop:not(.sidebar-hidden) .caption-context[data-navigation="hidden"] {
+  margin-left:-30px;
+}
+.compact-desktop .caption-location .rail-cycle {z-index:1}
+.compact-desktop.sidebar-hidden .caption-context {padding-inline:8px}
+.compact-desktop .approved-topbar .rail-cycle svg {width:19px;height:19px}
+.compact-desktop .approved-sidebar-toggle svg,
+.compact-desktop .catalog-update-icon svg {width:16px;height:16px}
+.compact-desktop .approved-topbar .catalog-update-icon.show-download-progress {
+  width:54px;
+  display:flex;
+  gap:3px;
+  justify-content:center;
+}
+.compact-desktop .catalog-update-icon .catalog-update-progress {font-size:10px}
+.compact-desktop .approved-topbar :is(.rail-cycle,.approved-sidebar-toggle,.catalog-update-icon):hover {
+  background:#e2eef8;
+  color:#09599c;
+}
+.compact-desktop .approved-topbar .mode-switch,
+.compact-desktop .approved-topbar .approved-font-switch {
+  display:flex;
+  position:static;
+  transform:none;
+  width:auto;
+  height:25px;
+  flex:none;
+  gap:2px;
+  border-radius:6px;
+  padding:1px;
+  align-items:center;
+  background:#edf3f8;
+}
+.compact-desktop .approved-topbar .mode-switch button,
+.compact-desktop .approved-topbar .approved-font-switch button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 7px;
+  font:inherit;
+  line-height:1;
+  min-height:0;
+  height:21px;
+  border:0;
+  border-radius:4px;
+  box-shadow:none;
+}
+.compact-desktop .approved-topbar .approved-font-switch button {width:23px;padding:0}
+.compact-desktop .approved-topbar .approved-font-switch button[aria-pressed="true"] {font-weight:700}
+.compact-desktop .approved-font-switch > span {font-size:11px;margin:0 4px}
+.compact-desktop .approved-topbar .approved-crumb {font:inherit;gap:6px;flex:0 1 auto;max-width:30vw;height:100%}
+.compact-desktop .approved-crumb span {flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.compact-desktop .approved-crumb em {font-size:11px;flex:0 1 auto;min-width:0;text-overflow:ellipsis;overflow:hidden;padding:2px 6px}
+.compact-desktop .approved-language {padding-left:8px;gap:5px;font:inherit;flex:none}
+.compact-desktop .approved-language select,
+.compact-desktop .approved-topbar .admin-entry {
+  margin:0;
+  height:24px;
+  min-height:0;
+  min-width:0;
+  padding:0 7px;
+  border-radius:5px;
+  font:inherit;
+  flex:none;
+  white-space:nowrap;
+}
+.compact-desktop .approved-topbar .admin-entry:last-child {margin-right:8px}
+.compact-desktop .approved-topbar .caption-space,
+.settings .utility .caption-space {display:block;min-width:12px;align-self:stretch;flex:1 1 0;touch-action:none}
+.compact-desktop .approved-topbar .approved-mobile-projects {display:none}
+.settings .utility:has(.desktop-caption) {
+  padding:0 0 0 16px;
+  height:32px;
+  gap:8px;
+  font-size:12px;
+  user-select:none;
+}
+.settings .utility:has(.desktop-caption) [data-return-desktop] {
+  min-height:24px;
+  height:24px;
+  padding:0 8px;
+  font-size:12px;
+  white-space:nowrap;
+}
+.settings .utility:has(.desktop-caption) [data-return-desktop] svg {width:14px;height:14px}
+.desktop-caption {
+  display:flex;
+  flex:none;
+  align-self:stretch;
+  margin-left:2px;
+  border-left:1px solid #dae4ee;
+}
+.desktop-caption button[data-caption] {
+  display:grid;
+  place-items:center;
+  border-radius:0;
+  border:none;
+  padding:0;
+  min-height:0;
+  width:45px;
+  color:#243c53;
+  background:transparent;
+}
+.desktop-caption button[data-caption]:enabled:hover {background:#e3ebf3;color:#102a43}
+.desktop-caption button[data-caption="close"]:enabled:hover {background:#c42b1c;color:#fff}
+.desktop-caption button[data-caption] svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.15}
+.compact-desktop .approved-global-rail {
+  grid-area:2 / 1;
+  z-index:6;
+  min-width:0;
+  width:var(--rail-width);
+  padding:10px 7px;
+}
+.compact-desktop .approved-global-rail::after {left:50%}
+.compact-desktop .approved-rail-logo {width:44px;height:44px}
+.compact-desktop .rail-build {
+  display:grid;
+  text-align:center;
+  color:#d2e7fa;
+  line-height:1.32;
+  font-size:11px;
+  margin-top:3px;
+  font-variant-numeric:tabular-nums;
+  user-select:none;
+}
+.compact-desktop .rail-build small {color:#aac7e3;font-size:10px}
+.compact-desktop .rail-build + .approved-rail-nav {margin-top:9px}
+.compact-desktop .approved-global-rail[data-rail="icons"] {padding-inline:4px}
+.compact-desktop [data-rail="icons"] .approved-rail-logo {width:31px;height:31px}
+.compact-desktop [data-rail="icons"] button[data-screen] {
+  min-height:36px;
+  height:36px;
+  padding:0;
+  border-radius:8px;
+}
+.compact-desktop [data-rail="icons"] button[data-screen]>span:last-child {display:none}
+.compact-desktop [data-rail="icons"] .approved-rail-icon {font-size:18px}
+.compact-desktop [data-rail="icons"] .approved-rail-shortcuts {scrollbar-width:none}
+.compact-desktop .approved-global-rail button:hover {color:#fff;background-color:#1a4670}
+.compact-desktop .rail-hint {
+  position:fixed;
+  z-index:45;
+  left:51px;
+  transform:translateY(-50%);
+  max-width:240px;
+  pointer-events:none;
+  color:white;
+  background:#102e4b;
+  padding:6px 10px;
+  border-radius:6px;
+  box-shadow:0 3px 12px #08284630;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+/* The hit zone and overlay never alter grid tracks on hover. Keyboard
+   navigation can reveal the same controls even if the pointer is elsewhere. */
+.compact-desktop .approved-global-rail[data-rail="hidden"] {
+  width:76px;
+  transform:translateX(-100%);
+}
+.compact-desktop [data-rail="hidden"]::before {
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:100%;
+  width:6px;
+}
+.compact-desktop .approved-global-rail[data-rail="hidden"]:is(:hover,:has(:focus-visible)) {
+  transform:none;
+  box-shadow:4px 0 16px #0a203233;
+}
+/* At minimum width retain the same actions, with shorter visible labels
+   only when the hidden rail's reveal button also occupies the column. */
+@container sidebar-actions (max-width:208px) {
+  .compact-desktop .caption-context .mode-switch button[data-mode] {padding:0 2px;font-size:11px}
+  .compact-desktop .caption-context .approved-sidebar-toggle {width:24px}
+}
+@container sidebar-actions (max-width:264px) {
+  .compact-desktop .caption-context[data-navigation="hidden"] .mode-switch button span {display:none}
+  .compact-desktop .caption-context[data-navigation="hidden"] .mode-switch {min-width:0}
+}
+@media (max-width:1330px) {
+  .compact-desktop .approved-topbar {gap:5px}
+  .compact-desktop .approved-language > span,
+  .compact-desktop .approved-font-switch > span {display:none}
+  .desktop-caption button[data-caption] {width:38px}
+}
+@media (max-width:1100px) {
+  .compact-desktop .approved-crumb em {display:none}
+}
+@media (max-width:850px) {
+  .compact-desktop .approved-topbar {gap:4px}
+  .compact-desktop .approved-topbar .mode-switch button {padding:0 5px}
+  .compact-desktop .approved-language {padding-left:4px}
+  .compact-desktop .approved-topbar .approved-crumb {display:flex}
+  .desktop-caption button[data-caption] {width:34px}
+}
+@media (max-width:760px) {
+  /* The old small-screen layout uses two rows and hides expert mode.
+     Preserve the single caption row with either contextual sidebar state. */
+  .approved-shell.compact-desktop .approved-topbar .mode-switch button[data-mode] {
+    display:inline-flex;
+  }
+  .approved-shell.compact-desktop.sidebar-hidden {
+    grid-template-rows:var(--caption-height) minmax(0,1fr);
+  }
+  .product-shell.approved-shell.compact-desktop:not(.sidebar-hidden) {
+    --sidebar-track:clamp(115px,23vw,172px);
+    grid-template-columns:var(--rail-width) var(--sidebar-track) minmax(0,1fr);
+    grid-template-rows:var(--caption-height) minmax(0,1fr);
+  }
+  .compact-desktop .approved-context-sidebar {display:flex;grid-column:2;padding-inline:8px}
+}
+@media (max-width:679px) {
+  .compact-desktop .approved-topbar {overflow:auto;scrollbar-width:none}
+  .compact-desktop .approved-topbar .desktop-caption {position:sticky;right:0;background:#fff;z-index:3}
+}

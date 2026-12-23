@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/geo-grid/v1/schema.json",
+  "title": "YHCPowerOS GEO_GRID Contracts v1",
+  "$defs": {
+    "AdminRegionLevel": {
+      "type": "string",
+      "enum": ["COUNTRY", "PROVINCE", "CITY", "COUNTY"]
+    },
+    "DefaultPathType": {
+      "type": "string",
+      "enum": ["PROVINCE_TO_DEFAULT_CITY", "CITY_TO_DEFAULT_COUNTY"]
+    },
+    "AdminRegionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regionCode", "displayName", "level", "parentRegionReleaseId", "active"],
+      "properties": {
+        "regionCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "displayName": { "type": "string" },
+        "level": { "$ref": "#/$defs/AdminRegionLevel" },
+        "parentRegionReleaseId": {
+          "oneOf": [
+            { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+            { "type": "null" }
+          ]
+        },
+        "active": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "level": { "const": "COUNTRY" } }, "required": ["level"] },
+          "then": { "properties": { "parentRegionReleaseId": { "type": "null" } } },
+          "else": {
+            "properties": {
+              "parentRegionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }
+            }
+          }
+        }
+      ]
+    },
+    "RegionDefaultPathData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pathType", "sourceRegionReleaseId", "targetRegionReleaseId"],
+      "properties": {
+        "pathType": { "$ref": "#/$defs/DefaultPathType" },
+        "sourceRegionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "targetRegionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }
+      }
+    },
+    "GridAreaData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gridAreaCode", "displayName"],
+      "properties": {
+        "gridAreaCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "displayName": { "type": "string", "minLength": 1, "pattern": "\\S" }
+      }
+    },
+    "RegionGridBindingData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "isDefault"],
+      "properties": {
+        "regionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "gridAreaReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "isDefault": { "type": "boolean" }
+      }
+    },
+    "PriceAreaData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["priceAreaCode", "displayName"],
+      "properties": {
+        "priceAreaCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "displayName": { "type": "string", "minLength": 1, "pattern": "\\S" }
+      }
+    },
+    "RegionPriceAreaBindingData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "priceAreaReleaseId", "isDefault"],
+      "properties": {
+        "regionReleaseId": {
+          "oneOf": [
+            { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+            { "type": "null" }
+          ]
+        },
+        "gridAreaReleaseId": {
+          "oneOf": [
+            { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+            { "type": "null" }
+          ]
+        },
+        "priceAreaReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "isDefault": { "type": "boolean" }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "regionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+            "gridAreaReleaseId": { "type": "null" }
+          }
+        },
+        {
+          "properties": {
+            "regionReleaseId": { "type": "null" },
+            "gridAreaReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }
+          }
+        }
+      ]
+    },
+    "RepresentativeLocationTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetType", "locator", "resourceAreaObjectId", "resourceAreaReleaseId"],
+      "properties": {
+        "targetType": { "const": "REPRESENTATIVE_LOCATION" },
+        "locator": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "resourceAreaObjectId": { "type": "null" },
+        "resourceAreaReleaseId": { "type": "null" }
+      }
+    },
+    "ResourceAreaTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetType", "locator", "resourceAreaObjectId", "resourceAreaReleaseId"],
+      "properties": {
+        "targetType": { "const": "RESOURCE_AREA" },
+        "locator": { "type": "null" },
+        "resourceAreaObjectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "resourceAreaReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }
+      }
+    },
+    "ResourceTarget": {
+      "oneOf": [
+        { "$ref": "#/$defs/RepresentativeLocationTarget" },
+        { "$ref": "#/$defs/ResourceAreaTarget" }
+      ]
+    },
+    "RegionResourceBindingData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regionReleaseId", "resourceTypeCode", "target", "isDefault"],
+      "properties": {
+        "regionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "resourceTypeCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "target": { "$ref": "#/$defs/ResourceTarget" },
+        "isDefault": { "type": "boolean" }
+      }
+    },
+    "GeoGridReleaseRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["release", "data"],
+      "properties": {
+        "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" },
+        "data": {}
+      },
+      "allOf": [
+        { "properties": { "release": { "type": "object", "properties": { "schemaVersion": { "const": "1.0.0" } } } } }
+      ],
+      "oneOf": [
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "ADMIN_REGION" } } }, "data": { "$ref": "#/$defs/AdminRegionData" } } },
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "REGION_DEFAULT_PATH" } } }, "data": { "$ref": "#/$defs/RegionDefaultPathData" } } },
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "GRID_AREA" } } }, "data": { "$ref": "#/$defs/GridAreaData" } } },
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "REGION_GRID_BINDING" } } }, "data": { "$ref": "#/$defs/RegionGridBindingData" } } },
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "PRICE_AREA" } } }, "data": { "$ref": "#/$defs/PriceAreaData" } } },
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "REGION_PRICE_AREA_BINDING" } } }, "data": { "$ref": "#/$defs/RegionPriceAreaBindingData" } } },
+        { "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "REGION_RESOURCE_BINDING" } } }, "data": { "$ref": "#/$defs/RegionResourceBindingData" } } }
+      ]
+    },
+    "ResolutionScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scopeType", "ownerOemId"],
+      "properties": {
+        "scopeType": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/ScopeType" },
+        "ownerOemId": {
+          "oneOf": [
+            { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "scopeType": { "const": "GLOBAL" } }, "required": ["scopeType"] },
+          "then": { "properties": { "ownerOemId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "scopeType": { "const": "OEM" } }, "required": ["scopeType"] },
+          "then": { "properties": { "ownerOemId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" } } }
+        }
+      ]
+    },
+    "LocationResolutionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "effectiveAt", "scope", "provinceObjectId", "cityObjectId", "countyObjectId", "gridAreaObjectId", "priceAreaObjectId", "resourceSelections"],
+      "properties": {
+        "contractVersion": { "const": "1.0.0" },
+        "effectiveAt": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp" },
+        "scope": { "$ref": "#/$defs/ResolutionScope" },
+        "provinceObjectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "cityObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "countyObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "gridAreaObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "priceAreaObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "resourceSelections": {
+          "type": "object",
+          "propertyNames": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+          "additionalProperties": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] }
+        }
+      }
+    },
+    "ResolutionOrigin": {
+      "type": "string",
+      "enum": ["USER", "SYSTEM_DEFAULT", "SYSTEM_UNIQUE_MATCH"]
+    },
+    "ResolvedEntityRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objectId", "releaseId", "version", "origin", "relationReleaseId"],
+      "properties": {
+        "objectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "releaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "version": { "type": "integer", "minimum": 1 },
+        "origin": { "$ref": "#/$defs/ResolutionOrigin" },
+        "relationReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] }
+      }
+    },
+    "ResolvedResourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindingObjectId", "bindingReleaseId", "bindingVersion", "resourceTypeCode", "origin", "target"],
+      "properties": {
+        "bindingObjectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "bindingReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "bindingVersion": { "type": "integer", "minimum": 1 },
+        "resourceTypeCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "origin": { "$ref": "#/$defs/ResolutionOrigin" },
+        "target": { "$ref": "#/$defs/ResourceTarget" }
+      }
+    },
+    "AdministrativePath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["province", "city", "county"],
+      "properties": {
+        "province": { "oneOf": [{ "$ref": "#/$defs/ResolvedEntityRef" }, { "type": "null" }] },
+        "city": { "oneOf": [{ "$ref": "#/$defs/ResolvedEntityRef" }, { "type": "null" }] },
+        "county": { "oneOf": [{ "$ref": "#/$defs/ResolvedEntityRef" }, { "type": "null" }] }
+      }
+    },
+    "LocationResolutionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "effectiveAt", "scope", "administrativePath", "gridArea", "priceArea", "resources", "issues"],
+      "properties": {
+        "contractVersion": { "const": "1.0.0" },
+        "effectiveAt": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp" },
+        "scope": { "$ref": "#/$defs/ResolutionScope" },
+        "administrativePath": { "$ref": "#/$defs/AdministrativePath" },
+        "gridArea": { "oneOf": [{ "$ref": "#/$defs/ResolvedEntityRef" }, { "type": "null" }] },
+        "priceArea": { "oneOf": [{ "$ref": "#/$defs/ResolvedEntityRef" }, { "type": "null" }] },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/ResolvedResourceRef" } },
+        "issues": { "type": "array", "items": { "$ref": "https://contracts.yhcpower.local/common/error/v1/schema.json" } }
+      }
+    }
+  }
+}

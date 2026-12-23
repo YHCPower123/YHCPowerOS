@@ -1,0 +1,2 @@
+.username {background:#f2f6f6;padding:26rpx;border:2rpx solid #b2c9c9;border-radius:14rpx;}
+.phone { margin-top:32rpx; }

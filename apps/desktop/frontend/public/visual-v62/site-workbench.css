@@ -1,0 +1,25 @@
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{font:13px/1.48 system-ui,"Microsoft YaHei",sans-serif;color:#163a50;background:#dce6ec}
+body{margin:0}header{position:fixed;top:11px;left:15px;z-index:10;max-width:340px;pointer-events:none}
+header a{pointer-events:auto;color:#1c718d}h1{font-size:19px;margin:3px 0}header p{margin:1px 0;color:#416f80}
+h2{font-size:14px;margin:0 0 8px}p{margin:6px 0}button,input,select,textarea{font:inherit}
+button,input:not([type=checkbox]):not([type=file]),select,textarea{min-width:0;padding:5px 7px;border:1px solid #b4cbd7;border-radius:6px;background:white;color:#173b53}
+button{cursor:pointer}button[aria-pressed=true],button:hover{background:#d8edf7;border-color:#4a9fbd}button:disabled{cursor:default;opacity:.48}small{color:#4d7185}
+label{display:block;margin:4px 0}label :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;margin-top:3px}
+#workbench-tabs{position:fixed;display:flex;left:50%;top:13px;transform:translateX(-50%);background:#ffffffef;border-radius:8px;gap:4px;padding:4px;z-index:20;white-space:nowrap}
+#toggle-left,#toggle-right{position:fixed;z-index:21}#toggle-left{left:12px;top:75px}#toggle-right{right:12px;top:17px}
+aside{position:fixed;z-index:16;padding:12px;overflow:auto;bottom:12px;width:min(286px,calc(100vw - 24px));border-radius:12px;background:#f9fcfff5;border:1px solid #bfd4df;box-shadow:0 8px 26px #1232}
+#left-panel{left:12px;top:109px}#right-panel{right:12px;top:53px;width:min(350px,calc(100vw - 24px))}
+aside section+section{border-top:1px solid #d9e6ee;margin-top:10px;padding-top:10px}
+.buttons,.form2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#stage{position:fixed;inset:0}#stage>div{position:absolute;inset:0}
+#plan-view svg,#render-view canvas{width:100%;height:100%;display:block}
+#plan-view svg{touch-action:none}#diagram-view{overflow:auto;padding:90px 365px 60px 310px;background:#eef5fa}
+#diagram-view>svg{width:100%;min-width:500px}body:has(#left-panel[hidden]) #diagram-view{padding-left:15px}body:has(#right-panel[hidden]) #diagram-view{padding-right:15px}
+#status{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;max-width:min(620px,90vw);background:#fff;border:1px solid #c8dde5;border-radius:7px;padding:5px 9px;z-index:14;font-size:12px}
+#summary{display:grid;grid-template-columns:1fr auto;gap:3px;margin:7px 0}#summary dd{margin:0;font-weight:650}#warnings,#electrical{padding-left:18px;margin:4px 0;font-size:11px;color:#855134}
+#remove-links{display:grid;gap:3px}#remove-links button{text-align:left;font-size:11px}
+#answer article,#preview{border:1px solid #d3e2e9;border-radius:6px;padding:5px 7px;margin:5px 0;background:white}#answer a{color:#126989}
+@media(max-width:760px){header{top:9px;max-width:calc(100vw - 105px)}header p{display:none}#workbench-tabs{top:63px}#toggle-left{top:111px}#left-panel{top:148px}#right-panel{top:111px}#stage #diagram-view{padding:125px 10px 65px}}
+
+#preview ul{padding-left:17px}#render-view{color:#28536a}

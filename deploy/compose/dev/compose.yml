@@ -1,0 +1,186 @@
+name: yhcpower-rebuild-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: yhcpower_rebuild_dev
+      POSTGRES_USER: yhcpower_app
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - type: volume
+        source: postgres_data
+        target: /var/lib/postgresql/data
+    networks:
+      - application
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yhcpower_app -d yhcpower_rebuild_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+  catalog-runtime-role-bootstrap:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/run/yhcpower/bootstrap-runtime-role.sh"]
+    command: ["role-bootstrap"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: yhcpower_rebuild_dev
+      PGUSER: yhcpower_app
+    secrets:
+      - postgres_password
+      - postgres_runtime_password
+    configs:
+      - source: catalog_runtime_role_bootstrap
+        target: /run/yhcpower/bootstrap-runtime-role.sh
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - application
+    restart: "no"
+
+  catalog-owner-migrate:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/run/yhcpower/bootstrap-runtime-role.sh"]
+    command: ["migrate"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: yhcpower_rebuild_dev
+      PGUSER: yhcpower_app
+    secrets:
+      - postgres_password
+    configs:
+      - source: catalog_runtime_role_bootstrap
+        target: /run/yhcpower/bootstrap-runtime-role.sh
+      - source: migration_000001
+        target: /run/yhcpower/migrations/000001_catalog_core_initial.up.sql
+      - source: migration_000002
+        target: /run/yhcpower/migrations/000002_geo_grid_initial.up.sql
+      - source: migration_000003
+        target: /run/yhcpower/migrations/000003_tou_period_initial.up.sql
+      - source: migration_000004
+        target: /run/yhcpower/migrations/000004_proxy_tariff_initial.up.sql
+      - source: migration_000005
+        target: /run/yhcpower/migrations/000005_catalog_import_review.up.sql
+      - source: migration_000006
+        target: /run/yhcpower/migrations/000006_catalog_import_review_draft.up.sql
+      - source: migration_000007
+        target: /run/yhcpower/migrations/000007_catalog_review_publication.up.sql
+      - source: migration_000008
+        target: /run/yhcpower/migrations/000008_catalog_review_empty_values.up.sql
+      - source: migration_000009
+        target: /run/yhcpower/migrations/000009_admin_region_hierarchy_publication.up.sql
+      - source: migration_000010
+        target: /run/yhcpower/migrations/000010_catalog_ui_generation.up.sql
+    depends_on:
+      catalog-runtime-role-bootstrap:
+        condition: service_completed_successfully
+    networks:
+      - application
+    restart: "no"
+
+  platform-api:
+    image: ${YHCPOWER_API_IMAGE:-yhcpower/platform-api:local-candidate}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        encoded_password="$$(python -c 'import sys; from urllib.parse import quote_from_bytes; print(quote_from_bytes(sys.stdin.buffer.read().rstrip(b"\r\n"), safe=""))' < /run/secrets/postgres_runtime_password)"
+        export DATABASE_URL="postgresql://yhcpower_runtime:$${encoded_password}@postgres:5432/yhcpower_rebuild_dev"
+        exec python -m uvicorn yhcpower_platform.main:create_app --factory --host 0.0.0.0 --port 8000
+    environment:
+      YHCPOWER_ENVIRONMENT: dev
+      YHCPOWER_VERSION_MANIFEST: /run/yhcpower/version-manifest.json
+    secrets:
+      - postgres_runtime_password
+    volumes:
+      - type: bind
+        source: ${YHCPOWER_MANIFEST_PATH:-../../../artifacts/release/build-manifest.json}
+        target: /run/yhcpower/version-manifest.json
+        read_only: true
+    ports:
+      - name: api
+        target: 8000
+        published: "18201"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      catalog-owner-migrate:
+        condition: service_completed_successfully
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2).read()
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+  admin-web:
+    image: ${YHCPOWER_ADMIN_IMAGE:-yhcpower/admin-web:local-candidate}
+    ports:
+      - name: http
+        target: 8080
+        published: "18202"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      platform-api:
+        condition: service_healthy
+    networks:
+      - application
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/live >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+networks:
+  application:
+    name: yhcpower-rebuild-dev-net
+
+volumes:
+  postgres_data:
+    name: yhcpower-rebuild-dev-pg
+
+secrets:
+  postgres_password:
+    file: ${DEV_POSTGRES_PASSWORD_FILE:-../../../artifacts/local-secrets/dev-postgres-password.txt}
+  postgres_runtime_password:
+    file: ${DEV_POSTGRES_RUNTIME_PASSWORD_FILE:-../../../artifacts/local-secrets/dev-postgres-runtime-password.txt}
+
+configs:
+  catalog_runtime_role_bootstrap:
+    file: ../../postgres/bootstrap-runtime-role.sh
+  migration_000001:
+    file: ../../../database/postgres/migrations/000001_catalog_core_initial.up.sql
+  migration_000002:
+    file: ../../../database/postgres/migrations/000002_geo_grid_initial.up.sql
+  migration_000003:
+    file: ../../../database/postgres/migrations/000003_tou_period_initial.up.sql
+  migration_000004:
+    file: ../../../database/postgres/migrations/000004_proxy_tariff_initial.up.sql
+  migration_000005:
+    file: ../../../database/postgres/migrations/000005_catalog_import_review.up.sql
+  migration_000006:
+    file: ../../../database/postgres/migrations/000006_catalog_import_review_draft.up.sql
+  migration_000007:
+    file: ../../../database/postgres/migrations/000007_catalog_review_publication.up.sql
+  migration_000008:
+    file: ../../../database/postgres/migrations/000008_catalog_review_empty_values.up.sql
+  migration_000009:
+    file: ../../../database/postgres/migrations/000009_admin_region_hierarchy_publication.up.sql
+  migration_000010:
+    file: ../../../database/postgres/migrations/000010_catalog_ui_generation.up.sql

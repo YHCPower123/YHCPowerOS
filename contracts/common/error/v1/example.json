@@ -1,0 +1,23 @@
+{
+  "contractVersion": "1.0.0",
+  "code": "NO_EFFECTIVE_RELEASE",
+  "message": "No effective catalog release exists for the requested range.",
+  "categoryCode": "ADMIN_REGION",
+  "scope": {
+    "scopeType": "OEM",
+    "ownerOemId": "ca6a5fe1-88f0-4ba1-b8b7-c6dd9f19ddaf"
+  },
+  "coverage": {
+    "requestedFrom": "2026-09-21T00:00:00Z",
+    "requestedTo": "2026-10-21T00:00:00Z",
+    "availableFrom": "2025-09-21T00:00:00Z",
+    "availableTo": "2026-06-21T00:00:00Z"
+  },
+  "details": [
+    {
+      "code": "NO_EFFECTIVE_RELEASE",
+      "message": "The query returned no published version."
+    }
+  ],
+  "traceId": "c5f20d7a-c3ed-4caf-a936-2e9d24d0555a"
+}

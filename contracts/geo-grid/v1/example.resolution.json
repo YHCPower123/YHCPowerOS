@@ -1,0 +1,54 @@
+{
+  "contractVersion": "1.0.0",
+  "effectiveAt": "2026-09-22T00:00:00Z",
+  "scope": {
+    "scopeType": "GLOBAL",
+    "ownerOemId": null
+  },
+  "administrativePath": {
+    "province": {
+      "objectId": "21111111-1111-4111-8111-111111111111",
+      "releaseId": "21111111-1111-4111-8111-111111111112",
+      "version": 1,
+      "origin": "USER",
+      "relationReleaseId": null
+    },
+    "city": {
+      "objectId": "21111111-1111-4111-8111-111111111113",
+      "releaseId": "21111111-1111-4111-8111-111111111114",
+      "version": 1,
+      "origin": "SYSTEM_DEFAULT",
+      "relationReleaseId": "21111111-1111-4111-8111-111111111115"
+    },
+    "county": null
+  },
+  "gridArea": {
+    "objectId": "21111111-1111-4111-8111-111111111116",
+    "releaseId": "21111111-1111-4111-8111-111111111117",
+    "version": 1,
+    "origin": "SYSTEM_UNIQUE_MATCH",
+    "relationReleaseId": "21111111-1111-4111-8111-111111111118"
+  },
+  "priceArea": null,
+  "resources": [],
+  "issues": [
+    {
+      "contractVersion": "1.0.0",
+      "code": "NO_EFFECTIVE_RELEASE",
+      "message": "No compatible default county is published.",
+      "categoryCode": "REGION_DEFAULT_PATH",
+      "fieldPath": "/administrativePath/county",
+      "scope": {
+        "scopeType": "GLOBAL",
+        "ownerOemId": null
+      },
+      "details": [
+        {
+          "code": "DEFAULT_PATH_MISSING",
+          "message": "Selection was left unresolved.",
+          "fieldPath": "/administrativePath/county"
+        }
+      ]
+    }
+  ]
+}

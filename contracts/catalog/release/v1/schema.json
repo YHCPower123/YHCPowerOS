@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/catalog/release/v1/schema.json",
+  "title": "YHCPowerOS Catalog Release Envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "categoryCode",
+    "objectId",
+    "releaseId",
+    "version",
+    "scopeType",
+    "ownerOemId",
+    "status",
+    "validFrom",
+    "validTo",
+    "sourceRefs",
+    "createdAt",
+    "createdBy",
+    "publishedAt",
+    "publishedBy",
+    "schemaVersion"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "categoryCode": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode"
+    },
+    "objectId": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+    },
+    "releaseId": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "scopeType": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/ScopeType"
+    },
+    "ownerOemId": {
+      "oneOf": [
+        {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/ReleaseStatus"
+    },
+    "validFrom": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+    },
+    "businessMonth": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        { "type": "null" }
+      ]
+    },
+    "businessEndMonth": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        { "type": "null" }
+      ]
+    },
+    "stoppedFromMonth": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        { "type": "null" }
+      ]
+    },
+    "validTo": {
+      "oneOf": [
+        {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sourceRefs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/SourceRef"
+      }
+    },
+    "createdAt": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+    },
+    "createdBy": {
+      "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+    },
+    "publishedAt": {
+      "oneOf": [
+        {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "publishedBy": {
+      "oneOf": [
+        {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schemaVersion": {
+      "enum": ["1.0.0", "2.0.0", "3.0.0", "4.0.0"]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scopeType": {
+            "const": "GLOBAL"
+          }
+        },
+        "required": ["scopeType"]
+      },
+      "then": {
+        "properties": {
+          "ownerOemId": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scopeType": {
+            "const": "OEM"
+          }
+        },
+        "required": ["scopeType"]
+      },
+      "then": {
+        "properties": {
+          "ownerOemId": {
+            "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "DRAFT"
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "publishedAt": {
+            "type": "null"
+          },
+          "publishedBy": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": ["PUBLISHED", "INACTIVE"]
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "publishedAt": {
+            "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+          },
+          "publishedBy": {
+            "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+          }
+        }
+      }
+    }
+  ]
+}

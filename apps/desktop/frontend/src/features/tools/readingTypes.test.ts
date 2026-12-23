@@ -1,0 +1,42 @@
+import {it,expect} from 'vitest';
+import {signalWindow} from './rollup';
+import {freshBook,bookError} from './deviceAccess';
+import {installPark} from './parkSources';
+import {planOf} from './mappedFeeds';
+import {resolveReading,readingProblem,summarize,parkReading} from './readingTypes';
+it('handles totals, rates and gauges in their own engineering units without filling gaps',()=>{
+ const rows=[{at:0,values:[100]},{at:30,values:[104]},{at:60,values:[112]}];
+ expect(summarize(rows,0,30,'counter','kWh')?.value).toBe(12);
+ expect(summarize(rows.slice().reverse(),0,30,'counter','kWh')).toBeNull();
+ expect(summarize(rows,0,30,'rate','kW')?.value).toBeCloseTo(105/60);
+ expect(summarize(rows,0,30,'rate','Nm³/min')).toMatchObject({value:105,unit:'Nm³'});
+ expect(summarize(rows,0,30,'gauge','kPa')).toMatchObject({value:105,unit:'kPa'});
+ expect(summarize(rows,0,2,'rate','kW')).toBeNull();
+ expect(summarize([...rows,{at:80,values:[3]}],0,30,'counter','kWh')?.breaks).toBe(1);
+ expect(summarize([{at:0,values:[98]},{at:1,values:[0]}],0,2,'counter','kWh')).toBeNull();
+ expect(summarize([rows[0]!,{at:10,values:[null]},rows[1]!],0,30,'rate','kW')).toBeNull();
+});
+it('keeps separate interval totals and time-weighted state summaries',()=>{
+ const a={at:1,session:1,v:[30,80,0,0,0,0,0,50]};
+ const b={at:3,session:1,v:[60,83,0,0,0,0,0,52]};
+ const c={at:9,session:1,v:[10,87,0,0,0,0,0,56]};
+ const agg=signalWindow(b,c,signalWindow(a,b));
+ expect(agg.deltas[1]).toBe(7);expect(agg.integrals[0]).toBe(300);
+ expect(agg.means[7]).toBe(53.25);expect(agg.min[7]).toBe(50);expect(agg.max[7]).toBe(56);
+ expect(agg.integrals[7]).toBeNull();expect(agg.deltas[7]).toBeNull();
+ expect(signalWindow(c,{...a,at:10}).deltas[1]).toBeNull();
+});
+it('validates configured interpretation against fixed sources and emits an explicit versioned rule',()=>{
+ const b=freshBook();installPark(b,2);
+ const d=b.devices.find(d=>d.kind===0)!,p=d.points[1]!;
+ expect(resolveReading(d,p)).toBe('counter');
+ expect(parkReading(7)).toBe('gauge');expect(parkReading(19)).toBe('rate');
+ expect(parkReading(20)).toBe('gauge');expect(parkReading(25)).toBe('gauge');
+ expect(bookError(b)).toBeFalsy();
+ p.reading='rate';expect(bookError(b)).toContain('累计');
+ p.reading='counter';expect(bookError(b)).toBeFalsy();
+ expect(planOf(b).find(x=>x.id===d.id)?.points[1]?.reading).toBe('counter');
+ expect(readingProblem({kind:13,protocol:'MQTT'},{unit:'件',key:'q101',reading:'gauge'})).toContain('累计');
+ expect(readingProblem({kind:16,protocol:'MQTT'},{unit:'kWh',key:'e102',reading:'counter'})).toContain('瞬时');
+ expect(readingProblem({kind:12,protocol:'MQTT'},{unit:'kW',reading:'rate'})).toBeFalsy();
+});

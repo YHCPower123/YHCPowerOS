@@ -1,0 +1,3171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/project-workspace/v1/schema.json",
+  "title": "Internal project workspace payload",
+  "$defs": {
+    "RemovalRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projectId",
+        "expectedRevision"
+      ],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "RemovalReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projectId",
+        "removedAt"
+      ],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "removedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+        }
+      }
+    },
+    "Hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "Id": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$"
+    },
+    "Pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "physicalRequestId",
+        "financeRequestId"
+      ],
+      "properties": {
+        "physicalRequestId": {
+          "$ref": "#/$defs/Id"
+        },
+        "financeRequestId": {
+          "$ref": "#/$defs/Id"
+        }
+      }
+    },
+    "Selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actual",
+        "baselines"
+      ],
+      "properties": {
+        "actual": {
+          "$ref": "#/$defs/Pair"
+        },
+        "baselines": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Pair"
+          }
+        }
+      }
+    },
+    "Record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "request",
+        "boundRequest",
+        "result",
+        "runtimeManifest"
+      ],
+      "properties": {
+        "operation": {
+          "enum": [
+            "COUPLED_FORMAL_FIRST_YEAR_V1",
+            "MODEL_FINANCIAL_STATEMENTS_V1"
+          ]
+        },
+        "request": {
+          "type": "object"
+        },
+        "boundRequest": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        },
+        "runtimeManifest": {
+          "type": "object"
+        }
+      }
+    },
+    "Calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selection",
+        "records"
+      ],
+      "properties": {
+        "selection": {
+          "$ref": "#/$defs/Selection"
+        },
+        "records": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 12,
+          "propertyNames": {
+            "$ref": "#/$defs/Id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Record"
+          }
+        }
+      }
+    },
+    "Archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "projectVersionId",
+        "draftRevision",
+        "content",
+        "inputFingerprint",
+        "calculation",
+        "createdAt"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "projectVersionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "draftRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "content": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "couplingWorkspace"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": 4
+            },
+            "couplingWorkspace": {
+              "$ref": "#"
+            }
+          }
+        },
+        "inputFingerprint": {
+          "$ref": "#/$defs/Hash"
+        },
+        "calculation": {
+          "$ref": "#/$defs/Calculation"
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projectId",
+        "draftRevision",
+        "projectVersionId",
+        "archiveSha256",
+        "savedAt"
+      ],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Id"
+        },
+        "draftRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "projectVersionId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Id"
+            }
+          ]
+        },
+        "archiveSha256": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Hash"
+            }
+          ]
+        },
+        "savedAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "projectVersionId": {
+              "type": "null"
+            },
+            "archiveSha256": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "projectVersionId": {
+              "$ref": "#/$defs/Id"
+            },
+            "archiveSha256": {
+              "$ref": "#/$defs/Hash"
+            }
+          }
+        }
+      ]
+    },
+    "AiRules": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "const": "DISCONNECTED",
+          "title": "State",
+          "type": "string"
+        },
+        "stages": {
+          "items": {
+            "$ref": "#/$defs/AiStage"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Stages",
+          "type": "array"
+        },
+        "loadPrompt": {
+          "anyOf": [
+            {
+              "maxLength": 16000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Loadprompt"
+        },
+        "billPrompt": {
+          "anyOf": [
+            {
+              "maxLength": 16000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Billprompt"
+        },
+        "candidateVersion": {
+          "const": "1.0.0",
+          "title": "Candidateversion",
+          "type": "string"
+        },
+        "requireConfirmation": {
+          "const": true,
+          "title": "Requireconfirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "stages",
+        "loadPrompt",
+        "billPrompt",
+        "candidateVersion",
+        "requireConfirmation"
+      ],
+      "title": "AiRules",
+      "type": "object"
+    },
+    "AiStage": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "VISION",
+            "STRUCTURE"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "QWEN",
+            "DEEPSEEK"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "modelVersion": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Modelversion"
+        }
+      },
+      "required": [
+        "role",
+        "provider",
+        "modelVersion"
+      ],
+      "title": "AiStage",
+      "type": "object"
+    },
+    "BillFieldRule": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "month",
+            "totalKwh",
+            "bandKwh",
+            "bandPrices",
+            "basicChargeMethod",
+            "maximumDemandKw",
+            "tariffScope",
+            "loadPolicy",
+            "spotNodeId",
+            "touPlan"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Label",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Aliases",
+          "type": "array"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "aliases",
+        "required"
+      ],
+      "title": "BillFieldRule",
+      "type": "object"
+    },
+    "BillRules": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "method": {
+          "const": "BILL_ENTRY_NORMALIZATION_V1",
+          "title": "Method",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/BillFieldRule"
+          },
+          "maxItems": 10,
+          "minItems": 10,
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "method",
+        "fields"
+      ],
+      "title": "BillRules",
+      "type": "object"
+    },
+    "LoadField": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "DATETIME",
+            "DATE",
+            "TIME",
+            "DATA"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Label",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Aliases",
+          "type": "array"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "aliases",
+        "required"
+      ],
+      "title": "LoadField",
+      "type": "object"
+    },
+    "LoadRules": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "method": {
+          "const": "LOAD_IMPORT_HOURLY_V1",
+          "title": "Method",
+          "type": "string"
+        },
+        "inputTypes": {
+          "items": {
+            "enum": [
+              "CUMULATIVE",
+              "POWER",
+              "ENERGY"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Inputtypes",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "formats": {
+          "items": {
+            "enum": [
+              "WIDE",
+              "LONG"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Formats",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "intervals": {
+          "items": {
+            "enum": [
+              15,
+              30,
+              60
+            ],
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Intervals",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "defaultType": {
+          "enum": [
+            "CUMULATIVE",
+            "POWER",
+            "ENERGY"
+          ],
+          "title": "Defaulttype",
+          "type": "string"
+        },
+        "defaultFormat": {
+          "enum": [
+            "WIDE",
+            "LONG"
+          ],
+          "title": "Defaultformat",
+          "type": "string"
+        },
+        "defaultInterval": {
+          "enum": [
+            15,
+            30,
+            60
+          ],
+          "title": "Defaultinterval",
+          "type": "integer"
+        },
+        "maxFileBytes": {
+          "maximum": 33554432,
+          "minimum": 1,
+          "title": "Maxfilebytes",
+          "type": "integer"
+        },
+        "maxRows": {
+          "maximum": 100000,
+          "minimum": 2,
+          "title": "Maxrows",
+          "type": "integer"
+        },
+        "maxColumns": {
+          "maximum": 128,
+          "minimum": 2,
+          "title": "Maxcolumns",
+          "type": "integer"
+        },
+        "maxCells": {
+          "maximum": 2000000,
+          "minimum": 4,
+          "title": "Maxcells",
+          "type": "integer"
+        },
+        "maxExpandedBytes": {
+          "maximum": 268435456,
+          "minimum": 1,
+          "title": "Maxexpandedbytes",
+          "type": "integer"
+        },
+        "previewRows": {
+          "const": 50,
+          "title": "Previewrows",
+          "type": "integer"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/LoadField"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "enabled",
+        "method",
+        "inputTypes",
+        "formats",
+        "intervals",
+        "defaultType",
+        "defaultFormat",
+        "defaultInterval",
+        "maxFileBytes",
+        "maxRows",
+        "maxColumns",
+        "maxCells",
+        "maxExpandedBytes",
+        "previewRows",
+        "fields"
+      ],
+      "title": "LoadRules",
+      "type": "object"
+    },
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "pluginCode": {
+          "const": "LOAD_BILL_RECOGNITION",
+          "title": "Plugincode",
+          "type": "string"
+        },
+        "load": {
+          "$ref": "#/$defs/LoadRules"
+        },
+        "bill": {
+          "$ref": "#/$defs/BillRules"
+        },
+        "ai": {
+          "$ref": "#/$defs/AiRules"
+        }
+      },
+      "required": [
+        "pluginCode",
+        "load",
+        "bill",
+        "ai"
+      ],
+      "title": "Parameters",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "title": "Sourceid",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "Configuration": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "const": "DATA_RECOGNITION_PLUGIN",
+          "title": "Category",
+          "type": "string"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "LOAD_BILL_RECOGNITION",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "projectTypes": {
+          "items": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL_INDUSTRIAL",
+              "UTILITY_SCALE"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Projecttypes",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "DATA_RECOGNITION_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 100,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "parameters": {
+          "$ref": "#/$defs/Parameters"
+        }
+      },
+      "required": [
+        "category",
+        "countryCode",
+        "presetKey",
+        "name",
+        "projectTypes",
+        "contractVersion",
+        "methodVersion",
+        "sourceRefs",
+        "parameters"
+      ],
+      "title": "Configuration",
+      "type": "object"
+    },
+    "PluginReference": {
+      "additionalProperties": false,
+      "properties": {
+        "objectId": {
+          "title": "Objectid",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "releaseId": {
+          "title": "Releaseid",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "LOAD_BILL_RECOGNITION",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "DATA_RECOGNITION_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "contentSha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Contentsha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objectId",
+        "releaseId",
+        "version",
+        "countryCode",
+        "presetKey",
+        "contractVersion",
+        "methodVersion",
+        "contentSha256"
+      ],
+      "title": "PluginReference",
+      "type": "object"
+    },
+    "BusinessPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Start",
+          "type": "string"
+        },
+        "endExclusive": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Endexclusive",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "endExclusive"
+      ],
+      "title": "BusinessPeriod",
+      "type": "object"
+    },
+    "ImportSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "FILE",
+            "MANUAL"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "fileName": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filename"
+        },
+        "fileSha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filesha256"
+        },
+        "sheetName": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sheetname"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LoadSettings"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "fileName",
+        "fileSha256",
+        "sheetName",
+        "settings"
+      ],
+      "title": "ImportSource",
+      "type": "object"
+    },
+    "LoadSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "dataType": {
+          "enum": [
+            "CUMULATIVE",
+            "POWER",
+            "ENERGY"
+          ],
+          "title": "Datatype",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "kWh",
+            "kW",
+            "MWh"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "minutes": {
+          "enum": [
+            15,
+            30,
+            60
+          ],
+          "title": "Minutes",
+          "type": "integer"
+        },
+        "multiplier": {
+          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$",
+          "title": "Multiplier",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "WIDE",
+            "LONG"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "headerRow": {
+          "maximum": 99999,
+          "minimum": 0,
+          "title": "Headerrow",
+          "type": "integer"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "IGNORE",
+              "DATETIME",
+              "DATE",
+              "TIME",
+              "DATA"
+            ],
+            "type": "string"
+          },
+          "maxItems": 128,
+          "minItems": 2,
+          "title": "Roles",
+          "type": "array"
+        },
+        "period": {
+          "$ref": "#/$defs/BusinessPeriod"
+        }
+      },
+      "required": [
+        "dataType",
+        "unit",
+        "minutes",
+        "multiplier",
+        "format",
+        "headerRow",
+        "roles",
+        "period"
+      ],
+      "title": "LoadSettings",
+      "type": "object"
+    },
+    "ImportReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "capability": {
+          "enum": [
+            "LOAD",
+            "BILL"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/PluginReference"
+        },
+        "method": {
+          "enum": [
+            "LOAD_IMPORT_HOURLY_V1",
+            "BILL_ENTRY_NORMALIZATION_V1"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "appliedAt": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "title": "Appliedat",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ImportSource"
+        },
+        "outputSha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Outputsha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "capability",
+        "reference",
+        "method",
+        "appliedAt",
+        "source",
+        "outputSha256"
+      ],
+      "title": "ImportReceipt",
+      "type": "object"
+    },
+    "CandidateField": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "sourceLocator": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sourcelocator"
+        },
+        "status": {
+          "enum": [
+            "CANDIDATE",
+            "MISSING",
+            "CONFLICT"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "value",
+        "unit",
+        "sourceLocator",
+        "status"
+      ],
+      "title": "CandidateField",
+      "type": "object"
+    },
+    "AiCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "capability": {
+          "enum": [
+            "LOAD",
+            "BILL"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/CandidateField"
+          },
+          "maxItems": 200000,
+          "title": "Fields",
+          "type": "array"
+        },
+        "confirmed": {
+          "const": false,
+          "title": "Confirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "capability",
+        "fields",
+        "confirmed"
+      ],
+      "title": "AiCandidate",
+      "type": "object"
+    },
+    "FinanceParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "pluginCode": {
+          "const": "COUNTRY_FINANCE_DEFAULT",
+          "title": "Plugincode",
+          "type": "string"
+        },
+        "taxMethodVersion": {
+          "anyOf": [
+            {
+              "const": "CN_FIRST_YEAR_PROFIT_TIERS_V1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Taxmethodversion"
+        },
+        "tiers": {
+          "$ref": "#/$defs/FinanceTaxTiers"
+        }
+      },
+      "required": [
+        "pluginCode",
+        "taxMethodVersion",
+        "tiers"
+      ],
+      "title": "Parameters",
+      "type": "object"
+    },
+    "FinanceSourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "format": "uuid",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "FinanceTaxRates": {
+      "additionalProperties": false,
+      "properties": {
+        "vatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Vatratio"
+        },
+        "localEducationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Localeducationratio"
+        },
+        "cityConstructionRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cityconstructionratio"
+        },
+        "educationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Educationratio"
+        },
+        "propertyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Propertyratio"
+        },
+        "landUseRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Landuseratio"
+        },
+        "incomeTaxRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Incometaxratio"
+        }
+      },
+      "required": [
+        "vatRatio",
+        "localEducationRatio",
+        "cityConstructionRatio",
+        "educationRatio",
+        "propertyRatio",
+        "landUseRatio",
+        "incomeTaxRatio"
+      ],
+      "title": "TaxRates",
+      "type": "object"
+    },
+    "FinanceTaxTiers": {
+      "additionalProperties": false,
+      "properties": {
+        "LOW": {
+          "$ref": "#/$defs/FinanceTaxRates"
+        },
+        "MIDDLE": {
+          "$ref": "#/$defs/FinanceTaxRates"
+        },
+        "HIGH": {
+          "$ref": "#/$defs/FinanceTaxRates"
+        }
+      },
+      "required": [
+        "LOW",
+        "MIDDLE",
+        "HIGH"
+      ],
+      "title": "TaxTiers",
+      "type": "object"
+    },
+    "FinanceFinancialReference": {
+      "additionalProperties": false,
+      "properties": {
+        "objectId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Objectid",
+          "type": "string"
+        },
+        "releaseId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Releaseid",
+          "type": "string"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "COUNTRY_FINANCE_DEFAULT",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "contentSha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Contentsha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objectId",
+        "releaseId",
+        "version",
+        "countryCode",
+        "presetKey",
+        "name",
+        "contractVersion",
+        "methodVersion",
+        "contentSha256"
+      ],
+      "title": "FinancialReference",
+      "type": "object"
+    },
+    "FinanceFinancialBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "title": "Schemaversion",
+          "type": "integer"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/FinanceFinancialReference"
+        },
+        "taxMethodVersion": {
+          "const": "CN_FIRST_YEAR_PROFIT_TIERS_V1",
+          "title": "Taxmethodversion",
+          "type": "string"
+        },
+        "financeMethodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+          "title": "Financemethodversion",
+          "type": "string"
+        },
+        "runtimeIdentity": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Runtimeidentity",
+          "type": "string"
+        },
+        "adoptionRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Adoptionrevision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "countryCode",
+        "reference",
+        "taxMethodVersion",
+        "financeMethodVersion",
+        "runtimeIdentity",
+        "adoptionRevision"
+      ],
+      "title": "FinancialBinding",
+      "type": "object"
+    },
+    "FinanceConfiguration": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "const": "FINANCIAL_CALCULATION_PLUGIN",
+          "title": "Category",
+          "type": "string"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "COUNTRY_FINANCE_DEFAULT",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "projectTypes": {
+          "items": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL_INDUSTRIAL",
+              "UTILITY_SCALE"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Projecttypes",
+          "type": "array"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/FinanceSourceRef"
+          },
+          "maxItems": 100,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "parameters": {
+          "$ref": "#/$defs/FinanceParameters"
+        }
+      },
+      "required": [
+        "category",
+        "countryCode",
+        "presetKey",
+        "name",
+        "projectTypes",
+        "contractVersion",
+        "methodVersion",
+        "sourceRefs",
+        "parameters"
+      ],
+      "title": "Configuration",
+      "type": "object"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "input",
+    "editor",
+    "adopted"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "common",
+        "models",
+        "modelInputs",
+        "economicProfiles",
+        "references",
+        "bill",
+        "load",
+        "climate",
+        "evaluation"
+      ],
+      "properties": {
+        "common": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "projectType",
+            "businessMonth",
+            "provinceObjectId",
+            "cityObjectId",
+            "countyObjectId",
+            "energyInputMode",
+            "annualEnergyKwh",
+            "monthlyEnergyKwh",
+            "transformerCapacityKva",
+            "gridImportLimitKw",
+            "gridExportLimitKw",
+            "chargingIncludedInBaseLoad"
+          ],
+          "properties": {
+            "projectType": {
+              "enum": [
+                "RESIDENTIAL",
+                "COMMERCIAL_INDUSTRIAL",
+                "UTILITY_SCALE"
+              ]
+            },
+            "businessMonth": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "meteringPoint": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "number"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
+                },
+                "number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]*[^\\s\\u0000-\\u001f\\u007f])?$"
+                }
+              }
+            },
+            "provinceObjectId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cityObjectId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "countyObjectId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "energyInputMode": {
+              "enum": [
+                "ANNUAL_ENERGY",
+                "MONTHLY_ENERGY"
+              ]
+            },
+            "annualEnergyKwh": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "monthlyReferenceEnergyKwh": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9]+(?:\\.[0-9]{1,4})?$"
+            },
+            "monthlyEnergyKwh": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "minItems": 12,
+              "maxItems": 12
+            },
+            "transformerCapacityKva": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gridImportLimitKw": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gridExportLimitKw": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "chargingIncludedInBaseLoad": {
+              "type": "boolean"
+            },
+            "transformerSafetyRatio": {
+              "type": "string"
+            },
+            "basicChargeMethod": {
+              "enum": [
+                "CAPACITY",
+                "DEMAND"
+              ]
+            },
+            "capacityRule": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "revision",
+                "gridCapacity",
+                "monthWeights"
+              ],
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "gridCapacity": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "COMMERCIAL_INDUSTRIAL",
+                    "RESIDENTIAL",
+                    "UTILITY_SCALE"
+                  ],
+                  "properties": {
+                    "COMMERCIAL_INDUSTRIAL": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "enabled",
+                        "safetyRatio",
+                        "factor",
+                        "tiers",
+                        "step"
+                      ],
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "safetyRatio": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        },
+                        "factor": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        },
+                        "tiers": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 60,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                          }
+                        },
+                        "step": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        }
+                      }
+                    },
+                    "RESIDENTIAL": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "enabled",
+                        "safetyRatio",
+                        "factor",
+                        "tiers",
+                        "step"
+                      ],
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "safetyRatio": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        },
+                        "factor": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        },
+                        "tiers": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 60,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                          }
+                        },
+                        "step": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        }
+                      }
+                    },
+                    "UTILITY_SCALE": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "enabled",
+                        "safetyRatio",
+                        "lines"
+                      ],
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "safetyRatio": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "upperMw",
+                              "upperIncluded",
+                              "voltageKv",
+                              "alternativeVoltageKv",
+                              "tiers",
+                              "step"
+                            ],
+                            "properties": {
+                              "upperMw": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                              },
+                              "upperIncluded": {
+                                "type": "boolean"
+                              },
+                              "voltageKv": {
+                                "type": "string",
+                                "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                              },
+                              "alternativeVoltageKv": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                              },
+                              "tiers": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 60,
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                                }
+                              },
+                              "step": {
+                                "type": "string",
+                                "pattern": "^(?:0|[1-9][0-9]{0,8})(?:\\.[0-9]{1,4})?$"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "monthWeights": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "minItems": 12,
+                  "maxItems": 12,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,24})?$"
+                  }
+                }
+              }
+            },
+            "contractDemandKw": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "uniqueItems": true,
+          "maxItems": 5
+        },
+        "modelInputs": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "economicProfiles": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "references": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "bill": {
+          "type": "object",
+          "properties": {
+            "touPlan": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schemaVersion",
+                "context",
+                "source",
+                "overrides"
+              ],
+              "properties": {
+                "schemaVersion": {
+                  "const": 1
+                },
+                "context": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "countryCode",
+                    "businessMonth",
+                    "provinceObjectId",
+                    "cityObjectId",
+                    "countyObjectId"
+                  ],
+                  "properties": {
+                    "countryCode": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{2}$"
+                    },
+                    "businessMonth": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                    },
+                    "provinceObjectId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cityObjectId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "countyObjectId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "releaseId",
+                        "priceAreaObjectId",
+                        "periods"
+                      ],
+                      "properties": {
+                        "releaseId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "priceAreaObjectId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                        },
+                        "periods": {
+                          "type": "array",
+                          "maxItems": 12000,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "month",
+                              "dayTypeCode",
+                              "startMinute",
+                              "endMinute",
+                              "tierCode",
+                              "order"
+                            ],
+                            "properties": {
+                              "month": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12
+                              },
+                              "dayTypeCode": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "startMinute": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1439
+                              },
+                              "endMinute": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1440
+                              },
+                              "tierCode": {
+                                "enum": [
+                                  "SHARP",
+                                  "PEAK",
+                                  "FLAT",
+                                  "VALLEY",
+                                  "DEEP_VALLEY"
+                                ]
+                              },
+                              "order": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": {
+                  "type": "object",
+                  "maxProperties": 12,
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^[0-9]{4}-(0[1-9]|1[0-2])$": {
+                      "type": "object",
+                      "maxProperties": 24,
+                      "additionalProperties": false,
+                      "patternProperties": {
+                        "^(?:[0-9]|1[0-9]|2[0-3])$": {
+                          "enum": [
+                            "SHARP",
+                            "PEAK",
+                            "FLAT",
+                            "VALLEY",
+                            "DEEP_VALLEY"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "months": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "reportedTotalKwh": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,30}(\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "agencyPurchasePriceCnyPerKwh": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?[0-9]{1,30}(\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "origins": {
+                    "type": "object",
+                    "properties": {
+                      "agencyPurchasePrice": {
+                        "enum": [
+                          "SIMULATED",
+                          "PLATFORM",
+                          "USER",
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "agencyDerived": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            "agencyConversion": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "contextKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16000
+                },
+                "formalRevision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "ruleJson": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 131072
+                },
+                "months": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "month": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                      },
+                      "tariffReleaseId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                      },
+                      "priceAreaObjectId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                      },
+                      "agencyPurchasePrice": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                      },
+                      "fees": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "transmissionDistribution": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                          },
+                          "lineLoss": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                          },
+                          "systemOperation": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                          },
+                          "governmentFund": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                          },
+                          "otherFees": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                          }
+                        },
+                        "required": [
+                          "transmissionDistribution",
+                          "lineLoss",
+                          "systemOperation",
+                          "governmentFund",
+                          "otherFees"
+                        ]
+                      },
+                      "baselinePrices": {
+                        "type": "array",
+                        "minItems": 5,
+                        "maxItems": 5,
+                        "items": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^-?\\d{1,30}(\\.\\d{1,24})?$"
+                        }
+                      },
+                      "tiers": {
+                        "type": "array",
+                        "minItems": 5,
+                        "maxItems": 5,
+                        "items": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "tariffReleaseId",
+                      "priceAreaObjectId",
+                      "agencyPurchasePrice",
+                      "fees",
+                      "baselinePrices",
+                      "tiers"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "version",
+                "contextKey",
+                "formalRevision",
+                "ruleJson",
+                "months"
+              ]
+            },
+            "projectSpot": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schemaVersion",
+                "source",
+                "id",
+                "countryCode",
+                "fileName",
+                "sourceSha256",
+                "inputUnit",
+                "policyVersion",
+                "rounding",
+                "period",
+                "timestamps",
+                "prices",
+                "bands",
+                "monthly",
+                "sourceRows",
+                "droppedLeapRows"
+              ],
+              "properties": {
+                "schemaVersion": {
+                  "const": 1
+                },
+                "source": {
+                  "const": "USER"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "countryCode": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "fileName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "sourceSha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "inputUnit": {
+                  "enum": [
+                    "CNY_PER_KWH",
+                    "CNY_PER_MWH"
+                  ]
+                },
+                "policyVersion": {
+                  "const": "SPOT_BANDING_V1"
+                },
+                "rounding": {
+                  "const": "HALF_UP_6"
+                },
+                "period": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start",
+                    "endExclusive"
+                  ],
+                  "properties": {
+                    "start": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-01$"
+                    },
+                    "endExclusive": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-01$"
+                    }
+                  }
+                },
+                "timestamps": {
+                  "type": "array",
+                  "minItems": 8760,
+                  "maxItems": 8760,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):00:00$"
+                  }
+                },
+                "prices": {
+                  "type": "array",
+                  "minItems": 8760,
+                  "maxItems": 8760,
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?[0-9]{1,30}(\\.[0-9]{1,6})?$"
+                  }
+                },
+                "bands": {
+                  "type": "array",
+                  "minItems": 8760,
+                  "maxItems": 8760,
+                  "items": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                },
+                "monthly": {
+                  "type": "array",
+                  "minItems": 12,
+                  "maxItems": 12,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "yearMonth",
+                      "sourceHourCount",
+                      "missingHourCount",
+                      "bands",
+                      "minimumPriceCnyPerKwh",
+                      "maximumPriceCnyPerKwh"
+                    ],
+                    "properties": {
+                      "yearMonth": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                      },
+                      "sourceHourCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8760
+                      },
+                      "missingHourCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8760
+                      },
+                      "bands": {
+                        "type": "array",
+                        "minItems": 5,
+                        "maxItems": 5,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "band",
+                            "sourceHourCount",
+                            "durationMinutes",
+                            "averagePriceCnyPerKwh"
+                          ],
+                          "properties": {
+                            "band": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            "sourceHourCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 8760
+                            },
+                            "durationMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 525600
+                            },
+                            "averagePriceCnyPerKwh": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^-?[0-9]{1,30}(\\.[0-9]{1,6})?$"
+                            }
+                          }
+                        }
+                      },
+                      "minimumPriceCnyPerKwh": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,30}(\\.[0-9]{1,6})?$"
+                      },
+                      "maximumPriceCnyPerKwh": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^-?[0-9]{1,30}(\\.[0-9]{1,6})?$"
+                      }
+                    }
+                  }
+                },
+                "sourceRows": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8760
+                },
+                "droppedLeapRows": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 24
+                }
+              }
+            }
+          }
+        },
+        "load": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "timestamps",
+                "series",
+                "missingIndexes",
+                "requiresConfirmation",
+                "droppedLeapRows",
+                "sourceRows"
+              ],
+              "properties": {
+                "origin": {
+                  "enum": [
+                    "GENERATED"
+                  ]
+                },
+                "timestamps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 8760,
+                  "maxItems": 8760
+                },
+                "series": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minItems": 8760,
+                    "maxItems": 8760
+                  }
+                },
+                "missingIndexes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8759
+                    }
+                  }
+                },
+                "requiresConfirmation": {
+                  "type": "boolean"
+                },
+                "droppedLeapRows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sourceRows": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "climate": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "timestamps",
+                "series",
+                "missingIndexes",
+                "requiresConfirmation",
+                "droppedLeapRows",
+                "sourceRows"
+              ],
+              "properties": {
+                "origin": {
+                  "enum": [
+                    "GENERATED"
+                  ]
+                },
+                "timestamps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 8760,
+                  "maxItems": 8760
+                },
+                "series": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minItems": 8760,
+                    "maxItems": 8760
+                  }
+                },
+                "missingIndexes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8759
+                    }
+                  }
+                },
+                "requiresConfirmation": {
+                  "type": "boolean"
+                },
+                "droppedLeapRows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sourceRows": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "evaluation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operatingYears",
+            "discountRate"
+          ],
+          "properties": {
+            "operatingYears": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "discountRate": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "commonFinance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "values"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "values": {
+              "type": "object"
+            }
+          }
+        },
+        "financial": {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/FinanceFinancialBinding"
+            },
+            "rule": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "binding",
+            "rule"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "editor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "economic",
+        "reference",
+        "pvManualCapacity",
+        "billMonths"
+      ],
+      "properties": {
+        "session": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "models",
+            "evaluation"
+          ],
+          "properties": {
+            "models": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "WIND",
+                  "PV",
+                  "DIESEL",
+                  "STORAGE",
+                  "CHARGING"
+                ]
+              },
+              "additionalProperties": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "evaluation": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "operatingYears",
+                  "discountRate"
+                ]
+              }
+            }
+          }
+        },
+        "economic": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "reference": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "WIND",
+              "PV",
+              "DIESEL",
+              "STORAGE",
+              "CHARGING"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "projectAddress": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "pvManualCapacity": {
+          "type": "boolean"
+        },
+        "billMonths": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "weatherResourcePin": {
+          "description": "Project Working source reference retained across unrelated preparation replacement; no calculated values.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reference",
+            "location"
+          ],
+          "properties": {
+            "reference": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "countryCode",
+                "regionObjectId",
+                "sourceYear",
+                "resourceVersion",
+                "artifactSha256"
+              ],
+              "properties": {
+                "countryCode": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "regionObjectId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "sourceYear": {
+                  "type": "integer",
+                  "minimum": 1900,
+                  "maximum": 2200
+                },
+                "resourceVersion": {
+                  "$ref": "#/$defs/Hash"
+                },
+                "artifactSha256": {
+                  "$ref": "#/$defs/Hash"
+                }
+              }
+            },
+            "location": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "countryCode",
+                "provinceObjectId",
+                "cityObjectId",
+                "countyObjectId"
+              ],
+              "properties": {
+                "countryCode": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "provinceObjectId": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "cityObjectId": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "countyObjectId": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "dataRecognition": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "load": {
+              "$ref": "#/$defs/ImportReceipt"
+            },
+            "bill": {
+              "$ref": "#/$defs/ImportReceipt"
+            }
+          }
+        },
+        "siteDetails": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "PV": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "CEMENT_FLAT_ROOF",
+                    "STEEL_SLOPED_ROOF",
+                    "MIXED_ROOFS",
+                    "MOUNTAIN",
+                    "HILLSIDE",
+                    "WATER_TIDAL",
+                    "CUSTOM",
+                    null
+                  ]
+                },
+                "customText": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              }
+            },
+            "WIND": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "CEMENT_FLAT_ROOF",
+                    "STEEL_SLOPED_ROOF",
+                    "MIXED_ROOFS",
+                    "MOUNTAIN",
+                    "HILLSIDE",
+                    "WATER_TIDAL",
+                    "CUSTOM",
+                    null
+                  ]
+                },
+                "customText": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "availableAreaM2": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,24})?$",
+                  "maxLength": 160
+                }
+              }
+            }
+          }
+        },
+        "factoryLoad": {
+          "description": "Independent factory calculation provenance; data coverage is not electrical connection consent.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schemaVersion",
+            "coveredMeterNumbers",
+            "connectedMeterNumbers",
+            "sources",
+            "measuredHours",
+            "missingHours",
+            "loadSha256"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": 1
+            },
+            "coveredMeterNumbers": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "connectedMeterNumbers": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
+              ]
+            },
+            "sources": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fileName",
+                  "sheet",
+                  "headerRow",
+                  "startRow",
+                  "endRow",
+                  "fileSha256"
+                ],
+                "properties": {
+                  "fileName": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sheet": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "headerRow": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "startRow": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "endRow": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "fileSha256": {
+                    "$ref": "#/$defs/Hash"
+                  }
+                }
+              }
+            },
+            "measuredHours": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8760
+            },
+            "missingHours": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8760
+            },
+            "loadSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "adopted": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "preparation",
+            "catalog",
+            "sources"
+          ],
+          "properties": {
+            "preparation": {
+              "type": "object"
+            },
+            "catalog": {
+              "type": "object"
+            },
+            "sources": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

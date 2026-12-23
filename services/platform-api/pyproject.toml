@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=75,<81"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yhcpower-platform-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "asyncpg>=0.30,<1",
+  "cryptography>=49,<51",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "openpyxl>=3.1.5,<4",
+  "pillow>=12,<13",
+  "pydantic>=2.10,<3",
+  "qrcode==8.2",
+  "uvicorn>=0.34,<1"
+]
+
+[project.optional-dependencies]
+test = [
+  "httpx>=0.28,<1",
+  "pytest>=8.3,<9"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"yhcpower_platform.catalog_distribution" = ["verified_tariff_notices.json"]
+"yhcpower_platform" = ["site_visual_frosted_reference.jpg"]
+"yhcpower_platform.catalog_import" = ["assets/*.json.gz"]
+"yhcpower_platform.identity_oem" = ["*.html", "product_web_brand.png", "ai_conversation_access.js", "intent_contract.js", "intent_contract.json", "knowledge_identity.js", "product_visual.js"]
+"yhcpower_platform.load_policy" = ["assets/*.json"]
+"yhcpower_platform.models3d" = ["interior/*.glbz"]

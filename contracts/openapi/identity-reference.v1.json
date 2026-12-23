@@ -1,0 +1,27 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Identity Reference Contract",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "UserReference": {
+        "$ref": "../identity/v1/schema.json#/$defs/UserReference"
+      },
+      "OemReference": {
+        "$ref": "../identity/v1/schema.json#/$defs/OemReference"
+      },
+      "RoleReference": {
+        "$ref": "../identity/v1/schema.json#/$defs/RoleReference"
+      },
+      "MembershipReference": {
+        "$ref": "../identity/v1/schema.json#/$defs/MembershipReference"
+      },
+      "EntitlementReference": {
+        "$ref": "../identity/v1/schema.json#/$defs/EntitlementReference"
+      }
+    }
+  }
+}

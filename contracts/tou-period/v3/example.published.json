@@ -1,0 +1,13 @@
+{
+  "release": {
+    "contractVersion": "1.0.0", "categoryCode": "TOU_PLAN", "objectId": "00000000-0000-4000-8000-000000000101", "releaseId": "00000000-0000-4000-8000-000000000102", "version": 1,
+    "scopeType": "GLOBAL", "ownerOemId": null, "status": "PUBLISHED", "validFrom": "2026-09-01T00:00:00Z", "validTo": null,
+    "sourceRefs": [{ "sourceId": "00000000-0000-4000-8000-000000000103", "sourceTypeCode": "REVIEW_CANDIDATE", "locator": "review://candidate/tou-v3" }],
+    "createdAt": "2026-08-01T00:00:00Z", "createdBy": "00000000-0000-4000-8000-000000000104", "publishedAt": "2026-08-02T00:00:00Z", "publishedBy": "00000000-0000-4000-8000-000000000104", "schemaVersion": "3.0.0"
+  },
+  "data": {
+    "priceAreaObjectId": "00000000-0000-4000-8000-000000000110", "priceAreaReleaseId": "00000000-0000-4000-8000-000000000111",
+    "displayName": "省级默认区域分时时段", "applicableCities": [], "applicableUserCategories": [], "applicableUserTypes": [],
+    "periods": [{ "month": 9, "dayTypeCode": "ALL_DAYS", "startMinute": 0, "endMinute": 1440, "tierCode": "FLAT", "order": 1 }]
+  }
+}

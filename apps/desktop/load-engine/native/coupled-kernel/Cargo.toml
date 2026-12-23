@@ -1,0 +1,27 @@
+[package]
+name = "yhcpower-coupled-kernel"
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "coupled_kernel"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+num-bigint = "=0.4.8"
+num-rational = "=0.4.2"
+num-traits = "=0.2.19"
+serde_json = { version = "=1.0.151", features = ["float_roundtrip"] }
+sha2 = "=0.10.9"
+
+[profile.release]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true
+panic = "unwind"
+
+[profile.test]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true

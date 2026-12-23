@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/plugins/v1/schema.json",
+  "title": "YHCPowerOS Model Plugin References v1",
+  "$defs": {
+    "ModelPluginReleaseReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "pluginId",
+        "pluginReleaseId",
+        "pluginCode",
+        "version"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "pluginId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "pluginReleaseId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "pluginCode": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

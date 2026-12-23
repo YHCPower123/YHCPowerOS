@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "源和储 YHCPowerOS Rebuild Dev",
+  "version": "0.1.89",
+  "identifier": "com.yhcpoweros.rebuild.dev",
+  "build": {
+    "devUrl": "http://127.0.0.1:18133",
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [{
+      "label": "main",
+      "title": "源和储 · YHCPowerOS 开发版",
+      "width": 1440,
+      "height": 900,
+      "minWidth": 760,
+      "minHeight": 600,
+      "resizable": true
+    }],
+    "security": { "capabilities": ["main"] }
+  },
+  "bundle": { "active": false, "resources": {
+    "resources/catalog/global/*": "resources/catalog/global/",
+    "resources/load-runtime/*": "resources/load-runtime/",
+    "../load-engine/yhc_load/*.py": "resources/load-engine/yhc_load/"
+  } }
+}

@@ -1,0 +1,13 @@
+{
+  "release": {
+    "contractVersion": "1.0.0", "categoryCode": "TOU_PLAN", "objectId": "00000000-0000-4000-8000-000000000001", "releaseId": "00000000-0000-4000-8000-000000000002", "version": 1,
+    "scopeType": "GLOBAL", "ownerOemId": null, "status": "PUBLISHED", "validFrom": "2026-01-01T00:00:00Z", "validTo": null,
+    "sourceRefs": [{ "sourceId": "00000000-0000-4000-8000-000000000003", "sourceTypeCode": "REVIEW_CANDIDATE", "locator": "review://candidate/example" }],
+    "createdAt": "2026-01-01T00:00:00Z", "createdBy": "00000000-0000-4000-8000-000000000004", "publishedAt": "2026-01-02T00:00:00Z", "publishedBy": "00000000-0000-4000-8000-000000000004", "schemaVersion": "2.0.0"
+  },
+  "data": {
+    "regionReleaseId": "00000000-0000-4000-8000-000000000010", "gridAreaReleaseId": null, "displayName": "广东省分时时段",
+    "applicableCities": ["ALL"], "applicableUserCategories": ["工商业用电"], "applicableUserTypes": ["单一制", "两部制"],
+    "periods": [{ "month": 1, "dayTypeCode": "ALL_DAYS", "startMinute": 0, "endMinute": 1440, "tierCode": "FLAT", "order": 1 }]
+  }
+}

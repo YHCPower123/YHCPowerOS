@@ -1,0 +1,11 @@
+{
+  "contractVersion": "2.0.0",
+  "status": "RESOLVED",
+  "provinceReleaseId": "30000000-0000-4000-8000-000000000005",
+  "cityReleaseId": null,
+  "countyReleaseId": null,
+  "priceAreaObjectId": "30000000-0000-4000-8000-000000000006",
+  "priceAreaReleaseId": "30000000-0000-4000-8000-000000000007",
+  "bindingReleaseId": "30000000-0000-4000-8000-000000000002",
+  "origin": "PROVINCE_DEFAULT"
+}

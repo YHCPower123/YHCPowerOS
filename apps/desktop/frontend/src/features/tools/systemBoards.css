@@ -1,0 +1,136 @@
+/* One shared shell; different visual models for generation, dispatch, metering and distribution. */
+.ops{display:flex;flex-direction:column;gap:var(--g);flex:1;min-height:0;--dim:#a9c4d9;--line:#294966;--accent-soft:color-mix(in srgb,var(--accent) 18%,#0b1c32)}
+.ops *{box-sizing:border-box}
+.ops .origin,.ops h2,.ops h3,.ops .pair,.ops .keys,.ops .solar-top,.ops .wind-hero,.ops .vehicle{
+ display:flex;align-items:center;gap:.8em
+}
+.ops .origin{font-size:.9em;flex-wrap:wrap;color:var(--dim);line-height:1.3}
+.origin b{color:#e5f7ff;max-width:24em;overflow-wrap:anywhere}
+.origin em{font-style:normal;color:var(--accent);padding-left:.8em;border-left:1px solid #3c5972}
+.origin .explain{margin-left:auto}
+.ops .zone{display:grid;gap:var(--g);min-height:0;flex:1;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)}
+.ops .tile{
+ display:flex;flex-direction:column;gap:.67em;min-height:0;min-width:0;position:relative;
+ padding:var(--p);background:linear-gradient(128deg,#112d45db,#0a1b30 88%);
+ border:1px solid var(--line);border-radius:9px;box-shadow:inset 0 1px 0 #c1e7ff0a
+}
+.ops .tile h2,.ops h3{margin:0;padding:0;color:#effbff;font-size:1.14em!important;line-height:1.35;font-weight:600;gap:.5em;flex-wrap:wrap}
+.ops h3{font-size:.98em!important;border-top:1px solid var(--line);padding-top:.77em}
+.ops h2:before{content:"";height:.94em;width:4px;transform:skewX(-12deg);background:var(--accent);box-shadow:0 0 10px var(--accent-soft)}
+.ops h2 small,.ops h3 small{margin-left:auto}
+.ops small,.ops .tile p{color:var(--dim);font-weight:400;font-size:max(.8rem,.83em);line-height:1.4}
+.ops .tile p{margin:0;padding:0}
+.ops .tile b,.ops strong{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.ops .tile strong{color:var(--accent);font-size:2.55em;line-height:1.2;font-weight:650}
+.ops strong small,.ops b small{font-size:max(.8rem,.54em);color:#bdcfe7}
+.ops .pair,.ops .figures{color:var(--dim);font-size:.95em}
+.ops .pair{justify-content:space-between;gap:.4em;flex-wrap:wrap}
+.ops .pair>div,.ops .figures>div{min-width:0}
+.ops .pair b,.ops .figures b{display:block;color:var(--ink);font-size:1.42em;line-height:1.35}
+.ops .pair>div:last-child b,.ops .figures>div:nth-child(2) b{color:var(--accent)}
+.ops .keys{flex-wrap:wrap;gap:1.1em}
+.ops .ladder,.ops .phases{display:flex;flex-direction:column;justify-content:space-evenly;flex:1;gap:.35em}
+.ops .ladder>div,.ops .ladder>button,.phases>div{width:100%;display:grid;align-items:center;gap:.75em;grid-template-columns:5em 1fr 4em;font-size:.96em;line-height:1.42;color:#d5e7f6}
+.ops .ladder>button{cursor:pointer;grid-template-columns:3em 1fr 6.7em;background:none;border:0;font-family:inherit;padding:0 .45em}
+.ops .ladder>button[aria-pressed=true],.ops .ladder>button:hover{color:var(--accent);background:var(--accent-soft);border-radius:4px}
+.ops .ladder b,.phases span:last-child{text-align:right}
+.ops .ladder span,.amp{height:.58em;background:#244159;border-radius:2px;overflow:hidden}
+.ops .ladder i,.amp i{display:block;height:100%;background:var(--accent);transition:width .35s}
+.ops .solar{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ops .pv-field{grid-column:span 2;isolation:isolate;background:radial-gradient(ellipse at 77% 19%,#77542a54,transparent 45%),linear-gradient(175deg,#1a3549,#0b1c34 65%);overflow:hidden}
+.pv-field:before{content:"";z-index:-1;position:absolute;inset:25% 0 0;background:repeating-linear-gradient(0deg,#4188ac2e 0 1px,transparent 1px 27px),repeating-linear-gradient(90deg,#47a4bc1c 0 1px,transparent 1px 5%);mask-image:linear-gradient(transparent,#000)}
+.solar-top{justify-content:space-between;padding-right:14%;color:#dae6ea;line-height:1.7}
+.solar-top b{font-size:1.1em;color:var(--accent)}
+.sun-disc{position:absolute;right:5%;top:11%;width:7%;aspect-ratio:1;background:linear-gradient(#fff7cb,#faae42);border-radius:50%;box-shadow:0 0 2em #faab52ab,0 0 4em 1.2em #e99c4544}
+.ops .roof{display:grid;grid-template-columns:1fr 1fr;gap:.85em;transform:perspective(42em) rotateX(29deg);width:86%;flex:1;align-self:center;margin:-.75em 0 .68em;min-height:0}
+.ops .roof button{cursor:pointer;border-radius:3px;border:1px solid #7da9ca;box-shadow:0 4px 0 #19334b,0 6px 0 #4e708d;
+ background:repeating-linear-gradient(90deg,#baeaff70 0 1px,transparent 1px 8.333%),repeating-linear-gradient(0deg,#c1ecff63 0 1px,transparent 1px 25%),linear-gradient(160deg,#306a99,#1c4373 70%,#284e70);text-align:center;
+ font:inherit;color:#d3eaff;padding:0;min-width:0;min-height:0}
+.ops .roof button[aria-pressed=true],.ops .roof button:hover{outline:2px solid #ffce69;outline-offset:1px;color:#ffe398;box-shadow:0 4px 17px #e6a83866}
+.ops .roof button span{display:inline-block;padding:.14em .74em;background:#091c34f2;border-radius:3px}
+.ops .roof.absent{filter:grayscale(1)}
+.ops .figures{display:grid;grid-template-columns:1fr 1fr;gap:.5em;align-items:center;flex:1}
+.ops .storage{grid-template-columns:minmax(0,33fr) minmax(0,67fr);grid-template-rows:minmax(96px,.58fr) repeat(2,minmax(0,1.2fr))}
+.ops .rack{grid-row:span 3;background:radial-gradient(ellipse at 50% 32%,#154b514f,transparent 65%),linear-gradient(135deg,#0b293d,#0b1b30)}
+.tank{width:60%;max-width:22em;flex:1;min-height:0;margin:1.6em auto .68em;position:relative;padding:6px;border:2px solid #65bfb7;border-radius:1.1em;background:#102740;box-shadow:0 0 3em #42efc31c;display:flex;align-items:flex-end}
+.tank:before{content:"";position:absolute;top:-.7em;left:35%;height:.55em;width:30%;background:#64bdb7;border-radius:.22em .22em 0 0}
+.tank div{width:100%;transition:height .4s;background:linear-gradient(#56dfc3,#106561);border-radius:.65em;mask-image:repeating-linear-gradient(0deg,#000 0 calc(10% - 4px),transparent calc(10% - 4px) 10%)}
+.tank.drawing div{background:linear-gradient(#759bf3,#264a8e)}
+.ops .tank strong{color:white;text-shadow:0 1px 10px #00102c;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.17em}
+.tank strong small{margin-left:.3em;color:#fff}
+.state-num,.change{text-align:center}.state-num b{font-size:1.8em;color:var(--accent)}
+.change{color:var(--dim);margin-bottom:.5em}
+.probe-area .temps{display:grid;grid-template-columns:repeat(4,1fr);gap:.32em;margin:.65em 0}
+.temps span{text-align:center;padding:.4em 0;background:color-mix(in srgb,#986233 var(--heat),#10546b);border:1px solid #ffffff1c;border-radius:4px;font-weight:600}
+.probe-area p{text-align:center}.exchange .pair{justify-content:space-around;flex:1}
+.exchange .pair>div{flex:1;padding-inline:1em}
+.exchange .pair>div+div{border-left:1px solid #385871}
+.exchange .pair b{font-size:1.55em}
+.ops .charging{grid-template-columns:minmax(0,37fr) minmax(0,36fr) minmax(0,27fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+.ops .gun{background:radial-gradient(ellipse at 70% 47%,#4c367865,transparent 53%),linear-gradient(130deg,#182e4c,#111931)}
+.ev-trend{grid-column:span 2}.vehicle,.wind-hero{flex:1;min-height:0;position:relative;justify-content:space-between}
+.vehicle>div,.wind-hero>div{z-index:1;white-space:nowrap;min-width:0}
+.vehicle svg,.wind-hero svg{height:100%;max-width:56%;position:absolute;right:0;top:0}
+.ops .vehicle strong,.ops .wind-hero strong{font-size:2.08em;display:block}.ops .vehicle strong small,.ops .wind-hero strong small{display:inline}.ops .wind-hero p{margin-top:1em}
+.vehicle span,.wind-hero b{color:#ccdcfc;display:block;margin-top:.36em}
+.ops .solar-top span small{font-size:12px}
+.cable{animation:path 1s linear infinite}@keyframes path{to{stroke-dashoffset:-40}}
+.ops table{flex:1;border-collapse:collapse;border:none;width:100%;font-size:.89em;line-height:1.3;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+.ops th,.ops td{background:transparent;color:#d8ecff;text-align:right;border:none;border-bottom:1px solid #24425b;padding:.15em 0}
+.ops th{color:var(--dim);font-weight:500}.ops td:first-child,.ops th:first-child{text-align:left}
+.ops tbody tr:first-child td{color:#ccacff}
+.ops .wind{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:minmax(0,1.42fr) minmax(0,1fr)}
+.wind .tile{grid-column:span 2}.wind .wind-line,.wind .wind-speed{grid-column:span 3}
+.dial{position:relative;flex:1;min-height:0}.dial svg{position:absolute;inset:0;width:100%;height:100%}
+.compass p{text-align:center}
+.ops .turbine{background:radial-gradient(ellipse at 65% 50%,#11526490,transparent 60%),linear-gradient(160deg,#163c55,#0b2036)}
+.wind-hero svg{max-width:61%}.rotor{transform-origin:105px 70px;animation:rotate-blades 5s linear infinite}
+@keyframes rotate-blades{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rotor,.cable{animation:none}.tank div,.ops .ladder i,.amp i{transition:none}}
+.ops .grid{grid-template-columns:minmax(0,59fr) minmax(0,41fr)}
+.ops .circuit{background:linear-gradient(125deg,#123455,#0b2036)}
+.ops .metering .pair{margin:.38em 0}.ops .metering .pair b{font-size:1.32em}
+.ops .phases>div{grid-template-columns:1.5em 4em 1fr 5em}
+.phases b{color:var(--phase)}.amp i{background:var(--phase)}
+@container (min-width:1111px){
+ .ops:not(.immersive) .zone{min-height:max(620px,39cqw)}
+}
+@media(max-height:850px),(min-aspect-ratio:19/10){
+ .ops .tile{gap:.42em;padding:10px}
+ .ops .tile small,.ops .tile p{font-size:12px}
+ .ops .tile h2{font-size:15px!important}
+ .ops .origin{font-size:12px}
+ .ops .tile strong{font-size:1.88em}
+ .ops .tank{margin:1.3em auto .4em}
+ .ops h3{padding-top:.45em}
+ .ops .ev-table table{font-size:12px}.ops td,.ops th{padding:0}
+ .ops .ladder{gap:.17em}.ops .figures{gap:.3em}
+ .ops .temps span{padding:.17em}
+ .ops .solar-top{line-height:1.4}
+ .ops .pair b,.ops .figures b{font-size:1.26em}
+}
+@container (max-width:1110px){
+ .ops .zone{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(275px,auto)}
+ .ops .tile{grid-column:auto;grid-row:auto}
+ .ops .rack{grid-row:span 2}.ops .tank{min-height:145px}
+ .ops .pv-field,.ops .circuit,.ops .wind-line,.ops .ev-trend{grid-column:span 2}
+ .ops .ev-trend,.ops .wind-line{order:1}
+ .ops .solar .tile:last-child,.ops .wind-speed,.ops .grid .tile:last-child{grid-column:span 2}
+ .ops .dial{min-height:175px}.ops .vehicle,.ops .wind-hero{min-height:100px}
+ .ops .solar .roof{min-height:114px}
+ .ops .exchange .pair>div{padding-inline:.3em}
+}
+@container(max-width:790px){
+ .ops .zone{display:flex;flex-direction:column}
+ .ops .origin .explain{margin:0;flex-basis:100%}
+ .ops .tile{min-height:255px}
+ .ops .exchange{min-height:120px}.ops .charging .ev-table{min-height:280px}
+ .ops .solar-top{padding-right:0;flex-wrap:wrap}.sun-disc,.solar-top span small{display:none}
+ .ops .tile strong{font-size:1.62em}.ops .tile .vehicle strong small,.ops .tile .wind-hero strong small{display:block}
+ .ops .roof{width:95%;gap:.55em}.ops .roof button span{padding:.1em .24em}
+ .ops .tile .pair b,.ops .figures b{font-size:1.18em}
+ .ops .pair,.ops .figures{gap:.5em;font-size:12px}.ops .tile h2{font-size:14px!important}
+ .ops .tile .pair b small{display:block}.ops .tile .pair{gap:.4em}
+ .ops .wind-hero svg,.ops .vehicle svg{max-width:48%}
+ .ops .dial{min-height:218px}.ops .ev-table table{font-size:11px}
+}

@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "project-workspace-local-input-1.1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "clientId",
+        "inputOwnerId",
+        "sequence",
+        "projectId",
+        "expectedRevision",
+        "action",
+        "content"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1.1
+        },
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "inputOwnerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "const": "prepare"
+        },
+        "content": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "clientId",
+        "inputOwnerId",
+        "sequence",
+        "projectId",
+        "expectedRevision",
+        "action",
+        "sourceFingerprint",
+        "delta"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1.1
+        },
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "inputOwnerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "const": "edit"
+        },
+        "sourceFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "delta": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/pvDelta"
+            },
+            {
+              "$ref": "#/$defs/windDelta"
+            },
+            {
+              "$ref": "#/$defs/storageDelta"
+            },
+            {
+              "$ref": "#/$defs/chargingDelta"
+            },
+            {
+              "$ref": "#/$defs/dieselDelta"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "clientId",
+        "inputOwnerId",
+        "sequence",
+        "projectId",
+        "expectedRevision",
+        "action",
+        "sourceFingerprint",
+        "delta",
+        "openedToken"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1.1
+        },
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "inputOwnerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "const": "adopt-opened"
+        },
+        "sourceFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "delta": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/pvDelta"
+            },
+            {
+              "$ref": "#/$defs/windDelta"
+            },
+            {
+              "$ref": "#/$defs/storageDelta"
+            },
+            {
+              "$ref": "#/$defs/chargingDelta"
+            },
+            {
+              "$ref": "#/$defs/dieselDelta"
+            }
+          ]
+        },
+        "openedToken": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "action",
+        "clientId",
+        "inputOwnerId"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1.1
+        },
+        "action": {
+          "const": "dispose"
+        },
+        "clientId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "inputOwnerId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "pvDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pvCapacityKw",
+        "evaluation",
+        "economicProfiles",
+        "references",
+        "commonFinance",
+        "editorSession",
+        "editorEconomic",
+        "editorReference",
+        "pvManualCapacity"
+      ],
+      "properties": {
+        "pvCapacityKw": {},
+        "evaluation": {},
+        "economicProfiles": {},
+        "references": {},
+        "commonFinance": {},
+        "editorSession": {},
+        "editorEconomic": {},
+        "editorReference": {},
+        "pvManualCapacity": {}
+      }
+    },
+    "windDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "windCapacityKw",
+        "evaluation",
+        "economicProfiles",
+        "references",
+        "commonFinance",
+        "editorSession",
+        "editorEconomic",
+        "editorReference",
+        "pvManualCapacity"
+      ],
+      "properties": {
+        "windCapacityKw": {},
+        "evaluation": {},
+        "economicProfiles": {},
+        "references": {},
+        "commonFinance": {},
+        "editorSession": {},
+        "editorEconomic": {},
+        "editorReference": {},
+        "pvManualCapacity": {}
+      }
+    },
+    "storageDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storageCapacityKwh",
+        "evaluation",
+        "economicProfiles",
+        "references",
+        "commonFinance",
+        "editorSession",
+        "editorEconomic",
+        "editorReference",
+        "pvManualCapacity"
+      ],
+      "properties": {
+        "storageCapacityKwh": {},
+        "evaluation": {},
+        "economicProfiles": {},
+        "references": {},
+        "commonFinance": {},
+        "editorSession": {},
+        "editorEconomic": {},
+        "editorReference": {},
+        "pvManualCapacity": {}
+      }
+    },
+    "chargingDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "chargingDailySessions": [
+          "chargingDailySessionsPerPile"
+        ],
+        "chargingDailySessionsPerPile": [
+          "chargingDailySessions"
+        ]
+      },
+      "required": [
+        "chargingCount",
+        "evaluation",
+        "economicProfiles",
+        "references",
+        "commonFinance",
+        "editorSession",
+        "editorEconomic",
+        "editorReference",
+        "pvManualCapacity"
+      ],
+      "properties": {
+        "chargingCount": {},
+        "chargingDailySessions": {},
+        "chargingDailySessionsPerPile": {},
+        "evaluation": {},
+        "economicProfiles": {},
+        "references": {},
+        "commonFinance": {},
+        "editorSession": {},
+        "editorEconomic": {},
+        "editorReference": {},
+        "pvManualCapacity": {}
+      }
+    },
+    "dieselDelta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dieselCount",
+        "evaluation",
+        "economicProfiles",
+        "references",
+        "commonFinance",
+        "editorSession",
+        "editorEconomic",
+        "editorReference",
+        "pvManualCapacity"
+      ],
+      "properties": {
+        "dieselCount": {},
+        "evaluation": {},
+        "economicProfiles": {},
+        "references": {},
+        "commonFinance": {},
+        "editorSession": {},
+        "editorEconomic": {},
+        "editorReference": {},
+        "pvManualCapacity": {}
+      }
+    }
+  }
+}

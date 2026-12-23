@@ -1,0 +1,98 @@
+{
+  "differenceSet": {
+    "contractVersion": "1.0.0",
+    "differenceSetId": "20000000-0000-4000-8000-000000000001",
+    "direction": "PULL_CLOUD_TO_LOCAL",
+    "link": {
+      "contractVersion": "1.0.0",
+      "localProjectId": "10000000-0000-4000-8000-000000000001",
+      "cloudProjectId": "10000000-0000-4000-8000-000000000002",
+      "baseLocalProjectVersionId": "10000000-0000-4000-8000-000000000003",
+      "baseCloudProjectVersionId": "10000000-0000-4000-8000-000000000004",
+      "lastSynchronizedAt": "2026-09-20T08:00:00Z",
+      "conflictState": "CONFLICTS_PENDING"
+    },
+    "sourceVersion": {
+      "contractVersion": "1.0.0",
+      "endpoint": "CLOUD",
+      "cloudProjectVersionId": "10000000-0000-4000-8000-000000000005"
+    },
+    "targetVersion": {
+      "contractVersion": "1.0.0",
+      "endpoint": "LOCAL",
+      "localProjectVersionId": "10000000-0000-4000-8000-000000000006"
+    },
+    "differences": [
+      {
+        "fieldPath": "/name",
+        "kind": "CONFLICT",
+        "baseValue": {
+          "presence": "PRESENT",
+          "value": "示例基准项目"
+        },
+        "sourceValue": {
+          "presence": "PRESENT",
+          "value": "示例云端项目"
+        },
+        "targetValue": {
+          "presence": "PRESENT",
+          "value": "示例本地项目"
+        }
+      },
+      {
+        "fieldPath": "/settings/priority",
+        "kind": "CONFLICT",
+        "baseValue": {
+          "presence": "PRESENT",
+          "value": 1
+        },
+        "sourceValue": {
+          "presence": "PRESENT",
+          "value": 2
+        },
+        "targetValue": {
+          "presence": "PRESENT",
+          "value": 3
+        }
+      },
+      {
+        "fieldPath": "/description",
+        "kind": "SOURCE_ONLY",
+        "baseValue": {
+          "presence": "MISSING"
+        },
+        "sourceValue": {
+          "presence": "PRESENT",
+          "value": "纯虚构同步说明"
+        },
+        "targetValue": {
+          "presence": "MISSING"
+        }
+      }
+    ]
+  },
+  "resolutionSet": {
+    "contractVersion": "1.0.0",
+    "differenceSetId": "20000000-0000-4000-8000-000000000001",
+    "resolutions": [
+      {
+        "fieldPath": "/name",
+        "choice": "USE_SOURCE",
+        "resolvedBy": {
+          "contractVersion": "1.0.0",
+          "userId": "30000000-0000-4000-8000-000000000001"
+        },
+        "resolvedAt": "2026-09-22T09:30:00Z"
+      },
+      {
+        "fieldPath": "/settings/priority",
+        "choice": "USE_TARGET",
+        "resolvedBy": {
+          "contractVersion": "1.0.0",
+          "userId": "30000000-0000-4000-8000-000000000002"
+        },
+        "resolvedAt": "2026-09-22T09:35:00Z"
+      }
+    ]
+  }
+}

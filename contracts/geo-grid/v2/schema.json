@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/geo-grid/v2/schema.json",
+  "title": "YHCPowerOS Actual Price Area Resolution v2",
+  "$defs": {
+    "CountryAdminRegionData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionCode", "displayName", "level", "parentRegionReleaseId", "active"],
+      "properties": {
+        "regionCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "displayName": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "level": { "const": "COUNTRY" },
+        "parentRegionReleaseId": { "type": "null" },
+        "active": { "type": "boolean" },
+        "timeZone": { "type": "string", "minLength": 1, "description": "Optional legacy display metadata; never a gate or conversion rule for formal business months." }
+      }
+    },
+    "CountryAdminRegionReleaseRecord": {
+      "type": "object", "additionalProperties": false, "required": ["release", "data"],
+      "properties": {
+        "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" },
+        "data": { "$ref": "#/$defs/CountryAdminRegionData" }
+      },
+      "allOf": [{ "properties": { "release": { "properties": {
+        "categoryCode": { "const": "ADMIN_REGION" }, "schemaVersion": { "const": "2.0.0" },
+        "scopeType": { "const": "GLOBAL" }, "ownerOemId": { "type": "null" }
+      } } } }]
+    },
+    "RegionPriceAreaBindingData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionObjectId", "priceAreaObjectId", "coverageType", "isDefault"],
+      "properties": {
+        "regionObjectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "gridAreaObjectId": { "type": "null", "description": "Compatibility placeholder only; grid information never defines v2 coverage." },
+        "priceAreaObjectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "coverageType": { "type": "string", "enum": ["PROVINCE_DEFAULT", "COMBINATION"] },
+        "isDefault": { "type": "boolean" }
+      },
+      "allOf": [{ "if": { "properties": { "coverageType": { "const": "PROVINCE_DEFAULT" } }, "required": ["coverageType"] }, "then": { "properties": { "isDefault": { "const": true } } }, "else": { "properties": { "isDefault": { "const": false } } } }]
+    },
+    "RegionPriceAreaBindingReleaseRecord": {
+      "type": "object", "additionalProperties": false, "required": ["release", "data"],
+      "properties": { "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" }, "data": { "$ref": "#/$defs/RegionPriceAreaBindingData" } },
+      "allOf": [{ "properties": { "release": { "properties": { "categoryCode": { "const": "REGION_PRICE_AREA_BINDING" }, "schemaVersion": { "const": "2.0.0" } } } } }]
+    },
+    "ActualPriceAreaResolutionRequest": {
+      "type": "object", "additionalProperties": false,
+      "oneOf": [
+        {"required": ["businessMonth"], "properties": {"businessMonth": {}}},
+        {"required": ["businessMonths"], "properties": {"businessMonths": {}}}
+      ],
+      "required": ["contractVersion", "scope", "countryCode", "provinceObjectId", "cityObjectId", "countyObjectId", "priceAreaObjectId"],
+      "properties": {
+        "contractVersion": { "const": "2.0.0" },
+        "businessMonth": { "type": "string", "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$", "description": "Explicit applicable business month; audit instants never select the month." },
+        "businessMonths": { "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true, "items": {"type": "string", "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$"}, "description": "Optional batch alternative: distinct months in one year, resolved from one request-local read-only snapshot. Mutually exclusive with businessMonth." },
+        "effectiveAt": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp" },
+        "scope": { "type": "object", "additionalProperties": false, "required": ["scopeType", "ownerOemId"], "properties": { "scopeType": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/ScopeType" }, "ownerOemId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] } } },
+        "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "provinceObjectId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "cityObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "countyObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "gridAreaObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }], "description": "Optional display context; ignored for price-area matching." },
+        "priceAreaObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] }
+      }
+    },
+    "ActualPriceAreaResolutionResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contractVersion", "status", "provinceReleaseId", "cityReleaseId", "countyReleaseId", "priceAreaObjectId", "priceAreaReleaseId", "bindingReleaseId", "origin"],
+      "properties": {
+        "contractVersion": { "const": "2.0.0" },
+        "status": { "type": "string", "enum": ["RESOLVED", "STOPPED", "MISSING", "NO_EFFECTIVE_RELEASE", "AMBIGUOUS_MATCH", "INCOMPATIBLE_ADMIN_PATH", "EXPLICIT_PRICE_AREA_INCOMPATIBLE"] },
+        "provinceReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "cityReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "countyReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "priceAreaObjectId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "priceAreaReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "bindingReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "origin": { "type": ["string", "null"], "enum": ["PROVINCE_DEFAULT", "COMBINATION", null] }
+      }
+    },
+    "ActualPriceAreaMonthsResolutionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "countryCode",
+        "months"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "2.0.0"
+        },
+        "countryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "months": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "provinceReleaseId",
+              "cityReleaseId",
+              "countyReleaseId",
+              "priceAreaObjectId",
+              "priceAreaReleaseId",
+              "bindingReleaseId",
+              "origin",
+              "businessMonth"
+            ],
+            "properties": {
+              "status": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/status"
+              },
+              "provinceReleaseId": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/provinceReleaseId"
+              },
+              "cityReleaseId": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/cityReleaseId"
+              },
+              "countyReleaseId": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/countyReleaseId"
+              },
+              "priceAreaObjectId": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/priceAreaObjectId"
+              },
+              "priceAreaReleaseId": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/priceAreaReleaseId"
+              },
+              "bindingReleaseId": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/bindingReleaseId"
+              },
+              "origin": {
+                "$ref": "#/$defs/ActualPriceAreaResolutionResult/properties/origin"
+              },
+              "businessMonth": {
+                "type": "string",
+                "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

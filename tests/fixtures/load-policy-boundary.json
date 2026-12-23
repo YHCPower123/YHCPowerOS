@@ -1,0 +1,56 @@
+{
+  "purpose": "SYNTHETIC boundary examples, not a runtime seed",
+  "currents": [
+    {
+      "contractVersion": "1.0.0",
+      "countryCode": "CN",
+      "scope": {
+        "scopeType": "GLOBAL",
+        "ownerOemId": null
+      },
+      "status": "MISSING",
+      "revision": 0,
+      "policySnapshot": null,
+      "defaultParameters": null
+    },
+    {
+      "contractVersion": "1.0.0",
+      "countryCode": "CN",
+      "scope": {
+        "scopeType": "GLOBAL",
+        "ownerOemId": null
+      },
+      "status": "PUBLISHED",
+      "revision": 1,
+      "policySnapshot": {
+        "policyId": "00000000-0000-4000-8000-000000000901",
+        "policyVersion": "1",
+        "loadAlgorithmVersion": "5.0.0",
+        "initializationAlgorithm": "SHA256_TRIANGLE_V1",
+        "distribution": "SYMMETRIC_TRIANGLE",
+        "ratioDecimalPlaces": 6,
+        "afternoon": {
+          "low": "0.9",
+          "high": "1.1"
+        },
+        "evening": {
+          "low": "0.7",
+          "high": "0.9"
+        },
+        "night": {
+          "low": "0.6",
+          "high": "0.8"
+        }
+      },
+      "defaultParameters": {
+        "productionSchedule": {
+          "normalDailyVariation": "0.2",
+          "normalHourlyVariation": "0.2",
+          "holidayDailyVariation": "0.2",
+          "holidayHourlyVariation": "0.2",
+          "nonProductionLoadRatio": "0.5"
+        }
+      }
+    }
+  ]
+}

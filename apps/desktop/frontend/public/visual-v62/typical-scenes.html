@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>典型场景</title><link rel="stylesheet" href="./typical-scenes.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head><body>
+<header><nav id="scenes" aria-label="选择场景"></nav><p id="caption"></p></header>
+<main>
+<div id="stage"><canvas aria-label="3D 场景，拖动旋转，滚轮缩放"></canvas><p id="loading" role="status">正在打开场景…</p>
+<div id="labels" aria-hidden="true"></div>
+<div id="graph" hidden><div id="drawing"></div><p id="key"></p></div>
+<nav id="ways" aria-label="怎么看"></nav>
+<nav id="views" aria-label="看哪里"></nav></div>
+<aside>
+<section id="modeBox" hidden><h2>现在是什么情况</h2><div id="modes"></div><p id="story" role="status"></p></section>
+<p id="facts"></p>
+<h2>场景里的设备</h2><div id="devices"></div>
+<p id="chosen" hidden></p>
+<div id="lineBox"><h2>看电缆怎么走</h2><div id="lines"></div></div>
+<label id="nameBox" hidden><input type="checkbox" id="names" checked>显示设备名称</label>
+<small>布置示意，设备按产品库的外形和尺寸画出，走线和数量供理解用，不代替设计图。</small>
+</aside>
+</main>
+<script type="module" src="./typical-scenes.js"></script></body></html>

@@ -1,0 +1,448 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yhcpoweros.local/contracts/catalog/data-distribution/v3/schema.json",
+  "title": "YHCPowerOS formal catalog data distribution v3",
+  "$defs": {
+    "retailRecord": {"oneOf":[{"$ref":"#/$defs/retailV1Record"},{"$ref":"#/$defs/residentialRecord"}]},
+    "residential_NotApplicable": {"additionalProperties":false,"properties":{"kind":{"const":"NOT_APPLICABLE","type":"string"}},"required":["kind"],"type":"object"},
+    "residentialRecord": {"additionalProperties":false,"properties":{"release":{"$ref":"#/$defs/residential_CatalogReleaseEnvelope"},"data":{"$ref":"#/$defs/residential_ResidentialTariffData"}},"required":["release","data"],"title":"ResidentialTariffReleaseRecord","type":"object"},
+    "residential_AllYear": {"additionalProperties":false,"properties":{"kind":{"const":"ALL_YEAR","title":"Kind","type":"string"}},"required":["kind"],"title":"AllYear","type":"object"},
+    "residential_BillingMonth": {"additionalProperties":false,"properties":{"kind":{"const":"BILLING_MONTH","title":"Kind","type":"string"},"boundaryDescription":{"minLength":1,"title":"Boundarydescription","type":"string"}},"required":["kind","boundaryDescription"],"title":"BillingMonth","type":"object"},
+    "residential_CalendarYear": {"additionalProperties":false,"properties":{"kind":{"const":"CALENDAR_YEAR","title":"Kind","type":"string"}},"required":["kind"],"title":"CalendarYear","type":"object"},
+    "residential_CatalogReleaseEnvelope": {"additionalProperties":false,"properties":{"contractVersion":{"const":"1.0.0","title":"Contractversion","type":"string"},"categoryCode":{"const":"RETAIL_TOU_TARIFF"},"objectId":{"format":"uuid","title":"Objectid","type":"string"},"releaseId":{"format":"uuid","title":"Releaseid","type":"string"},"version":{"minimum":1,"title":"Version","type":"integer"},"scopeType":{"const":"GLOBAL"},"ownerOemId":{"type":"null"},"status":{"$ref":"#/$defs/residential_ReleaseStatus"},"validFrom":{"type":"string","format":"date-time","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$"},"validTo":{"anyOf":[{"type":"string","format":"date-time","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$"},{"type":"null"}]},"businessMonth":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},"businessEndMonth":{"anyOf":[{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},{"type":"null"}]},"stoppedFromMonth":{"type":"null"},"sourceRefs":{"items":{"$ref":"#/$defs/residential_SourceRef"},"minItems":1,"title":"Sourcerefs","type":"array"},"createdAt":{"title":"Createdat","type":"string"},"createdBy":{"format":"uuid","title":"Createdby","type":"string"},"publishedAt":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Publishedat"},"publishedBy":{"anyOf":[{"format":"uuid","type":"string"},{"type":"null"}],"title":"Publishedby"},"schemaVersion":{"const":"2.0.0"}},"required":["contractVersion","categoryCode","objectId","releaseId","version","scopeType","ownerOemId","status","validFrom","validTo","sourceRefs","createdAt","createdBy","publishedAt","publishedBy","schemaVersion","businessMonth","businessEndMonth"],"title":"CatalogReleaseEnvelope","type":"object"},
+    "residential_DateRange": {"additionalProperties":false,"properties":{"kind":{"const":"DATE_RANGE","title":"Kind","type":"string"},"startMonthDay":{"title":"Startmonthday","type":"string"},"endMonthDayExclusive":{"title":"Endmonthdayexclusive","type":"string"}},"required":["kind","startMonthDay","endMonthDayExclusive"],"title":"DateRange","type":"object"},
+    "residential_MeteringYear": {"additionalProperties":false,"properties":{"kind":{"const":"METERING_YEAR","title":"Kind","type":"string"},"anchorMonthDay":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Anchormonthday"},"boundaryDescription":{"minLength":1,"title":"Boundarydescription","type":"string"}},"required":["kind","anchorMonthDay","boundaryDescription"],"title":"MeteringYear","type":"object"},
+    "residential_Months": {"additionalProperties":false,"properties":{"kind":{"const":"MONTHS","title":"Kind","type":"string"},"months":{"items":{"maximum":12,"minimum":1,"type":"integer"},"maxItems":12,"minItems":1,"title":"Months","type":"array"}},"required":["kind","months"],"title":"Months","type":"object"},
+    "residential_PeriodFact": {"additionalProperties":false,"properties":{"status":{"enum":["KNOWN","UNKNOWN","NOT_APPLICABLE"],"title":"Status","type":"string"},"intervals":{"items":{"$ref":"#/$defs/residential_TimeInterval"},"title":"Intervals","type":"array"}},"required":["status","intervals"],"title":"PeriodFact","type":"object","allOf":[{"if":{"properties":{"status":{"const":"KNOWN"}}},"then":{"properties":{"intervals":{"type":"array","minItems":1}}},"else":{"properties":{"intervals":{"type":"array","maxItems":0}}}}]},
+    "residential_PeriodFacts": {"additionalProperties":false,"properties":{"PEAK":{"$ref":"#/$defs/residential_PeriodFact"},"FLAT":{"$ref":"#/$defs/residential_PeriodFact"},"VALLEY":{"$ref":"#/$defs/residential_PeriodFact"}},"required":["PEAK","FLAT","VALLEY"],"title":"PeriodFacts","type":"object"},
+    "residential_PeriodPrices": {"additionalProperties":false,"properties":{"PEAK":{"$ref":"#/$defs/residential_PriceFact"},"FLAT":{"$ref":"#/$defs/residential_PriceFact"},"VALLEY":{"$ref":"#/$defs/residential_PriceFact"}},"required":["PEAK","FLAT","VALLEY"],"title":"PeriodPrices","type":"object"},
+    "residential_PriceFact": {"additionalProperties":false,"properties":{"status":{"enum":["KNOWN","UNKNOWN","NOT_APPLICABLE"],"title":"Status","type":"string"},"value":{"anyOf":[{"pattern":"^[0-9]+(?:\\.[0-9]+)?$","type":"string"},{"type":"null"}],"title":"Value"}},"required":["status","value"],"title":"PriceFact","type":"object","allOf":[{"if":{"properties":{"status":{"const":"KNOWN"}}},"then":{"properties":{"value":{"type":"string","pattern":"^[0-9]+(?:\\.[0-9]+)?$"}}},"else":{"properties":{"value":{"type":"null"}}}}]},
+    "residential_ReleaseStatus": {"enum":["DRAFT","PUBLISHED","INACTIVE"],"title":"ReleaseStatus","type":"string"},
+    "residential_ResidentialSeason": {"additionalProperties":false,"properties":{"seasonId":{"maxLength":128,"minLength":1,"title":"Seasonid","type":"string"},"applicability":{"discriminator":{"mapping":{"ALL_YEAR":"#/$defs/residential_AllYear","DATE_RANGE":"#/$defs/residential_DateRange","MONTHS":"#/$defs/residential_Months","UNKNOWN":"#/$defs/residential_Unknown"},"propertyName":"kind"},"oneOf":[{"$ref":"#/$defs/residential_AllYear"},{"$ref":"#/$defs/residential_Months"},{"$ref":"#/$defs/residential_DateRange"},{"$ref":"#/$defs/residential_Unknown"}],"title":"Applicability"},"periods":{"$ref":"#/$defs/residential_PeriodFacts"},"tiers":{"items":{"$ref":"#/$defs/residential_ResidentialTier"},"minItems":1,"title":"Tiers","type":"array"}},"required":["seasonId","applicability","periods","tiers"],"title":"ResidentialSeason","type":"object"},
+    "residential_PriceAreaReference":{"additionalProperties":false,"properties":{"fromMonth":{"pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$","title":"Frommonth","type":"string"},"toMonthExclusive":{"anyOf":[{"pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$","type":"string"},{"type":"null"}],"title":"Tomonthexclusive"},"priceAreaReleaseId":{"format":"uuid","title":"Priceareareleaseid","type":"string"}},"required":["fromMonth","toMonthExclusive","priceAreaReleaseId"],"title":"PriceAreaReference","type":"object"},
+    "residential_ResidentialTariffData": {"additionalProperties":false,"properties":{"countryCode":{"pattern":"^[A-Z]{2}$","title":"Countrycode","type":"string"},"priceAreaObjectId":{"format":"uuid","title":"Priceareaobjectid","type":"string"},"priceAreaReleaseId":{"format":"uuid","title":"Priceareareleaseid","type":"string"},"usePurpose":{"const":"RESIDENTIAL","title":"Usepurpose","type":"string"},"voltageBand":{"const":"LT_1_KV","title":"Voltageband","type":"string"},"schemeCode":{"pattern":"^[A-Z][A-Z0-9_]{1,63}$","title":"Schemecode","type":"string"},"displayName":{"maxLength":256,"minLength":1,"title":"Displayname","type":"string"},"effectiveFromMonth":{"pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$","title":"Effectivefrommonth","type":"string"},"effectiveToMonthExclusive":{"anyOf":[{"pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$","type":"string"},{"type":"null"}],"title":"Effectivetomonthexclusive"},"currency":{"pattern":"^[A-Z]{3}$","title":"Currency","type":"string"},"energyUnit":{"title":"Energyunit","type":"string"},"taxTreatment":{"enum":["INCLUDED","EXCLUDED","UNKNOWN"],"title":"Taxtreatment","type":"string"},"cycle":{"discriminator":{"mapping":{"BILLING_MONTH":"#/$defs/residential_BillingMonth","CALENDAR_YEAR":"#/$defs/residential_CalendarYear","METERING_YEAR":"#/$defs/residential_MeteringYear","UNKNOWN":"#/$defs/residential_Unknown","NOT_APPLICABLE":"#/$defs/residential_NotApplicable"},"propertyName":"kind"},"oneOf":[{"$ref":"#/$defs/residential_CalendarYear"},{"$ref":"#/$defs/residential_MeteringYear"},{"$ref":"#/$defs/residential_BillingMonth"},{"$ref":"#/$defs/residential_Unknown"},{"$ref":"#/$defs/residential_NotApplicable"}],"title":"Cycle"},"seasons":{"items":{"$ref":"#/$defs/residential_ResidentialSeason"},"minItems":1,"title":"Seasons","type":"array"},"provenance":{"discriminator":{"mapping":{"SOURCE_REVIEW":"#/$defs/residential_SourceProvenance","SYNTHETIC":"#/$defs/residential_SyntheticProvenance","USER_FILE":"#/$defs/residential_FileProvenance"},"propertyName":"kind"},"oneOf":[{"$ref":"#/$defs/residential_SyntheticProvenance"},{"$ref":"#/$defs/residential_SourceProvenance"},{"$ref":"#/$defs/residential_FileProvenance"}],"title":"Provenance"},"sourceNotes":{"default":"","title":"Sourcenotes","type":"string","writeOnly":true,"description":"Admin-only original source dates and normalization notes. Omitted from consumer APIs and distribution packages."},"priceAreaReferences":{"items":{"$ref":"#/$defs/residential_PriceAreaReference"},"minItems":1,"title":"Priceareareferences","type":"array","description":"Optional contiguous GEO reference evidence covering the policy window; may extend beyond retained policy history. Scalar priceAreaReleaseId equals the first entry and is never rewritten by query month."}},"required":["countryCode","priceAreaObjectId","priceAreaReleaseId","usePurpose","voltageBand","schemeCode","displayName","effectiveFromMonth","effectiveToMonthExclusive","currency","energyUnit","taxTreatment","cycle","seasons","provenance"],"title":"ResidentialTariffData","type":"object"},
+    "residential_ResidentialTier": {"additionalProperties":false,"properties":{"lowerExclusiveKwh":{"anyOf":[{"pattern":"^[0-9]+(?:\\.[0-9]+)?$","title":"Lowerexclusivekwh","type":"string"},{"const":"UNKNOWN","type":"string"}]},"upperInclusiveKwh":{"anyOf":[{"pattern":"^[0-9]+(?:\\.[0-9]+)?$","type":"string"},{"type":"null"},{"const":"UNKNOWN","type":"string"}],"title":"Upperinclusivekwh"},"allDayPrice":{"$ref":"#/$defs/residential_PriceFact"},"prices":{"$ref":"#/$defs/residential_PeriodPrices"}},"required":["lowerExclusiveKwh","upperInclusiveKwh","allDayPrice","prices"],"title":"ResidentialTier","type":"object"},
+    "residential_ScopeType": {"enum":["GLOBAL","OEM"],"title":"ScopeType","type":"string"},
+    "residential_FileProvenance": {"additionalProperties":false,"description":"User supplied values: identifies the workbook, never an official source.","properties":{"kind":{"const":"USER_FILE","title":"Kind","type":"string"},"recordId":{"minLength":1,"title":"Recordid","type":"string"},"version":{"minLength":1,"title":"Version","type":"string"},"fileSha256":{"pattern":"^[0-9a-f]{64}$","title":"Filesha256","type":"string"},"fieldPaths":{"additionalProperties":{"type":"string"},"title":"Fieldpaths","type":"object"}},"required":["kind","recordId","version","fileSha256","fieldPaths"],"title":"FileProvenance","type":"object"},
+    "residential_SourceProvenance": {"additionalProperties":false,"properties":{"kind":{"const":"SOURCE_REVIEW","title":"Kind","type":"string"},"libraryFileId":{"pattern":"^libfile_","title":"Libraryfileid","type":"string"},"recordId":{"minLength":1,"title":"Recordid","type":"string"},"version":{"minLength":1,"title":"Version","type":"string"},"researchCutoff":{"title":"Researchcutoff","type":"string","format":"date"},"readyForProductionImport":{"const":false,"title":"Readyforproductionimport","type":"boolean"},"fieldPaths":{"additionalProperties":{"type":"string"},"title":"Fieldpaths","type":"object"}},"required":["kind","libraryFileId","recordId","version","researchCutoff","readyForProductionImport","fieldPaths"],"title":"SourceProvenance","type":"object"},
+    "residential_SourceRef": {"additionalProperties":false,"properties":{"sourceId":{"format":"uuid","title":"Sourceid","type":"string"},"sourceTypeCode":{"pattern":"^[A-Z][A-Z0-9_]{1,63}$","title":"Sourcetypecode","type":"string"},"locator":{"minLength":1,"pattern":"\\S","title":"Locator","type":"string"},"version":{"anyOf":[{"minLength":1,"pattern":"\\S","type":"string"},{"type":"null"}],"default":null,"title":"Version"},"sha256":{"anyOf":[{"pattern":"^[0-9a-f]{64}$","type":"string"},{"type":"null"}],"default":null,"title":"Sha256"}},"required":["sourceId","sourceTypeCode","locator"],"title":"SourceRef","type":"object"},
+    "residential_SyntheticProvenance": {"additionalProperties":false,"properties":{"kind":{"const":"SYNTHETIC","title":"Kind","type":"string"},"recordId":{"minLength":1,"title":"Recordid","type":"string"},"version":{"minLength":1,"title":"Version","type":"string"},"fieldPaths":{"additionalProperties":{"type":"string"},"title":"Fieldpaths","type":"object"}},"required":["kind","recordId","version","fieldPaths"],"title":"SyntheticProvenance","type":"object"},
+    "residential_TimeInterval": {"additionalProperties":false,"properties":{"startMinute":{"exclusiveMaximum":1440,"minimum":0,"title":"Startminute","type":"integer"},"endMinute":{"exclusiveMinimum":0,"maximum":1440,"title":"Endminute","type":"integer"}},"required":["startMinute","endMinute"],"title":"TimeInterval","type":"object"},
+    "residential_Unknown": {"additionalProperties":false,"properties":{"kind":{"const":"UNKNOWN","title":"Kind","type":"string"}},"required":["kind"],"title":"Unknown","type":"object"},
+    "sourceScope": {
+      "type": "object",
+      "if": { "properties": { "scopeType": { "const": "OEM" } }, "required": ["scopeType"] },
+      "then": { "properties": { "ownerOemId": { "$ref": "#/$defs/id" } }, "required": ["ownerOemId"] },
+      "else": { "properties": { "ownerOemId": { "type": "null" } } }
+    },
+    "id": { "type": "string", "format": "uuid" },
+    "nullableId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "instant": { "type": "string", "format": "date-time" },
+    "nullableInstant": { "oneOf": [{ "$ref": "#/$defs/instant" }, { "type": "null" }] },
+    "nullableText": { "type": ["string", "null"] },
+    "decimalText": { "type": "string", "pattern": "^-?[0-9]+(?:\\.[0-9]+)?(?:[Ee][+-]?[0-9]+)?$" },
+    "nullableDecimalText": { "oneOf": [{ "$ref": "#/$defs/decimalText" }, { "type": "null" }] },
+    "month": { "type": ["string", "null"], "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+    "textList": { "type": "array", "items": { "type": "string" } },
+    "period": {
+      "type": "object", "additionalProperties": false,
+      "required": ["month", "dayTypeCode", "startMinute", "endMinute", "tierCode", "order"],
+      "properties": {
+        "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "dayTypeCode": { "type": "string" },
+        "startMinute": { "type": "integer", "minimum": 0, "maximum": 1439 },
+        "endMinute": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "tierCode": { "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+        "order": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "periods": { "type": "array", "items": { "$ref": "#/$defs/period" } },
+    "rate": {
+      "type": "object", "additionalProperties": false, "required": ["tierCode", "energyPrice"],
+      "properties": { "tierCode": { "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] }, "energyPrice": { "$ref": "#/$defs/decimalText" } }
+    },
+    "component": {
+      "type": "object", "additionalProperties": false, "required": ["componentCode", "energyPrice"],
+      "properties": { "componentCode": { "type": "string" }, "energyPrice": { "$ref": "#/$defs/decimalText" } }
+    },
+    "geoAdminRegion": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionCode", "displayName", "level", "parentRegionReleaseId", "active"],
+      "properties": { "regionCode": { "type": "string" }, "displayName": { "type": "string" }, "level": { "enum": ["COUNTRY", "PROVINCE", "CITY", "COUNTY"] }, "parentRegionReleaseId": { "$ref": "#/$defs/nullableId" }, "active": { "type": "boolean" } }
+    },
+    "geoAdminRegionV2": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionCode", "displayName", "level", "parentRegionReleaseId", "active"],
+      "properties": {
+        "regionCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "displayName": { "type": "string", "minLength": 1 },
+        "level": { "const": "COUNTRY" },
+        "parentRegionReleaseId": { "type": "null" },
+        "active": { "type": "boolean" },
+        "timeZone": { "type": "string", "minLength": 1 }
+      }
+    },
+    "countryTimeZone": {
+      "type": "object", "additionalProperties": false,
+      "required": ["countryCode", "timeZone"],
+      "properties": {
+        "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "timeZone": { "type": "string", "minLength": 1 }
+      }
+    },
+    "geoDefaultPath": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pathType", "sourceRegionReleaseId", "targetRegionReleaseId"],
+      "properties": { "pathType": { "enum": ["PROVINCE_TO_DEFAULT_CITY", "CITY_TO_DEFAULT_COUNTY"] }, "sourceRegionReleaseId": { "$ref": "#/$defs/id" }, "targetRegionReleaseId": { "$ref": "#/$defs/id" } }
+    },
+    "geoGridArea": {
+      "type": "object", "additionalProperties": false, "required": ["gridAreaCode", "displayName"],
+      "properties": { "gridAreaCode": { "type": "string" }, "displayName": { "type": "string" } }
+    },
+    "geoGridBinding": {
+      "type": "object", "additionalProperties": false, "required": ["regionReleaseId", "gridAreaReleaseId", "isDefault"],
+      "properties": { "regionReleaseId": { "$ref": "#/$defs/id" }, "gridAreaReleaseId": { "$ref": "#/$defs/id" }, "isDefault": { "type": "boolean" } }
+    },
+    "geoPriceArea": {
+      "type": "object", "additionalProperties": false, "required": ["priceAreaCode", "displayName"],
+      "properties": { "priceAreaCode": { "type": "string" }, "displayName": { "type": "string" } }
+    },
+    "geoPriceBindingV1": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "priceAreaReleaseId", "isDefault"],
+      "properties": { "regionReleaseId": { "$ref": "#/$defs/nullableId" }, "gridAreaReleaseId": { "$ref": "#/$defs/nullableId" }, "priceAreaReleaseId": { "$ref": "#/$defs/id" }, "isDefault": { "type": "boolean" } }
+    },
+    "geoPriceBindingV2": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionObjectId", "gridAreaObjectId", "priceAreaObjectId", "coverageType", "isDefault"],
+      "properties": { "regionObjectId": { "$ref": "#/$defs/nullableId" }, "gridAreaObjectId": { "$ref": "#/$defs/nullableId" }, "priceAreaObjectId": { "$ref": "#/$defs/id" }, "coverageType": { "enum": ["PROVINCE_DEFAULT", "COMBINATION"] }, "isDefault": { "type": "boolean" } }
+    },
+    "geoResourceBinding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "resourceTypeCode", "target", "isDefault"],
+      "properties": {
+        "regionReleaseId": { "$ref": "#/$defs/id" }, "resourceTypeCode": { "type": "string" }, "isDefault": { "type": "boolean" },
+        "target": { "type": "object", "additionalProperties": false,
+          "required": ["targetType", "locator", "resourceAreaObjectId", "resourceAreaReleaseId"],
+          "properties": { "targetType": { "enum": ["REPRESENTATIVE_LOCATION", "RESOURCE_AREA"] }, "locator": { "$ref": "#/$defs/nullableText" }, "resourceAreaObjectId": { "$ref": "#/$defs/nullableId" }, "resourceAreaReleaseId": { "$ref": "#/$defs/nullableId" } }
+        }
+      }
+    },
+    "touV1": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "displayName", "userCategoryCode", "voltageLevelCode", "periods"],
+      "properties": { "regionReleaseId": { "$ref": "#/$defs/id" }, "gridAreaReleaseId": { "$ref": "#/$defs/nullableId" }, "displayName": { "type": "string" }, "userCategoryCode": { "type": "string" }, "voltageLevelCode": { "type": "string" }, "periods": { "$ref": "#/$defs/periods" } }
+    },
+    "touV2": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "displayName", "applicableCities", "applicableUserCategories", "applicableUserTypes", "periods"],
+      "properties": { "regionReleaseId": { "$ref": "#/$defs/id" }, "gridAreaReleaseId": { "$ref": "#/$defs/nullableId" }, "displayName": { "type": "string" }, "applicableCities": { "$ref": "#/$defs/textList" }, "applicableUserCategories": { "$ref": "#/$defs/textList" }, "applicableUserTypes": { "$ref": "#/$defs/textList" }, "periods": { "$ref": "#/$defs/periods" } }
+    },
+    "touV3": {
+      "type": "object", "additionalProperties": false,
+      "required": ["priceAreaObjectId", "priceAreaReleaseId", "displayName", "applicableCities", "applicableUserCategories", "applicableUserTypes", "periods"],
+      "properties": { "priceAreaObjectId": { "$ref": "#/$defs/id" }, "priceAreaReleaseId": { "$ref": "#/$defs/id" }, "displayName": { "type": "string" }, "applicableCities": { "$ref": "#/$defs/textList" }, "applicableUserCategories": { "$ref": "#/$defs/textList" }, "applicableUserTypes": { "$ref": "#/$defs/textList" }, "periods": { "$ref": "#/$defs/periods" } }
+    },
+    "touV4": {
+      "type": "object", "additionalProperties": false,
+      "required": ["priceAreaObjectId", "priceAreaReleaseId", "displayName", "userCategory", "userType", "billingMode", "voltageLevel", "periods"],
+      "properties": {
+        "priceAreaObjectId": { "$ref": "#/$defs/id" }, "priceAreaReleaseId": { "$ref": "#/$defs/id" },
+        "displayName": { "type": "string", "minLength": 1 },
+        "userCategory": { "type": "string", "minLength": 1 },
+        "userType": { "type": "string", "minLength": 1 },
+        "billingMode": { "type": "string", "minLength": 1 },
+        "voltageLevel": { "type": "string", "minLength": 1 },
+        "periods": { "$ref": "#/$defs/periods" }
+      }
+    },
+    "tariffV1": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "userCategoryCode", "voltageLevelCode", "billingPeriod", "touPlanReleaseId", "currency", "energyUnit", "taxIncluded", "rates"],
+      "properties": { "regionReleaseId": { "$ref": "#/$defs/id" }, "gridAreaReleaseId": { "$ref": "#/$defs/nullableId" }, "userCategoryCode": { "type": "string" }, "voltageLevelCode": { "type": "string" }, "billingPeriod": { "$ref": "#/$defs/month" }, "touPlanReleaseId": { "$ref": "#/$defs/nullableId" }, "currency": { "type": "string" }, "energyUnit": { "type": "string" }, "taxIncluded": { "type": "boolean" }, "rates": { "type": "array", "items": { "$ref": "#/$defs/rate" } } }
+    },
+    "tariffCommonV2V3": {
+      "type": "object",
+      "required": ["city", "gridZone", "userCategory", "userType", "voltageLevel", "billingMode", "capacityBand", "billingPeriod", "touPlanReleaseId", "currency", "energyUnit", "taxIncluded", "rates", "components", "capacityPriceCnyPerKvaMonth", "demandPriceCnyPerKwMonth", "priceComponent", "dataStatus", "sourceLevel", "sourceName", "sourceUrl", "publishDate", "collectDate"],
+      "properties": {
+        "city": { "$ref": "#/$defs/nullableText" }, "gridZone": { "$ref": "#/$defs/nullableText" }, "userCategory": { "$ref": "#/$defs/nullableText" }, "userType": { "$ref": "#/$defs/nullableText" }, "voltageLevel": { "$ref": "#/$defs/nullableText" }, "billingMode": { "$ref": "#/$defs/nullableText" }, "capacityBand": { "$ref": "#/$defs/nullableText" }, "billingPeriod": { "$ref": "#/$defs/month" }, "touPlanReleaseId": { "$ref": "#/$defs/nullableId" },
+        "currency": { "type": "string" }, "energyUnit": { "type": "string" }, "taxIncluded": { "type": "boolean" },
+        "rates": { "type": "array", "items": { "$ref": "#/$defs/rate" } }, "components": { "type": "array", "items": { "$ref": "#/$defs/component" } },
+        "capacityPriceCnyPerKvaMonth": { "$ref": "#/$defs/nullableDecimalText" }, "demandPriceCnyPerKwMonth": { "$ref": "#/$defs/nullableDecimalText" },
+        "priceComponent": { "$ref": "#/$defs/nullableText" }, "dataStatus": { "$ref": "#/$defs/nullableText" }, "sourceLevel": { "$ref": "#/$defs/nullableText" }, "sourceName": { "$ref": "#/$defs/nullableText" }, "sourceUrl": { "$ref": "#/$defs/nullableText" }, "publishDate": { "$ref": "#/$defs/nullableText" }, "collectDate": { "$ref": "#/$defs/nullableText" }
+      }
+    },
+    "tariffV2": {
+      "allOf": [{ "$ref": "#/$defs/tariffCommonV2V3" }], "unevaluatedProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId"],
+      "properties": { "regionReleaseId": { "$ref": "#/$defs/id" }, "gridAreaReleaseId": { "$ref": "#/$defs/nullableId" } }
+    },
+    "tariffV3": {
+      "allOf": [{ "$ref": "#/$defs/tariffCommonV2V3" }], "unevaluatedProperties": false,
+      "required": ["priceAreaObjectId", "priceAreaReleaseId", "pendingComponentCodes"],
+      "properties": {
+        "priceAreaObjectId": { "$ref": "#/$defs/id" }, "priceAreaReleaseId": { "$ref": "#/$defs/id" },
+        "pendingComponentCodes": { "$ref": "#/$defs/textList" },
+        "sourcePriceAreaName": { "$ref": "#/$defs/nullableText" }, "provinceCode": { "$ref": "#/$defs/nullableText" },
+        "agencyPurchasePriceCnyPerKwh": { "$ref": "#/$defs/nullableDecimalText" },
+        "pendingAgencyPriceText": { "$ref": "#/$defs/nullableText" }, "otherAreaMonthCategoryText": { "$ref": "#/$defs/nullableText" },
+        "sourceWorkbookSha256": { "$ref": "#/$defs/nullableText" }, "sourceSheetRow": { "type": ["integer", "null"] },
+        "sourceLocator": { "$ref": "#/$defs/nullableText" }, "baseReleaseId": { "$ref": "#/$defs/nullableId" },
+        "draftRevision": { "type": ["integer", "null"] }
+      }
+    },
+    "retailTouTariff": {
+      "type": "object", "additionalProperties": false,
+      "required": ["countryCode", "priceAreaObjectId", "priceAreaReleaseId", "billingPeriod", "usePurpose", "voltageBand", "voltageBandLabel", "currency", "energyUnit", "taxIncluded", "rates"],
+      "properties": {
+        "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "priceAreaObjectId": { "$ref": "#/$defs/id" },
+        "priceAreaReleaseId": { "$ref": "#/$defs/id" },
+        "billingPeriod": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+        "usePurpose": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+        "voltageBand": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+        "voltageBandLabel": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "\\S" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "energyUnit": { "type": "string", "pattern": "^[A-Z]{3}/kWh$" },
+        "taxIncluded": { "type": "boolean" },
+        "rates": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/retailRate" } }
+      }
+    },
+    "retailRate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tierCode", "energyPrice"],
+      "properties": {
+        "tierCode": { "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+        "energyPrice": { "type": "string", "pattern": "^[0-9]+(?:\\.[0-9]+)?$" }
+      }
+    },
+    "sourceRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceId", "sourceTypeCode", "locator"],
+      "properties": { "sourceId": { "$ref": "#/$defs/id" }, "sourceTypeCode": { "type": "string" }, "locator": { "type": "string" }, "version": { "type": "string" }, "sha256": { "type": "string" } }
+    },
+    "sourceIssue": {
+      "type": "object", "additionalProperties": false,
+      "required": ["severity", "code", "sourceId"],
+      "properties": {
+        "severity": { "const": "WARNING" },
+        "code": { "const": "EFFECTIVE_DATE_USER_CONFIRMED_PUBLIC_NOTICE_DIFF" },
+        "sourceId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "chunkEntry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["catalogType", "chunkId", "sha256", "byteLength", "recordCount"],
+      "properties": {
+        "catalogType": { "enum": ["geo-grid", "tou-plans", "proxy-tariffs", "retail-tou-tariffs"] },
+        "chunkId": { "type": "string", "pattern": "^(geo-grid|tou-plans|proxy-tariffs|retail-tou-tariffs)\\.json$" },
+        "sha256": { "$ref": "#/$defs/digest" },
+        "byteLength": { "type": "integer", "minimum": 1 },
+        "recordCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "manifest": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/sourceScope" }],
+      "required": ["contractVersion", "packageId", "formalRevision", "scopeType", "ownerOemId", "generatedAt", "coverage", "chunks"],
+      "properties": {
+        "contractVersion": { "const": "3.0.0" },
+        "packageId": { "$ref": "#/$defs/digest" },
+        "formalRevision": { "type": "integer", "minimum": 1 },
+        "scopeType": { "enum": ["GLOBAL", "OEM"] },
+        "ownerOemId": { "$ref": "#/$defs/nullableId" },
+        "contentScope": {
+          "type": "object", "additionalProperties": false,
+          "allOf": [{ "$ref": "#/$defs/sourceScope" }],
+          "required": ["countryCode", "scopeType", "ownerOemId", "featureCodes"],
+          "properties": {
+            "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+            "scopeType": { "enum": ["GLOBAL", "OEM"] },
+            "ownerOemId": { "$ref": "#/$defs/nullableId" },
+            "featureCodes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["GEO_GRID", "TOU_PERIOD", "PROXY_TARIFF", "RETAIL_TOU_TARIFF"] } }
+          }
+        },
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "coverage": {
+          "type": "object", "additionalProperties": false,
+          "required": ["tariffBillingPeriodMin", "tariffBillingPeriodMax"],
+          "properties": {
+            "tariffBillingPeriodMin": { "type": ["string", "null"], "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+            "tariffBillingPeriodMax": { "type": ["string", "null"], "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" }
+          }
+        },
+        "chunks": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/$defs/chunkEntry" } }
+      }
+    },
+    "record": {
+      "type": "object", "additionalProperties": false,
+      "required": ["release", "data"],
+      "properties": {
+        "sourceIssues": { "type": "array", "items": { "$ref": "#/$defs/sourceIssue" } },
+        "release": {
+          "type": "object", "additionalProperties": false,
+          "required": ["contractVersion", "releaseId", "objectId", "categoryCode", "schemaVersion", "scopeType", "ownerOemId", "status", "validFrom", "validTo", "version", "sourceRefs", "createdAt", "createdBy", "publishedAt", "publishedBy"],
+          "properties": {
+            "contractVersion": { "const": "1.0.0" },
+            "releaseId": { "$ref": "#/$defs/id" }, "objectId": { "$ref": "#/$defs/id" },
+            "categoryCode": { "type": "string" }, "schemaVersion": { "enum": ["1.0.0", "2.0.0", "3.0.0", "4.0.0"] },
+            "scopeType": { "enum": ["GLOBAL", "OEM"] }, "ownerOemId": { "$ref": "#/$defs/nullableId" },
+            "status": { "enum": ["PUBLISHED", "INACTIVE"] },
+            "validFrom": { "$ref": "#/$defs/instant" }, "validTo": { "$ref": "#/$defs/nullableInstant" },
+            "businessMonth": { "type": ["string", "null"], "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+            "businessEndMonth": { "type": ["string", "null"], "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+            "stoppedFromMonth": { "type": ["string", "null"], "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+            "version": { "type": "integer", "minimum": 1 },
+            "sourceRefs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sourceRef" } },
+            "createdAt": { "$ref": "#/$defs/instant" }, "createdBy": { "$ref": "#/$defs/id" },
+            "publishedAt": { "$ref": "#/$defs/nullableInstant" }, "publishedBy": { "$ref": "#/$defs/nullableId" },
+            "touPublishOrder": { "type": ["integer", "null"] }
+          },
+          "allOf": [{ "$ref": "#/$defs/sourceScope" }]
+        },
+        "data": { "type": "object" }
+      },
+      "oneOf": [
+        { "$ref": "#/$defs/geoRecord" },
+        { "$ref": "#/$defs/touRecord" },
+        { "$ref": "#/$defs/tariffRecord" },
+        { "$ref": "#/$defs/retailRecord" }
+      ]
+    },
+    "geoRecord": {
+      "oneOf": [
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "ADMIN_REGION" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoAdminRegion" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "ADMIN_REGION" }, "schemaVersion": { "const": "2.0.0" } } }, "data": { "$ref": "#/$defs/geoAdminRegionV2" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "REGION_DEFAULT_PATH" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoDefaultPath" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "GRID_AREA" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoGridArea" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "REGION_GRID_BINDING" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoGridBinding" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "PRICE_AREA" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoPriceArea" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "REGION_PRICE_AREA_BINDING" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoPriceBindingV1" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "REGION_PRICE_AREA_BINDING" }, "schemaVersion": { "const": "2.0.0" } } }, "data": { "$ref": "#/$defs/geoPriceBindingV2" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "REGION_RESOURCE_BINDING" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/geoResourceBinding" } } }
+      ]
+    },
+    "touRecord": {
+      "oneOf": [
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "TOU_PLAN" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/touV1" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "TOU_PLAN" }, "schemaVersion": { "const": "2.0.0" } } }, "data": { "$ref": "#/$defs/touV2" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "TOU_PLAN" }, "schemaVersion": { "const": "3.0.0" } } }, "data": { "$ref": "#/$defs/touV3" } } },
+        { "properties": { "release": { "required": ["touPublishOrder"], "properties": { "categoryCode": { "const": "TOU_PLAN" }, "schemaVersion": { "const": "4.0.0" }, "touPublishOrder": { "type": "integer", "minimum": 1 } } }, "data": { "$ref": "#/$defs/touV4" } } }
+      ]
+    },
+    "tariffRecord": {
+      "oneOf": [
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "PROXY_TARIFF" }, "schemaVersion": { "const": "1.0.0" } } }, "data": { "$ref": "#/$defs/tariffV1" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "PROXY_TARIFF" }, "schemaVersion": { "const": "2.0.0" } } }, "data": { "$ref": "#/$defs/tariffV2" } } },
+        { "properties": { "release": { "properties": { "categoryCode": { "const": "PROXY_TARIFF" }, "schemaVersion": { "const": "3.0.0" } } }, "data": { "$ref": "#/$defs/tariffV3" } } }
+      ]
+    },
+    "retailV1Record": {
+      "properties": {
+        "release": { "properties": { "categoryCode": { "const": "RETAIL_TOU_TARIFF" }, "schemaVersion": { "const": "1.0.0" } } },
+        "data": { "$ref": "#/$defs/retailTouTariff" }
+      }
+    },
+    "sourceMapping": {
+      "type": "object", "additionalProperties": false,
+      "required": ["targetPriceAreaObjectId", "sourcePriceAreaObjectId"],
+      "properties": { "targetPriceAreaObjectId": { "$ref": "#/$defs/id" }, "sourcePriceAreaObjectId": { "$ref": "#/$defs/id" } }
+    },
+    "absence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["absenceId", "categoryCode", "businessKey", "validFrom", "validTo", "deletedReleaseId"],
+      "properties": {
+        "scopeType": { "enum": ["GLOBAL", "OEM"] }, "ownerOemId": { "$ref": "#/$defs/nullableId" },
+        "absenceId": { "$ref": "#/$defs/id" }, "categoryCode": { "enum": ["TOU_PLAN", "ADMIN_REGION", "PRICE_AREA", "REGION_PRICE_AREA_BINDING"] },
+        "businessKey": { "type": "object" }, "validFrom": { "$ref": "#/$defs/instant" },
+        "validTo": { "$ref": "#/$defs/nullableInstant" }, "deletedAt": { "$ref": "#/$defs/instant" },
+        "deletedReleaseId": { "$ref": "#/$defs/id" }, "reason": { "enum": ["STOPPED", "DELETED"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "categoryCode": { "const": "TOU_PLAN" } } }, "then": { "properties": { "businessKey": { "type": "object", "additionalProperties": false, "required": ["sourcePriceAreaObjectId"], "properties": { "sourcePriceAreaObjectId": { "$ref": "#/$defs/id" } } } } } },
+        { "if": { "properties": { "categoryCode": { "const": "ADMIN_REGION" } } }, "then": { "properties": { "businessKey": { "type": "object", "additionalProperties": false, "required": ["regionCode"], "properties": { "regionCode": { "type": "string", "minLength": 1 } } } } } },
+        { "if": { "properties": { "categoryCode": { "const": "PRICE_AREA" } } }, "then": { "properties": { "businessKey": { "type": "object", "additionalProperties": false, "required": ["priceAreaCode"], "properties": { "priceAreaCode": { "type": "string" } } } } } },
+        { "if": { "properties": { "categoryCode": { "const": "REGION_PRICE_AREA_BINDING" } } }, "then": { "properties": { "businessKey": { "type": "object", "additionalProperties": false, "required": ["regionObjectId", "coverageType"], "properties": { "regionObjectId": { "$ref": "#/$defs/id" }, "coverageType": { "enum": ["PROVINCE_DEFAULT", "COMBINATION"] } } } } } }
+      ]
+    },
+    "monthlyStop": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stopId", "targetReleaseId", "sourcePriceAreaObjectId", "validFrom", "stopOrder"],
+      "properties": { "scopeType": { "enum": ["GLOBAL", "OEM"] }, "ownerOemId": { "$ref": "#/$defs/nullableId" }, "stopId": { "$ref": "#/$defs/id" }, "targetReleaseId": { "$ref": "#/$defs/id" }, "sourcePriceAreaObjectId": { "$ref": "#/$defs/id" }, "validFrom": { "$ref": "#/$defs/instant" }, "stopOrder": { "type": "integer", "minimum": 1 } }
+    },
+    "v4Boundary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["boundaryId", "targetReleaseId", "targetPriceAreaObjectId", "scopeType", "ownerOemId", "userCategory", "userType", "billingMode", "voltageLevel", "validFrom", "validTo", "reason", "matchType", "stopOrder"],
+      "properties": {
+        "boundaryId": { "$ref": "#/$defs/id" }, "targetReleaseId": { "$ref": "#/$defs/id" },
+        "targetPriceAreaObjectId": { "$ref": "#/$defs/id" },
+        "scopeType": { "enum": ["GLOBAL", "OEM"] }, "ownerOemId": { "$ref": "#/$defs/nullableId" },
+        "userCategory": { "type": "string", "minLength": 1 },
+        "userType": { "type": "string", "minLength": 1 },
+        "billingMode": { "type": "string", "minLength": 1 },
+        "voltageLevel": { "type": "string", "minLength": 1 },
+        "validFrom": { "$ref": "#/$defs/instant" },
+        "validTo": { "$ref": "#/$defs/nullableInstant" },
+        "reason": { "enum": ["STOPPED", "DELETED"] },
+        "matchType": { "const": "EXACT_COMBINATION" },
+        "stopOrder": { "type": "integer", "minimum": 1 }
+      },
+      "allOf": [{ "$ref": "#/$defs/sourceScope" }]
+    },
+    "chunk": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contractVersion", "formalRevision", "catalogType", "records"],
+      "properties": {
+        "contractVersion": { "const": "3.0.0" },
+        "formalRevision": { "type": "integer", "minimum": 1 },
+        "catalogType": { "enum": ["geo-grid", "tou-plans", "proxy-tariffs", "retail-tou-tariffs"] },
+        "records": { "type": "array", "items": { "$ref": "#/$defs/record" } },
+        "countryTimeZones": { "type": "array", "items": { "$ref": "#/$defs/countryTimeZone" } },
+        "sourceMappings": { "type": "array", "items": { "$ref": "#/$defs/sourceMapping" } },
+        "absences": { "type": "array", "items": { "$ref": "#/$defs/absence" } },
+        "monthlyStops": { "type": "array", "items": { "$ref": "#/$defs/monthlyStop" } },
+        "v4Boundaries": { "type": "array", "items": { "$ref": "#/$defs/v4Boundary" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "catalogType": { "const": "geo-grid" } }, "required": ["catalogType"] },
+          "then": { "required": ["absences"], "properties": { "records": { "items": { "$ref": "#/$defs/geoRecord" } }, "absences": { "items": { "properties": { "categoryCode": { "enum": ["ADMIN_REGION", "PRICE_AREA", "REGION_PRICE_AREA_BINDING"] } } } } }, "not": { "anyOf": [{ "required": ["sourceMappings"] }, { "required": ["monthlyStops"] }, { "required": ["v4Boundaries"] }] } } },
+        { "if": { "properties": { "catalogType": { "const": "tou-plans" } }, "required": ["catalogType"] },
+          "then": { "required": ["sourceMappings", "absences", "monthlyStops", "v4Boundaries"], "properties": { "records": { "items": { "$ref": "#/$defs/touRecord" } }, "absences": { "items": { "properties": { "categoryCode": { "const": "TOU_PLAN" } } } } }, "not": { "required": ["countryTimeZones"] } } },
+        { "if": { "properties": { "catalogType": { "const": "proxy-tariffs" } }, "required": ["catalogType"] },
+          "then": { "properties": { "records": { "items": { "$ref": "#/$defs/tariffRecord" } } }, "not": { "anyOf": [{ "required": ["absences"] }, { "required": ["sourceMappings"] }, { "required": ["monthlyStops"] }, { "required": ["v4Boundaries"] }, { "required": ["countryTimeZones"] }] } } },
+        { "if": { "properties": { "catalogType": { "const": "retail-tou-tariffs" } }, "required": ["catalogType"] },
+          "then": { "properties": { "records": { "items": { "$ref": "#/$defs/retailRecord" } } }, "not": { "anyOf": [{ "required": ["absences"] }, { "required": ["sourceMappings"] }, { "required": ["monthlyStops"] }, { "required": ["v4Boundaries"] }, { "required": ["countryTimeZones"] }] } } }
+      ]
+    },
+    "status": {
+      "type": "object", "additionalProperties": false,
+      "required": ["formalRevision", "readyRevision", "packageId", "status", "chunks", "coverage", "error"],
+      "properties": {
+        "formalRevision": { "type": "integer", "minimum": 1 },
+        "readyRevision": { "type": ["integer", "null"], "minimum": 1 },
+        "packageId": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+        "status": { "enum": ["READY", "PENDING", "FAILED"] },
+        "chunks": { "type": "array", "items": { "$ref": "#/$defs/chunkEntry" } },
+        "coverage": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "object", "additionalProperties": false,
+              "required": ["tariffBillingPeriodMin", "tariffBillingPeriodMax"],
+              "properties": {
+                "tariffBillingPeriodMin": { "type": ["string", "null"], "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+                "tariffBillingPeriodMax": { "type": ["string", "null"], "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" }
+              }
+            }
+          ]
+        },
+        "error": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/manifest" },
+    { "$ref": "#/$defs/chunk" },
+    { "$ref": "#/$defs/status" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Actual Price Area Components",
+    "version": "2.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "RegionPriceAreaBindingReleaseRecord": {
+        "$ref": "../geo-grid/v2/schema.json#/$defs/RegionPriceAreaBindingReleaseRecord"
+      },
+      "ActualPriceAreaResolutionRequest": {
+        "$ref": "../geo-grid/v2/schema.json#/$defs/ActualPriceAreaResolutionRequest"
+      },
+      "ActualPriceAreaMonthsResolutionResult": {
+        "$ref": "../geo-grid/v2/schema.json#/$defs/ActualPriceAreaMonthsResolutionResult"
+      },
+      "ActualPriceAreaResolutionResult": {
+        "$ref": "../geo-grid/v2/schema.json#/$defs/ActualPriceAreaResolutionResult"
+      }
+    }
+  }
+}

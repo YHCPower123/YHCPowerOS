@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/tou-period/v2/schema.json",
+  "title": "YHCPowerOS TOU Period Contract v2",
+  "$defs": {
+    "TierCode": { "type": "string", "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+    "TouPeriod": {
+      "type": "object", "additionalProperties": false,
+      "required": ["month", "dayTypeCode", "startMinute", "endMinute", "tierCode", "order"],
+      "properties": {
+        "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "dayTypeCode": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/CategoryCode" },
+        "startMinute": { "type": "integer", "minimum": 0, "maximum": 1439 },
+        "endMinute": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "tierCode": { "$ref": "#/$defs/TierCode" },
+        "order": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "UniqueStrings": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1, "pattern": "\\S" } },
+    "TouPlanData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "displayName", "applicableCities", "applicableUserCategories", "applicableUserTypes", "periods"],
+      "properties": {
+        "regionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "gridAreaReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "displayName": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "applicableCities": { "$ref": "#/$defs/UniqueStrings" },
+        "applicableUserCategories": { "$ref": "#/$defs/UniqueStrings" },
+        "applicableUserTypes": { "$ref": "#/$defs/UniqueStrings" },
+        "periods": { "type": "array", "x-yhcpower-uniqueBy": "order", "items": { "$ref": "#/$defs/TouPeriod" } }
+      }
+    },
+    "TouPlanReleaseRecord": {
+      "type": "object", "additionalProperties": false, "required": ["release", "data"],
+      "properties": { "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" }, "data": { "$ref": "#/$defs/TouPlanData" } },
+      "allOf": [{ "type": "object", "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "TOU_PLAN" }, "schemaVersion": { "const": "2.0.0" } } } } }]
+    }
+  }
+}

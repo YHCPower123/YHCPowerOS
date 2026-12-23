@@ -1,0 +1,27 @@
+{
+  "name": "@yhcpower/ui-components",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --config ../../apps/admin-web/vitest.config.ts packages/ui-components/src/VersionPanel.test.ts",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@yhcpower/domain": "workspace:*",
+    "polygon-clipping": "0.15.7",
+    "three": "0.187.0",
+    "vue": "3.5.43"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "@vue/test-utils": "2.5.1",
+    "jsdom": "30.1.0",
+    "typescript": "5.9.2",
+    "vitest": "5.0.1",
+    "vue-tsc": "3.3.11"
+  }
+}

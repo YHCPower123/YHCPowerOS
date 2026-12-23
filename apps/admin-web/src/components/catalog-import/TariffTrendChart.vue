@@ -1,0 +1,10 @@
+<script setup lang="ts">
+import { computed } from "vue";
+const props=defineProps<{rows:readonly Record<string,unknown>[];tier:"sharp"|"peak"|"flat"|"valley"|"deepValley"}>();
+const tierLabels={sharp:"尖",peak:"峰",flat:"平",valley:"谷",deepValley:"深谷"} as const;
+const points=computed(()=>props.rows.map(row=>({month:String(row.billingPeriod??""),raw:(row.pricesCnyPerKwh as Record<string,unknown>|undefined)?.[props.tier]})).filter(item=>item.raw!==null&&item.raw!==undefined&&item.raw!=="").map(item=>({month:item.month,value:Number(item.raw)})).filter(item=>Number.isFinite(item.value)).sort((a,b)=>a.month.localeCompare(b.month)));
+const max=computed(()=>Math.max(...points.value.map(x=>x.value),1));
+const polyline=computed(()=>points.value.map((item,index)=>`${points.value.length===1?50:(index/(points.value.length-1))*100},${92-(item.value/max.value)*76}`).join(" "));
+</script>
+<template><figure class="trend"><figcaption>{{tierLabels[tier]}}价月度趋势（元/千瓦时）</figcaption><svg viewBox="0 0 100 100" role="img" :aria-label="`${tierLabels[tier]}价月度趋势，共${points.length}个点`"><path d="M0 92H100"/><polyline v-if="points.length" :points="polyline"/><circle v-for="(point,index) in points" :key="point.month" :cx="points.length===1?50:(index/(points.length-1))*100" :cy="92-(point.value/max)*76" r="2"><title>{{point.month}}：{{point.value}}</title></circle></svg><ol><li v-for="point in points" :key="point.month"><span>{{point.month}}</span><strong>{{point.value}}</strong></li></ol><p v-if="!points.length">当前筛选没有可绘制价格。</p></figure></template>
+<style scoped>.trend{margin:0;padding:1rem;background:var(--yhc-surface);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card)}.trend figcaption{font-weight:750}.trend svg{width:100%;height:12rem;overflow:visible}.trend path{fill:none;stroke:var(--yhc-control-line);stroke-width:.7}.trend polyline{fill:none;stroke:var(--yhc-blue-600);stroke-width:2}.trend circle{fill:var(--yhc-surface);stroke:var(--yhc-blue-600);stroke-width:1.2}.trend ol{display:flex;gap:.75rem;flex-wrap:wrap;margin:0;padding:0;list-style:none}.trend li{display:grid;font-size:.7rem}.trend p{color:var(--yhc-text-muted)}</style>

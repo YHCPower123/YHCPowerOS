@@ -1,0 +1,18 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS Catalog Core Components",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "CatalogReleaseEnvelope": {
+        "$ref": "../catalog/release/v1/schema.json"
+      },
+      "CatalogErrorResponse": {
+        "$ref": "../common/error/v1/schema.json"
+      }
+    }
+  }
+}

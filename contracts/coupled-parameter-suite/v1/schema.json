@@ -1,0 +1,3567 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:yhcpower:coupled-parameter-suite:1.0.0",
+  "title": "Coupled parameter suite immutable payload",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "countryCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "projectType": {
+      "enum": [
+        "RESIDENTIAL",
+        "COMMERCIAL_INDUSTRIAL",
+        "UTILITY_SCALE"
+      ]
+    },
+    "profileReference": {
+      "$ref": "#/$defs/ProfileReference"
+    },
+    "models": {
+      "type": "object",
+      "properties": {
+        "WIND": {
+          "type": "object",
+          "properties": {
+            "availability": {
+              "enum": [
+                "AVAILABLE",
+                "MISSING"
+              ]
+            },
+            "owner": {
+              "$ref": "#/$defs/Owner"
+            },
+            "source": {
+              "$ref": "#/$defs/WINDSource"
+            },
+            "changes": {
+              "$ref": "#/$defs/WINDDefaults"
+            }
+          },
+          "required": [
+            "availability",
+            "owner",
+            "source",
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "PV": {
+          "type": "object",
+          "properties": {
+            "availability": {
+              "enum": [
+                "AVAILABLE",
+                "MISSING"
+              ]
+            },
+            "owner": {
+              "$ref": "#/$defs/Owner"
+            },
+            "source": {
+              "$ref": "#/$defs/PVSource"
+            },
+            "changes": {
+              "$ref": "#/$defs/PVDefaults"
+            }
+          },
+          "required": [
+            "availability",
+            "owner",
+            "source",
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "DIESEL": {
+          "type": "object",
+          "properties": {
+            "availability": {
+              "enum": [
+                "AVAILABLE",
+                "MISSING"
+              ]
+            },
+            "owner": {
+              "$ref": "#/$defs/Owner"
+            },
+            "source": {
+              "$ref": "#/$defs/DIESELSource"
+            },
+            "changes": {
+              "$ref": "#/$defs/DIESELDefaults"
+            }
+          },
+          "required": [
+            "availability",
+            "owner",
+            "source",
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "STORAGE": {
+          "type": "object",
+          "properties": {
+            "availability": {
+              "enum": [
+                "AVAILABLE",
+                "MISSING"
+              ]
+            },
+            "owner": {
+              "$ref": "#/$defs/Owner"
+            },
+            "source": {
+              "$ref": "#/$defs/STORAGESource"
+            },
+            "changes": {
+              "$ref": "#/$defs/STORAGEDefaults"
+            }
+          },
+          "required": [
+            "availability",
+            "owner",
+            "source",
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "CHARGING": {
+          "type": "object",
+          "properties": {
+            "availability": {
+              "enum": [
+                "AVAILABLE",
+                "MISSING"
+              ]
+            },
+            "owner": {
+              "$ref": "#/$defs/Owner"
+            },
+            "source": {
+              "$ref": "#/$defs/CHARGINGSource"
+            },
+            "changes": {
+              "$ref": "#/$defs/CHARGINGDefaults"
+            }
+          },
+          "required": [
+            "availability",
+            "owner",
+            "source",
+            "changes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "WIND",
+        "PV",
+        "DIESEL",
+        "STORAGE",
+        "CHARGING"
+      ],
+      "additionalProperties": false
+    },
+    "commonFinance": {
+      "$ref": "#/$defs/CommonFinance"
+    },
+    "sourceRefs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      }
+    }
+  },
+  "required": [
+    "contractVersion",
+    "countryCode",
+    "projectType",
+    "profileReference",
+    "models",
+    "commonFinance",
+    "sourceRefs"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "EconomicCarbon": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "PROVINCE",
+                "EXPLICIT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcemode"
+        },
+        "emissionFactorKgCo2PerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Emissionfactorkgco2Perkwh"
+        },
+        "priceCnyPerTonne": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pricecnypertonne"
+        }
+      },
+      "title": "EconomicCarbon",
+      "type": "object"
+    },
+    "EconomicExpense": {
+      "additionalProperties": false,
+      "properties": {
+        "investmentMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "LEGACY_TOTAL",
+                "THREE_PART"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Investmentmode"
+        },
+        "engineeringCnyPerUnit": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engineeringcnyperunit"
+        },
+        "designCnyPerUnit": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Designcnyperunit"
+        },
+        "serviceCnyPerUnit": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Servicecnyperunit"
+        },
+        "constructionCnyPerUnit": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Constructioncnyperunit"
+        },
+        "operationCnyPerUnitYear": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operationcnyperunityear"
+        },
+        "annualFixedCny": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annualfixedcny"
+        },
+        "rentAreaM2": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rentaream2"
+        },
+        "rentCnyPerM2Year": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rentcnyperm2Year"
+        },
+        "rentFreeYears": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rentfreeyears"
+        },
+        "fuelPriceCnyPerL": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuelpricecnyperl"
+        },
+        "replacementCny": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replacementcny"
+        },
+        "disposalCny": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disposalcny"
+        },
+        "residualRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residualratio"
+        },
+        "insuranceRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insuranceratio"
+        },
+        "managementRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Managementratio"
+        }
+      },
+      "title": "EconomicExpense",
+      "type": "object"
+    },
+    "EconomicFinancing": {
+      "additionalProperties": false,
+      "properties": {
+        "loanRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Loanratio"
+        },
+        "loanYears": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Loanyears"
+        },
+        "annualInterestRate": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annualinterestrate"
+        },
+        "repaymentMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "EQUAL_PRINCIPAL",
+                "ANNUITY"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repaymentmode"
+        },
+        "constructionMonths": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Constructionmonths"
+        }
+      },
+      "title": "EconomicFinancing",
+      "type": "object"
+    },
+    "EconomicIncome": {
+      "additionalProperties": false,
+      "properties": {
+        "settlementMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "FIXED_PRICE",
+                "EMC",
+                "SELF_INVESTMENT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settlementmode"
+        },
+        "fixedPriceCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 65,
+              "pattern": "^-?[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixedpricecnyperkwh"
+        },
+        "emcOwnerRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Emcownerratio"
+        },
+        "investorThirdPartyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Investorthirdpartyratio"
+        },
+        "ownerThirdPartyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ownerthirdpartyratio"
+        },
+        "electricityChargeCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 65,
+              "pattern": "^-?[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Electricitychargecnyperkwh"
+        },
+        "serviceFeeCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Servicefeecnyperkwh"
+        },
+        "dieselSaleEnabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dieselsaleenabled"
+        },
+        "dieselSaleCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 65,
+              "pattern": "^-?[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dieselsalecnyperkwh"
+        },
+        "mechanismEnabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mechanismenabled"
+        },
+        "storageCooperationMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "AUTO",
+                "RENEWABLE_PAIRING",
+                "FIXED_PRICE",
+                "EMC",
+                "SELF_INVESTMENT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "demandResponseAnnualCount": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "auxiliaryIncomeTreatment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ACTUAL",
+                "POTENTIAL"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capacityIncomeTreatment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ACTUAL",
+                "POTENTIAL"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serviceFeeSharpPeakCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Servicefeesharppeakcnyperkwh"
+        },
+        "serviceFeePeakCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Servicefeepeakcnyperkwh"
+        },
+        "serviceFeeValleyCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Servicefeevalleycnyperkwh"
+        },
+        "serviceFeeDeepValleyCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Servicefeedeepvalleycnyperkwh"
+        }
+      },
+      "title": "EconomicIncome",
+      "type": "object"
+    },
+    "EconomicProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "projection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EconomicProjection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "carbon": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EconomicCarbon"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "income": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EconomicIncome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "expense": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EconomicExpense"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "taxParameters": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EconomicTax"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "financing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EconomicFinancing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "title": "EconomicProfile",
+      "type": "object"
+    },
+    "EconomicProjection": {
+      "additionalProperties": false,
+      "properties": {
+        "operatingYears": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operatingyears"
+        }
+      },
+      "title": "EconomicProjection",
+      "type": "object"
+    },
+    "EconomicTax": {
+      "additionalProperties": false,
+      "properties": {
+        "materialTaxInclusive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Materialtaxinclusive"
+        },
+        "materialInputVatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Materialinputvatratio"
+        },
+        "engineeringTaxInclusive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engineeringtaxinclusive"
+        },
+        "engineeringInputVatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engineeringinputvatratio"
+        },
+        "designServiceTaxInclusive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Designservicetaxinclusive"
+        },
+        "designServiceInputVatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Designserviceinputvatratio"
+        },
+        "smallEnterprise": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Smallenterprise"
+        },
+        "tiers": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/EconomicTaxTier"
+              },
+              "propertyNames": {
+                "enum": [
+                  "LOW",
+                  "MIDDLE",
+                  "HIGH"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tiers"
+        },
+        "constructionInputVatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Constructioninputvatratio"
+        },
+        "buildingAreaM2": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Buildingaream2"
+        },
+        "landAreaM2": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Landaream2"
+        },
+        "depreciationYears": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depreciationyears"
+        },
+        "annualMapping": {
+          "anyOf": [
+            {
+              "const": "FIRST_YEAR",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annualmapping"
+        },
+        "pricesTaxInclusive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pricestaxinclusive"
+        }
+      },
+      "title": "EconomicTax",
+      "type": "object"
+    },
+    "EconomicTaxTier": {
+      "additionalProperties": false,
+      "properties": {
+        "vatRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vatratio"
+        },
+        "localEducationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Localeducationratio"
+        },
+        "cityConstructionRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cityconstructionratio"
+        },
+        "educationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Educationratio"
+        },
+        "propertyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Propertyratio"
+        },
+        "landUseRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Landuseratio"
+        },
+        "incomeTaxRatio": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incometaxratio"
+        }
+      },
+      "title": "EconomicTaxTier",
+      "type": "object"
+    },
+    "PVDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "economicProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/EconomicProfile"
+              },
+              "propertyNames": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Economicprofiles"
+        },
+        "householdVoltageV": {
+          "anyOf": [
+            {
+              "enum": [
+                "110",
+                "220",
+                "380"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Householdvoltagev"
+        },
+        "roof": {
+          "anyOf": [
+            {
+              "enum": [
+                "FLAT",
+                "SLOPED",
+                "COLOR_STEEL"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roof"
+        },
+        "availableAreaM2": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Availableaream2"
+        },
+        "ratedCapacityKva": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ratedcapacitykva"
+        },
+        "safetyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Safetyratio"
+        },
+        "areaUtilizationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Areautilizationratio"
+        },
+        "projectionFactor": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projectionfactor"
+        },
+        "totalEfficiencyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Totalefficiencyratio"
+        },
+        "installationMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "CUSTOM",
+                "FLAT",
+                "BALANCED",
+                "ROOF"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Installationmode"
+        },
+        "tiltDeg": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tiltdeg"
+        },
+        "azimuthDeg": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Azimuthdeg"
+        },
+        "groundAlbedo": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groundalbedo"
+        },
+        "modulesPerString": {
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]{0,29}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modulesperstring"
+        },
+        "dcLengthM": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dclengthm"
+        },
+        "acLengthM": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Aclengthm"
+        },
+        "powerFactor": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Powerfactor"
+        }
+      },
+      "title": "PvPreviewDefaults",
+      "type": "object"
+    },
+    "EquipmentPreviewDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "ratedEnergyKwh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentPreviewOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ratedChargePowerKw": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentPreviewOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ratedDischargePowerKw": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentPreviewOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "EquipmentPreviewDefaults",
+      "type": "object"
+    },
+    "EquipmentPreviewOverride": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "PRODUCT",
+            "PREVIEW_OVERRIDE"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "EquipmentPreviewOverride",
+      "type": "object"
+    },
+    "STORAGEDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "economicProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/EconomicProfile"
+              },
+              "propertyNames": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Economicprofiles"
+        },
+        "operatingYears": {
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]{0,3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operatingyears"
+        },
+        "replacementMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "SOH_THRESHOLD",
+                "CUMULATIVE_EFC"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Replacementmode"
+        },
+        "sohThreshold": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sohthreshold"
+        },
+        "confidenceRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidenceratio"
+        },
+        "ratedCapacityKva": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ratedcapacitykva"
+        },
+        "safetyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Safetyratio"
+        },
+        "minSoc": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minsoc"
+        },
+        "maxSoc": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxsoc"
+        },
+        "initialSoc": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initialsoc"
+        },
+        "soh": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Soh"
+        },
+        "chargeEfficiency": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chargeefficiency"
+        },
+        "dischargeEfficiency": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dischargeefficiency"
+        },
+        "dischargeLoadReserveKw": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dischargeloadreservekw"
+        },
+        "minimumSpreadMode": {
+          "anyOf": [
+            {
+              "enum": [
+                "REFERENCE_RATIO",
+                "EXPLICIT_AMOUNT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimumspreadmode"
+        },
+        "minimumSpreadCnyPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimumspreadcnyperkwh"
+        },
+        "equipmentOverrides": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentPreviewDefaults"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "chargingStrategy": {
+          "anyOf": [
+            {
+              "enum": [
+                "AUTO",
+                "RENEWABLE_FIRST",
+                "ARBITRAGE_FIRST",
+                "VPP_FIRST"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "StoragePreviewDefaults",
+      "type": "object"
+    },
+    "WindFormalDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "generationUtilizationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generationutilizationratio"
+        },
+        "operatingYears": {
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]{0,3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operatingyears"
+        },
+        "annualDegradationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annualdegradationratio"
+        },
+        "confidenceRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidenceratio"
+        }
+      },
+      "title": "WindFormalDefaults",
+      "type": "object"
+    },
+    "WINDDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "economicProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/EconomicProfile"
+              },
+              "propertyNames": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Economicprofiles"
+        },
+        "ratedCapacityKva": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ratedcapacitykva"
+        },
+        "safetyRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Safetyratio"
+        },
+        "generationUtilizationRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generationutilizationratio"
+        },
+        "formalProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/WindFormalDefaults"
+              },
+              "propertyNames": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formalprofiles"
+        }
+      },
+      "title": "WindPreviewDefaults",
+      "type": "object"
+    },
+    "ChargingEquipmentDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "equivalentEfficiency": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equivalentefficiency"
+        },
+        "effectivePowerRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effectivepowerratio"
+        },
+        "availability": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Availability"
+        }
+      },
+      "title": "ChargingEquipmentDefaults",
+      "type": "object"
+    },
+    "ChargingSceneDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "averageDailySessions": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Averagedailysessions"
+        },
+        "averageRequestedEnergyKwhPerSession": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Averagerequestedenergykwhpersession"
+        },
+        "weekdayDemandWeights": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 160,
+                "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekdaydemandweights"
+        },
+        "weekendDemandWeights": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 160,
+                "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekenddemandweights"
+        },
+        "weekdayAvailability": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 160,
+                "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekdayavailability"
+        },
+        "weekendAvailability": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 160,
+                "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekendavailability"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "SUPER",
+                "FAST",
+                "SLOW"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Count"
+        },
+        "ratedPowerKw": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ratedpowerkw"
+        },
+        "powerSide": {
+          "anyOf": [
+            {
+              "enum": [
+                "GRID",
+                "BATTERY"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Powerside"
+        },
+        "areaPerEquipmentM2": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Areaperequipmentm2"
+        },
+        "averageDailySessionsPerPile": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Averagedailysessionsperpile"
+        }
+      },
+      "title": "ChargingSceneDefaults",
+      "type": "object"
+    },
+    "CHARGINGDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "economicProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/EconomicProfile"
+              },
+              "propertyNames": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Economicprofiles"
+        },
+        "strategy": {
+          "anyOf": [
+            {
+              "enum": [
+                "IMMEDIATE",
+                "LOW_PRICE_FIRST",
+                "PEAK_SHAVING"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strategy"
+        },
+        "auxiliaryEnabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Auxiliaryenabled"
+        },
+        "auxiliaryPowerKw": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Auxiliarypowerkw"
+        },
+        "importLimitKw": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Importlimitkw"
+        },
+        "connectionSource": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connectionsource"
+        },
+        "sceneProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ChargingSceneDefaults"
+              },
+              "propertyNames": {
+                "maxLength": 160,
+                "minLength": 1
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sceneprofiles"
+        },
+        "equipmentProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ChargingEquipmentDefaults"
+              },
+              "propertyNames": {
+                "enum": [
+                  "SUPER",
+                  "FAST",
+                  "SLOW"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equipmentprofiles"
+        }
+      },
+      "title": "ChargingPreviewDefaults",
+      "type": "object"
+    },
+    "DieselEquipmentDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "configurationVersion": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Configurationversion"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "minStableLoadRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minstableloadratio"
+        },
+        "maxOutputRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxoutputratio"
+        },
+        "capacityDerateFactor": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capacityderatefactor"
+        },
+        "availabilityFactor": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Availabilityfactor"
+        },
+        "reserveRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reserveratio"
+        },
+        "fuelSlopeLPerKwh": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuelslopelperkwh"
+        },
+        "fuelInterceptLPerHourPerOnlineUnit": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuelinterceptlperhourperonlineunit"
+        },
+        "startupFuelLPerStart": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Startupfuellperstart"
+        },
+        "ratedPowerKw": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ratedpowerkw"
+        }
+      },
+      "title": "DieselEquipmentDefaults",
+      "type": "object"
+    },
+    "DieselSceneDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "criticalLoadRatio": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Criticalloadratio"
+        },
+        "peakShavingLimitKw": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Peakshavinglimitkw"
+        },
+        "initialOnlineUnits": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initialonlineunits"
+        },
+        "noOutageAssumption": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nooutageassumption"
+        }
+      },
+      "title": "DieselSceneDefaults",
+      "type": "object"
+    },
+    "DIESELDefaults": {
+      "additionalProperties": false,
+      "properties": {
+        "economicProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/EconomicProfile"
+              },
+              "propertyNames": {
+                "enum": [
+                  "RESIDENTIAL",
+                  "COMMERCIAL_INDUSTRIAL",
+                  "UTILITY_SCALE"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Economicprofiles"
+        },
+        "strategy": {
+          "anyOf": [
+            {
+              "enum": [
+                "EMERGENCY_BACKUP",
+                "PEAK_SHAVING"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Strategy"
+        },
+        "fuelSupplyMode": {
+          "anyOf": [
+            {
+              "const": "CONTINUOUS",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuelsupplymode"
+        },
+        "equipmentProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/DieselEquipmentDefaults"
+              },
+              "propertyNames": {
+                "maxLength": 160,
+                "minLength": 1
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equipmentprofiles"
+        },
+        "sceneProfiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/DieselSceneDefaults"
+              },
+              "propertyNames": {
+                "maxLength": 160,
+                "minLength": 1
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sceneprofiles"
+        }
+      },
+      "title": "DieselPreviewDefaults",
+      "type": "object"
+    },
+    "Owner": {
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "enum": [
+            "WIND",
+            "PV",
+            "DIESEL",
+            "STORAGE",
+            "CHARGING"
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "modelCode",
+        "revision",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+        },
+        "sourceTypeCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator",
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "ProfileReference": {
+      "type": "object",
+      "properties": {
+        "objectId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+        },
+        "releaseId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "objectId",
+        "releaseId",
+        "version",
+        "contentSha256"
+      ],
+      "additionalProperties": false
+    },
+    "CommonFinance": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "values": {
+          "type": "object",
+          "properties": {
+            "investment.grossCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "investment.inputVatCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "annualOperatingCostCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "disposalCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "asset.depreciationYears": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "asset.residualRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "financing.loanRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "financing.loanYears": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "financing.annualInterestRate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "financing.repaymentMode": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "EQUAL_PRINCIPAL",
+                    "ANNUITY"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.smallEnterprise": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapital.cashTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapital.receivableTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapital.inventoryTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapital.payableTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapital.workingCapitalDaysPerYear": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapitalBases.cashCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapitalBases.receivableCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapitalBases.inventoryCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapitalBases.payableCny": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.vatRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.localEducationRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.cityConstructionRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.educationRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.propertyRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.landUseRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.LOW.incomeTaxRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.vatRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.localEducationRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.cityConstructionRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.educationRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.propertyRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.landUseRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.MIDDLE.incomeTaxRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.vatRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.localEducationRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.cityConstructionRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.educationRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.propertyRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.landUseRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxes.tiers.HIGH.incomeTaxRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expense.insuranceRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "expense.managementRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[0-9]{1,30}(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "enabled",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "WINDSource": {
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "const": "WIND"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "defaults": {
+          "$ref": "#/$defs/WINDDefaults"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "defaultRatio": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(?:\\.[0-9]{1,4})?$"
+                }
+              },
+              "required": [
+                "revision",
+                "defaultRatio"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "modelCode",
+        "revision",
+        "defaults",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "PVSource": {
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "const": "PV"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "defaults": {
+          "$ref": "#/$defs/PVDefaults"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "defaultRatio": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(?:\\.[0-9]{1,4})?$"
+                }
+              },
+              "required": [
+                "revision",
+                "defaultRatio"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "modelCode",
+        "revision",
+        "defaults",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "DIESELSource": {
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "const": "DIESEL"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "defaults": {
+          "$ref": "#/$defs/DIESELDefaults"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "defaultRatio": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(?:\\.[0-9]{1,4})?$"
+                }
+              },
+              "required": [
+                "revision",
+                "defaultRatio"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "modelCode",
+        "revision",
+        "defaults",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "STORAGESource": {
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "const": "STORAGE"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "defaults": {
+          "$ref": "#/$defs/STORAGEDefaults"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "defaultRatio": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(?:\\.[0-9]{1,4})?$"
+                }
+              },
+              "required": [
+                "revision",
+                "defaultRatio"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "modelCode",
+        "revision",
+        "defaults",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "CHARGINGSource": {
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "const": "CHARGING"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "defaults": {
+          "$ref": "#/$defs/CHARGINGDefaults"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "defaultRatio": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]+(?:\\.[0-9]{1,4})?$"
+                }
+              },
+              "required": [
+                "revision",
+                "defaultRatio"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "modelCode",
+        "revision",
+        "defaults",
+        "threshold"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

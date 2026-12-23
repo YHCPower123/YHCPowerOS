@@ -1,0 +1,1201 @@
+{
+  "fixtureVersion": "1.0.0",
+  "dataClass": "SYNTHETIC",
+  "description": "Normalized TEST vocabulary, not full API import payloads. IDs/names/2031 prices invented, never Zhejiang/VN real evidence. Adapters must preserve decimal strings, missing rows, null/0 and target/source identity; no production evaluator in this fixture. T11 and real part of T14 remain local evidence only.",
+  "cases": [
+    {
+      "caseId": "rename-country-stable-tree",
+      "matrixId": "T1",
+      "input": {
+        "action": "RENAME",
+        "objectId": "00000000-0000-4000-8000-000000000010",
+        "displayName": "SYNTHETIC renamed"
+      },
+      "records": [
+        {
+          "objectId": "00000000-0000-4000-8000-000000000010",
+          "level": "COUNTRY",
+          "countryCode": "CN",
+          "displayName": "SYNTHETIC original"
+        },
+        {
+          "objectId": "00000000-0000-4000-8000-000000000011",
+          "level": "PROVINCE"
+        },
+        {
+          "objectId": "00000000-0000-4000-8000-000000000012",
+          "level": "CITY"
+        },
+        {
+          "objectId": "00000000-0000-4000-8000-000000000013",
+          "level": "COUNTY"
+        },
+        {
+          "objectId": "00000000-0000-4000-8000-000000000100",
+          "kind": "PRICE_AREA"
+        }
+      ],
+      "relations": [
+        {
+          "parent": "00000000-0000-4000-8000-000000000010",
+          "child": "00000000-0000-4000-8000-000000000011"
+        },
+        {
+          "parent": "00000000-0000-4000-8000-000000000011",
+          "child": "00000000-0000-4000-8000-000000000012"
+        },
+        {
+          "parent": "00000000-0000-4000-8000-000000000012",
+          "child": "00000000-0000-4000-8000-000000000013"
+        },
+        {
+          "region": "00000000-0000-4000-8000-000000000013",
+          "priceArea": "00000000-0000-4000-8000-000000000100"
+        }
+      ],
+      "expected": {
+        "objectId": "00000000-0000-4000-8000-000000000010",
+        "displayName": "SYNTHETIC renamed",
+        "relationsUnchanged": true,
+        "requiresPriceMonth": false,
+        "countryCount": 1
+      }
+    },
+    {
+      "caseId": "correct-july-only",
+      "matrixId": "T2",
+      "input": {
+        "action": "CORRECT",
+        "releaseId": "00000000-0000-4000-8000-000000000302",
+        "month": "2031-07",
+        "value": "0.456789123456789123"
+      },
+      "records": [
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000301",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-06",
+            "businessEndMonth": "2031-07",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-06",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.123456789123456789"
+              }
+            ]
+          }
+        },
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000302",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-07",
+            "businessEndMonth": "2031-08",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-07",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.234567891234567891"
+              }
+            ]
+          }
+        },
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000303",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-08",
+            "businessEndMonth": "2031-09",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-08",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.345678912345678912"
+              }
+            ]
+          }
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "months": {
+          "2031-06": "0.123456789123456789",
+          "2031-07": "0.456789123456789123",
+          "2031-08": "0.345678912345678912"
+        },
+        "duplicateCurrentCount": 0
+      }
+    },
+    {
+      "caseId": "delete-july-gap",
+      "matrixId": "T2",
+      "input": {
+        "action": "DELETE",
+        "releaseId": "00000000-0000-4000-8000-000000000302",
+        "confirmed": true
+      },
+      "records": [
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000301",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-06",
+            "businessEndMonth": "2031-07",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-06",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.123456789123456789"
+              }
+            ]
+          }
+        },
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000302",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-07",
+            "businessEndMonth": "2031-08",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-07",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.234567891234567891"
+              }
+            ]
+          }
+        },
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000303",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-08",
+            "businessEndMonth": "2031-09",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-08",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.345678912345678912"
+              }
+            ]
+          }
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "months": {
+          "2031-06": {
+            "status": "FOUND",
+            "value": "0.123456789123456789"
+          },
+          "2031-07": {
+            "status": "MISSING"
+          },
+          "2031-08": {
+            "status": "FOUND",
+            "value": "0.345678912345678912"
+          }
+        },
+        "predecessorEnd": "2031-07"
+      }
+    },
+    {
+      "caseId": "stop-and-explicit-resume",
+      "matrixId": "T3",
+      "input": {
+        "action": "SELECT_MONTHS",
+        "months": [
+          "2031-06",
+          "2031-07",
+          "2031-08",
+          "2031-09"
+        ]
+      },
+      "records": [
+        {
+          "objectId": "00000000-0000-4000-8000-000000000210",
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "countryCode": "CN",
+          "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+          "businessMonth": "2031-06",
+          "businessEndMonth": "2031-09",
+          "stoppedFromMonth": "2031-07",
+          "categoryCode": "TOU_PLAN",
+          "status": "INACTIVE"
+        },
+        {
+          "objectId": "00000000-0000-4000-8000-000000000210",
+          "releaseId": "00000000-0000-4000-8000-000000000311",
+          "countryCode": "CN",
+          "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+          "businessMonth": "2031-09",
+          "businessEndMonth": null,
+          "stoppedFromMonth": null,
+          "categoryCode": "TOU_PLAN",
+          "status": "PUBLISHED"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "statuses": [
+          "FOUND",
+          "STOPPED",
+          "STOPPED",
+          "FOUND"
+        ],
+        "releaseIds": [
+          "00000000-0000-4000-8000-000000000310",
+          null,
+          null,
+          "00000000-0000-4000-8000-000000000311"
+        ]
+      }
+    },
+    {
+      "caseId": "correction-preserves-stop",
+      "matrixId": "T2",
+      "input": {
+        "action": "CORRECT",
+        "releaseId": "00000000-0000-4000-8000-000000000310",
+        "displayName": "SYNTHETIC correction"
+      },
+      "records": [
+        {
+          "objectId": "00000000-0000-4000-8000-000000000210",
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "countryCode": "CN",
+          "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+          "businessMonth": "2031-06",
+          "businessEndMonth": "2031-09",
+          "stoppedFromMonth": "2031-07",
+          "categoryCode": "TOU_PLAN",
+          "status": "INACTIVE"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "stoppedFromMonth": "2031-07",
+        "julyStatus": "STOPPED"
+      }
+    },
+    {
+      "caseId": "null-zero-missing-high-precision",
+      "matrixId": "T4",
+      "input": {
+        "action": "GROUP_UPDATE",
+        "memberPatches": {
+          "00000000-0000-4000-8000-000000000302": {
+            "displayName": "SYNTHETIC corrected"
+          }
+        }
+      },
+      "records": [
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000302",
+          "rates": [
+            {
+              "tierCode": "SHARP",
+              "value": null
+            },
+            {
+              "tierCode": "FLAT",
+              "value": "0"
+            },
+            {
+              "tierCode": "VALLEY",
+              "value": "0.123456789123456789"
+            }
+          ]
+        },
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000303",
+          "value": "0.345678912345678912"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "rates": [
+          {
+            "tierCode": "SHARP",
+            "value": null
+          },
+          {
+            "tierCode": "FLAT",
+            "value": "0"
+          },
+          {
+            "tierCode": "VALLEY",
+            "value": "0.123456789123456789"
+          }
+        ],
+        "absentTiers": [
+          "PEAK",
+          "DEEP_VALLEY"
+        ],
+        "unsubmittedMemberUnchanged": "00000000-0000-4000-8000-000000000303",
+        "decimalEncoding": "TEXT"
+      }
+    },
+    {
+      "caseId": "delete-preview",
+      "matrixId": "T5",
+      "input": {
+        "action": "PREVIEW",
+        "selectedReleaseId": "00000000-0000-4000-8000-000000000310",
+        "previewFingerprint": "TEST:v1",
+        "currentFingerprint": "TEST:v1"
+      },
+      "records": [
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "kind": "TOU_SOURCE"
+        },
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000320",
+          "kind": "INDEPENDENT_PROXY",
+          "value": "0.777777777777777777"
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000400",
+          "savedValue": "0.888888888888888888"
+        }
+      ],
+      "relations": [
+        {
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102",
+          "sourceReleaseId": "00000000-0000-4000-8000-000000000310"
+        }
+      ],
+      "expected": {
+        "result": "NO_WRITE",
+        "ownClosure": [
+          "00000000-0000-4000-8000-000000000310"
+        ],
+        "externalSharedTargets": [
+          "00000000-0000-4000-8000-000000000101"
+        ],
+        "independentUnchanged": [
+          "00000000-0000-4000-8000-000000000320",
+          "00000000-0000-4000-8000-000000000400"
+        ],
+        "sourceQueryStatus": "UNCHANGED",
+        "partialDelete": false
+      }
+    },
+    {
+      "caseId": "delete-cancel",
+      "matrixId": "T5",
+      "input": {
+        "action": "CANCEL",
+        "selectedReleaseId": "00000000-0000-4000-8000-000000000310",
+        "previewFingerprint": "TEST:v1",
+        "currentFingerprint": "TEST:v1"
+      },
+      "records": [
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "kind": "TOU_SOURCE"
+        },
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000320",
+          "kind": "INDEPENDENT_PROXY",
+          "value": "0.777777777777777777"
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000400",
+          "savedValue": "0.888888888888888888"
+        }
+      ],
+      "relations": [
+        {
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102",
+          "sourceReleaseId": "00000000-0000-4000-8000-000000000310"
+        }
+      ],
+      "expected": {
+        "result": "NO_WRITE",
+        "ownClosure": [
+          "00000000-0000-4000-8000-000000000310"
+        ],
+        "externalSharedTargets": [
+          "00000000-0000-4000-8000-000000000101"
+        ],
+        "independentUnchanged": [
+          "00000000-0000-4000-8000-000000000320",
+          "00000000-0000-4000-8000-000000000400"
+        ],
+        "sourceQueryStatus": "UNCHANGED",
+        "partialDelete": false
+      }
+    },
+    {
+      "caseId": "delete-confirm_stale",
+      "matrixId": "T5",
+      "input": {
+        "action": "CONFIRM_STALE",
+        "selectedReleaseId": "00000000-0000-4000-8000-000000000310",
+        "previewFingerprint": "TEST:v1",
+        "currentFingerprint": "TEST:v2"
+      },
+      "records": [
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "kind": "TOU_SOURCE"
+        },
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000320",
+          "kind": "INDEPENDENT_PROXY",
+          "value": "0.777777777777777777"
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000400",
+          "savedValue": "0.888888888888888888"
+        }
+      ],
+      "relations": [
+        {
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102",
+          "sourceReleaseId": "00000000-0000-4000-8000-000000000310"
+        }
+      ],
+      "expected": {
+        "result": "CONFLICT",
+        "ownClosure": [
+          "00000000-0000-4000-8000-000000000310"
+        ],
+        "externalSharedTargets": [
+          "00000000-0000-4000-8000-000000000101"
+        ],
+        "independentUnchanged": [
+          "00000000-0000-4000-8000-000000000320",
+          "00000000-0000-4000-8000-000000000400"
+        ],
+        "sourceQueryStatus": "UNCHANGED",
+        "partialDelete": false
+      }
+    },
+    {
+      "caseId": "delete-confirm_current",
+      "matrixId": "T5",
+      "input": {
+        "action": "CONFIRM_CURRENT",
+        "selectedReleaseId": "00000000-0000-4000-8000-000000000310",
+        "previewFingerprint": "TEST:v1",
+        "currentFingerprint": "TEST:v1"
+      },
+      "records": [
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "kind": "TOU_SOURCE"
+        },
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000320",
+          "kind": "INDEPENDENT_PROXY",
+          "value": "0.777777777777777777"
+        },
+        {
+          "projectId": "00000000-0000-4000-8000-000000000400",
+          "savedValue": "0.888888888888888888"
+        }
+      ],
+      "relations": [
+        {
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102",
+          "sourceReleaseId": "00000000-0000-4000-8000-000000000310"
+        }
+      ],
+      "expected": {
+        "result": "DELETED",
+        "ownClosure": [
+          "00000000-0000-4000-8000-000000000310"
+        ],
+        "externalSharedTargets": [
+          "00000000-0000-4000-8000-000000000101"
+        ],
+        "independentUnchanged": [
+          "00000000-0000-4000-8000-000000000320",
+          "00000000-0000-4000-8000-000000000400"
+        ],
+        "sourceQueryStatus": "MISSING",
+        "partialDelete": false
+      }
+    },
+    {
+      "caseId": "rollback-second_member_write",
+      "matrixId": "T6",
+      "input": {
+        "action": "PUBLISH_GROUP",
+        "failAt": "SECOND_MEMBER_WRITE"
+      },
+      "records": [
+        {
+          "groupId": "TEST:group",
+          "members": [
+            "00000000-0000-4000-8000-000000000301",
+            "00000000-0000-4000-8000-000000000302"
+          ],
+          "savedDraft": "SYNTHETIC last saved",
+          "formalRevision": 7,
+          "uiGeneration": 9
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "allRecordsUnchanged": true,
+        "savedDraft": "SYNTHETIC last saved",
+        "groupOwnershipUnchanged": true,
+        "formalRevision": 7,
+        "uiGeneration": 9
+      }
+    },
+    {
+      "caseId": "rollback-publication",
+      "matrixId": "T6",
+      "input": {
+        "action": "PUBLISH_GROUP",
+        "failAt": "PUBLICATION"
+      },
+      "records": [
+        {
+          "groupId": "TEST:group",
+          "members": [
+            "00000000-0000-4000-8000-000000000301",
+            "00000000-0000-4000-8000-000000000302"
+          ],
+          "savedDraft": "SYNTHETIC last saved",
+          "formalRevision": 7,
+          "uiGeneration": 9
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "allRecordsUnchanged": true,
+        "savedDraft": "SYNTHETIC last saved",
+        "groupOwnershipUnchanged": true,
+        "formalRevision": 7,
+        "uiGeneration": 9
+      }
+    },
+    {
+      "caseId": "legitimate-shared-source",
+      "matrixId": "T7",
+      "input": {
+        "action": "SAVE",
+        "selectionContext": {
+          "countryCode": "CN",
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "month": "2031-07",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102"
+        }
+      },
+      "records": [
+        {
+          "releaseId": "00000000-0000-4000-8000-000000000310",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102"
+        }
+      ],
+      "relations": [
+        {
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102",
+          "month": "2031-07"
+        }
+      ],
+      "expected": {
+        "allowed": true,
+        "savedContext": {
+          "countryCode": "CN",
+          "targetPriceAreaObjectId": "00000000-0000-4000-8000-000000000101",
+          "month": "2031-07",
+          "sourcePriceAreaObjectId": "00000000-0000-4000-8000-000000000102"
+        }
+      }
+    },
+    {
+      "caseId": "switch-area-invalid-platform",
+      "matrixId": "T7",
+      "input": {
+        "action": "CHANGE_AREA",
+        "from": "00000000-0000-4000-8000-000000000100",
+        "to": "00000000-0000-4000-8000-000000000101",
+        "selectionOrigin": "PLATFORM",
+        "entryPoints": [
+          "PROJECT",
+          "UNASSIGNED_DRAFT"
+        ]
+      },
+      "records": [
+        {
+          "selectedTarget": "00000000-0000-4000-8000-000000000100",
+          "touReleaseId": "00000000-0000-4000-8000-000000000310",
+          "priceReleaseId": "00000000-0000-4000-8000-000000000302"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "clearSelections": true,
+        "forgedNewMixedSaveAllowed": false,
+        "requiresReselection": true
+      }
+    },
+    {
+      "caseId": "switch-area-invalid-personal",
+      "matrixId": "T7",
+      "input": {
+        "action": "CHANGE_AREA",
+        "from": "00000000-0000-4000-8000-000000000100",
+        "to": "00000000-0000-4000-8000-000000000101",
+        "selectionOrigin": "PERSONAL",
+        "entryPoints": [
+          "PROJECT",
+          "UNASSIGNED_DRAFT"
+        ]
+      },
+      "records": [
+        {
+          "selectedTarget": "00000000-0000-4000-8000-000000000100",
+          "touReleaseId": "00000000-0000-4000-8000-000000000310",
+          "priceReleaseId": "00000000-0000-4000-8000-000000000302"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "clearSelections": true,
+        "forgedNewMixedSaveAllowed": false,
+        "requiresReselection": true
+      }
+    },
+    {
+      "caseId": "switch-area-invalid-retail",
+      "matrixId": "T7",
+      "input": {
+        "action": "CHANGE_AREA",
+        "from": "00000000-0000-4000-8000-000000000100",
+        "to": "00000000-0000-4000-8000-000000000101",
+        "selectionOrigin": "RETAIL",
+        "entryPoints": [
+          "PROJECT",
+          "UNASSIGNED_DRAFT"
+        ]
+      },
+      "records": [
+        {
+          "selectedTarget": "00000000-0000-4000-8000-000000000100",
+          "touReleaseId": "00000000-0000-4000-8000-000000000310",
+          "priceReleaseId": "00000000-0000-4000-8000-000000000302"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "clearSelections": true,
+        "forgedNewMixedSaveAllowed": false,
+        "requiresReselection": true
+      }
+    },
+    {
+      "caseId": "historical-project-exact-reopen",
+      "matrixId": "T8",
+      "input": {
+        "actions": [
+          "UPDATE_CATALOG",
+          "DELETE_CATALOG",
+          "REOPEN",
+          "EDIT_PROJECT_NAME"
+        ],
+        "schemaVersions": [
+          2,
+          4
+        ]
+      },
+      "records": [
+        {
+          "projectId": "00000000-0000-4000-8000-000000000400",
+          "savedValue": "0.987654321987654321",
+          "selectionContext": null
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "savedValue": "0.987654321987654321",
+        "nameEditAllowed": true,
+        "backfillFromCurrentCatalog": false,
+        "newRunCount": 0
+      }
+    },
+    {
+      "caseId": "explicit-month-revision-distribution",
+      "matrixId": "T9",
+      "input": {
+        "action": "CORRECT_AND_DISTRIBUTE",
+        "month": "2031-07",
+        "technicalTimestamp": "2031-06-30T23:59:59Z",
+        "formalRevisionBefore": 7,
+        "uiGenerationBefore": 9,
+        "buildOutcome": [
+          "READY",
+          "PENDING",
+          "FAILED"
+        ]
+      },
+      "records": [
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000301",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-06",
+            "businessEndMonth": "2031-07",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-06",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.123456789123456789"
+              }
+            ]
+          }
+        },
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000302",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-07",
+            "businessEndMonth": "2031-08",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-07",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.234567891234567891"
+              }
+            ]
+          }
+        },
+        {
+          "release": {
+            "objectId": "00000000-0000-4000-8000-000000000200",
+            "releaseId": "00000000-0000-4000-8000-000000000303",
+            "categoryCode": "PROXY_TARIFF",
+            "scopeType": "GLOBAL",
+            "ownerOemId": null,
+            "status": "PUBLISHED",
+            "businessMonth": "2031-08",
+            "businessEndMonth": "2031-09",
+            "stoppedFromMonth": null
+          },
+          "data": {
+            "countryCode": "CN",
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000100",
+            "billingPeriod": "2031-08",
+            "userCategory": "SYNTHETIC_INDUSTRY",
+            "userType": "SYNTHETIC_AGENCY",
+            "billingMode": "SYNTHETIC_TWO_PART",
+            "voltageLevel": "SYNTHETIC_HIGH",
+            "taxIncluded": true,
+            "rates": [
+              {
+                "tierCode": "FLAT",
+                "value": "0.345678912345678912"
+              }
+            ]
+          }
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "countryTimeZonesRequired": false,
+        "selectedReleaseId": "00000000-0000-4000-8000-000000000302",
+        "decimalText": "0.234567891234567891",
+        "formalRevisionAfter": 8,
+        "uiGenerationAfter": 10,
+        "sameTransaction": true,
+        "readyPackageRevision": 8,
+        "oldRevision7IsCurrent": false,
+        "dbCommitSurvivesBuildFailure": true
+      }
+    },
+    {
+      "caseId": "actual-runtime-role",
+      "matrixId": "T10",
+      "input": {
+        "roles": [
+          "RUNTIME",
+          "RESTRICTED_DELETE",
+          "NO_DELETE_CREDENTIAL"
+        ],
+        "databaseSetups": [
+          "FRESH",
+          "UPGRADED"
+        ],
+        "actions": [
+          "CREATE",
+          "SAVE",
+          "PUBLISH",
+          "DELETE"
+        ]
+      },
+      "records": [],
+      "relations": [],
+      "expected": {
+        "runtimeMaintainAllowed": true,
+        "deleteOnlyWithApprovedRoleAndConfirmation": true,
+        "ownerConnectionIsEvidence": false,
+        "scope": "SELF_OWNED_ISOLATED_DB_ONLY"
+      }
+    },
+    {
+      "caseId": "cross-country-late-response",
+      "matrixId": "T15",
+      "input": {
+        "countries": [
+          "CN",
+          "VN",
+          "ZZ",
+          "CN"
+        ],
+        "lateResponseCountry": "VN",
+        "activeCountry": "CN",
+        "grantedCountries": [
+          "CN",
+          "VN",
+          "ZZ"
+        ]
+      },
+      "records": [
+        {
+          "projectId": "00000000-0000-4000-8000-000000000400",
+          "savedCountry": "VN",
+          "savedValue": "1234.567890123456789"
+        }
+      ],
+      "relations": [],
+      "expected": {
+        "ignoreLateResponse": true,
+        "clearInapplicableSelections": true,
+        "cacheScopeKeys": [
+          "countryCode",
+          "scopeType",
+          "ownerOemId"
+        ],
+        "savedProjectUnchanged": true,
+        "thirdCountry": "SYNTHETIC"
+      }
+    }
+  ],
+  "stage2DeliveryEvidence": {
+    "dataClass": "SYNTHETIC",
+    "countryCode": "CN",
+    "month": "2026-08",
+    "request": {
+      "method": "GET",
+      "path": "/api/v2/catalog/proxy-tariffs/effective",
+      "query": {
+        "countryCode": "CN",
+        "priceAreaObjectId": "00000000-0000-4000-8000-000000000011",
+        "billingPeriod": "2026-08"
+      }
+    },
+    "response": {
+      "status": "RESOLVED",
+      "record": {
+        "release": {
+          "contractVersion": "1.0.0",
+          "categoryCode": "PROXY_TARIFF",
+          "objectId": "00000000-0000-4000-8000-000000000013",
+          "releaseId": "00000000-0000-4000-8000-000000000113",
+          "version": 1,
+          "scopeType": "GLOBAL",
+          "ownerOemId": null,
+          "status": "PUBLISHED",
+          "validFrom": "2026-08-01T00:00:00Z",
+          "validTo": null,
+          "sourceRefs": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000213",
+              "sourceTypeCode": "TEST_SOURCE",
+              "locator": "synthetic://independent-price"
+            }
+          ],
+          "createdAt": "2026-10-02T14:32:44.173007Z",
+          "createdBy": "00000000-0000-4000-8000-000000000999",
+          "publishedAt": "2026-10-02T14:32:44.213131Z",
+          "publishedBy": "00000000-0000-4000-8000-000000000999",
+          "schemaVersion": "3.0.0",
+          "businessMonth": "2026-08",
+          "businessEndMonth": "2026-09",
+          "stoppedFromMonth": null
+        },
+        "data": {
+          "priceAreaObjectId": "00000000-0000-4000-8000-000000000011",
+          "priceAreaReleaseId": "00000000-0000-4000-8000-000000000111",
+          "city": null,
+          "gridZone": null,
+          "userCategory": null,
+          "userType": null,
+          "voltageLevel": null,
+          "billingMode": null,
+          "capacityBand": null,
+          "billingPeriod": "2026-08",
+          "touPlanReleaseId": "00000000-0000-4000-8000-000000000112",
+          "currency": "CNY",
+          "energyUnit": "CNY/kWh",
+          "taxIncluded": true,
+          "rates": [
+            {
+              "tierCode": "FLAT",
+              "energyPrice": "0.765432109876543219"
+            }
+          ],
+          "capacityPriceCnyPerKvaMonth": null,
+          "demandPriceCnyPerKwMonth": null,
+          "components": [],
+          "pendingComponentCodes": [],
+          "priceComponent": null,
+          "dataStatus": null,
+          "sourceLevel": null,
+          "sourceName": null,
+          "sourceUrl": null,
+          "publishDate": null,
+          "collectDate": null
+        }
+      },
+      "priceAreaObjectId": "00000000-0000-4000-8000-000000000011",
+      "simulationMonth": "2026-08"
+    },
+    "manifest": {
+      "contractVersion": "3.0.0",
+      "packageId": "0f264f08665c6415e716bfd5ee373264dd8f9b610222a35f8cdbaac6fc322660",
+      "formalRevision": 16,
+      "scopeType": "GLOBAL",
+      "ownerOemId": null,
+      "contentScope": {
+        "countryCode": "CN",
+        "scopeType": "GLOBAL",
+        "ownerOemId": null,
+        "featureCodes": [
+          "PROXY_TARIFF"
+        ]
+      },
+      "generatedAt": "2026-10-02T14:32:46.363833Z",
+      "coverage": {
+        "tariffBillingPeriodMin": "2026-08",
+        "tariffBillingPeriodMax": "2026-08"
+      },
+      "chunks": [
+        {
+          "catalogType": "geo-grid",
+          "chunkId": "geo-grid.json",
+          "sha256": "21364c2327d45561817cdbcbba81ddd9f74cdc9fb8215a7ed19aef4453169d71",
+          "byteLength": 100,
+          "recordCount": 0
+        },
+        {
+          "catalogType": "tou-plans",
+          "chunkId": "tou-plans.json",
+          "sha256": "7ddc7483760208f8e5573e4f627ebe7adc00ec9ef8c952ff38e27c50f89c9046",
+          "byteLength": 157,
+          "recordCount": 0
+        },
+        {
+          "catalogType": "proxy-tariffs",
+          "chunkId": "proxy-tariffs.json",
+          "sha256": "92e97438af8cd9806ae351455e59196987d61072b0c40582cf85e485cce4956d",
+          "byteLength": 1519,
+          "recordCount": 1
+        },
+        {
+          "catalogType": "retail-tou-tariffs",
+          "chunkId": "retail-tou-tariffs.json",
+          "sha256": "4eea6ec8ef7ee0ff3f91a3e89f7e9c64f6c2647b7e18add5aa91f6181413b999",
+          "byteLength": 96,
+          "recordCount": 0
+        }
+      ]
+    },
+    "proxyChunk": {
+      "catalogType": "proxy-tariffs",
+      "contractVersion": "3.0.0",
+      "formalRevision": 16,
+      "records": [
+        {
+          "data": {
+            "billingMode": null,
+            "billingPeriod": "2026-08",
+            "capacityBand": null,
+            "capacityPriceCnyPerKvaMonth": null,
+            "city": null,
+            "collectDate": null,
+            "components": [],
+            "currency": "CNY",
+            "dataStatus": null,
+            "demandPriceCnyPerKwMonth": null,
+            "energyUnit": "CNY/kWh",
+            "gridZone": null,
+            "pendingComponentCodes": [],
+            "priceAreaObjectId": "00000000-0000-4000-8000-000000000011",
+            "priceAreaReleaseId": "00000000-0000-4000-8000-000000000111",
+            "priceComponent": null,
+            "publishDate": null,
+            "rates": [
+              {
+                "energyPrice": "0.765432109876543219",
+                "tierCode": "FLAT"
+              }
+            ],
+            "sourceLevel": null,
+            "sourceName": null,
+            "sourceUrl": null,
+            "taxIncluded": true,
+            "touPlanReleaseId": "00000000-0000-4000-8000-000000000112",
+            "userCategory": null,
+            "userType": null,
+            "voltageLevel": null
+          },
+          "release": {
+            "businessEndMonth": "2026-09",
+            "businessMonth": "2026-08",
+            "categoryCode": "PROXY_TARIFF",
+            "contractVersion": "1.0.0",
+            "createdAt": "2026-10-02T14:32:44.173007Z",
+            "createdBy": "00000000-0000-4000-8000-000000000999",
+            "objectId": "00000000-0000-4000-8000-000000000013",
+            "ownerOemId": null,
+            "publishedAt": "2026-10-02T14:32:44.213131Z",
+            "publishedBy": "00000000-0000-4000-8000-000000000999",
+            "releaseId": "00000000-0000-4000-8000-000000000113",
+            "schemaVersion": "3.0.0",
+            "scopeType": "GLOBAL",
+            "sourceRefs": [
+              {
+                "locator": "synthetic://independent-price",
+                "sourceId": "00000000-0000-4000-8000-000000000213",
+                "sourceTypeCode": "TEST_SOURCE"
+              }
+            ],
+            "status": "PUBLISHED",
+            "stoppedFromMonth": null,
+            "validFrom": "2026-08-01T00:00:00Z",
+            "validTo": null,
+            "version": 1
+          }
+        }
+      ]
+    },
+    "note": "Synthetic isolated PG evidence; not real tariffs, production identity or browser acceptance.",
+    "adminDataEqualsResponse": true
+  }
+}

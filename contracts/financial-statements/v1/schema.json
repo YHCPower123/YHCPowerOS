@@ -1,0 +1,2971 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yhcpower.local/contracts/financial-statements/v1/schema.json",
+  "title": "Unified financial statements V1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "x-financial-master": [
+    {
+      "sectionId": "financing",
+      "label": "融资规划",
+      "rows": [
+        {
+          "lineId": "financing.investment_progress",
+          "label": "投资进度",
+          "unit": "%"
+        },
+        {
+          "lineId": "financing.construction_investment",
+          "label": "建设投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.capitalized_interest",
+          "label": "建设期资本化利息",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.construction_funding_need",
+          "label": "建设期资金需求",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.working_capital_funding",
+          "label": "流动资金",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.total_funding_need",
+          "label": "资金需求合计",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.equity_funding",
+          "label": "资本金",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.debt_funding",
+          "label": "债务资金",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.total_loan",
+          "label": "贷款总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.principal_repayment",
+          "label": "还本",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.interest_payment",
+          "label": "付息",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.debt_service",
+          "label": "本息偿还总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.ending_loan_balance",
+          "label": "贷款期末余额",
+          "unit": "元"
+        },
+        {
+          "lineId": "financing.debt_rollforward_check",
+          "label": "债务滚存校验",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "fixed_asset",
+      "label": "固定资产及折旧",
+      "rows": [
+        {
+          "lineId": "fixed_asset.construction_investment",
+          "label": "建设投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.capitalized_interest",
+          "label": "建设期资本化利息",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.construction_input_vat",
+          "label": "建设投资进项税",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.initial_gross_value",
+          "label": "固定资产原值",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.initial_depreciation",
+          "label": "初始资产折旧",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.initial_ending_net_value",
+          "label": "初始资产期末净值",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.replacement_investment",
+          "label": "更新投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.replacement_input_vat",
+          "label": "更新投资进项税",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.replacement_gross_value",
+          "label": "更新资产原值",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.replacement_depreciation",
+          "label": "更新资产折旧",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.replacement_ending_net_value",
+          "label": "更新资产期末净值",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.total_depreciation",
+          "label": "折旧合计",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.total_net_value",
+          "label": "固定资产净值合计",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.terminal_residual_income",
+          "label": "期末残值收入",
+          "unit": "元"
+        },
+        {
+          "lineId": "fixed_asset.net_value_check",
+          "label": "净值勾稽",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "pl",
+      "label": "利润表",
+      "rows": [
+        {
+          "lineId": "pl.operating_revenue_tax_inclusive",
+          "label": "营业收入（含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.output_vat",
+          "label": "销项税",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.operating_revenue_tax_exclusive",
+          "label": "营业收入（不含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.module_opex_tax_inclusive",
+          "label": "模块运营支出（含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.operating_input_vat",
+          "label": "运营进项税",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.module_opex_tax_exclusive",
+          "label": "模块运营支出（不含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.shared_labor_cost",
+          "label": "共享人工支出",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.insurance_cost",
+          "label": "保险费",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.management_cost",
+          "label": "管理费",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.shared_rent_cost",
+          "label": "共享租金",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.other_shared_fixed_cost",
+          "label": "其他共享固定费用",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.total_project_cash_fixed_cost",
+          "label": "项目级现金固定成本合计（含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.ebitda",
+          "label": "EBITDA",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.depreciation",
+          "label": "固定资产折旧",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.ebit",
+          "label": "EBIT",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.finance_cost",
+          "label": "财务费用",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.deductible_input_vat",
+          "label": "可抵扣进项税额",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.vat_payable",
+          "label": "应交增值税",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.ending_uncredited_input_vat",
+          "label": "期末未抵扣进项税",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.tax_and_surcharge",
+          "label": "税金及附加",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.stamp_tax",
+          "label": "印花税",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.profit_before_tax",
+          "label": "利润总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.tax_loss_carryforward",
+          "label": "以前年度可弥补亏损",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.taxable_income",
+          "label": "应纳税所得额",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.corporate_income_tax",
+          "label": "企业所得税",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.net_profit",
+          "label": "净利润",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.net_profit_margin",
+          "label": "净利润率",
+          "unit": "%"
+        },
+        {
+          "lineId": "pl.ebitda_margin",
+          "label": "EBITDA率",
+          "unit": "%"
+        },
+        {
+          "lineId": "pl.statutory_surplus_reserve",
+          "label": "法定盈余公积",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.unappropriated_profit",
+          "label": "未分配利润",
+          "unit": "元"
+        },
+        {
+          "lineId": "pl.profit_retention_check",
+          "label": "利润留存校验",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "wc",
+      "label": "营运资本",
+      "rows": [
+        {
+          "lineId": "wc.operating_cash_required",
+          "label": "经营所需现金",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.accounts_receivable",
+          "label": "应收账款",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.inventory",
+          "label": "存货",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.total_current_operating_assets",
+          "label": "流动资产合计",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.accounts_payable",
+          "label": "应付账款",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.current_tax_cash_payment",
+          "label": "当年税费现金支出",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.operating_current_liability_reference",
+          "label": "经营性流动负债参考",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.operating_working_capital_need",
+          "label": "经营性营运资本需求",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.initial_investment",
+          "label": "营运资本期初投入",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.change",
+          "label": "营运资本变动额",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.terminal_recovery",
+          "label": "营运资本回收",
+          "unit": "元"
+        },
+        {
+          "lineId": "wc.rollforward_check",
+          "label": "营运资本滚存校验",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "project_cf",
+      "label": "全投资现金流量表",
+      "rows": [
+        {
+          "lineId": "project_cf.total_inflow",
+          "label": "现金流入",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.operating_revenue_tax_exclusive",
+          "label": "营业收入（不含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.residual_value_inflow",
+          "label": "固定资产残值收入",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.working_capital_recovery",
+          "label": "营运资本回收",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.output_vat_inflow",
+          "label": "增值税销项税额",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.total_outflow",
+          "label": "现金流出",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.construction_investment",
+          "label": "建设投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.initial_working_capital",
+          "label": "营运资本期初投入",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.working_capital_change",
+          "label": "营运资本变动额",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.module_opex_tax_exclusive",
+          "label": "模块运营支出（不含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.project_shared_fixed_cost",
+          "label": "项目级共享固定成本",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.replacement_investment",
+          "label": "更新投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.vat_payment",
+          "label": "应交增值税",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.surcharge_and_stamp_tax",
+          "label": "税金及附加和印花税",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.adjusted_income_tax",
+          "label": "调整企业所得税",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.net_cashflow",
+          "label": "净现金流量",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.cumulative_cashflow",
+          "label": "累计净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.discounted_cashflow",
+          "label": "折现净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_cf.cumulative_discounted_cashflow",
+          "label": "累计折现净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "project_metric.static_payback_period",
+          "label": "静态回收期",
+          "unit": "年"
+        },
+        {
+          "lineId": "project_metric.dynamic_payback_period",
+          "label": "动态回收期",
+          "unit": "年"
+        },
+        {
+          "lineId": "project_cf.sign_change_check",
+          "label": "现金流符号校验",
+          "unit": "次"
+        },
+        {
+          "lineId": "project_metric.standard_pirr",
+          "label": "标准PIRR",
+          "unit": "%"
+        },
+        {
+          "lineId": "project_cf.standard_irr_series",
+          "label": "一次性投入标准IRR现金流",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "equity_cf",
+      "label": "资本金现金流量表",
+      "rows": [
+        {
+          "lineId": "equity_cf.total_inflow",
+          "label": "现金流入",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.operating_revenue_tax_exclusive",
+          "label": "营业收入（不含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.residual_value_inflow",
+          "label": "固定资产残值收入",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.working_capital_recovery",
+          "label": "营运资本回收",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.output_vat_inflow",
+          "label": "增值税销项税额",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.total_outflow",
+          "label": "现金流出",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.equity_contribution",
+          "label": "资本金投入",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.module_opex_tax_exclusive",
+          "label": "模块运营支出（不含税）",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.project_shared_fixed_cost",
+          "label": "项目级共享固定成本",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.replacement_investment",
+          "label": "更新投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.vat_and_other_tax",
+          "label": "增值税及税金",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.corporate_income_tax",
+          "label": "企业所得税",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.principal_repayment",
+          "label": "还本",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.interest_payment",
+          "label": "付息",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.net_cashflow",
+          "label": "净现金流量",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.cumulative_cashflow",
+          "label": "累计净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.discounted_cashflow",
+          "label": "折现净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_cf.cumulative_discounted_cashflow",
+          "label": "累计折现净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "equity_metric.static_payback_period",
+          "label": "静态回收期",
+          "unit": "年"
+        },
+        {
+          "lineId": "equity_metric.dynamic_payback_period",
+          "label": "动态回收期",
+          "unit": "年"
+        },
+        {
+          "lineId": "debt_metric.dscr",
+          "label": "偿债覆盖倍数",
+          "unit": "倍"
+        },
+        {
+          "lineId": "equity_cf.sign_change_check",
+          "label": "现金流符号校验",
+          "unit": "次"
+        },
+        {
+          "lineId": "equity_metric.standard_eirr",
+          "label": "标准EIRR",
+          "unit": "%"
+        },
+        {
+          "lineId": "equity_cf.standard_irr_series",
+          "label": "一次性投入标准IRR现金流",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "funds",
+      "label": "财务资金预测",
+      "rows": [
+        {
+          "lineId": "funds.total_source_reference",
+          "label": "资金来源",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.net_profit",
+          "label": "净利润",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.depreciation",
+          "label": "折旧",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.debt_funding",
+          "label": "债务资金",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.equity_funding",
+          "label": "资本金",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.working_capital_recovery",
+          "label": "回收营运资本",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.output_vat",
+          "label": "增值税销项税额",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.total_sources",
+          "label": "资金来源合计",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.total_use_reference",
+          "label": "资金使用",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.construction_interest_replacement",
+          "label": "建设、资本化利息及更新投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.working_capital_investment_change",
+          "label": "营运资本投入及变动",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.principal_repayment",
+          "label": "还本",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.operating_input_and_payable_vat",
+          "label": "运营进项税及应交增值税",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.dividend_distribution",
+          "label": "分配股利",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.total_uses",
+          "label": "资金使用合计",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.surplus_cash",
+          "label": "盈余资金",
+          "unit": "元"
+        },
+        {
+          "lineId": "funds.cumulative_surplus_cash",
+          "label": "累计盈余资金",
+          "unit": "元"
+        }
+      ]
+    },
+    {
+      "sectionId": "bs",
+      "label": "资产负债表",
+      "rows": [
+        {
+          "lineId": "bs.total_assets",
+          "label": "资产总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.total_current_assets",
+          "label": "流动资产总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.cash",
+          "label": "现金",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.accounts_receivable",
+          "label": "应收账款",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.inventory",
+          "label": "存货",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.other_current_assets",
+          "label": "其他流动资产",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.fixed_assets_net",
+          "label": "固定资产",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.total_liabilities",
+          "label": "负债总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.total_current_liabilities",
+          "label": "流动负债总额",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.accounts_payable",
+          "label": "应付账款",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.taxes_payable",
+          "label": "应交税费",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.long_term_debt",
+          "label": "长期借款",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.total_equity",
+          "label": "所有者权益",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.paid_in_capital",
+          "label": "实收资本",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.cumulative_statutory_surplus",
+          "label": "累计法定盈余",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.cumulative_unappropriated_profit",
+          "label": "累计未分配利润",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.balance_check",
+          "label": "资产负债表检查",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.debt_to_asset_ratio",
+          "label": "资产负债率",
+          "unit": "%"
+        },
+        {
+          "lineId": "bs.return_on_equity",
+          "label": "净资产收益率",
+          "unit": "%"
+        },
+        {
+          "lineId": "bs.model_check",
+          "label": "模型检查",
+          "unit": "元"
+        },
+        {
+          "lineId": "bs.construction_period_assets",
+          "label": "建设期资产",
+          "unit": "元"
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "countryCode",
+        "projectType",
+        "sessionId"
+      ],
+      "properties": {
+        "scope": {
+          "const": "TOOL"
+        },
+        "countryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "projectType": {
+          "enum": [
+            "RESIDENTIAL",
+            "COMMERCIAL_INDUSTRIAL",
+            "UTILITY_SCALE"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        }
+      }
+    },
+    "money": {
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+    },
+    "rational": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^-?(?:0|[1-9][0-9]*)$"
+        },
+        "denominator": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^[1-9][0-9]*$"
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scopeCode",
+        "investment",
+        "asset",
+        "financing",
+        "taxes",
+        "workingCapital",
+        "years"
+      ],
+      "properties": {
+        "scopeCode": {
+          "enum": [
+            "WIND",
+            "PV",
+            "DIESEL",
+            "STORAGE",
+            "CHARGING",
+            "COMMON"
+          ]
+        },
+        "investment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "grossCny",
+            "inputVatCny"
+          ],
+          "properties": {
+            "grossCny": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/money"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inputVatCny": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/money"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "asset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "depreciationYears",
+            "residualRatio"
+          ],
+          "properties": {
+            "depreciationYears": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "residualRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "financing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "loanRatio",
+            "loanYears",
+            "annualInterestRate",
+            "repaymentMode"
+          ],
+          "properties": {
+            "loanRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "loanYears": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "annualInterestRate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "repaymentMode": {
+              "enum": [
+                null,
+                "EQUAL_PRINCIPAL",
+                "ANNUITY"
+              ]
+            },
+            "constructionMonths": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9999
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "taxes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "smallEnterprise",
+            "pricesTaxInclusive",
+            "tiers"
+          ],
+          "properties": {
+            "smallEnterprise": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pricesTaxInclusive": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tiers": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "LOW",
+                "MIDDLE",
+                "HIGH"
+              ],
+              "properties": {
+                "LOW": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "vatRatio",
+                    "localEducationRatio",
+                    "cityConstructionRatio",
+                    "educationRatio",
+                    "propertyRatio",
+                    "landUseRatio",
+                    "incomeTaxRatio"
+                  ],
+                  "properties": {
+                    "vatRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "localEducationRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cityConstructionRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "educationRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "propertyRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "landUseRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "incomeTaxRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "MIDDLE": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "vatRatio",
+                    "localEducationRatio",
+                    "cityConstructionRatio",
+                    "educationRatio",
+                    "propertyRatio",
+                    "landUseRatio",
+                    "incomeTaxRatio"
+                  ],
+                  "properties": {
+                    "vatRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "localEducationRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cityConstructionRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "educationRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "propertyRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "landUseRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "incomeTaxRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "HIGH": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "vatRatio",
+                    "localEducationRatio",
+                    "cityConstructionRatio",
+                    "educationRatio",
+                    "propertyRatio",
+                    "landUseRatio",
+                    "incomeTaxRatio"
+                  ],
+                  "properties": {
+                    "vatRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "localEducationRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cityConstructionRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "educationRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "propertyRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "landUseRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "incomeTaxRatio": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "projectTierOverride": {
+              "type": "boolean",
+              "description": "Explicit project-owned tax-rate override; false/absent uses the adopted country publication."
+            }
+          }
+        },
+        "workingCapital": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cashTurnoverDays",
+            "receivableTurnoverDays",
+            "inventoryTurnoverDays",
+            "payableTurnoverDays",
+            "workingCapitalDaysPerYear"
+          ],
+          "properties": {
+            "cashTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "receivableTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inventoryTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payableTurnoverDays": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "workingCapitalDaysPerYear": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "years": {
+          "type": "array",
+          "items": {
+            "dependentRequired": {
+              "insuranceCny": [
+                "managementCny"
+              ],
+              "managementCny": [
+                "insuranceCny"
+              ]
+            },
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "year",
+              "revenueCny",
+              "operatingCostCny",
+              "replacementCny",
+              "replacementInputVatCny",
+              "disposalCny",
+              "potentialRevenueCny",
+              "workingCapitalBases"
+            ],
+            "properties": {
+              "insuranceCny": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "managementCny": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revenueCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operatingCostCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "replacementCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "replacementInputVatCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "disposalCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "potentialRevenueCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workingCapitalBases": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cashCny",
+                  "receivableCny",
+                  "inventoryCny",
+                  "payableCny"
+                ],
+                "properties": {
+                  "cashCny": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "receivableCny": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "inventoryCny": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "payableCny": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "storageSettlement": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "renewableChargeCny",
+                  "gridChargeCny",
+                  "dischargeBenefitCny",
+                  "fixedSettlementCny",
+                  "ownerShareCny",
+                  "responseCompensationCny",
+                  "investorNetEnergyCny",
+                  "ownerNetEnergyCny",
+                  "ownerGridChargeCny"
+                ],
+                "properties": {
+                  "renewableChargeCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "gridChargeCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "dischargeBenefitCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "fixedSettlementCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "ownerShareCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "responseCompensationCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "investorNetEnergyCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "ownerNetEnergyCny": {
+                    "$ref": "#/$defs/money"
+                  },
+                  "ownerGridChargeCny": {
+                    "$ref": "#/$defs/money"
+                  }
+                }
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "reporting": {
+          "$ref": "#/$defs/reporting"
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "requestId",
+        "context",
+        "runIdentity",
+        "evaluation",
+        "ledger"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "runIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "runId",
+            "inputSha256"
+          ],
+          "properties": {
+            "runId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            },
+            "inputSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "evaluation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operatingYears",
+            "discountRate"
+          ],
+          "properties": {
+            "operatingYears": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "discountRate": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            }
+          }
+        },
+        "ledger": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ledgerId",
+            "accounts",
+            "internalTransactions"
+          ],
+          "properties": {
+            "ledgerId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "accounts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/account"
+              },
+              "minItems": 1,
+              "maxItems": 6
+            },
+            "internalTransactions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "transactionId",
+                  "year",
+                  "supplier",
+                  "consumer",
+                  "amountCny"
+                ],
+                "properties": {
+                  "transactionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "supplier": {
+                    "enum": [
+                      "WIND",
+                      "PV",
+                      "DIESEL",
+                      "STORAGE",
+                      "CHARGING"
+                    ]
+                  },
+                  "consumer": {
+                    "enum": [
+                      "WIND",
+                      "PV",
+                      "DIESEL",
+                      "STORAGE",
+                      "CHARGING"
+                    ]
+                  },
+                  "amountCny": {
+                    "$ref": "#/$defs/money"
+                  }
+                }
+              },
+              "minItems": 0
+            }
+          }
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "COMPLETE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/money"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "required": [
+        "value",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "MISSING",
+            "NOT_APPLICABLE",
+            "NOT_RECOVERED_WITHIN_HORIZON",
+            "NO_IRR",
+            "MULTIPLE_OR_AMBIGUOUS_IRR"
+          ]
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "COMPLETE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/money"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "required": [
+        "value",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "MISSING",
+            "NOT_APPLICABLE",
+            "NOT_RECOVERED_WITHIN_HORIZON",
+            "NO_IRR",
+            "MULTIPLE_OR_AMBIGUOUS_IRR"
+          ]
+        }
+      }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scopeCode",
+        "status",
+        "tables",
+        "metrics"
+      ],
+      "properties": {
+        "scopeCode": {
+          "enum": [
+            "WIND",
+            "PV",
+            "DIESEL",
+            "STORAGE",
+            "CHARGING",
+            "COMMON",
+            "COMBINED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE"
+          ]
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sectionId",
+              "label",
+              "rows"
+            ],
+            "properties": {
+              "sectionId": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lineId",
+                    "label",
+                    "unit",
+                    "cells"
+                  ],
+                  "properties": {
+                    "lineId": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "cells": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/cell"
+                      },
+                      "minItems": 2
+                    }
+                  }
+                },
+                "minItems": 0
+              }
+            }
+          },
+          "minItems": 8,
+          "maxItems": 8
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "projectIrr",
+            "equityIrr",
+            "projectPayback",
+            "equityPayback",
+            "projectNpv",
+            "equityNpv",
+            "projectDynamicPayback",
+            "equityDynamicPayback"
+          ],
+          "properties": {
+            "projectIrr": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityIrr": {
+              "$ref": "#/$defs/metric"
+            },
+            "projectPayback": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityPayback": {
+              "$ref": "#/$defs/metric"
+            },
+            "projectNpv": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityNpv": {
+              "$ref": "#/$defs/metric"
+            },
+            "projectDynamicPayback": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityDynamicPayback": {
+              "$ref": "#/$defs/metric"
+            }
+          }
+        },
+        "taxBand": {
+          "enum": [
+            "LOW",
+            "MIDDLE",
+            "HIGH",
+            null
+          ],
+          "description": "First-year selected tax band; absent on historical saved results and combined view."
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "methodVersion",
+        "requestId",
+        "context",
+        "runIdentity",
+        "ledgerId",
+        "evaluationIdentity",
+        "evaluation",
+        "views",
+        "eliminations",
+        "warnings"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "methodVersion": {
+          "const": "MODEL_FINANCIAL_STATEMENTS_V1"
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "runIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "runId",
+            "inputSha256"
+          ],
+          "properties": {
+            "runId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            },
+            "inputSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "ledgerId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "evaluationIdentity": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "evaluation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operatingYears",
+            "discountRate"
+          ],
+          "properties": {
+            "operatingYears": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "discountRate": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+            }
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/view"
+          },
+          "minItems": 2,
+          "maxItems": 7
+        },
+        "eliminations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "transactionId",
+              "year",
+              "supplier",
+              "consumer",
+              "amountCny"
+            ],
+            "properties": {
+              "transactionId": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "supplier": {
+                "enum": [
+                  "WIND",
+                  "PV",
+                  "DIESEL",
+                  "STORAGE",
+                  "CHARGING"
+                ]
+              },
+              "consumer": {
+                "enum": [
+                  "WIND",
+                  "PV",
+                  "DIESEL",
+                  "STORAGE",
+                  "CHARGING"
+                ]
+              },
+              "amountCny": {
+                "$ref": "#/$defs/money"
+              }
+            }
+          },
+          "minItems": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0
+        },
+        "operatingAccounts": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scopeCode",
+              "capacityBaseUnits",
+              "years"
+            ],
+            "properties": {
+              "capacityBaseUnits": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "type": "string"
+              },
+              "years": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "year",
+                    "avoidedCostCny",
+                    "lines"
+                  ],
+                  "properties": {
+                    "year": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "avoidedCostCny": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/money"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "$ref": "#/$defs/operatingLine"
+                      }
+                    },
+                    "ownerBenefit": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "cooperationMode",
+                        "settlementValue",
+                        "amountCny"
+                      ],
+                      "properties": {
+                        "cooperationMode": {
+                          "enum": [
+                            "FIXED_PRICE",
+                            "EMC",
+                            "SELF_INVESTMENT",
+                            "RENEWABLE_PAIRING"
+                          ]
+                        },
+                        "settlementValue": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/money"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "amountCny": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/money"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "scopeCode": {
+                "enum": [
+                  "WIND",
+                  "PV",
+                  "DIESEL",
+                  "STORAGE",
+                  "CHARGING",
+                  "COMMON"
+                ]
+              },
+              "firstYearMonths": {
+                "type": "array",
+                "minItems": 12,
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "month",
+                    "lines"
+                  ],
+                  "properties": {
+                    "month": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "$ref": "#/$defs/operatingLine"
+                      }
+                    },
+                    "ownerBenefit": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "cooperationMode",
+                        "settlementValue",
+                        "amountCny"
+                      ],
+                      "properties": {
+                        "cooperationMode": {
+                          "enum": [
+                            "FIXED_PRICE",
+                            "EMC",
+                            "SELF_INVESTMENT",
+                            "RENEWABLE_PAIRING"
+                          ]
+                        },
+                        "settlementValue": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/money"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "amountCny": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/$defs/money"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "financing": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "loanRatio",
+                  "loanYears",
+                  "annualInterestRate"
+                ],
+                "properties": {
+                  "loanRatio": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "loanYears": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "annualInterestRate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "cashViews": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 7,
+          "items": {
+            "$ref": "#/$defs/cashView"
+          }
+        }
+      }
+    },
+    "operatingLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "kind",
+        "quantity",
+        "quantityUnit",
+        "amountCny",
+        "internalTransactionId"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "actualSupplyContract",
+            "avoidedCost",
+            "capacity",
+            "carbon",
+            "chargingElectricity",
+            "chargingService",
+            "commonOperation",
+            "demandBenefit",
+            "demandResponse",
+            "dieselSale",
+            "disposal",
+            "fixed",
+            "frequency",
+            "fuel",
+            "gridPurchase",
+            "insurance",
+            "internalPurchase",
+            "internalPurchase_DIESEL",
+            "internalPurchase_PV",
+            "internalPurchase_STORAGE",
+            "internalPurchase_WIND",
+            "internalSupply",
+            "internalSupply_CHARGING",
+            "internalSupply_STORAGE",
+            "lease",
+            "leasedCapacity",
+            "management",
+            "marketExport",
+            "mechanismAdjustment",
+            "mechanismExport",
+            "operation",
+            "outageAvoidance",
+            "peak",
+            "rent",
+            "replacement",
+            "storageFixedSettlement",
+            "storageGridSale",
+            "storageOwnerShare",
+            "thirdParty"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "INCOME",
+            "EXPENSE",
+            "POTENTIAL"
+          ]
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantityUnit": {
+          "enum": [
+            "kWh",
+            "kW",
+            "Wp",
+            "W",
+            "Wh",
+            "m²",
+            "L",
+            "吨",
+            "年"
+          ]
+        },
+        "amountCny": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "internalTransactionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 160
+        }
+      }
+    },
+    "reporting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capacityBaseUnits",
+        "years"
+      ],
+      "properties": {
+        "capacityBaseUnits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "type": "string"
+        },
+        "years": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "year",
+              "avoidedCostCny",
+              "lines"
+            ],
+            "properties": {
+              "year": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "avoidedCostCny": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/money"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/$defs/operatingLine"
+                }
+              },
+              "ownerBenefit": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cooperationMode",
+                  "settlementValue",
+                  "amountCny"
+                ],
+                "properties": {
+                  "cooperationMode": {
+                    "enum": [
+                      "FIXED_PRICE",
+                      "EMC",
+                      "SELF_INVESTMENT",
+                      "RENEWABLE_PAIRING"
+                    ]
+                  },
+                  "settlementValue": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/money"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "amountCny": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/money"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "firstYearMonths": {
+          "type": "array",
+          "minItems": 12,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "month",
+              "lines"
+            ],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "lines": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/$defs/operatingLine"
+                }
+              },
+              "ownerBenefit": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cooperationMode",
+                  "settlementValue",
+                  "amountCny"
+                ],
+                "properties": {
+                  "cooperationMode": {
+                    "enum": [
+                      "FIXED_PRICE",
+                      "EMC",
+                      "SELF_INVESTMENT",
+                      "RENEWABLE_PAIRING"
+                    ]
+                  },
+                  "settlementValue": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/money"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "amountCny": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/money"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "financing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "loanRatio",
+            "loanYears",
+            "annualInterestRate"
+          ],
+          "properties": {
+            "loanRatio": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "loanYears": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "annualInterestRate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,29})(?:\\.[0-9]{1,24})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "cashView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scopeCode",
+        "status",
+        "tables",
+        "metrics"
+      ],
+      "properties": {
+        "scopeCode": {
+          "enum": [
+            "WIND",
+            "PV",
+            "DIESEL",
+            "STORAGE",
+            "CHARGING",
+            "COMMON",
+            "COMBINED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE"
+          ]
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sectionId",
+              "label",
+              "rows"
+            ],
+            "properties": {
+              "sectionId": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lineId",
+                    "label",
+                    "unit",
+                    "cells"
+                  ],
+                  "properties": {
+                    "lineId": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "cells": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/cell"
+                      },
+                      "minItems": 2
+                    }
+                  }
+                },
+                "minItems": 0
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "projectIrr",
+            "equityIrr",
+            "projectPayback",
+            "equityPayback",
+            "projectNpv",
+            "equityNpv",
+            "projectDynamicPayback",
+            "equityDynamicPayback"
+          ],
+          "properties": {
+            "projectIrr": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityIrr": {
+              "$ref": "#/$defs/metric"
+            },
+            "projectPayback": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityPayback": {
+              "$ref": "#/$defs/metric"
+            },
+            "projectNpv": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityNpv": {
+              "$ref": "#/$defs/metric"
+            },
+            "projectDynamicPayback": {
+              "$ref": "#/$defs/metric"
+            },
+            "equityDynamicPayback": {
+              "$ref": "#/$defs/metric"
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-financial-cash-master": [
+    {
+      "sectionId": "cash",
+      "label": "财务收支表",
+      "rows": [
+        {
+          "lineId": "cash.construction_investment",
+          "label": "建设投资",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.construction_interest",
+          "label": "建设期利息",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.total_investment",
+          "label": "建设资金需求",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.equity_investment",
+          "label": "自有资金投入",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.loan_draw",
+          "label": "贷款提款",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.loan_balance",
+          "label": "期末贷款余额",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.income",
+          "label": "收入及节省电费",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.operating_expense",
+          "label": "运营支出",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.replacement",
+          "label": "换芯及设备更新支出",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.disposal",
+          "label": "处置支出",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.operating_net",
+          "label": "经营净现金收入",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.loan_principal",
+          "label": "贷款还本",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.loan_interest",
+          "label": "贷款利息",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.debt_service",
+          "label": "还本付息",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.project_cf",
+          "label": "全投资净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.project_cumulative",
+          "label": "全投资累计净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.equity_cf",
+          "label": "资本金净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.equity_cumulative",
+          "label": "资本金累计净现金流",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.project_irr",
+          "label": "全投资收益率",
+          "unit": "%"
+        },
+        {
+          "lineId": "cash.equity_irr",
+          "label": "资本金收益率",
+          "unit": "%"
+        },
+        {
+          "lineId": "cash.project_npv",
+          "label": "全投资净现值（未折现）",
+          "unit": "元"
+        },
+        {
+          "lineId": "cash.project_payback",
+          "label": "全投资回收期",
+          "unit": "年"
+        },
+        {
+          "lineId": "cash.equity_payback",
+          "label": "资本金回收期",
+          "unit": "年"
+        }
+      ]
+    }
+  ]
+}

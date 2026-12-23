@@ -1,0 +1,22 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YHCPowerOS GEO_GRID Components",
+    "version": "1.0.0",
+    "description": "Legacy release-ID-based GEO components. New projects resolve the shared actual price-area identity with geo-grid/v2."
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "GeoGridReleaseRecord": {
+        "$ref": "../geo-grid/v1/schema.json#/$defs/GeoGridReleaseRecord"
+      },
+      "LocationResolutionRequest": {
+        "$ref": "../geo-grid/v1/schema.json#/$defs/LocationResolutionRequest"
+      },
+      "LocationResolutionResult": {
+        "$ref": "../geo-grid/v1/schema.json#/$defs/LocationResolutionResult"
+      }
+    }
+  }
+}

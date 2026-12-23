@@ -1,0 +1,2712 @@
+{
+  "contractVersion": "1.2.0",
+  "methodVersion": "COUPLED_FIRST_YEAR_STATISTICAL_LIFETIME_V1",
+  "dataUse": "SYNTHETIC_GOLDEN_ONLY_NOT_PLATFORM_DEFAULTS",
+  "cases": [
+    {
+      "id": "STORAGE_PREVIOUS_END_SOH",
+      "input": {
+        "firstCycles": "600",
+        "firstChargeKwh": "10000",
+        "firstDischargeKwh": "8000",
+        "initialSoh": "1",
+        "cyclesPerPercent": "255",
+        "cycleLife": "6000",
+        "replacementMode": "CUMULATIVE_EFC",
+        "sohThreshold": "0.8",
+        "years": 3
+      },
+      "expected": [
+        {
+          "year": 1,
+          "startSoh": "1",
+          "endSoh": "0.976470588235",
+          "energyFactor": "1",
+          "cycles": "600.000000000000",
+          "chargeKwh": "10000.000000000000",
+          "dischargeKwh": "8000.000000000000"
+        },
+        {
+          "year": 2,
+          "startSoh": "0.976470588235",
+          "endSoh": "0.953494809688",
+          "energyFactor": "0.976470588235",
+          "cycles": "585.882352941000",
+          "chargeKwh": "9764.705882350000",
+          "dischargeKwh": "7811.764705880000"
+        },
+        {
+          "year": 3,
+          "startSoh": "0.953494809688",
+          "endSoh": "0.931059637695",
+          "energyFactor": "0.953494809688",
+          "cycles": "572.096885812800",
+          "chargeKwh": "9534.948096880000",
+          "dischargeKwh": "7627.958477504000"
+        }
+      ]
+    },
+    {
+      "id": "PV_BAND_GEOMETRIC",
+      "input": {
+        "firstGenerationKwh": "100",
+        "bandLoadKwh": "80",
+        "annualDegradation": "0.01"
+      },
+      "expected": [
+        {
+          "year": 2,
+          "generationKwh": "99",
+          "consumedKwh": "80",
+          "exportedKwh": "19"
+        },
+        {
+          "year": 3,
+          "generationKwh": "98.01",
+          "consumedKwh": "80",
+          "exportedKwh": "18.01"
+        }
+      ]
+    },
+    {
+      "id": "WIND_BAND_LINEAR",
+      "input": {
+        "firstGenerationKwh": "100",
+        "annualDegradation": "0.005"
+      },
+      "expected": [
+        {
+          "year": 2,
+          "generationKwh": "99.5"
+        },
+        {
+          "year": 3,
+          "generationKwh": "99"
+        }
+      ]
+    },
+    {
+      "id": "CHARGING_FIXED_FIRST_YEAR",
+      "input": {
+        "deliveredKwh": "1000",
+        "electricityFee": "0.8",
+        "serviceFee": "0.2",
+        "gridInputKwh": "1200",
+        "purchasePrice": "0.4"
+      },
+      "expected": {
+        "electricityIncomeCny": "800",
+        "serviceIncomeCny": "200",
+        "gridCostCny": "480"
+      }
+    },
+    {
+      "id": "DIESEL_FIXED_FIRST_YEAR",
+      "input": {
+        "suppliedKwh": "1000",
+        "fuelLiters": "250",
+        "contractPrice": "0.8",
+        "fuelPrice": "7"
+      },
+      "expected": {
+        "salesIncomeCny": "800",
+        "fuelCostCny": "1750"
+      }
+    }
+  ],
+  "nativeCases": [
+    {
+      "id": "WIND_PV_FIRST_STATISTICS",
+      "basis": {
+        "methodVersion": "FIRST_YEAR_BAND_STATISTICS_V1",
+        "classification": {
+          "mode": "UNCLASSIFIED",
+          "sourceReferences": []
+        },
+        "sourceAllocation": "WIND_FIRST",
+        "valuationSourceIdentity": "SYNTHETIC_FIRST_STATS_ONLY",
+        "models": {
+          "WIND": {
+            "annualDegradation": {
+              "numerator": "1",
+              "denominator": "10"
+            },
+            "consumptionMode": "ONSITE"
+          },
+          "PV": {
+            "annualDegradation": {
+              "numerator": "1",
+              "denominator": "100"
+            },
+            "consumptionMode": "ONSITE"
+          }
+        },
+        "modelCodes": [
+          "PV",
+          "WIND"
+        ],
+        "months": [
+          {
+            "month": "2026-11",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "18",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "18",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "10",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "6",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "4",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "10",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "10",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": {
+                      "numerator": "2",
+                      "denominator": "1"
+                    }
+                  },
+                  {
+                    "source": "PV",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "4",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": {
+                      "numerator": "8",
+                      "denominator": "5"
+                    }
+                  },
+                  {
+                    "source": "PV",
+                    "sink": "GRID",
+                    "energyKwhExact": {
+                      "numerator": "6",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": {
+                      "numerator": "12",
+                      "denominator": "5"
+                    }
+                  },
+                  {
+                    "source": "WIND",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "4",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": {
+                      "numerator": "8",
+                      "denominator": "5"
+                    }
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "1",
+                  "denominator": "1200"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2026-12",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-01",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-02",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "672",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-03",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-04",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-05",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-06",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-07",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-08",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-09",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          },
+          {
+            "month": "2027-10",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [],
+                "storageCyclesExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": {
+                  "numerator": "0",
+                  "denominator": "1"
+                }
+              }
+            ]
+          }
+        ],
+        "storage": null
+      },
+      "years": 3
+    },
+    {
+      "id": "STORAGE_FIRST_STATISTICS",
+      "basis": {
+        "methodVersion": "FIRST_YEAR_BAND_STATISTICS_V1",
+        "classification": {
+          "mode": "UNCLASSIFIED",
+          "sourceReferences": []
+        },
+        "sourceAllocation": "WIND_FIRST",
+        "valuationSourceIdentity": null,
+        "models": {},
+        "modelCodes": [
+          "STORAGE"
+        ],
+        "months": [
+          {
+            "month": "2026-11",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "69000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "30",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2026-12",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-01",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-02",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "672",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "67200",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "67200",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "67200",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "2800",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "2800",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "64400",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "2800",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "2800",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "28",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-03",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-04",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "69000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "30",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-05",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-06",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "69000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "30",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-07",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-08",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-09",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "720",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "72000",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3000",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "69000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3000",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "30",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          },
+          {
+            "month": "2027-10",
+            "bands": [
+              {
+                "band": "UNCLASSIFIED",
+                "hoursExact": {
+                  "numerator": "744",
+                  "denominator": "1"
+                },
+                "totals": {
+                  "baseLoadKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "servedBaseKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "unservedBaseKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingRequestedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingDeliveredKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "chargingUnmetKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "gridImportKwh": {
+                    "numerator": "74400",
+                    "denominator": "1"
+                  },
+                  "gridExportKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "storageChargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "storageDischargeKwh": {
+                    "numerator": "3100",
+                    "denominator": "1"
+                  },
+                  "dieselGenerationKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dumpedKwh": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "dieselFuelLiters": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "generationKwh": {
+                  "WIND": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "PV": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  },
+                  "DIESEL": {
+                    "numerator": "0",
+                    "denominator": "1"
+                  }
+                },
+                "flows": [
+                  {
+                    "source": "GRID",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "71300",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "GRID",
+                    "sink": "STORAGE",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  },
+                  {
+                    "source": "STORAGE",
+                    "sink": "BASE_LOAD",
+                    "energyKwhExact": {
+                      "numerator": "3100",
+                      "denominator": "1"
+                    },
+                    "purchaseValueCnyExact": null
+                  }
+                ],
+                "storageCyclesExact": {
+                  "numerator": "31",
+                  "denominator": "1"
+                },
+                "referencePriceCnyPerKwhExact": null
+              }
+            ]
+          }
+        ],
+        "storage": {
+          "initialSoh": {
+            "numerator": "1",
+            "denominator": "1"
+          },
+          "firstCycles": {
+            "numerator": "365",
+            "denominator": "1"
+          },
+          "firstChargeKwh": {
+            "numerator": "36500",
+            "denominator": "1"
+          },
+          "firstDischargeKwh": {
+            "numerator": "36500",
+            "denominator": "1"
+          },
+          "initialInventoryDischargeKwh": {
+            "numerator": "0",
+            "denominator": "1"
+          },
+          "repeatChargeBySourceKwh": {
+            "WIND": {
+              "numerator": "0",
+              "denominator": "1"
+            },
+            "PV": {
+              "numerator": "0",
+              "denominator": "1"
+            },
+            "GRID": {
+              "numerator": "36500",
+              "denominator": "1"
+            }
+          },
+          "repeatDischargeKwh": {
+            "numerator": "36500",
+            "denominator": "1"
+          },
+          "cyclesPerPercent": {
+            "numerator": "255",
+            "denominator": "1"
+          },
+          "cycleLife": {
+            "numerator": "8000",
+            "denominator": "1"
+          },
+          "sohThreshold": {
+            "numerator": "4",
+            "denominator": "5"
+          },
+          "replacementMode": "SOH_THRESHOLD"
+        }
+      },
+      "years": 3
+    }
+  ]
+}

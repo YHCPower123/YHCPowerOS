@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/sync/v1/schema.json",
+  "title": "YHCPowerOS Project Sync Difference Contract v1",
+  "$defs": {
+    "SyncDirection": {
+      "type": "string",
+      "enum": ["PUSH_LOCAL_TO_CLOUD", "PULL_CLOUD_TO_LOCAL"]
+    },
+    "SyncEndpoint": {
+      "type": "string",
+      "enum": ["LOCAL", "CLOUD"]
+    },
+    "SyncConflictState": {
+      "type": "string",
+      "enum": ["CLEAN", "CONFLICTS_PENDING"]
+    },
+    "SyncDifferenceKind": {
+      "type": "string",
+      "enum": ["SOURCE_ONLY", "TARGET_ONLY", "CONFLICT"]
+    },
+    "SyncResolutionChoice": {
+      "type": "string",
+      "enum": ["USE_SOURCE", "USE_TARGET"]
+    },
+    "ProjectSyncLinkState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "localProjectId",
+        "cloudProjectId",
+        "baseLocalProjectVersionId",
+        "baseCloudProjectVersionId",
+        "lastSynchronizedAt",
+        "conflictState"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "localProjectId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "cloudProjectId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "baseLocalProjectVersionId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "baseCloudProjectVersionId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "lastSynchronizedAt": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+        },
+        "conflictState": {
+          "$ref": "#/$defs/SyncConflictState"
+        }
+      }
+    },
+    "LocalProjectVersionReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "endpoint", "localProjectVersionId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "endpoint": {
+          "const": "LOCAL"
+        },
+        "localProjectVersionId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "CloudProjectVersionReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "endpoint", "cloudProjectVersionId"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "endpoint": {
+          "const": "CLOUD"
+        },
+        "cloudProjectVersionId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "SyncProjectVersionReference": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/LocalProjectVersionReference"
+        },
+        {
+          "$ref": "#/$defs/CloudProjectVersionReference"
+        }
+      ]
+    },
+    "SyncFieldValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["presence"],
+          "properties": {
+            "presence": {
+              "const": "MISSING"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["presence", "value"],
+          "properties": {
+            "presence": {
+              "const": "PRESENT"
+            },
+            "value": true
+          }
+        }
+      ]
+    },
+    "ProjectSyncFieldDifference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fieldPath",
+        "kind",
+        "baseValue",
+        "sourceValue",
+        "targetValue"
+      ],
+      "properties": {
+        "fieldPath": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/]|~0|~1)*)+$"
+        },
+        "kind": {
+          "$ref": "#/$defs/SyncDifferenceKind"
+        },
+        "baseValue": {
+          "$ref": "#/$defs/SyncFieldValue"
+        },
+        "sourceValue": {
+          "$ref": "#/$defs/SyncFieldValue"
+        },
+        "targetValue": {
+          "$ref": "#/$defs/SyncFieldValue"
+        }
+      }
+    },
+    "ProjectSyncDifferenceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "differenceSetId",
+        "direction",
+        "link",
+        "sourceVersion",
+        "targetVersion",
+        "differences"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "differenceSetId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "direction": {
+          "$ref": "#/$defs/SyncDirection"
+        },
+        "link": {
+          "$ref": "#/$defs/ProjectSyncLinkState"
+        },
+        "sourceVersion": {
+          "$ref": "#/$defs/SyncProjectVersionReference"
+        },
+        "targetVersion": {
+          "$ref": "#/$defs/SyncProjectVersionReference"
+        },
+        "differences": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ProjectSyncFieldDifference"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "PUSH_LOCAL_TO_CLOUD"
+              }
+            },
+            "required": ["direction"]
+          },
+          "then": {
+            "properties": {
+              "sourceVersion": {
+                "$ref": "#/$defs/LocalProjectVersionReference"
+              },
+              "targetVersion": {
+                "$ref": "#/$defs/CloudProjectVersionReference"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "PULL_CLOUD_TO_LOCAL"
+              }
+            },
+            "required": ["direction"]
+          },
+          "then": {
+            "properties": {
+              "sourceVersion": {
+                "$ref": "#/$defs/CloudProjectVersionReference"
+              },
+              "targetVersion": {
+                "$ref": "#/$defs/LocalProjectVersionReference"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ProjectSyncConflictResolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fieldPath", "choice", "resolvedBy", "resolvedAt"],
+      "properties": {
+        "fieldPath": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/]|~0|~1)*)+$"
+        },
+        "choice": {
+          "$ref": "#/$defs/SyncResolutionChoice"
+        },
+        "resolvedBy": {
+          "$ref": "https://contracts.yhcpower.local/identity/v1/schema.json#/$defs/UserReference"
+        },
+        "resolvedAt": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/UtcTimestamp"
+        }
+      }
+    },
+    "ProjectSyncResolutionSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "differenceSetId", "resolutions"],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "differenceSetId": {
+          "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+        },
+        "resolutions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ProjectSyncConflictResolution"
+          }
+        }
+      }
+    }
+  }
+}

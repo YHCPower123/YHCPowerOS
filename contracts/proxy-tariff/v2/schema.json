@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/proxy-tariff/v2/schema.json",
+  "title": "YHCPowerOS Proxy Tariff Contract v2",
+  "$defs": {
+    "TierCode": { "type": "string", "enum": ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"] },
+    "TariffRate": { "type": "object", "additionalProperties": false, "required": ["tierCode", "energyPrice"], "properties": { "tierCode": { "$ref": "#/$defs/TierCode" }, "energyPrice": { "type": "number", "minimum": 0 } } },
+    "TariffComponent": { "type": "object", "additionalProperties": false, "required": ["componentCode", "energyPrice"], "properties": { "componentCode": { "type": "string", "minLength": 1, "pattern": "\\S" }, "energyPrice": { "type": "number" } } },
+    "NullableText": { "oneOf": [{ "type": "string", "minLength": 1, "pattern": "\\S" }, { "type": "null" }] },
+    "NullableBillingPeriod": { "oneOf": [{ "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" }, { "type": "null" }] },
+    "NullablePrice": { "oneOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+    "ProxyTariffData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["regionReleaseId", "gridAreaReleaseId", "city", "gridZone", "userCategory", "userType", "voltageLevel", "billingMode", "capacityBand", "billingPeriod", "touPlanReleaseId", "currency", "energyUnit", "taxIncluded", "rates", "capacityPriceCnyPerKvaMonth", "demandPriceCnyPerKwMonth", "components", "priceComponent", "dataStatus", "sourceLevel", "sourceName", "sourceUrl", "publishDate", "collectDate"],
+      "properties": {
+        "regionReleaseId": { "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" },
+        "gridAreaReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "city": { "$ref": "#/$defs/NullableText" }, "gridZone": { "$ref": "#/$defs/NullableText" },
+        "userCategory": { "$ref": "#/$defs/NullableText" }, "userType": { "$ref": "#/$defs/NullableText" },
+        "voltageLevel": { "$ref": "#/$defs/NullableText" }, "billingMode": { "$ref": "#/$defs/NullableText" }, "capacityBand": { "$ref": "#/$defs/NullableText" },
+        "billingPeriod": { "$ref": "#/$defs/NullableBillingPeriod" }, "touPlanReleaseId": { "oneOf": [{ "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid" }, { "type": "null" }] },
+        "currency": { "const": "CNY" }, "energyUnit": { "const": "CNY/kWh" }, "taxIncluded": { "type": "boolean" },
+        "rates": { "type": "array", "uniqueItems": true, "x-yhcpower-uniqueBy": "tierCode", "items": { "$ref": "#/$defs/TariffRate" } },
+        "capacityPriceCnyPerKvaMonth": { "$ref": "#/$defs/NullablePrice" }, "demandPriceCnyPerKwMonth": { "$ref": "#/$defs/NullablePrice" },
+        "components": { "type": "array", "uniqueItems": true, "x-yhcpower-uniqueBy": "componentCode", "items": { "$ref": "#/$defs/TariffComponent" } },
+        "priceComponent": { "$ref": "#/$defs/NullableText" }, "dataStatus": { "$ref": "#/$defs/NullableText" }, "sourceLevel": { "$ref": "#/$defs/NullableText" }, "sourceName": { "$ref": "#/$defs/NullableText" }, "sourceUrl": { "$ref": "#/$defs/NullableText" }, "publishDate": { "$ref": "#/$defs/NullableText" }, "collectDate": { "$ref": "#/$defs/NullableText" }
+      }
+    },
+    "ProxyTariffReleaseRecord": {
+      "type": "object", "additionalProperties": false, "required": ["release", "data"],
+      "properties": { "release": { "$ref": "https://contracts.yhcpower.local/catalog/release/v1/schema.json" }, "data": { "$ref": "#/$defs/ProxyTariffData" } },
+      "allOf": [{ "type": "object", "properties": { "release": { "type": "object", "properties": { "categoryCode": { "const": "PROXY_TARIFF" }, "schemaVersion": { "const": "2.0.0" } } } } }]
+    }
+  }
+}

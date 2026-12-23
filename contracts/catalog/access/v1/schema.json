@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/catalog/access/v1/schema.json",
+  "title": "Catalog access v1 — Module Boundary only",
+  "description": "Trusted adapter input and catalog decision shapes, not credentials or an entitlement service. TEST must be rejected for real commercial delivery. Caller-provided trustKind/provenance/edition/grants never prove authorization. Country eligibility, feature/operation and owner isolation are conjunctive; use one matching grant tuple, never combine unrelated grants. Edition baseline permits implemented GLOBAL catalog READ/MANIFEST/CHUNK in defaultCountry, never MAINTAIN. Bundled countries confer no rights. OEM scope requires matching organization and explicit scoped grant. Coverage is queried only after authorization and is not a decision reason. No models, payment, points, expiration or online gate for local basic work. Decisions are bound to their invocation context/request; not reusable bearer tokens. Evaluation order: reject untrusted context, enforce owner isolation, then country eligibility and operation/feature authorization; unavailable implemented capability is separate from missing records. MAINTAIN is never granted by edition alone, and GEO maintenance remains platform-owned. grantRef identifies adapter-resolved evidence, not a user-supplied credential.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AccessRequest"
+    },
+    {
+      "$ref": "#/$defs/AccessDecision"
+    }
+  ],
+  "$defs": {
+    "Scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scopeType",
+        "ownerOemId"
+      ],
+      "properties": {
+        "scopeType": {
+          "enum": [
+            "GLOBAL",
+            "OEM"
+          ]
+        },
+        "ownerOemId": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scopeType": {
+                "const": "GLOBAL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "ownerOemId": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "ownerOemId": {
+                "$ref": "https://contracts.yhcpower.local/common/primitives/v1/schema.json#/$defs/Uuid"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Edition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "editionId",
+        "defaultCountry",
+        "bundledCountries",
+        "artifactId"
+      ],
+      "properties": {
+        "editionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "defaultCountry": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "bundledCountries": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "uniqueItems": true
+        },
+        "artifactId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user",
+        "organization"
+      ],
+      "properties": {
+        "user": {
+          "$ref": "https://contracts.yhcpower.local/identity/v1/schema.json#/$defs/UserReference"
+        },
+        "organization": {
+          "oneOf": [
+            {
+              "$ref": "https://contracts.yhcpower.local/identity/v1/schema.json#/$defs/OemReference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grantRef",
+        "countryCodes",
+        "featureCodes",
+        "operations",
+        "scope"
+      ],
+      "properties": {
+        "grantRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "countryCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "featureCodes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "GEO_GRID",
+              "TOU_PERIOD",
+              "PROXY_TARIFF",
+              "RETAIL_TOU_TARIFF"
+            ]
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "READ",
+              "MAINTAIN",
+              "MANIFEST",
+              "CHUNK"
+            ]
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      }
+    },
+    "Context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trustKind",
+        "provenanceRef",
+        "subject",
+        "edition",
+        "grants"
+      ],
+      "properties": {
+        "trustKind": {
+          "enum": [
+            "TEST",
+            "TRUSTED_ADAPTER"
+          ]
+        },
+        "provenanceRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "edition": {
+          "$ref": "#/$defs/Edition"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Grant"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "featureCode",
+        "operation",
+        "countryCode",
+        "scope"
+      ],
+      "properties": {
+        "featureCode": {
+          "enum": [
+            "GEO_GRID",
+            "TOU_PERIOD",
+            "PROXY_TARIFF",
+            "RETAIL_TOU_TARIFF"
+          ]
+        },
+        "operation": {
+          "enum": [
+            "READ",
+            "MAINTAIN",
+            "MANIFEST",
+            "CHUNK"
+          ]
+        },
+        "countryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      }
+    },
+    "AccessRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "kind",
+        "context",
+        "request"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "kind": {
+          "const": "REQUEST"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "request": {
+          "$ref": "#/$defs/Request"
+        }
+      }
+    },
+    "AccessDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractVersion",
+        "kind",
+        "allowed",
+        "reason"
+      ],
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0"
+        },
+        "kind": {
+          "const": "DECISION"
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "ALLOWED_EDITION",
+            "ALLOWED_GRANT",
+            "DENIED_COUNTRY",
+            "DENIED_OPERATION",
+            "DENIED_OWNER",
+            "UNTRUSTED_CONTEXT",
+            "FEATURE_UNAVAILABLE",
+            "DENIED_FEATURE"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "allowed": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "ALLOWED_EDITION",
+                  "ALLOWED_GRANT"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "DENIED_COUNTRY",
+                  "DENIED_OPERATION",
+                  "DENIED_OWNER",
+                  "UNTRUSTED_CONTEXT",
+                  "FEATURE_UNAVAILABLE",
+                  "DENIED_FEATURE"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

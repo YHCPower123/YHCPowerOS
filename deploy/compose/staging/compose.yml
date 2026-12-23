@@ -1,0 +1,326 @@
+name: yhcpower-rebuild-staging
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: yhcpower_rebuild_staging
+      POSTGRES_USER: yhcpower_app
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - type: volume
+        source: postgres_data
+        target: /var/lib/postgresql/data
+    networks:
+      - application
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yhcpower_app -d yhcpower_rebuild_staging"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+  catalog-runtime-role-bootstrap:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/run/yhcpower/bootstrap-runtime-role.sh"]
+    command: ["role-bootstrap"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: yhcpower_rebuild_staging
+      PGUSER: yhcpower_app
+    secrets:
+      - postgres_password
+      - postgres_runtime_password
+    configs:
+      - source: catalog_runtime_role_bootstrap
+        target: /run/yhcpower/bootstrap-runtime-role.sh
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - application
+    restart: "no"
+
+  catalog-owner-migrate:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/run/yhcpower/bootstrap-runtime-role.sh"]
+    command: ["migrate"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: yhcpower_rebuild_staging
+      PGUSER: yhcpower_app
+    secrets:
+      - postgres_password
+    configs:
+      - source: catalog_runtime_role_bootstrap
+        target: /run/yhcpower/bootstrap-runtime-role.sh
+      - source: migration_000001
+        target: /run/yhcpower/migrations/000001_catalog_core_initial.up.sql
+      - source: migration_000002
+        target: /run/yhcpower/migrations/000002_geo_grid_initial.up.sql
+      - source: migration_000003
+        target: /run/yhcpower/migrations/000003_tou_period_initial.up.sql
+      - source: migration_000004
+        target: /run/yhcpower/migrations/000004_proxy_tariff_initial.up.sql
+      - source: migration_000005
+        target: /run/yhcpower/migrations/000005_catalog_import_review.up.sql
+      - source: migration_000006
+        target: /run/yhcpower/migrations/000006_catalog_import_review_draft.up.sql
+      - source: migration_000007
+        target: /run/yhcpower/migrations/000007_catalog_review_publication.up.sql
+      - source: migration_000008
+        target: /run/yhcpower/migrations/000008_catalog_review_empty_values.up.sql
+      - source: migration_000009
+        target: /run/yhcpower/migrations/000009_admin_region_hierarchy_publication.up.sql
+      - source: migration_000010
+        target: /run/yhcpower/migrations/000010_catalog_ui_generation.up.sql
+      - source: migration_000011
+        target: /run/yhcpower/migrations/000011_actual_price_area.up.sql
+      - source: migration_000012
+        target: /run/yhcpower/migrations/000012_proxy_tariff_v5_decisions.up.sql
+      - source: migration_000013
+        target: /run/yhcpower/migrations/000013_proxy_tariff_v3_signed_rate.up.sql
+      - source: migration_000014
+        target: /run/yhcpower/migrations/000014_proxy_tariff_v22_detail.up.sql
+      - source: migration_000015
+        target: /run/yhcpower/migrations/000015_proxy_tariff_v22_revisions.up.sql
+      - source: migration_000016
+        target: /run/yhcpower/migrations/000016_proxy_tariff_v22_immutable_payload.up.sql
+      - source: migration_000017
+        target: /run/yhcpower/migrations/000017_current_formal_publication_guard.up.sql
+      - source: migration_000018
+        target: /run/yhcpower/migrations/000018_proxy_v22_exact_delete.up.sql
+      - source: migration_000019
+        target: /run/yhcpower/migrations/000019_tou_price_area_source.up.sql
+      - source: migration_000020
+        target: /run/yhcpower/migrations/000020_tou_exact_dedup.up.sql
+      - source: migration_000021
+        target: /run/yhcpower/migrations/000021_catalog_formal_identity_guard.up.sql
+      - source: migration_000022
+        target: /run/yhcpower/migrations/000022_catalog_current_absence.up.sql
+      - source: migration_000023
+        target: /run/yhcpower/migrations/000023_catalog_tou_current_delete.up.sql
+      - source: migration_000024
+        target: /run/yhcpower/migrations/000024_catalog_geo_binding_current_delete.up.sql
+      - source: migration_000025
+        target: /run/yhcpower/migrations/000025_catalog_tou_gap_successor_boundary.up.sql
+      - source: migration_000026
+        target: /run/yhcpower/migrations/000026_catalog_delete_runtime_privilege_tightening.up.sql
+      - source: migration_000027
+        target: /run/yhcpower/migrations/000027_catalog_proxy_delete_helper_grants.up.sql
+      - source: migration_000028
+        target: /run/yhcpower/migrations/000028_catalog_proxy_delete_preview_isolation.up.sql
+      - source: migration_000029
+        target: /run/yhcpower/migrations/000029_catalog_tou_monthly_stop.up.sql
+      - source: migration_000030
+        target: /run/yhcpower/migrations/000030_catalog_data_revision.up.sql
+      - source: migration_000031
+        target: /run/yhcpower/migrations/000031_tou_dimensional_applicability.up.sql
+      - source: migration_000032
+        target: /run/yhcpower/migrations/000032_country_catalog_scope.up.sql
+      - source: migration_000033
+        target: /run/yhcpower/migrations/000033_country_time_zone_tou.up.sql
+      - source: migration_000034
+        target: /run/yhcpower/migrations/000034_country_time_zone_admin.up.sql
+      - source: migration_000035
+        target: /run/yhcpower/migrations/000035_retail_tou_tariff.up.sql
+      - source: migration_000036
+        target: /run/yhcpower/migrations/000036_geo_base_current_delete.up.sql
+      - source: migration_000037
+        target: /run/yhcpower/migrations/000037_catalog_geo_monthly_stop.up.sql
+      - source: migration_000038
+        target: /run/yhcpower/migrations/000038_catalog_release_business_month.up.sql
+      - source: migration_000039
+        target: /run/yhcpower/migrations/000039_catalog_monthly_maintenance.up.sql
+      - source: migration_000040
+        target: /run/yhcpower/migrations/000040_catalog_geo_current_alignment.up.sql
+    depends_on:
+      catalog-runtime-role-bootstrap:
+        condition: service_completed_successfully
+    networks:
+      - application
+    restart: "no"
+
+  catalog-artifact-init:
+    image: postgres:17-alpine
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["chown 10001:10001 /var/lib/yhcpower/catalog && chmod 0750 /var/lib/yhcpower/catalog"]
+    volumes:
+      - type: volume
+        source: catalog_artifacts
+        target: /var/lib/yhcpower/catalog
+    restart: "no"
+
+  platform-api:
+    image: ${YHCPOWER_API_IMAGE:-yhcpower/platform-api:local-candidate}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        encoded_password="$$(python -c 'import sys; from urllib.parse import quote_from_bytes; print(quote_from_bytes(sys.stdin.buffer.read().rstrip(b"\r\n"), safe=""))' < /run/secrets/postgres_runtime_password)"
+        export DATABASE_URL="postgresql://yhcpower_runtime:$${encoded_password}@postgres:5432/yhcpower_rebuild_staging"
+        exec python -m uvicorn yhcpower_platform.main:create_app --factory --host 0.0.0.0 --port 8000
+    environment:
+      YHCPOWER_ENVIRONMENT: staging
+      YHCPOWER_CATALOG_ARTIFACT_DIR: /var/lib/yhcpower/catalog
+      YHCPOWER_VERSION_MANIFEST: /run/yhcpower/version-manifest.json
+    secrets:
+      - postgres_runtime_password
+    volumes:
+      - type: bind
+        source: ${YHCPOWER_MANIFEST_PATH:-../../../artifacts/release/build-manifest.json}
+        target: /run/yhcpower/version-manifest.json
+        read_only: true
+      - type: volume
+        source: catalog_artifacts
+        target: /var/lib/yhcpower/catalog
+    ports:
+      - name: api
+        target: 8000
+        published: "18301"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      catalog-owner-migrate:
+        condition: service_completed_successfully
+      catalog-artifact-init:
+        condition: service_completed_successfully
+    networks:
+      - application
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2).read()
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+  admin-web:
+    image: ${YHCPOWER_ADMIN_IMAGE:-yhcpower/admin-web:local-candidate}
+    ports:
+      - name: http
+        target: 8080
+        published: "18302"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      platform-api:
+        condition: service_healthy
+    networks:
+      - application
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/live >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+
+networks:
+  application:
+    name: yhcpower-rebuild-staging-net
+
+volumes:
+  catalog_artifacts:
+    name: yhcpower-rebuild-staging-catalog
+  postgres_data:
+    name: yhcpower-rebuild-staging-pg
+
+secrets:
+  postgres_password:
+    file: ${STAGING_POSTGRES_PASSWORD_FILE:-../../../artifacts/local-secrets/staging-postgres-password.txt}
+  postgres_runtime_password:
+    file: ${STAGING_POSTGRES_RUNTIME_PASSWORD_FILE:-../../../artifacts/local-secrets/staging-postgres-runtime-password.txt}
+
+configs:
+  catalog_runtime_role_bootstrap:
+    file: ../../postgres/bootstrap-runtime-role.sh
+  migration_000001:
+    file: ../../../database/postgres/migrations/000001_catalog_core_initial.up.sql
+  migration_000002:
+    file: ../../../database/postgres/migrations/000002_geo_grid_initial.up.sql
+  migration_000003:
+    file: ../../../database/postgres/migrations/000003_tou_period_initial.up.sql
+  migration_000004:
+    file: ../../../database/postgres/migrations/000004_proxy_tariff_initial.up.sql
+  migration_000005:
+    file: ../../../database/postgres/migrations/000005_catalog_import_review.up.sql
+  migration_000006:
+    file: ../../../database/postgres/migrations/000006_catalog_import_review_draft.up.sql
+  migration_000007:
+    file: ../../../database/postgres/migrations/000007_catalog_review_publication.up.sql
+  migration_000008:
+    file: ../../../database/postgres/migrations/000008_catalog_review_empty_values.up.sql
+  migration_000009:
+    file: ../../../database/postgres/migrations/000009_admin_region_hierarchy_publication.up.sql
+  migration_000010:
+    file: ../../../database/postgres/migrations/000010_catalog_ui_generation.up.sql
+  migration_000011:
+    file: ../../../database/postgres/migrations/000011_actual_price_area.up.sql
+  migration_000012:
+    file: ../../../database/postgres/migrations/000012_proxy_tariff_v5_decisions.up.sql
+  migration_000013:
+    file: ../../../database/postgres/migrations/000013_proxy_tariff_v3_signed_rate.up.sql
+  migration_000014:
+    file: ../../../database/postgres/migrations/000014_proxy_tariff_v22_detail.up.sql
+  migration_000015:
+    file: ../../../database/postgres/migrations/000015_proxy_tariff_v22_revisions.up.sql
+  migration_000016:
+    file: ../../../database/postgres/migrations/000016_proxy_tariff_v22_immutable_payload.up.sql
+  migration_000017:
+    file: ../../../database/postgres/migrations/000017_current_formal_publication_guard.up.sql
+  migration_000018:
+    file: ../../../database/postgres/migrations/000018_proxy_v22_exact_delete.up.sql
+  migration_000019:
+    file: ../../../database/postgres/migrations/000019_tou_price_area_source.up.sql
+  migration_000020:
+    file: ../../../database/postgres/migrations/000020_tou_exact_dedup.up.sql
+  migration_000021:
+    file: ../../../database/postgres/migrations/000021_catalog_formal_identity_guard.up.sql
+  migration_000022:
+    file: ../../../database/postgres/migrations/000022_catalog_current_absence.up.sql
+  migration_000023:
+    file: ../../../database/postgres/migrations/000023_catalog_tou_current_delete.up.sql
+  migration_000024:
+    file: ../../../database/postgres/migrations/000024_catalog_geo_binding_current_delete.up.sql
+  migration_000025:
+    file: ../../../database/postgres/migrations/000025_catalog_tou_gap_successor_boundary.up.sql
+  migration_000026:
+    file: ../../../database/postgres/migrations/000026_catalog_delete_runtime_privilege_tightening.up.sql
+  migration_000027:
+    file: ../../../database/postgres/migrations/000027_catalog_proxy_delete_helper_grants.up.sql
+  migration_000028:
+    file: ../../../database/postgres/migrations/000028_catalog_proxy_delete_preview_isolation.up.sql
+  migration_000029:
+    file: ../../../database/postgres/migrations/000029_catalog_tou_monthly_stop.up.sql
+  migration_000030:
+    file: ../../../database/postgres/migrations/000030_catalog_data_revision.up.sql
+  migration_000031:
+    file: ../../../database/postgres/migrations/000031_tou_dimensional_applicability.up.sql
+  migration_000032:
+    file: ../../../database/postgres/migrations/000032_country_catalog_scope.up.sql
+  migration_000033:
+    file: ../../../database/postgres/migrations/000033_country_time_zone_tou.up.sql
+  migration_000034:
+    file: ../../../database/postgres/migrations/000034_country_time_zone_admin.up.sql
+  migration_000035:
+    file: ../../../database/postgres/migrations/000035_retail_tou_tariff.up.sql
+  migration_000036:
+    file: ../../../database/postgres/migrations/000036_geo_base_current_delete.up.sql
+  migration_000037:
+    file: ../../../database/postgres/migrations/000037_catalog_geo_monthly_stop.up.sql
+  migration_000038:
+    file: ../../../database/postgres/migrations/000038_catalog_release_business_month.up.sql
+  migration_000039:
+    file: ../../../database/postgres/migrations/000039_catalog_monthly_maintenance.up.sql
+  migration_000040:
+    file: ../../../database/postgres/migrations/000040_catalog_geo_current_alignment.up.sql

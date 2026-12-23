@@ -1,0 +1,33 @@
+{
+  "release": {
+    "contractVersion": "1.0.0",
+    "categoryCode": "ADMIN_REGION",
+    "objectId": "11111111-1111-4111-8111-111111111111",
+    "releaseId": "11111111-1111-4111-8111-111111111112",
+    "version": 1,
+    "scopeType": "GLOBAL",
+    "ownerOemId": null,
+    "status": "DRAFT",
+    "validFrom": "2026-09-22T00:00:00Z",
+    "validTo": null,
+    "sourceRefs": [
+      {
+        "sourceId": "11111111-1111-4111-8111-111111111113",
+        "sourceTypeCode": "SYNTHETIC_SOURCE",
+        "locator": "synthetic://geo-grid/admin-region"
+      }
+    ],
+    "createdAt": "2026-09-22T00:00:00Z",
+    "createdBy": "11111111-1111-4111-8111-111111111114",
+    "publishedAt": null,
+    "publishedBy": null,
+    "schemaVersion": "1.0.0"
+  },
+  "data": {
+    "regionCode": "REGION_SYNTHETIC_PROVINCE",
+    "displayName": "Synthetic province",
+    "level": "PROVINCE",
+    "parentRegionReleaseId": "11111111-1111-4111-8111-111111111115",
+    "active": true
+  }
+}

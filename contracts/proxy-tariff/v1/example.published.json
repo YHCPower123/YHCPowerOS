@@ -1,0 +1,35 @@
+{
+  "release": {
+    "contractVersion": "1.0.0",
+    "categoryCode": "PROXY_TARIFF",
+    "objectId": "22000000-0000-4000-8000-000000000001",
+    "releaseId": "22000000-0000-4000-8000-000000000002",
+    "version": 1,
+    "scopeType": "GLOBAL",
+    "ownerOemId": null,
+    "status": "PUBLISHED",
+    "validFrom": "2026-01-01T00:00:00Z",
+    "validTo": null,
+    "sourceRefs": [{ "sourceId": "22000000-0000-4000-8000-000000000003", "sourceTypeCode": "SYNTHETIC_SOURCE", "locator": "synthetic://proxy-tariff/example" }],
+    "createdAt": "2026-01-01T00:00:00Z",
+    "createdBy": "22000000-0000-4000-8000-000000000004",
+    "publishedAt": "2026-01-02T00:00:00Z",
+    "publishedBy": "22000000-0000-4000-8000-000000000004",
+    "schemaVersion": "1.0.0"
+  },
+  "data": {
+    "regionReleaseId": "22000000-0000-4000-8000-000000000010",
+    "gridAreaReleaseId": null,
+    "userCategoryCode": "INDUSTRIAL_GENERAL",
+    "voltageLevelCode": "VOLTAGE_SYNTHETIC",
+    "billingPeriod": "2026-01",
+    "touPlanReleaseId": "21000000-0000-4000-8000-000000000002",
+    "currency": "CNY",
+    "energyUnit": "CNY/kWh",
+    "taxIncluded": true,
+    "rates": [
+      { "tierCode": "VALLEY", "energyPrice": 0.1 },
+      { "tierCode": "FLAT", "energyPrice": 0.2 }
+    ]
+  }
+}

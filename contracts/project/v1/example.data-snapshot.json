@@ -1,0 +1,52 @@
+{
+  "choice": {
+    "contractVersion": "1.0.0",
+    "choiceId": "31111111-1111-4111-8111-111111111121",
+    "projectVersionId": "31111111-1111-4111-8111-111111111112",
+    "categoryCode": "TOU_PERIOD",
+    "scope": {
+      "scopeType": "GLOBAL",
+      "ownerOemId": null
+    },
+    "objectId": "31111111-1111-4111-8111-111111111122",
+    "releaseId": "31111111-1111-4111-8111-111111111123",
+    "origin": "USER",
+    "coverage": {
+      "validFrom": "2026-09-01T00:00:00Z",
+      "validTo": "2026-10-01T00:00:00Z"
+    },
+    "localCopyRef": "catalog/TOU_PERIOD/31111111-1111-4111-8111-111111111123.json",
+    "selectedAt": "2026-09-22T00:02:00Z"
+  },
+  "snapshot": {
+    "contractVersion": "1.0.0",
+    "snapshotId": "31111111-1111-4111-8111-111111111124",
+    "projectVersionId": "31111111-1111-4111-8111-111111111112",
+    "locationSnapshotId": "31111111-1111-4111-8111-111111111113",
+    "assembledAt": "2026-09-22T00:03:00Z",
+    "items": [
+      {
+        "snapshotItemId": "31111111-1111-4111-8111-111111111125",
+        "choiceId": "31111111-1111-4111-8111-111111111121",
+        "categoryCode": "TOU_PERIOD",
+        "scope": {
+          "scopeType": "GLOBAL",
+          "ownerOemId": null
+        },
+        "objectId": "31111111-1111-4111-8111-111111111122",
+        "releaseId": "31111111-1111-4111-8111-111111111123",
+        "coverage": {
+          "validFrom": "2026-09-01T00:00:00Z",
+          "validTo": "2026-10-01T00:00:00Z"
+        },
+        "localCopyRef": "catalog/TOU_PERIOD/31111111-1111-4111-8111-111111111123.json"
+      }
+    ]
+  },
+  "projectInputReference": {
+    "contractVersion": "1.0.0",
+    "projectVersionId": "31111111-1111-4111-8111-111111111112",
+    "locationSnapshotId": "31111111-1111-4111-8111-111111111113",
+    "snapshotId": "31111111-1111-4111-8111-111111111124"
+  }
+}

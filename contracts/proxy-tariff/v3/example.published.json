@@ -1,0 +1,15 @@
+{
+  "release": {
+    "contractVersion": "1.0.0", "categoryCode": "PROXY_TARIFF", "objectId": "00000000-0000-4000-8000-000000000121", "releaseId": "00000000-0000-4000-8000-000000000122", "version": 1,
+    "scopeType": "GLOBAL", "ownerOemId": null, "status": "PUBLISHED", "validFrom": "2026-09-01T00:00:00Z", "validTo": null,
+    "sourceRefs": [{ "sourceId": "00000000-0000-4000-8000-000000000123", "sourceTypeCode": "REVIEW_CANDIDATE", "locator": "review://candidate/tariff-v3" }],
+    "createdAt": "2026-08-01T00:00:00Z", "createdBy": "00000000-0000-4000-8000-000000000104", "publishedAt": "2026-08-02T00:00:00Z", "publishedBy": "00000000-0000-4000-8000-000000000104", "schemaVersion": "3.0.0"
+  },
+  "data": {
+    "priceAreaObjectId": "00000000-0000-4000-8000-000000000110", "priceAreaReleaseId": "00000000-0000-4000-8000-000000000111",
+    "city": null, "gridZone": null, "userCategory": null, "userType": null, "voltageLevel": null, "billingMode": null, "capacityBand": null,
+    "billingPeriod": "2026-09", "touPlanReleaseId": null, "currency": "CNY", "energyUnit": "CNY/kWh", "taxIncluded": true,
+    "rates": [{ "tierCode": "FLAT", "energyPrice": 0 }], "capacityPriceCnyPerKvaMonth": null, "demandPriceCnyPerKwMonth": null,
+    "components": [], "priceComponent": null, "dataStatus": null, "sourceLevel": null, "sourceName": null, "sourceUrl": null, "publishDate": null, "collectDate": null
+  }
+}

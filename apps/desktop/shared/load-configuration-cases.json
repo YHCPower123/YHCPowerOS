@@ -1,0 +1,2220 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "parameters": {
+          "annualEnergyKwh": "120000.5",
+          "calendar": {
+            "adjustedWorkdays": [
+              "2026-01-04",
+              "2026-02-14",
+              "2026-02-15",
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11"
+            ],
+            "holidayGroupsByDate": {
+              "2026-01-01": [
+                "CN-2026-NEW_YEAR"
+              ],
+              "2026-01-02": [
+                "CN-2026-NEW_YEAR"
+              ],
+              "2026-01-03": [
+                "CN-2026-NEW_YEAR"
+              ],
+              "2026-02-16": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-02-17": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-02-18": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-02-19": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-02-20": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-02-21": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-02-22": [
+                "CN-2026-SPRING_FESTIVAL"
+              ],
+              "2026-04-04": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-05": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-06": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-05-01": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-02": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-03": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-04": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-05": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-06-19": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-20": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-21": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-09-25": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-26": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-27": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-10-01": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-02": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-03": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-04": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-05": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-06": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-07": [
+                "CN-2026-NATIONAL_DAY"
+              ]
+            },
+            "holidays": [
+              "2026-01-01",
+              "2026-01-02",
+              "2026-01-03",
+              "2026-02-16",
+              "2026-02-17",
+              "2026-02-18",
+              "2026-02-19",
+              "2026-02-20",
+              "2026-02-21",
+              "2026-02-22",
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07"
+            ]
+          },
+          "inputMode": "ANNUAL_ENERGY",
+          "monthlyRatiosPercent": [
+            "80",
+            "81",
+            "82",
+            "83",
+            "84",
+            "85",
+            "86",
+            "87",
+            "88",
+            "89",
+            "90",
+            "91"
+          ],
+          "productionSchedule": {
+            "handovers": [
+              {
+                "enabled": true,
+                "endHour": 13,
+                "id": "morning",
+                "loadRatio": "0.8",
+                "startHour": 12
+              },
+              {
+                "enabled": true,
+                "endHour": 19,
+                "id": "afternoon",
+                "loadRatio": "0.8",
+                "startHour": 18
+              },
+              {
+                "enabled": true,
+                "endHour": 24,
+                "id": "evening",
+                "loadRatio": "0.8",
+                "startHour": 23
+              },
+              {
+                "enabled": true,
+                "endHour": 7,
+                "id": "night",
+                "loadRatio": "0.8",
+                "startHour": 6
+              }
+            ],
+            "holidayDailyVariation": "0.2",
+            "holidayHourlyVariation": "0.2",
+            "holidaySelections": {
+              "CN-2026-NEW_YEAR": true
+            },
+            "nonProductionLoadRatio": "0.8",
+            "normalDailyVariation": "0.2",
+            "normalHourlyVariation": "0.2",
+            "restLoadRatio": "0.8",
+            "shiftType": "白班",
+            "shifts": [
+              {
+                "enabled": true,
+                "endHour": 12,
+                "id": "morning",
+                "loadRatio": "1",
+                "startHour": 8
+              },
+              {
+                "enabled": true,
+                "endHour": 18,
+                "id": "afternoon",
+                "loadRatio": "0.95",
+                "startHour": 13
+              },
+              {
+                "enabled": true,
+                "endHour": 23,
+                "id": "evening",
+                "loadRatio": "0.9",
+                "startHour": 19
+              },
+              {
+                "enabled": true,
+                "endHour": 6,
+                "id": "night",
+                "loadRatio": "0.85",
+                "startHour": 0
+              }
+            ],
+            "statutoryHolidayEnabled": true,
+            "statutoryHolidayLoadRatio": "0.6",
+            "weekendLoadRatio": "0.8",
+            "weekendMode": "双休"
+          },
+          "variationSeed": "seed",
+          "year": 2026
+        },
+        "percentages": {
+          "monthlyBaseRatiosPercent": [
+            "85",
+            "70",
+            "95",
+            "100",
+            "105",
+            "110",
+            "115",
+            "115",
+            "110",
+            "100",
+            "95",
+            "100"
+          ],
+          "monthlyOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "operation": "COMPOSE_CONFIGURATION_PERCENTAGES",
+          "shiftBaseRatiosPercent": [
+            "100",
+            "100",
+            "90",
+            "90"
+          ],
+          "shiftOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      },
+      "name": "calendar year",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "parameters": {
+          "annualEnergyKwh": "120000.5",
+          "calendar": {
+            "adjustedWorkdays": [
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11",
+              "2027-01-30",
+              "2027-01-31"
+            ],
+            "holidayGroupsByDate": {
+              "2026-04-04": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-05": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-06": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-05-01": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-02": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-03": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-04": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-05": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-06-19": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-20": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-21": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-09-25": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-26": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-27": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-10-01": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-02": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-03": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-04": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-05": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-06": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-07": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2027-01-01": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-02": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-03": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-02-06": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-07": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-08": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-09": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-10": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-11": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-12": [
+                "CN-2027-SPRING_FESTIVAL"
+              ]
+            },
+            "holidays": [
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07",
+              "2027-01-01",
+              "2027-01-02",
+              "2027-01-03",
+              "2027-02-06",
+              "2027-02-07",
+              "2027-02-08",
+              "2027-02-09",
+              "2027-02-10",
+              "2027-02-11",
+              "2027-02-12"
+            ]
+          },
+          "historyWindowEndExclusive": "2027-04-01",
+          "historyWindowStart": "2026-04-01",
+          "inputMode": "ANNUAL_ENERGY",
+          "monthlyRatiosPercent": [
+            "80",
+            "81",
+            "82",
+            "83",
+            "84",
+            "85",
+            "86",
+            "87",
+            "88",
+            "89",
+            "90",
+            "91"
+          ],
+          "productionSchedule": {
+            "handovers": [
+              {
+                "enabled": true,
+                "endHour": 13,
+                "id": "morning",
+                "loadRatio": "0.8",
+                "startHour": 12
+              },
+              {
+                "enabled": true,
+                "endHour": 19,
+                "id": "afternoon",
+                "loadRatio": "0.8",
+                "startHour": 18
+              },
+              {
+                "enabled": true,
+                "endHour": 24,
+                "id": "evening",
+                "loadRatio": "0.8",
+                "startHour": 23
+              },
+              {
+                "enabled": true,
+                "endHour": 7,
+                "id": "night",
+                "loadRatio": "0.8",
+                "startHour": 6
+              }
+            ],
+            "holidayDailyVariation": "0.2",
+            "holidayHourlyVariation": "0.2",
+            "holidaySelections": {
+              "CN-2026-NEW_YEAR": true
+            },
+            "nonProductionLoadRatio": "0.8",
+            "normalDailyVariation": "0.2",
+            "normalHourlyVariation": "0.2",
+            "restLoadRatio": "0.8",
+            "shiftType": "白班",
+            "shifts": [
+              {
+                "enabled": true,
+                "endHour": 12,
+                "id": "morning",
+                "loadRatio": "1",
+                "startHour": 8
+              },
+              {
+                "enabled": true,
+                "endHour": 18,
+                "id": "afternoon",
+                "loadRatio": "0.95",
+                "startHour": 13
+              },
+              {
+                "enabled": true,
+                "endHour": 23,
+                "id": "evening",
+                "loadRatio": "0.9",
+                "startHour": 19
+              },
+              {
+                "enabled": true,
+                "endHour": 6,
+                "id": "night",
+                "loadRatio": "0.85",
+                "startHour": 0
+              }
+            ],
+            "statutoryHolidayEnabled": true,
+            "statutoryHolidayLoadRatio": "0.6",
+            "weekendLoadRatio": "0.8",
+            "weekendMode": "双休"
+          },
+          "variationSeed": "seed",
+          "year": 2026
+        },
+        "percentages": {
+          "monthlyBaseRatiosPercent": [
+            "85",
+            "70",
+            "95",
+            "100",
+            "105",
+            "110",
+            "115",
+            "115",
+            "110",
+            "100",
+            "95",
+            "100"
+          ],
+          "monthlyOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "operation": "COMPOSE_CONFIGURATION_PERCENTAGES",
+          "shiftBaseRatiosPercent": [
+            "100",
+            "100",
+            "90",
+            "90"
+          ],
+          "shiftOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      },
+      "name": "rolling year",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "parameters": {
+          "billingMonth": "2026-12",
+          "calendar": {
+            "adjustedWorkdays": [
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11",
+              "2027-01-30",
+              "2027-01-31"
+            ],
+            "holidayGroupsByDate": {
+              "2026-04-04": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-05": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-06": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-05-01": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-02": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-03": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-04": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-05": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-06-19": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-20": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-21": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-09-25": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-26": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-27": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-10-01": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-02": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-03": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-04": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-05": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-06": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-07": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2027-01-01": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-02": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-03": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-02-06": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-07": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-08": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-09": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-10": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-11": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-12": [
+                "CN-2027-SPRING_FESTIVAL"
+              ]
+            },
+            "holidays": [
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07",
+              "2027-01-01",
+              "2027-01-02",
+              "2027-01-03",
+              "2027-02-06",
+              "2027-02-07",
+              "2027-02-08",
+              "2027-02-09",
+              "2027-02-10",
+              "2027-02-11",
+              "2027-02-12"
+            ]
+          },
+          "historyWindowEndExclusive": "2027-04-01",
+          "historyWindowStart": "2026-04-01",
+          "inputMode": "MONTHLY_ENERGY",
+          "monthlyEnergyKwh": "120000.5",
+          "monthlyRatiosPercent": [
+            "80",
+            "81",
+            "82",
+            "83",
+            "84",
+            "85",
+            "86",
+            "87",
+            "88",
+            "89",
+            "90",
+            "91"
+          ],
+          "productionSchedule": {
+            "handovers": [
+              {
+                "enabled": true,
+                "endHour": 13,
+                "id": "morning",
+                "loadRatio": "0.8",
+                "startHour": 12
+              },
+              {
+                "enabled": true,
+                "endHour": 19,
+                "id": "afternoon",
+                "loadRatio": "0.8",
+                "startHour": 18
+              },
+              {
+                "enabled": true,
+                "endHour": 24,
+                "id": "evening",
+                "loadRatio": "0.8",
+                "startHour": 23
+              },
+              {
+                "enabled": true,
+                "endHour": 7,
+                "id": "night",
+                "loadRatio": "0.8",
+                "startHour": 6
+              }
+            ],
+            "holidayDailyVariation": "0.2",
+            "holidayHourlyVariation": "0.2",
+            "holidaySelections": {
+              "CN-2026-NEW_YEAR": true
+            },
+            "nonProductionLoadRatio": "0.8",
+            "normalDailyVariation": "0.2",
+            "normalHourlyVariation": "0.2",
+            "restLoadRatio": "0.8",
+            "shiftType": "白班",
+            "shifts": [
+              {
+                "enabled": true,
+                "endHour": 12,
+                "id": "morning",
+                "loadRatio": "1",
+                "startHour": 8
+              },
+              {
+                "enabled": true,
+                "endHour": 18,
+                "id": "afternoon",
+                "loadRatio": "0.95",
+                "startHour": 13
+              },
+              {
+                "enabled": true,
+                "endHour": 23,
+                "id": "evening",
+                "loadRatio": "0.9",
+                "startHour": 19
+              },
+              {
+                "enabled": true,
+                "endHour": 6,
+                "id": "night",
+                "loadRatio": "0.85",
+                "startHour": 0
+              }
+            ],
+            "statutoryHolidayEnabled": true,
+            "statutoryHolidayLoadRatio": "0.6",
+            "weekendLoadRatio": "0.8",
+            "weekendMode": "双休"
+          },
+          "variationSeed": "seed",
+          "year": 2026
+        },
+        "percentages": {
+          "monthlyBaseRatiosPercent": [
+            "85",
+            "70",
+            "95",
+            "100",
+            "105",
+            "110",
+            "115",
+            "115",
+            "110",
+            "100",
+            "95",
+            "100"
+          ],
+          "monthlyOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "operation": "COMPOSE_CONFIGURATION_PERCENTAGES",
+          "shiftBaseRatiosPercent": [
+            "100",
+            "100",
+            "90",
+            "90"
+          ],
+          "shiftOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      },
+      "name": "one billed month",
+      "request": {
+        "billingMonth": "2026-12",
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "MONTHLY_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_BILLING_MONTH_INVALID"
+      },
+      "name": "billed month outside the window",
+      "request": {
+        "billingMonth": "2027-04",
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "MONTHLY_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_BILLING_MONTH_REQUIRED"
+      },
+      "name": "billed month missing",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "MONTHLY_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "parameters": {
+          "annualEnergyKwh": "120000.5",
+          "calendar": {
+            "adjustedWorkdays": [
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11",
+              "2027-01-30",
+              "2027-01-31"
+            ],
+            "holidayGroupsByDate": {
+              "2026-04-04": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-05": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-06": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-05-01": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-02": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-03": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-04": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-05": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-06-19": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-20": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-21": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-09-25": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-26": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-27": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-10-01": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-02": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-03": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-04": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-05": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-06": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-07": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2027-01-01": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-02": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-03": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-02-06": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-07": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-08": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-09": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-10": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-11": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-12": [
+                "CN-2027-SPRING_FESTIVAL"
+              ]
+            },
+            "holidays": [
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07",
+              "2027-01-01",
+              "2027-01-02",
+              "2027-01-03",
+              "2027-02-06",
+              "2027-02-07",
+              "2027-02-08",
+              "2027-02-09",
+              "2027-02-10",
+              "2027-02-11",
+              "2027-02-12"
+            ]
+          },
+          "effectiveMonthlyTargets": {
+            "2026-04": "1000.25",
+            "2026-05": "1000.25",
+            "2026-06": "1000.25"
+          },
+          "historyWindowEndExclusive": "2027-04-01",
+          "historyWindowStart": "2026-04-01",
+          "inputMode": "ANNUAL_ENERGY",
+          "monthlyRatiosPercent": [
+            "80",
+            "81",
+            "82",
+            "83",
+            "84",
+            "85",
+            "86",
+            "87",
+            "88",
+            "89",
+            "90",
+            "91"
+          ],
+          "preserveEnteredEnergy": true,
+          "productionSchedule": {
+            "handovers": [
+              {
+                "enabled": true,
+                "endHour": 13,
+                "id": "morning",
+                "loadRatio": "0.8",
+                "startHour": 12
+              },
+              {
+                "enabled": true,
+                "endHour": 19,
+                "id": "afternoon",
+                "loadRatio": "0.8",
+                "startHour": 18
+              },
+              {
+                "enabled": true,
+                "endHour": 24,
+                "id": "evening",
+                "loadRatio": "0.8",
+                "startHour": 23
+              },
+              {
+                "enabled": true,
+                "endHour": 7,
+                "id": "night",
+                "loadRatio": "0.8",
+                "startHour": 6
+              }
+            ],
+            "holidayDailyVariation": "0.2",
+            "holidayHourlyVariation": "0.2",
+            "holidaySelections": {
+              "CN-2026-NEW_YEAR": true
+            },
+            "nonProductionLoadRatio": "0.8",
+            "normalDailyVariation": "0.2",
+            "normalHourlyVariation": "0.2",
+            "restLoadRatio": "0.8",
+            "shiftType": "白班",
+            "shifts": [
+              {
+                "enabled": true,
+                "endHour": 12,
+                "id": "morning",
+                "loadRatio": "1",
+                "startHour": 8
+              },
+              {
+                "enabled": true,
+                "endHour": 18,
+                "id": "afternoon",
+                "loadRatio": "0.95",
+                "startHour": 13
+              },
+              {
+                "enabled": true,
+                "endHour": 23,
+                "id": "evening",
+                "loadRatio": "0.9",
+                "startHour": 19
+              },
+              {
+                "enabled": true,
+                "endHour": 6,
+                "id": "night",
+                "loadRatio": "0.85",
+                "startHour": 0
+              }
+            ],
+            "statutoryHolidayEnabled": true,
+            "statutoryHolidayLoadRatio": "0.6",
+            "weekendLoadRatio": "0.8",
+            "weekendMode": "双休"
+          },
+          "variationSeed": "seed",
+          "year": 2026
+        },
+        "percentages": {
+          "monthlyBaseRatiosPercent": [
+            "85",
+            "70",
+            "95",
+            "100",
+            "105",
+            "110",
+            "115",
+            "115",
+            "110",
+            "100",
+            "95",
+            "100"
+          ],
+          "monthlyOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "operation": "COMPOSE_CONFIGURATION_PERCENTAGES",
+          "shiftBaseRatiosPercent": [
+            "100",
+            "100",
+            "90",
+            "90"
+          ],
+          "shiftOffsetsPercent": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      },
+      "name": "entered months",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "enteredEnergy": {
+          "bandTargets": {},
+          "monthlyTargets": {
+            "2026-04": "1000.25",
+            "2026-05": "1000.25",
+            "2026-06": "1000.25"
+          }
+        },
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_ENTERED_ENERGY_INVALID"
+      },
+      "name": "entered month outside the window",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "enteredEnergy": {
+          "bandTargets": {},
+          "monthlyTargets": {
+            "2026-03": "1"
+          }
+        },
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_ENTERED_ENERGY_INVALID"
+      },
+      "name": "bands without a classification",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "enteredEnergy": {
+          "bandTargets": {
+            "2026-04": {
+              "PEAK": "1"
+            }
+          },
+          "monthlyTargets": {}
+        },
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_CALENDAR_YEAR_REQUIRED"
+      },
+      "name": "calendar year missing",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2030
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_PREVIEW_INPUT_INVALID"
+      },
+      "name": "window of another length",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "historyWindowEndExclusive": "2027-05-01",
+        "historyWindowStart": "2026-04-01",
+        "inputMode": "ANNUAL_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "ENERGY_INPUT_MODE_UNSUPPORTED"
+      },
+      "name": "unknown input",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "inputMode": "DAILY_ENERGY",
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_OBSERVED_VALUE_INVALID"
+      },
+      "name": "observed value invalid",
+      "request": {
+        "billingMonth": null,
+        "countryCode": "CN",
+        "energy": "120000.5",
+        "inputMode": "ANNUAL_ENERGY",
+        "observedLoadKw": [
+          "1"
+        ],
+        "year": 2026
+      }
+    },
+    {
+      "expected": {
+        "parameters": {
+          "calendar": {
+            "adjustedWorkdays": [
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11",
+              "2027-01-30",
+              "2027-01-31"
+            ],
+            "holidayGroupsByDate": {
+              "2026-04-04": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-05": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-06": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-05-01": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-02": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-03": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-04": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-05": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-06-19": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-20": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-21": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-09-25": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-26": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-27": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-10-01": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-02": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-03": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-04": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-05": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-06": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-07": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2027-01-01": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-02": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-03": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-02-06": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-07": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-08": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-09": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-10": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-11": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-12": [
+                "CN-2027-SPRING_FESTIVAL"
+              ]
+            },
+            "holidays": [
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07",
+              "2027-01-01",
+              "2027-01-02",
+              "2027-01-03",
+              "2027-02-06",
+              "2027-02-07",
+              "2027-02-08",
+              "2027-02-09",
+              "2027-02-10",
+              "2027-02-11",
+              "2027-02-12"
+            ]
+          },
+          "historyWindowEndExclusive": "2027-04-01",
+          "historyWindowStart": "2026-04-01",
+          "productionSettings": {
+            "holidaySelections": {
+              "CN-2026-NEW_YEAR": true
+            },
+            "restLoadRatio": "0.8",
+            "shiftType": "白班",
+            "shifts": [
+              {
+                "baseLoadRatioPercent": "100",
+                "enabled": true,
+                "endHour": 12,
+                "id": "morning",
+                "newProjectRandomAmplitudePercent": "0",
+                "startHour": 8
+              },
+              {
+                "baseLoadRatioPercent": "100",
+                "enabled": true,
+                "endHour": 18,
+                "id": "afternoon",
+                "newProjectRandomAmplitudePercent": "10",
+                "startHour": 13
+              },
+              {
+                "baseLoadRatioPercent": "90",
+                "enabled": true,
+                "endHour": 23,
+                "id": "evening",
+                "newProjectRandomAmplitudePercent": "10",
+                "startHour": 19
+              },
+              {
+                "baseLoadRatioPercent": "90",
+                "enabled": true,
+                "endHour": 6,
+                "id": "night",
+                "newProjectRandomAmplitudePercent": "10",
+                "startHour": 0
+              }
+            ],
+            "statutoryHolidayEnabled": true,
+            "statutoryHolidayRatio": "0.6",
+            "weekendRatio": "0.8",
+            "weeklyRestType": "双休"
+          }
+        }
+      },
+      "name": "statistics",
+      "request": {
+        "countryCode": "CN",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "statistics": {
+          "loadKw": [],
+          "timestamps": []
+        }
+      }
+    },
+    {
+      "expected": {
+        "parameters": {
+          "billTotals": {
+            "2026-04": "10.5",
+            "2026-05": null,
+            "2026-06": "10.5",
+            "2026-07": null,
+            "2026-08": "10.5",
+            "2026-09": null,
+            "2026-10": "10.5",
+            "2026-11": null,
+            "2026-12": "10.5",
+            "2027-01": null,
+            "2027-02": "10.5",
+            "2027-03": null
+          },
+          "calendar": {
+            "adjustedWorkdays": [
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11",
+              "2027-01-30",
+              "2027-01-31"
+            ],
+            "holidayGroupsByDate": {
+              "2026-04-04": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-05": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-04-06": [
+                "CN-2026-QINGMING"
+              ],
+              "2026-05-01": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-02": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-03": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-04": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-05-05": [
+                "CN-2026-LABOUR_DAY"
+              ],
+              "2026-06-19": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-20": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-06-21": [
+                "CN-2026-DRAGON_BOAT"
+              ],
+              "2026-09-25": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-26": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-09-27": [
+                "CN-2026-MID_AUTUMN"
+              ],
+              "2026-10-01": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-02": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-03": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-04": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-05": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-06": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2026-10-07": [
+                "CN-2026-NATIONAL_DAY"
+              ],
+              "2027-01-01": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-02": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-01-03": [
+                "CN-2027-NEW_YEAR"
+              ],
+              "2027-02-06": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-07": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-08": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-09": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-10": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-11": [
+                "CN-2027-SPRING_FESTIVAL"
+              ],
+              "2027-02-12": [
+                "CN-2027-SPRING_FESTIVAL"
+              ]
+            },
+            "holidays": [
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07",
+              "2027-01-01",
+              "2027-01-02",
+              "2027-01-03",
+              "2027-02-06",
+              "2027-02-07",
+              "2027-02-08",
+              "2027-02-09",
+              "2027-02-10",
+              "2027-02-11",
+              "2027-02-12"
+            ]
+          },
+          "historyWindowEndExclusive": "2027-04-01",
+          "historyWindowStart": "2026-04-01",
+          "productionSettings": {
+            "holidaySelections": {
+              "CN-2026-NEW_YEAR": true
+            },
+            "restLoadRatio": "0.8",
+            "shiftType": "白班",
+            "shifts": [
+              {
+                "baseLoadRatioPercent": "100",
+                "enabled": true,
+                "endHour": 12,
+                "id": "morning",
+                "newProjectRandomAmplitudePercent": "0",
+                "startHour": 8
+              },
+              {
+                "baseLoadRatioPercent": "100",
+                "enabled": true,
+                "endHour": 18,
+                "id": "afternoon",
+                "newProjectRandomAmplitudePercent": "10",
+                "startHour": 13
+              },
+              {
+                "baseLoadRatioPercent": "90",
+                "enabled": true,
+                "endHour": 23,
+                "id": "evening",
+                "newProjectRandomAmplitudePercent": "10",
+                "startHour": 19
+              },
+              {
+                "baseLoadRatioPercent": "90",
+                "enabled": true,
+                "endHour": 6,
+                "id": "night",
+                "newProjectRandomAmplitudePercent": "10",
+                "startHour": 0
+              }
+            ],
+            "statutoryHolidayEnabled": true,
+            "statutoryHolidayRatio": "0.6",
+            "weekendRatio": "0.8",
+            "weeklyRestType": "双休"
+          }
+        }
+      },
+      "name": "statistics with bills",
+      "request": {
+        "billTotals": {
+          "2026-04": "10.5",
+          "2026-05": null,
+          "2026-06": "10.5",
+          "2026-07": null,
+          "2026-08": "10.5",
+          "2026-09": null,
+          "2026-10": "10.5",
+          "2026-11": null,
+          "2026-12": "10.5",
+          "2027-01": null,
+          "2027-02": "10.5",
+          "2027-03": null
+        },
+        "countryCode": "CN",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "statistics": {
+          "loadKw": [],
+          "timestamps": []
+        }
+      }
+    },
+    {
+      "expected": {
+        "error": "LOAD_STATISTICS_BILL_INVALID"
+      },
+      "name": "statistics with a bill missing",
+      "request": {
+        "billTotals": {
+          "2026-05": "1",
+          "2026-06": "1",
+          "2026-07": "1",
+          "2026-08": "1",
+          "2026-09": "1",
+          "2026-10": "1",
+          "2026-11": "1",
+          "2026-12": "1",
+          "2027-01": "1",
+          "2027-02": "1",
+          "2027-03": "1"
+        },
+        "countryCode": "CN",
+        "historyWindowEndExclusive": "2027-04-01",
+        "historyWindowStart": "2026-04-01",
+        "statistics": {
+          "loadKw": [],
+          "timestamps": []
+        }
+      }
+    }
+  ],
+  "current": {
+    "contractVersion": "1.0.0",
+    "countryCode": "CN",
+    "defaultParameters": {
+      "configurationInfo": {
+        "description": "",
+        "shiftCategory": "三班两倒"
+      },
+      "monthlyProfile": {
+        "baseRatiosPercent": [
+          "85",
+          "70",
+          "95",
+          "100",
+          "105",
+          "110",
+          "115",
+          "115",
+          "110",
+          "100",
+          "95",
+          "100"
+        ],
+        "newProjectRandomAmplitudePercent": [
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10",
+          "10"
+        ],
+        "profileId": "NATIONAL_GENERAL_CI_MONTHLY_PROFILE_V1"
+      },
+      "productionCalendar": {
+        "calendarVersion": "SIMULATED_CN_FIXED_V1",
+        "countryCode": "CN",
+        "years": [
+          {
+            "adjustedWorkdays": [
+              "2026-01-04",
+              "2026-02-14",
+              "2026-02-15",
+              "2026-04-26",
+              "2026-10-10",
+              "2026-10-11"
+            ],
+            "coverageStatus": "COMPLETE",
+            "documentNumber": "",
+            "evidenceUrl": null,
+            "holidayGroups": [
+              {
+                "dates": [
+                  "2026-01-01",
+                  "2026-01-02",
+                  "2026-01-03"
+                ],
+                "endDate": "2026-01-03",
+                "id": "CN-2026-NEW_YEAR",
+                "name": "元旦",
+                "startDate": "2026-01-01",
+                "year": 2026
+              },
+              {
+                "dates": [
+                  "2026-02-16",
+                  "2026-02-17",
+                  "2026-02-18",
+                  "2026-02-19",
+                  "2026-02-20",
+                  "2026-02-21",
+                  "2026-02-22"
+                ],
+                "endDate": "2026-02-22",
+                "id": "CN-2026-SPRING_FESTIVAL",
+                "name": "春节",
+                "startDate": "2026-02-16",
+                "year": 2026
+              },
+              {
+                "dates": [
+                  "2026-04-04",
+                  "2026-04-05",
+                  "2026-04-06"
+                ],
+                "endDate": "2026-04-06",
+                "id": "CN-2026-QINGMING",
+                "name": "清明节",
+                "startDate": "2026-04-04",
+                "year": 2026
+              },
+              {
+                "dates": [
+                  "2026-05-01",
+                  "2026-05-02",
+                  "2026-05-03",
+                  "2026-05-04",
+                  "2026-05-05"
+                ],
+                "endDate": "2026-05-05",
+                "id": "CN-2026-LABOUR_DAY",
+                "name": "劳动节",
+                "startDate": "2026-05-01",
+                "year": 2026
+              },
+              {
+                "dates": [
+                  "2026-06-19",
+                  "2026-06-20",
+                  "2026-06-21"
+                ],
+                "endDate": "2026-06-21",
+                "id": "CN-2026-DRAGON_BOAT",
+                "name": "端午节",
+                "startDate": "2026-06-19",
+                "year": 2026
+              },
+              {
+                "dates": [
+                  "2026-09-25",
+                  "2026-09-26",
+                  "2026-09-27"
+                ],
+                "endDate": "2026-09-27",
+                "id": "CN-2026-MID_AUTUMN",
+                "name": "中秋节",
+                "startDate": "2026-09-25",
+                "year": 2026
+              },
+              {
+                "dates": [
+                  "2026-10-01",
+                  "2026-10-02",
+                  "2026-10-03",
+                  "2026-10-04",
+                  "2026-10-05",
+                  "2026-10-06",
+                  "2026-10-07"
+                ],
+                "endDate": "2026-10-07",
+                "id": "CN-2026-NATIONAL_DAY",
+                "name": "国庆节",
+                "startDate": "2026-10-01",
+                "year": 2026
+              }
+            ],
+            "holidays": [
+              "2026-01-01",
+              "2026-01-02",
+              "2026-01-03",
+              "2026-02-16",
+              "2026-02-17",
+              "2026-02-18",
+              "2026-02-19",
+              "2026-02-20",
+              "2026-02-21",
+              "2026-02-22",
+              "2026-04-04",
+              "2026-04-05",
+              "2026-04-06",
+              "2026-05-01",
+              "2026-05-02",
+              "2026-05-03",
+              "2026-05-04",
+              "2026-05-05",
+              "2026-06-19",
+              "2026-06-20",
+              "2026-06-21",
+              "2026-09-25",
+              "2026-09-26",
+              "2026-09-27",
+              "2026-10-01",
+              "2026-10-02",
+              "2026-10-03",
+              "2026-10-04",
+              "2026-10-05",
+              "2026-10-06",
+              "2026-10-07"
+            ],
+            "publishedDate": null,
+            "sourceKind": "SIMULATED",
+            "sourceUrl": null,
+            "year": 2026
+          },
+          {
+            "adjustedWorkdays": [
+              "2027-01-30",
+              "2027-01-31",
+              "2027-04-04",
+              "2027-04-25",
+              "2027-06-06",
+              "2027-09-12",
+              "2027-09-25",
+              "2027-09-26"
+            ],
+            "coverageStatus": "COMPLETE",
+            "documentNumber": "",
+            "evidenceUrl": null,
+            "holidayGroups": [
+              {
+                "dates": [
+                  "2027-01-01",
+                  "2027-01-02",
+                  "2027-01-03"
+                ],
+                "endDate": "2027-01-03",
+                "id": "CN-2027-NEW_YEAR",
+                "name": "元旦",
+                "startDate": "2027-01-01",
+                "year": 2027
+              },
+              {
+                "dates": [
+                  "2027-02-06",
+                  "2027-02-07",
+                  "2027-02-08",
+                  "2027-02-09",
+                  "2027-02-10",
+                  "2027-02-11",
+                  "2027-02-12"
+                ],
+                "endDate": "2027-02-12",
+                "id": "CN-2027-SPRING_FESTIVAL",
+                "name": "春节",
+                "startDate": "2027-02-06",
+                "year": 2027
+              },
+              {
+                "dates": [
+                  "2027-04-05",
+                  "2027-04-06",
+                  "2027-04-07"
+                ],
+                "endDate": "2027-04-07",
+                "id": "CN-2027-QINGMING",
+                "name": "清明节",
+                "startDate": "2027-04-05",
+                "year": 2027
+              },
+              {
+                "dates": [
+                  "2027-05-01",
+                  "2027-05-02",
+                  "2027-05-03",
+                  "2027-05-04",
+                  "2027-05-05"
+                ],
+                "endDate": "2027-05-05",
+                "id": "CN-2027-LABOUR_DAY",
+                "name": "劳动节",
+                "startDate": "2027-05-01",
+                "year": 2027
+              },
+              {
+                "dates": [
+                  "2027-06-09",
+                  "2027-06-10",
+                  "2027-06-11"
+                ],
+                "endDate": "2027-06-11",
+                "id": "CN-2027-DRAGON_BOAT",
+                "name": "端午节",
+                "startDate": "2027-06-09",
+                "year": 2027
+              },
+              {
+                "dates": [
+                  "2027-09-15",
+                  "2027-09-16",
+                  "2027-09-17"
+                ],
+                "endDate": "2027-09-17",
+                "id": "CN-2027-MID_AUTUMN",
+                "name": "中秋节",
+                "startDate": "2027-09-15",
+                "year": 2027
+              },
+              {
+                "dates": [
+                  "2027-10-01",
+                  "2027-10-02",
+                  "2027-10-03",
+                  "2027-10-04",
+                  "2027-10-05",
+                  "2027-10-06",
+                  "2027-10-07"
+                ],
+                "endDate": "2027-10-07",
+                "id": "CN-2027-NATIONAL_DAY",
+                "name": "国庆节",
+                "startDate": "2027-10-01",
+                "year": 2027
+              }
+            ],
+            "holidays": [
+              "2027-01-01",
+              "2027-01-02",
+              "2027-01-03",
+              "2027-02-06",
+              "2027-02-07",
+              "2027-02-08",
+              "2027-02-09",
+              "2027-02-10",
+              "2027-02-11",
+              "2027-02-12",
+              "2027-04-05",
+              "2027-04-06",
+              "2027-04-07",
+              "2027-05-01",
+              "2027-05-02",
+              "2027-05-03",
+              "2027-05-04",
+              "2027-05-05",
+              "2027-06-09",
+              "2027-06-10",
+              "2027-06-11",
+              "2027-09-15",
+              "2027-09-16",
+              "2027-09-17",
+              "2027-10-01",
+              "2027-10-02",
+              "2027-10-03",
+              "2027-10-04",
+              "2027-10-05",
+              "2027-10-06",
+              "2027-10-07"
+            ],
+            "publishedDate": null,
+            "sourceKind": "SIMULATED",
+            "sourceUrl": null,
+            "year": 2027
+          }
+        ]
+      },
+      "productionSchedule": {
+        "holidayDailyVariation": "0.2",
+        "holidayHourlyVariation": "0.2",
+        "nonProductionLoadRatio": "0.8",
+        "normalDailyVariation": "0.2",
+        "normalHourlyVariation": "0.2"
+      },
+      "productionSettings": {
+        "holidaySelections": {
+          "CN-2026-NEW_YEAR": true
+        },
+        "restLoadRatio": "0.8",
+        "shiftType": "白班",
+        "shifts": [
+          {
+            "baseLoadRatioPercent": "100",
+            "enabled": true,
+            "endHour": 12,
+            "id": "morning",
+            "newProjectRandomAmplitudePercent": "0",
+            "startHour": 8
+          },
+          {
+            "baseLoadRatioPercent": "100",
+            "enabled": true,
+            "endHour": 18,
+            "id": "afternoon",
+            "newProjectRandomAmplitudePercent": "10",
+            "startHour": 13
+          },
+          {
+            "baseLoadRatioPercent": "90",
+            "enabled": true,
+            "endHour": 23,
+            "id": "evening",
+            "newProjectRandomAmplitudePercent": "10",
+            "startHour": 19
+          },
+          {
+            "baseLoadRatioPercent": "90",
+            "enabled": true,
+            "endHour": 6,
+            "id": "night",
+            "newProjectRandomAmplitudePercent": "10",
+            "startHour": 0
+          }
+        ],
+        "statutoryHolidayEnabled": true,
+        "statutoryHolidayRatio": "0.6",
+        "weekendRatio": "0.8",
+        "weeklyRestType": "双休"
+      }
+    },
+    "policySnapshot": {
+      "afternoon": {
+        "high": "1.1",
+        "low": "0.9"
+      },
+      "distribution": "SYMMETRIC_TRIANGLE",
+      "evening": {
+        "high": "0.9",
+        "low": "0.7"
+      },
+      "initializationAlgorithm": "SHA256_TRIANGLE_V1",
+      "loadAlgorithmVersion": "5.0.0",
+      "monthly": {
+        "high": "1.1",
+        "low": "0.9"
+      },
+      "night": {
+        "high": "0.8",
+        "low": "0.6"
+      },
+      "policyId": "9beda157-1de3-4403-b103-10b3cefce4c5",
+      "policyVersion": "1",
+      "ratioDecimalPlaces": 6
+    },
+    "revision": 1,
+    "scope": {
+      "ownerOemId": null,
+      "scopeType": "GLOBAL"
+    },
+    "status": "PUBLISHED"
+  },
+  "percentages": {
+    "monthly": {
+      "effectiveRatiosPercent": [
+        "80",
+        "81",
+        "82",
+        "83",
+        "84",
+        "85",
+        "86",
+        "87",
+        "88",
+        "89",
+        "90",
+        "91"
+      ]
+    },
+    "shifts": {
+      "effectiveRatios": [
+        "1",
+        "0.95",
+        "0.9",
+        "0.85"
+      ]
+    }
+  }
+}

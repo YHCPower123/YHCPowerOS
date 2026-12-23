@@ -1,0 +1,1010 @@
+{
+  "$defs": {
+    "AllYear": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ALL_YEAR",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "AllYear",
+      "type": "object"
+    },
+    "BillingMonth": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "BILLING_MONTH",
+          "title": "Kind",
+          "type": "string"
+        },
+        "boundaryDescription": {
+          "minLength": 1,
+          "title": "Boundarydescription",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "boundaryDescription"
+      ],
+      "title": "BillingMonth",
+      "type": "object"
+    },
+    "CalendarYear": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "CALENDAR_YEAR",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CalendarYear",
+      "type": "object"
+    },
+    "CatalogReleaseEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "categoryCode": {
+          "const": "RETAIL_TOU_TARIFF"
+        },
+        "objectId": {
+          "format": "uuid",
+          "title": "Objectid",
+          "type": "string"
+        },
+        "releaseId": {
+          "format": "uuid",
+          "title": "Releaseid",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "scopeType": {
+          "const": "GLOBAL"
+        },
+        "ownerOemId": {
+          "type": "null"
+        },
+        "status": {
+          "$ref": "#/$defs/ReleaseStatus"
+        },
+        "validFrom": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$"
+        },
+        "validTo": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "businessMonth": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "businessEndMonth": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stoppedFromMonth": {
+          "type": "null"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "createdBy": {
+          "format": "uuid",
+          "title": "Createdby",
+          "type": "string"
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Publishedat"
+        },
+        "publishedBy": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Publishedby"
+        },
+        "schemaVersion": {
+          "const": "2.0.0"
+        }
+      },
+      "required": [
+        "contractVersion",
+        "categoryCode",
+        "objectId",
+        "releaseId",
+        "version",
+        "scopeType",
+        "ownerOemId",
+        "status",
+        "validFrom",
+        "validTo",
+        "sourceRefs",
+        "createdAt",
+        "createdBy",
+        "publishedAt",
+        "publishedBy",
+        "schemaVersion",
+        "businessMonth",
+        "businessEndMonth"
+      ],
+      "title": "CatalogReleaseEnvelope",
+      "type": "object"
+    },
+    "DateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "DATE_RANGE",
+          "title": "Kind",
+          "type": "string"
+        },
+        "startMonthDay": {
+          "title": "Startmonthday",
+          "type": "string"
+        },
+        "endMonthDayExclusive": {
+          "title": "Endmonthdayexclusive",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "startMonthDay",
+        "endMonthDayExclusive"
+      ],
+      "title": "DateRange",
+      "type": "object"
+    },
+    "MeteringYear": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "METERING_YEAR",
+          "title": "Kind",
+          "type": "string"
+        },
+        "anchorMonthDay": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Anchormonthday"
+        },
+        "boundaryDescription": {
+          "minLength": 1,
+          "title": "Boundarydescription",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "anchorMonthDay",
+        "boundaryDescription"
+      ],
+      "title": "MeteringYear",
+      "type": "object"
+    },
+    "Months": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "MONTHS",
+          "title": "Kind",
+          "type": "string"
+        },
+        "months": {
+          "items": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Months",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "months"
+      ],
+      "title": "Months",
+      "type": "object"
+    },
+    "PeriodFact": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "KNOWN",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "intervals": {
+          "items": {
+            "$ref": "#/$defs/TimeInterval"
+          },
+          "title": "Intervals",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "intervals"
+      ],
+      "title": "PeriodFact",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "KNOWN"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "intervals": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "intervals": {
+                "type": "array",
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PeriodFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "PEAK": {
+          "$ref": "#/$defs/PeriodFact"
+        },
+        "FLAT": {
+          "$ref": "#/$defs/PeriodFact"
+        },
+        "VALLEY": {
+          "$ref": "#/$defs/PeriodFact"
+        }
+      },
+      "required": [
+        "PEAK",
+        "FLAT",
+        "VALLEY"
+      ],
+      "title": "PeriodFacts",
+      "type": "object"
+    },
+    "PeriodPrices": {
+      "additionalProperties": false,
+      "properties": {
+        "PEAK": {
+          "$ref": "#/$defs/PriceFact"
+        },
+        "FLAT": {
+          "$ref": "#/$defs/PriceFact"
+        },
+        "VALLEY": {
+          "$ref": "#/$defs/PriceFact"
+        }
+      },
+      "required": [
+        "PEAK",
+        "FLAT",
+        "VALLEY"
+      ],
+      "title": "PeriodPrices",
+      "type": "object"
+    },
+    "PriceFact": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "KNOWN",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status",
+        "value"
+      ],
+      "title": "PriceFact",
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "KNOWN"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[0-9]+(?:\\.[0-9]+)?$"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ReleaseStatus": {
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "INACTIVE"
+      ],
+      "title": "ReleaseStatus",
+      "type": "string"
+    },
+    "ResidentialSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "seasonId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Seasonid",
+          "type": "string"
+        },
+        "applicability": {
+          "discriminator": {
+            "mapping": {
+              "ALL_YEAR": "#/$defs/AllYear",
+              "DATE_RANGE": "#/$defs/DateRange",
+              "MONTHS": "#/$defs/Months",
+              "UNKNOWN": "#/$defs/Unknown"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AllYear"
+            },
+            {
+              "$ref": "#/$defs/Months"
+            },
+            {
+              "$ref": "#/$defs/DateRange"
+            },
+            {
+              "$ref": "#/$defs/Unknown"
+            }
+          ],
+          "title": "Applicability"
+        },
+        "periods": {
+          "$ref": "#/$defs/PeriodFacts"
+        },
+        "tiers": {
+          "items": {
+            "$ref": "#/$defs/ResidentialTier"
+          },
+          "minItems": 1,
+          "title": "Tiers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "seasonId",
+        "applicability",
+        "periods",
+        "tiers"
+      ],
+      "title": "ResidentialSeason",
+      "type": "object"
+    },
+    "ResidentialTariffData": {
+      "additionalProperties": false,
+      "properties": {
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "priceAreaObjectId": {
+          "format": "uuid",
+          "title": "Priceareaobjectid",
+          "type": "string"
+        },
+        "priceAreaReleaseId": {
+          "format": "uuid",
+          "title": "Priceareareleaseid",
+          "type": "string"
+        },
+        "usePurpose": {
+          "const": "RESIDENTIAL",
+          "title": "Usepurpose",
+          "type": "string"
+        },
+        "voltageBand": {
+          "const": "LT_1_KV",
+          "title": "Voltageband",
+          "type": "string"
+        },
+        "schemeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Schemecode",
+          "type": "string"
+        },
+        "displayName": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Displayname",
+          "type": "string"
+        },
+        "effectiveFromMonth": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "title": "Effectivefrommonth",
+          "type": "string"
+        },
+        "effectiveToMonthExclusive": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effectivetomonthexclusive"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "energyUnit": {
+          "title": "Energyunit",
+          "type": "string"
+        },
+        "taxTreatment": {
+          "enum": [
+            "INCLUDED",
+            "EXCLUDED",
+            "UNKNOWN"
+          ],
+          "title": "Taxtreatment",
+          "type": "string"
+        },
+        "cycle": {
+          "discriminator": {
+            "mapping": {
+              "BILLING_MONTH": "#/$defs/BillingMonth",
+              "CALENDAR_YEAR": "#/$defs/CalendarYear",
+              "METERING_YEAR": "#/$defs/MeteringYear",
+              "UNKNOWN": "#/$defs/Unknown",
+              "NOT_APPLICABLE": "#/$defs/NotApplicable"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CalendarYear"
+            },
+            {
+              "$ref": "#/$defs/MeteringYear"
+            },
+            {
+              "$ref": "#/$defs/BillingMonth"
+            },
+            {
+              "$ref": "#/$defs/Unknown"
+            },
+            {
+              "$ref": "#/$defs/NotApplicable"
+            }
+          ],
+          "title": "Cycle"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/ResidentialSeason"
+          },
+          "minItems": 1,
+          "title": "Seasons",
+          "type": "array"
+        },
+        "provenance": {
+          "discriminator": {
+            "mapping": {
+              "SOURCE_REVIEW": "#/$defs/SourceProvenance",
+              "SYNTHETIC": "#/$defs/SyntheticProvenance",
+              "USER_FILE": "#/$defs/FileProvenance"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SyntheticProvenance"
+            },
+            {
+              "$ref": "#/$defs/SourceProvenance"
+            },
+            {
+              "$ref": "#/$defs/FileProvenance"
+            }
+          ],
+          "title": "Provenance"
+        },
+        "sourceNotes": {
+          "default": "",
+          "title": "Sourcenotes",
+          "type": "string",
+          "writeOnly": true,
+          "description": "Admin-only original source dates and normalization notes. Omitted from consumer APIs and distribution packages."
+        },
+        "priceAreaReferences": {
+          "items": {
+            "$ref": "#/$defs/PriceAreaReference"
+          },
+          "minItems": 1,
+          "title": "Priceareareferences",
+          "type": "array",
+          "description": "Optional contiguous GEO reference evidence covering the policy window; may extend beyond retained policy history. Scalar priceAreaReleaseId equals the first entry and is never rewritten by query month."
+        }
+      },
+      "required": [
+        "countryCode",
+        "priceAreaObjectId",
+        "priceAreaReleaseId",
+        "usePurpose",
+        "voltageBand",
+        "schemeCode",
+        "displayName",
+        "effectiveFromMonth",
+        "effectiveToMonthExclusive",
+        "currency",
+        "energyUnit",
+        "taxTreatment",
+        "cycle",
+        "seasons",
+        "provenance"
+      ],
+      "title": "ResidentialTariffData",
+      "type": "object"
+    },
+    "ResidentialTier": {
+      "additionalProperties": false,
+      "properties": {
+        "lowerExclusiveKwh": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+              "title": "Lowerexclusivekwh",
+              "type": "string"
+            },
+            {
+              "const": "UNKNOWN",
+              "type": "string"
+            }
+          ]
+        },
+        "upperInclusiveKwh": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]+(?:\\.[0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "const": "UNKNOWN",
+              "type": "string"
+            }
+          ],
+          "title": "Upperinclusivekwh"
+        },
+        "allDayPrice": {
+          "$ref": "#/$defs/PriceFact"
+        },
+        "prices": {
+          "$ref": "#/$defs/PeriodPrices"
+        }
+      },
+      "required": [
+        "lowerExclusiveKwh",
+        "upperInclusiveKwh",
+        "allDayPrice",
+        "prices"
+      ],
+      "title": "ResidentialTier",
+      "type": "object"
+    },
+    "ScopeType": {
+      "enum": [
+        "GLOBAL",
+        "OEM"
+      ],
+      "title": "ScopeType",
+      "type": "string"
+    },
+    "SourceProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "SOURCE_REVIEW",
+          "title": "Kind",
+          "type": "string"
+        },
+        "libraryFileId": {
+          "pattern": "^libfile_",
+          "title": "Libraryfileid",
+          "type": "string"
+        },
+        "recordId": {
+          "minLength": 1,
+          "title": "Recordid",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "researchCutoff": {
+          "title": "Researchcutoff",
+          "type": "string",
+          "format": "date"
+        },
+        "readyForProductionImport": {
+          "const": false,
+          "title": "Readyforproductionimport",
+          "type": "boolean"
+        },
+        "fieldPaths": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Fieldpaths",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "libraryFileId",
+        "recordId",
+        "version",
+        "researchCutoff",
+        "readyForProductionImport",
+        "fieldPaths"
+      ],
+      "title": "SourceProvenance",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "format": "uuid",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "SyntheticProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "SYNTHETIC",
+          "title": "Kind",
+          "type": "string"
+        },
+        "recordId": {
+          "minLength": 1,
+          "title": "Recordid",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "fieldPaths": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Fieldpaths",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "recordId",
+        "version",
+        "fieldPaths"
+      ],
+      "title": "SyntheticProvenance",
+      "type": "object"
+    },
+    "TimeInterval": {
+      "additionalProperties": false,
+      "properties": {
+        "startMinute": {
+          "exclusiveMaximum": 1440,
+          "minimum": 0,
+          "title": "Startminute",
+          "type": "integer"
+        },
+        "endMinute": {
+          "exclusiveMinimum": 0,
+          "maximum": 1440,
+          "title": "Endminute",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "startMinute",
+        "endMinute"
+      ],
+      "title": "TimeInterval",
+      "type": "object"
+    },
+    "Unknown": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "UNKNOWN",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Unknown",
+      "type": "object"
+    },
+    "FileProvenance": {
+      "additionalProperties": false,
+      "description": "User supplied values: identifies the workbook, never an official source.",
+      "properties": {
+        "kind": {
+          "const": "USER_FILE",
+          "title": "Kind",
+          "type": "string"
+        },
+        "recordId": {
+          "minLength": 1,
+          "title": "Recordid",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "fileSha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Filesha256",
+          "type": "string"
+        },
+        "fieldPaths": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Fieldpaths",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "recordId",
+        "version",
+        "fileSha256",
+        "fieldPaths"
+      ],
+      "title": "FileProvenance",
+      "type": "object"
+    },
+    "PriceAreaReference": {
+      "additionalProperties": false,
+      "properties": {
+        "fromMonth": {
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "title": "Frommonth",
+          "type": "string"
+        },
+        "toMonthExclusive": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tomonthexclusive"
+        },
+        "priceAreaReleaseId": {
+          "format": "uuid",
+          "title": "Priceareareleaseid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fromMonth",
+        "toMonthExclusive",
+        "priceAreaReleaseId"
+      ],
+      "title": "PriceAreaReference",
+      "type": "object"
+    },
+    "NotApplicable": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "NOT_APPLICABLE",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release": {
+      "$ref": "#/$defs/CatalogReleaseEnvelope"
+    },
+    "data": {
+      "$ref": "#/$defs/ResidentialTariffData"
+    }
+  },
+  "required": [
+    "release",
+    "data"
+  ],
+  "title": "ResidentialTariffReleaseRecord",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yhcpoweros.local/contracts/retail-tou-tariff/v2/schema.json"
+}

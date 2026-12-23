@@ -1,0 +1,995 @@
+{
+  "schemaVersion": 1,
+  "version": "V62",
+  "full": [],
+  "sharedLite": [
+    "assets/storage-cells/rack-exterior.glb"
+  ],
+  "evidence": {
+    "assets/storage-cells/cell-internal.glb": "storage-catalog.js",
+    "assets/storage-cells/module-internal.glb": "storage-catalog.js",
+    "assets/storage-cabinet/cabinet-detail.glb": "storage-catalog.js",
+    "assets/storage-cells/rack-exterior.glb": "storage-catalog.js",
+    "assets/storage-pcs/pcs-interior.glb": "storage-catalog.js",
+    "assets/charging-evse/ac-wallbox-interior.glb": "charging-catalog.js",
+    "assets/ev-vehicle/ev-vehicle-interior.glb": "charging-catalog.js",
+    "assets/charging-dc/dc-dual-interior.glb": "charging-catalog.js",
+    "assets/wind-turbine/wind-interior.glb": "wind-catalog.js",
+    "assets/wind-converter/wind-converter-interior.glb": "wind-catalog.js",
+    "assets/hv-transformer/transformer-interior.glb": "hv-catalog.js",
+    "assets/hv-switchgear/hv-vacuum-breaker-interior.glb": "hv-catalog.js",
+    "assets/hv-switchgear/hv-current-transformer-interior.glb": "hv-catalog.js",
+    "assets/hv-switchgear/hv-voltage-transformer-interior.glb": "hv-catalog.js",
+    "lazy/inverter-internals.js": "viewer.js explicit lazy import"
+  },
+  "policy": "Catalog detailUrl/details minus independently approved exterior entries, plus inverter lazy interior module. No manufacturer parameter inference.",
+  "sourceCommit": "89d0ef34ba8d4ecce439a5ae4a9879e5a8c23b62",
+  "files": {
+    ".gitattributes": {
+      "sha256": "438bff706d7802c8234ea937ef1d7107a87161fbd4b54ce3b779ee5085cbc1f2",
+      "byteLength": 99,
+      "tier": "LITE"
+    },
+    "application.html": {
+      "sha256": "f3b70c80ea1b40c4b1f4ae467c8da4442122a1fdf6b324070e0507e499f0358d",
+      "byteLength": 4143,
+      "tier": "LITE"
+    },
+    "application.js": {
+      "sha256": "69fb34f19b3741a3aa515f9e1c92922e0bb208f5a908e747b04d7acaf498b539",
+      "byteLength": 6299,
+      "tier": "LITE"
+    },
+    "assembly-core.js": {
+      "sha256": "885bfdfd930c12d6fd9f59169d9f1d6d3c2653b837adb0378ac10cbf3d7a001f",
+      "byteLength": 14512,
+      "tier": "LITE"
+    },
+    "assembly.html": {
+      "sha256": "88ba3b61ba675dd958c4a584252e5b66e2fb2980f1d2c93507b6469a2a6b3c47",
+      "byteLength": 3918,
+      "tier": "LITE"
+    },
+    "assembly.js": {
+      "sha256": "e476d9c61dc8d26112f7a90c104199eeeede1f6492dc90262d7e7919e43152b9",
+      "byteLength": 6753,
+      "tier": "LITE"
+    },
+    "assets/storage-pcs/asset-catalog.js": {
+      "sha256": "19aa1fd0f3f9b2d7d3070802992800d22782a3d197c29b63bfa622ed4c34a92b",
+      "byteLength": 4208,
+      "tier": "LITE"
+    },
+    "assets/storage-pcs/ports.js": {
+      "sha256": "ef02fdfd25cf12e98721d24c368cb3947df6530dc11940f2f542ed7a5b37b1f2",
+      "byteLength": 2807,
+      "tier": "LITE"
+    },
+    "assets/typical-scenes/scenes.json": {
+      "sha256": "c8fd1e51081fdf6c87c55cf416f154a6238ac4996c69f0fcc1cec16c6a6b65a8",
+      "byteLength": 175865,
+      "tier": "LITE"
+    },
+    "chain-catalog.js": {
+      "sha256": "0e94f2e8f44a0548a37c40b049c6bd65575fc928aaaf564e4d1ae65c4fb0a3c4",
+      "byteLength": 18201,
+      "tier": "LITE"
+    },
+    "chain-extra-catalog.js": {
+      "sha256": "c55432f847e6492edec0da05e62025b4292e101dd554f15144bdd59ed817f3a5",
+      "byteLength": 12069,
+      "tier": "LITE"
+    },
+    "chain.html": {
+      "sha256": "1652d3d191ca51b7105e771476a1c4039286022b982caf88b7c42d7062e47421",
+      "byteLength": 4249,
+      "tier": "LITE"
+    },
+    "chain.js": {
+      "sha256": "bcd568e931ae15c816a46a9ef3b558f4a38aba2c52dd7d97bb7ef01181e3a636",
+      "byteLength": 9298,
+      "tier": "LITE"
+    },
+    "charging-application-core.js": {
+      "sha256": "996d84ad98ff0ebe46a83f77b5cc8ef34f3ba637721524a4dfa6a55afc660fed",
+      "byteLength": 14541,
+      "tier": "LITE"
+    },
+    "charging-application.html": {
+      "sha256": "58f8da834c9e17381740721e49d603aea3cf7b92cb5f436df79df838647533e1",
+      "byteLength": 4924,
+      "tier": "LITE"
+    },
+    "charging-application.js": {
+      "sha256": "5f8634dd47fdb4f67fef83ea28be44e1cbafaae7cd6ad3c021c0277ab61becd4",
+      "byteLength": 9911,
+      "tier": "LITE"
+    },
+    "charging-catalog.js": {
+      "sha256": "3ca9523541f10e2865e430504ae276a1d2e7b03aaf194835aa72ecbfdf9537da",
+      "byteLength": 41988,
+      "tier": "LITE"
+    },
+    "charging-port-core.js": {
+      "sha256": "6c541eda84cda8c96e4b5a787affe59ea20e18f6c90e739b2c0586337516d7a3",
+      "byteLength": 6886,
+      "tier": "LITE"
+    },
+    "charging.html": {
+      "sha256": "21ef2b82e1b8facaedd9bdb746662b72fdadd718da005f62634328deb38681df",
+      "byteLength": 3555,
+      "tier": "LITE"
+    },
+    "charging.js": {
+      "sha256": "bf8cd65f1db289ff98de560db8f1e644c4dc0ed4548bda15935aeefa7391d82b",
+      "byteLength": 9435,
+      "tier": "LITE"
+    },
+    "dashboard.html": {
+      "sha256": "d34b1b17362ab1bf974173cf9546e7703e6481cfa3590f4ac058caff54790c13",
+      "byteLength": 6194,
+      "tier": "LITE"
+    },
+    "dc-application-core.js": {
+      "sha256": "3512a179950cfd761aa7f112f85b1c9d7a5ffb1bbfe6671e185096a0c641e4fa",
+      "byteLength": 13895,
+      "tier": "LITE"
+    },
+    "dc-application.html": {
+      "sha256": "3bac67044978a2ff64e99838120f48be9f8f5fb2cfb4d8975398ad7ea1d4b4cb",
+      "byteLength": 5312,
+      "tier": "LITE"
+    },
+    "dc-application.js": {
+      "sha256": "45be59ceec4eb606f638bd04623a1c5f4243acf34dd70ba1d523c16959ee0898",
+      "byteLength": 9676,
+      "tier": "LITE"
+    },
+    "deposition-catalog.js": {
+      "sha256": "9909df559b2b3c5269b4e651f9f7b6309901504578259ba472437fca6c6d4f83",
+      "byteLength": 5027,
+      "tier": "LITE"
+    },
+    "diagram-bridge.js": {
+      "sha256": "5910918877c688b6617fbbae19a160ee354ba3db0d4782915368989214bf5d70",
+      "byteLength": 2857,
+      "tier": "LITE"
+    },
+    "diagram-viewport.css": {
+      "sha256": "5ce4b1cd71df838c359cd40536494aee91f0da7c1ee1827a3d5066b39bbb3c2a",
+      "byteLength": 2747,
+      "tier": "LITE"
+    },
+    "diagram-viewport.js": {
+      "sha256": "d68cd4802d469be3ee903c6426f5c2684d8d32f540070ca60f20295aebe17bff",
+      "byteLength": 8777,
+      "tier": "LITE"
+    },
+    "diagrams.js": {
+      "sha256": "d5b9d0782c9bbe0c39140c9912b3fdab75e3fcf8e0ed7dbfe81aaffb6152374b",
+      "byteLength": 15826,
+      "tier": "LITE"
+    },
+    "electrical-catalog.js": {
+      "sha256": "42bc16e57af81a55b7469df9cfd82a3d33496858dd761e3622d89362cd0ff0c9",
+      "byteLength": 5321,
+      "tier": "LITE"
+    },
+    "electrical-port-core.js": {
+      "sha256": "2c21200cd1b75fdf4cba3b13a3faf9b832eb7d479674fb5e7206a86beb343fbf",
+      "byteLength": 5539,
+      "tier": "LITE"
+    },
+    "electrical-symbols.js": {
+      "sha256": "9587fce56f402fcd1eb6e2296ca607b01e23602e21ae378fb43112ee9d5e4f8c",
+      "byteLength": 9999,
+      "tier": "LITE"
+    },
+    "electrical.html": {
+      "sha256": "bffcb16d1150220b5c8dd861ace9613b584f2355c6425794f3c5180cb73296d9",
+      "byteLength": 3361,
+      "tier": "LITE"
+    },
+    "electrical.js": {
+      "sha256": "2f6d88d026caaeb4e7da5e2ffb790e931b4034a7669c1d98a2e8c0bcec23c9ac",
+      "byteLength": 8982,
+      "tier": "LITE"
+    },
+    "energy-systems.css": {
+      "sha256": "9ea5b3cd4016e97d9f5446ce29332344de8eb53ec5f76f9b2f49d7d10c9d4bcd",
+      "byteLength": 5453,
+      "tier": "LITE"
+    },
+    "energy-systems.html": {
+      "sha256": "dfb3df7fb4411b591b3de59fde65806f6c439d044c2cba2e78d0b380ac015686",
+      "byteLength": 4470,
+      "tier": "LITE"
+    },
+    "energy-systems.js": {
+      "sha256": "c659eeb03e960eb396128f880a40d56d6dce3ffddd91870bf0a8415b8b628e58",
+      "byteLength": 17423,
+      "tier": "LITE"
+    },
+    "environment-catalog.js": {
+      "sha256": "34b2c104511dc1f04ab47d261fd33618ec9e46b4a4737b761dbde0f868fa7744",
+      "byteLength": 37533,
+      "tier": "LITE"
+    },
+    "environment.html": {
+      "sha256": "2db359c6130a9d156a6739bf85d1df35df6672f24cc0e7fcd070b63a8d627f8f",
+      "byteLength": 4241,
+      "tier": "LITE"
+    },
+    "environment.js": {
+      "sha256": "92dc7931026fbde7de8d3f234a5af931a23739db7d202075fa5fc30555463563",
+      "byteLength": 9497,
+      "tier": "LITE"
+    },
+    "foundation-catalog.js": {
+      "sha256": "e976dddf9b91eb05d3b02e691a877c1f75dd491609a91ea857c3bd929fb7249d",
+      "byteLength": 9182,
+      "tier": "LITE"
+    },
+    "foundations.html": {
+      "sha256": "37dac5d18d47a79bbf218cdf011179a4fde91823e8ab42681a029759a6ec5591",
+      "byteLength": 3265,
+      "tier": "LITE"
+    },
+    "foundations.js": {
+      "sha256": "643ac0e0043c206d9fc0be570dde77bc638b943747b2b92ef68204846bffae05",
+      "byteLength": 7288,
+      "tier": "LITE"
+    },
+    "grid-application-core.js": {
+      "sha256": "ecb73f7754ee0ffd408a34ffccd3214638278fad6f4f96a666a153e2979f29bf",
+      "byteLength": 21048,
+      "tier": "LITE"
+    },
+    "grid-application.html": {
+      "sha256": "507532c95341bf6daee7fa36b7fdc762d2cdf6aa30b19346082c1eb5339a5320",
+      "byteLength": 5333,
+      "tier": "LITE"
+    },
+    "grid-application.js": {
+      "sha256": "cecada156769b210f61c1d769b4db2f164f42b0f38fa78baa728367cb1f8c936",
+      "byteLength": 10103,
+      "tier": "LITE"
+    },
+    "household-diagram.js": {
+      "sha256": "b38bf5bad09fb93d48cfae393396a03094bcade041f6e68a5776d4d851b91435",
+      "byteLength": 1899,
+      "tier": "LITE"
+    },
+    "household-ui.css": {
+      "sha256": "3283011ce4ebe4317c2af9240c25ed7a1ff68a6b86673357439de01caa1a54b9",
+      "byteLength": 4349,
+      "tier": "LITE"
+    },
+    "household-ui.js": {
+      "sha256": "487e17bf0b033646aada31718509d69437822f0abfe7ab3090e68cd81028197e",
+      "byteLength": 1958,
+      "tier": "LITE"
+    },
+    "household.html": {
+      "sha256": "a1365a674376c0e73b1a5749b5cbb54602d6e98a93e43e5ad74ce7194688d399",
+      "byteLength": 8745,
+      "tier": "LITE"
+    },
+    "household.js": {
+      "sha256": "4c01a340174099d4c727566c3a48a75b31f0d0175dac2bdf88c3d1bb1e8aeaeb",
+      "byteLength": 16494,
+      "tier": "LITE"
+    },
+    "hv-catalog.js": {
+      "sha256": "8945c51cdc69be53bb7624226c6e57e0c75b0c32ed4113bbf197d319eff463bd",
+      "byteLength": 35593,
+      "tier": "LITE"
+    },
+    "hv-port-core.js": {
+      "sha256": "44677470d54f287196b81ee5d44735ccad2e6d8fd7580ed30988ae63f778275a",
+      "byteLength": 11706,
+      "tier": "LITE"
+    },
+    "hv.html": {
+      "sha256": "dca0dc62c90dc1c7e22d828fb88606e8508c0665bfdfdb508c4fc7bec8a34c87",
+      "byteLength": 3929,
+      "tier": "LITE"
+    },
+    "hv.js": {
+      "sha256": "75f4f4bde9ae1d31b46d3e96e6a7a31c962cd86d4215b85f6419132318e69ca6",
+      "byteLength": 9858,
+      "tier": "LITE"
+    },
+    "index.html": {
+      "sha256": "8e581b9ef68f899193143ee19bcc1f331501eacb283d25cd9ec4b732ebddfb86",
+      "byteLength": 17081,
+      "tier": "LITE"
+    },
+    "industry-chain-model.js": {
+      "sha256": "cf23d6f69e34c08a2d3bf8b031ed06d73b9c88daa5c00c255966b1df9770a129",
+      "byteLength": 5312,
+      "tier": "LITE"
+    },
+    "industry-chain.html": {
+      "sha256": "25a9463f4ceac5d24fd4cda34f0fa55d780db369fb113facba484087bb940322",
+      "byteLength": 2953,
+      "tier": "LITE"
+    },
+    "industry-chain.js": {
+      "sha256": "0b169c8d94f44a617f97b8b3cfe4b6cf52eb08de47cb3abfbff9c6e8ae3daa0e",
+      "byteLength": 7565,
+      "tier": "LITE"
+    },
+    "knowledge-demo-groups.json": {
+      "sha256": "2b40bf1e4b0448a424b2619eb672cfca4a291ba6fec0804563d4ee778cef50ab",
+      "byteLength": 1760,
+      "tier": "LITE"
+    },
+    "knowledge-symbols.js": {
+      "sha256": "cb7e7440b59b4dde7c221e094e248b24ee59c0c7e8d833f36fa803c1383925d9",
+      "byteLength": 1570,
+      "tier": "LITE"
+    },
+    "knowledge.html": {
+      "sha256": "84e04ee47535f13d768a39d2752fe3b18709c175031faec65909612e62fbc8be",
+      "byteLength": 8975,
+      "tier": "LITE"
+    },
+    "lazy-asset-controller.js": {
+      "sha256": "45785f380367f5673bb3f90929347c85251f80b48fd8358d16369138fe07d6cf",
+      "byteLength": 5541,
+      "tier": "LITE"
+    },
+    "model-file.js": {
+      "sha256": "8e965d1b9b0be26e42bdcebce50905f9dfaae7c076bbbb86823e636c3140d5ba",
+      "byteLength": 3395,
+      "tier": "LITE"
+    },
+    "panel-resize.js": {
+      "sha256": "5d1bda58843e5cb9cb9298065e28cedd9aa5f28af38a2859a87a17b64b580d41",
+      "byteLength": 3224,
+      "tier": "LITE"
+    },
+    "pv-application-core.js": {
+      "sha256": "c22d53a8e35cd0a241660adbcd1dd32a8665a55aac35c15635f3c4136fbfafdb",
+      "byteLength": 17645,
+      "tier": "LITE"
+    },
+    "pv-asset-guide-catalog.js": {
+      "sha256": "d1793e40b01fba500d3096fcf610a25488855295e5dca0d11cf296e0987b1738",
+      "byteLength": 5584,
+      "tier": "LITE"
+    },
+    "pv-asset-guide-core.js": {
+      "sha256": "f5866f9a167291ea38e387e5c83e09a918f340db1ea23d5f0a6b41dcc9b44206",
+      "byteLength": 3106,
+      "tier": "LITE"
+    },
+    "pv-asset-guide-source-records.js": {
+      "sha256": "d9d338d11879c2d0300785944bc416adc892b0ace86fe68d01daccdc14d2687b",
+      "byteLength": 1937,
+      "tier": "LITE"
+    },
+    "pv-asset-guide.css": {
+      "sha256": "dabe0c10c4a5bc550cab463916dbcba029cc37c9d991300016105599ae811447",
+      "byteLength": 4028,
+      "tier": "LITE"
+    },
+    "pv-asset-guide.html": {
+      "sha256": "f88b59daaa9088dddc883772f9f4423e17947776dde9c0dd0f84639583df0085",
+      "byteLength": 3340,
+      "tier": "LITE"
+    },
+    "pv-asset-guide.js": {
+      "sha256": "e997c5e0becc3643071d8627db97085f3a329f0a0c069415e134e833625d29a9",
+      "byteLength": 11983,
+      "tier": "LITE"
+    },
+    "pv-china-equipment-geometry.js": {
+      "sha256": "e07a3b8b9c9e56fa1583ea13475074c67a070613402614ed98bdc9b83e7258d1",
+      "byteLength": 5935,
+      "tier": "LITE"
+    },
+    "pv-china-grid-guide.html": {
+      "sha256": "5a793b79d70131ecf071a6926eda993e3065694b25761629c2dfb3035013ca2b",
+      "byteLength": 7341,
+      "tier": "LITE"
+    },
+    "pv-equipment-frames.js": {
+      "sha256": "33ca72fda3d14394fb0e16b90d9b90b4335a49df88facd256d31ea498743955a",
+      "byteLength": 2215,
+      "tier": "LITE"
+    },
+    "pv-grid-controls-diagram.js": {
+      "sha256": "8fe688e500c4a633c88fa7c242a25eaf596978ff38c9030ebfde0d4d6a7df5d3",
+      "byteLength": 9036,
+      "tier": "LITE"
+    },
+    "pv-grid-controls-geometry.js": {
+      "sha256": "7d3b416f54a0c23e5fa852ffaee5af6658ee838bb5e3eb34a40869ab0c44970b",
+      "byteLength": 11875,
+      "tier": "LITE"
+    },
+    "pv-grid-controls.js": {
+      "sha256": "24e64bd1a9a9fd07dd79737eb49b99906bb10028539c19ba843da17721edf37d",
+      "byteLength": 10082,
+      "tier": "LITE"
+    },
+    "pv-systems-core.js": {
+      "sha256": "61faea0f493be9cff662fd863175ef46949a159d74472a11dc28904c986063ed",
+      "byteLength": 16484,
+      "tier": "LITE"
+    },
+    "pv-systems-diagram-render.js": {
+      "sha256": "e8ac76b105697434d6e11a8f5a352d32ef548ae7088c877cde99c2c64fb4010f",
+      "byteLength": 11813,
+      "tier": "LITE"
+    },
+    "pv-systems-geometry.js": {
+      "sha256": "e33673635ebe67beca00c70a4edb7abf4ad2b56769758701360790a714b5cb36",
+      "byteLength": 18050,
+      "tier": "LITE"
+    },
+    "pv-systems.css": {
+      "sha256": "a2a7ef14ca74e8c29c0f859192081305ddbffe7034a236ef40013ed091963245",
+      "byteLength": 4548,
+      "tier": "LITE"
+    },
+    "pv-systems.html": {
+      "sha256": "1da4409a053d4fb05d5275fdc4d46776429b8f26b81959c295d03b259d725d48",
+      "byteLength": 4985,
+      "tier": "LITE"
+    },
+    "pv-systems.js": {
+      "sha256": "0cd512829eb18332a7e043859a05663bb7fddac7dcf0e94454903c2fb5b802b6",
+      "byteLength": 23990,
+      "tier": "LITE"
+    },
+    "rooftop-application-core.js": {
+      "sha256": "2784396d0a9a07404c15c76c6b1d76606733184c9d124ca5787c820671d7d7f1",
+      "byteLength": 31862,
+      "tier": "LITE"
+    },
+    "scene-camera-depth.js": {
+      "sha256": "c813e8b9fb5a23100bce5705cba0a6d25635fcd7ec552f3f15c9011eab88e3f4",
+      "byteLength": 852,
+      "tier": "LITE"
+    },
+    "scene-graphs.js": {
+      "sha256": "397c8b11535e9551c6745d757e8b7843c8dc361d9f4bc238f4aa5eca6005a35c",
+      "byteLength": 13189,
+      "tier": "LITE"
+    },
+    "scene-navigation.js": {
+      "sha256": "8b7dafe3d5b45e4c34addc135cfe3d414a0ab491f0baf3a944f9f24c1cd97616",
+      "byteLength": 2916,
+      "tier": "LITE"
+    },
+    "scene-plans.js": {
+      "sha256": "801676973849ac4bb266e9ece1b58e118df2872e850b5f4b508d3b684e75acb9",
+      "byteLength": 70186,
+      "tier": "LITE"
+    },
+    "scene-quality.js": {
+      "sha256": "e39636f08f24b6405ff642cfb30859a38a192121ad3aaea597a71776836ada80",
+      "byteLength": 11055,
+      "tier": "LITE"
+    },
+    "scene-site.js": {
+      "sha256": "728f1b2778d691253ab7c0222a04e966cf0df2cf32053d5cfb2f54a6426bc74a",
+      "byteLength": 21826,
+      "tier": "LITE"
+    },
+    "site-building-profile.js": {
+      "sha256": "1c5f66fb9df3f5a535975b686ec07052ca0ec29bbde0262770e0f8ac8adb2d2a",
+      "byteLength": 6353,
+      "tier": "LITE"
+    },
+    "site-canvas-actions.js": {
+      "sha256": "1eeda6510eb0337184093227b060bc8e8d62edbcbb43aaa5c161061621155640",
+      "byteLength": 14986,
+      "tier": "LITE"
+    },
+    "site-canvas-ai-request.js": {
+      "sha256": "83761c7ef8560f4125bb042325cfbc05887a98d1d0eb9f03e52b94acde6f5dff",
+      "byteLength": 1756,
+      "tier": "LITE"
+    },
+    "site-canvas-draft.js": {
+      "sha256": "984c2e1cc8e8dd5c1ad8268ea1255a4bbbb76873f39ba7cad2a90163ce247b8f",
+      "byteLength": 1462,
+      "tier": "LITE"
+    },
+    "site-canvas-marquee.js": {
+      "sha256": "6adfe482ae676b0e26125c7dc2b07b08362bdb431c10105bbdbd16b98aba5e33",
+      "byteLength": 1659,
+      "tier": "LITE"
+    },
+    "site-canvas-rails.js": {
+      "sha256": "42daf0cfecae189a62e4a5309797688465c1142d0898d75933cf5039b07e4048",
+      "byteLength": 4651,
+      "tier": "LITE"
+    },
+    "site-canvas-reference-panel.js": {
+      "sha256": "7c68237dbd911fafaf2010e154243ba51efd13f9e2fd2cbaeb926f9e40990db6",
+      "byteLength": 21834,
+      "tier": "LITE"
+    },
+    "site-canvas-reference.css": {
+      "sha256": "d1c72674cca86ee4a98c82e880b2c4e2b71942e3d6d9bfaecc1be3a1c482f198",
+      "byteLength": 2666,
+      "tier": "LITE"
+    },
+    "site-canvas-render-gallery.css": {
+      "sha256": "d14e4770c356048fc367863eb04c1e66e9fbdcacdfe0336f387c021b95c544a3",
+      "byteLength": 2622,
+      "tier": "LITE"
+    },
+    "site-canvas-render-gallery.js": {
+      "sha256": "c0518bdbfe93d8b218ab0dea8a10098ce9ce96303622b19e86f65ebfab47a3ef",
+      "byteLength": 26385,
+      "tier": "LITE"
+    },
+    "site-canvas-shapes.js": {
+      "sha256": "9f30402b0ca379115574f6a1357716a28595bbf85b56981b02b2bb3605695714",
+      "byteLength": 9843,
+      "tier": "LITE"
+    },
+    "site-canvas-storage.js": {
+      "sha256": "e2ca5a4873a5331b67f822b15117e2156e26a05821e8a73afd94cb7e3e1ef269",
+      "byteLength": 9252,
+      "tier": "LITE"
+    },
+    "site-canvas-viewport.js": {
+      "sha256": "4e69e65b1ead9129e7c74862d9b05e6e3c19b9774c6a260f5002bccf835c361a",
+      "byteLength": 37053,
+      "tier": "LITE"
+    },
+    "site-canvas-vision.js": {
+      "sha256": "28ca8847a7a9885b40978da2b97f944bb64e05d5ce080999325e440dbe63a675",
+      "byteLength": 7821,
+      "tier": "LITE"
+    },
+    "site-canvas.css": {
+      "sha256": "39375711b6dd444ef03ce5c7128be1e9b43e87bea89dc67ee05d375ad99f4aa3",
+      "byteLength": 10587,
+      "tier": "LITE"
+    },
+    "site-canvas.html": {
+      "sha256": "1f4da2d66bdb37e61ed7a8a7f917da51e51e3d7848903ebd4ff3c599cdcbf007",
+      "byteLength": 25949,
+      "tier": "LITE"
+    },
+    "site-canvas.js": {
+      "sha256": "fa5a430ebc65404cdcd0d037e1688b79a85a97113bc856d7196412ac2d011f3c",
+      "byteLength": 100751,
+      "tier": "LITE"
+    },
+    "site-cloud-transfer.js": {
+      "sha256": "5ce5b6203c4fa6e975b76fc2702792e5d3dd909f98f04b49ed394016a7b1ba1e",
+      "byteLength": 6279,
+      "tier": "LITE"
+    },
+    "site-editor.js": {
+      "sha256": "7291d59de97ef92eb485b452208a9faf8fa596c5f9046fa59309ab318e32a6b5",
+      "byteLength": 29886,
+      "tier": "LITE"
+    },
+    "site-exit-save.js": {
+      "sha256": "92c8ad2c2acf0211c7695faa1c1815d5a002387fb447838356907db079eb7086",
+      "byteLength": 5602,
+      "tier": "LITE"
+    },
+    "site-kit.js": {
+      "sha256": "66453242da38c42f357765ca143af761305135bd82add89f0411cfec0dada0e2",
+      "byteLength": 70749,
+      "tier": "LITE"
+    },
+    "site-model-library.js": {
+      "sha256": "524bb26426089304c5abee0181a350eef8b2bdfee4968327457fff14900bca26",
+      "byteLength": 4110,
+      "tier": "LITE"
+    },
+    "site-pv-rack-geometry.js": {
+      "sha256": "38dac1d6218079b0c68e9e1d28735dbb2fd2c5d2dbd8ae4d822df587e2e33a98",
+      "byteLength": 13159,
+      "tier": "LITE"
+    },
+    "site-workbench-commands.js": {
+      "sha256": "7df23b460195eabf09603e931114226edfe89f5027d9dab681f108cce3c769bb",
+      "byteLength": 8004,
+      "tier": "LITE"
+    },
+    "site-workbench-core.js": {
+      "sha256": "fd32b97c8ccd539bcf477c70c1846f865fea6226abd679245f0fcf6b940ab0a6",
+      "byteLength": 40802,
+      "tier": "LITE"
+    },
+    "site-workbench-exchange.js": {
+      "sha256": "33bf6ea2103f3ecd391be952c10246fc7cd9121967486484660ee0a50816b43a",
+      "byteLength": 19937,
+      "tier": "LITE"
+    },
+    "site-workbench-geometry.js": {
+      "sha256": "f1d8b9be2da7acb072815ec4b377bebf70186dcf64c83d87324c32b691221946",
+      "byteLength": 42051,
+      "tier": "LITE"
+    },
+    "site-workbench-import.js": {
+      "sha256": "94bec57c5b46974b3a1100ee9d6ce3c6c1919a45eaf9c93cb780afffee54366a",
+      "byteLength": 17186,
+      "tier": "LITE"
+    },
+    "site-workbench-knowledge.js": {
+      "sha256": "caa13662533bf748c97db1ec83f815c8164d4d69d9f0eab2af8626c7351f26a4",
+      "byteLength": 5559,
+      "tier": "LITE"
+    },
+    "site-workbench.css": {
+      "sha256": "0b8ac275606e688da682180baf695cf547f6d362098193c21578a44d875b94aa",
+      "byteLength": 3008,
+      "tier": "LITE"
+    },
+    "site-workbench.html": {
+      "sha256": "23a34f3f9d5a929a4f90ff9b7157b0e6455764c0dac89a77fee6405b3f5fbac5",
+      "byteLength": 8266,
+      "tier": "LITE"
+    },
+    "site-workbench.js": {
+      "sha256": "49db8e603de6ed2e77f284cd450f088fe6671ccbdc45b0681f4882d1196fdc8f",
+      "byteLength": 28269,
+      "tier": "LITE"
+    },
+    "source-asset-provenance.json": {
+      "sha256": "8e979a3e7d4d05ebaa1f36a5e72a740f77c0f000d88d048400b266ab63cb4f33",
+      "byteLength": 773,
+      "tier": "LITE"
+    },
+    "source-custody.json": {
+      "sha256": "c2a9dde176684d5938c2cdb6163db2030dc2798aa868eafa7a7d6b92eb668dac",
+      "byteLength": 29099,
+      "tier": "LITE"
+    },
+    "standard-pv-rack.js": {
+      "sha256": "4d887f2172ba123642ef41175dbd23b2184d1c370d4679af6ff09266315e7fdb",
+      "byteLength": 18915,
+      "tier": "LITE"
+    },
+    "standard-scene-interaction.js": {
+      "sha256": "1a136653e079a91fbac28567c6672a36ae3e51585943c3f58eda5b7409f37c06",
+      "byteLength": 2297,
+      "tier": "LITE"
+    },
+    "storage-application-core.js": {
+      "sha256": "6143c2f20f81d43ed81046eaa902859768c2ec367945f9cbb6e95b79ba0f0d53",
+      "byteLength": 13967,
+      "tier": "LITE"
+    },
+    "storage-application.html": {
+      "sha256": "e3695d5c8e381f8b9eae5904a0569ea2b0aa2d13ad3c6834c3fba945011dbe8d",
+      "byteLength": 4837,
+      "tier": "LITE"
+    },
+    "storage-application.js": {
+      "sha256": "1d3613f2ace9aa16fbeb1c9d328a60ba86f94590d3ec81d2f2e883e916b61715",
+      "byteLength": 9691,
+      "tier": "LITE"
+    },
+    "storage-catalog.js": {
+      "sha256": "aabe216b925de689fb781f1a7b251711c31ce6f4716097b6fb9ca54ba1b7c76b",
+      "byteLength": 43404,
+      "tier": "LITE"
+    },
+    "storage-enclosure.js": {
+      "sha256": "fb5c128455619f535c19ea6560d5f650f22d8592b15be8fb97455860ed2ca2b1",
+      "byteLength": 9806,
+      "tier": "LITE"
+    },
+    "storage-flow-model.js": {
+      "sha256": "1d3efb5a58d9aedb46a0fd1eda67af758080425d541c63f4ea1173da1e2e2d45",
+      "byteLength": 6254,
+      "tier": "LITE"
+    },
+    "storage-flow.html": {
+      "sha256": "f931d775b5e351ca3616426ef443d2773cd2dcdf1820219fcaab9324c7e87fe5",
+      "byteLength": 3408,
+      "tier": "LITE"
+    },
+    "storage-flow.js": {
+      "sha256": "8518b78efe893eae3960906a47774d647ccb671f5dc873e59e6db1f99c9d17e8",
+      "byteLength": 7257,
+      "tier": "LITE"
+    },
+    "storage-foundation-core.js": {
+      "sha256": "17d46c341e02ab2c2b1c356c2a76ba83c1feb5d85be1ce0c84837f416a76bd6a",
+      "byteLength": 7724,
+      "tier": "LITE"
+    },
+    "storage-foundations.css": {
+      "sha256": "7db20aff29c57ea6092196c4cad6fe50c57472720756c59015756592940f1d67",
+      "byteLength": 3417,
+      "tier": "LITE"
+    },
+    "storage-foundations.html": {
+      "sha256": "3daac4f78e026b6cb5695d3f14f8372102de5abdce822e7ff5c549288dccd8e3",
+      "byteLength": 3694,
+      "tier": "LITE"
+    },
+    "storage-foundations.js": {
+      "sha256": "ce840a9319a1af61464eaa2e503918bfe4cbd2f322a064ee818323cede9b5658",
+      "byteLength": 8685,
+      "tier": "LITE"
+    },
+    "storage-industry-model.js": {
+      "sha256": "79ded26aea036f482e444d940ad612e5dc5617840427371b83780a14f8ee4666",
+      "byteLength": 13059,
+      "tier": "LITE"
+    },
+    "storage-industry.html": {
+      "sha256": "da4cdd58c79e745df303185ffc7efcbb2eaba8f764916e125d87212d9bb05817",
+      "byteLength": 3454,
+      "tier": "LITE"
+    },
+    "storage-industry.js": {
+      "sha256": "3f8d80b0e292922ce7ed130ad1d93c2bdc3fbd174d35374b0cfbd563c0cb8de3",
+      "byteLength": 8297,
+      "tier": "LITE"
+    },
+    "storage-interior-core.js": {
+      "sha256": "0a384804bc1ccaa0ab3f57868fa420c13b65a68fbbe1a1f4a422d7dc25d07dc4",
+      "byteLength": 14413,
+      "tier": "LITE"
+    },
+    "storage-interior.css": {
+      "sha256": "d0c50c6c0c4f4102e8a1c433013a74724617fc65e6f0929dec0f706b56e9130d",
+      "byteLength": 3464,
+      "tier": "LITE"
+    },
+    "storage-interior.html": {
+      "sha256": "f72fdea5c8fc2151f5b33291aaa38fc203379a8afb3c2b06ada61facfe9ca9ba",
+      "byteLength": 4112,
+      "tier": "LITE"
+    },
+    "storage-interior.js": {
+      "sha256": "7bdcb406ce0c7cb281e566c264c640963843e15a3a2d42f7701b01e8e5d66af0",
+      "byteLength": 7880,
+      "tier": "LITE"
+    },
+    "storage-systems.html": {
+      "sha256": "e446f9a49ea567a0fce859fc39e2c0b90ca954da4ad25075c1f1f08c61ff7ce2",
+      "byteLength": 3969,
+      "tier": "LITE"
+    },
+    "storage.html": {
+      "sha256": "529563389ae6b658d6d337ae08833b7d92bda5d47ee55689e8767249c6f3328a",
+      "byteLength": 3626,
+      "tier": "LITE"
+    },
+    "storage.js": {
+      "sha256": "f39d366f1cf1d8b5fd4df54514d2fdae26448c9a194560fb92797c06522cc7bd",
+      "byteLength": 9320,
+      "tier": "LITE"
+    },
+    "system-diagram-app.js": {
+      "sha256": "fb865a5352f8d223671635689554c22f1c0fa9ca32abd12a270ea6f340a1b422",
+      "byteLength": 8253,
+      "tier": "LITE"
+    },
+    "system-diagram-graphs.js": {
+      "sha256": "8b70a6eb68a65213a2479d850a3f974d172ac38f623577d0a1ed85d28a540a57",
+      "byteLength": 110606,
+      "tier": "LITE"
+    },
+    "system-diagram-hv-render.js": {
+      "sha256": "14dee8340370eca13b2002f75bc79555fc95e8b8c79ff631fb92c1b7fa450edc",
+      "byteLength": 3758,
+      "tier": "LITE"
+    },
+    "system-diagram-style.css": {
+      "sha256": "569f40849b6786081707006a74252dca4d31cbc1490242ffe9832c112126f726",
+      "byteLength": 1045,
+      "tier": "LITE"
+    },
+    "system-diagrams.html": {
+      "sha256": "2c552cd63a3579dd9ade44879b710456a8f3d3aaafdb10f2e856854a98a943dc",
+      "byteLength": 1459,
+      "tier": "LITE"
+    },
+    "teaching-data.js": {
+      "sha256": "df9e3fab5b5c94155eb32e32fbe205e05c458f17e5f17cf665de87f1d099af89",
+      "byteLength": 1063,
+      "tier": "LITE"
+    },
+    "topology.js": {
+      "sha256": "25616b88433dfcbbc18d3a278a7eb74a971cca8033ed1cbd13d67dcb65bee611",
+      "byteLength": 16359,
+      "tier": "LITE"
+    },
+    "typical-scenes.css": {
+      "sha256": "3aa8860a1479c3782e574b68b7ecb56282221ba883b9bf5b53e52c670e0aeca2",
+      "byteLength": 3189,
+      "tier": "LITE"
+    },
+    "typical-scenes.html": {
+      "sha256": "12755854e99845355a06836fe7ef926688d95bd144b448cd489fe45382f86600",
+      "byteLength": 1663,
+      "tier": "LITE"
+    },
+    "typical-scenes.js": {
+      "sha256": "abbd9c143b3f0a04a69bd0a094a86605ef59b4c093cb5dc5759e8edacc458fb4",
+      "byteLength": 23628,
+      "tier": "LITE"
+    },
+    "v38-scene-commercial.js": {
+      "sha256": "b26bd7d4b7b46b3a24efeb01c439c9777e57ac7ac222b1371955103cefcefbc0",
+      "byteLength": 17018,
+      "tier": "LITE"
+    },
+    "v38-scene-household.js": {
+      "sha256": "7c04c98858b14732c5a5d11a67035897b7dad92d632d50a995ba63fe4d44f817",
+      "byteLength": 6073,
+      "tier": "LITE"
+    },
+    "v38-scene-utility.js": {
+      "sha256": "51e8ae6f3bff6cbde354b2eaf0bb953f0102dd842c961dd492150d0e017f44bd",
+      "byteLength": 7782,
+      "tier": "LITE"
+    },
+    "v40-scene-utility-floating.js": {
+      "sha256": "e6d0e6c28d96a21ff7fd4d0a501dda97d66173e006fb529fc4500d4860e49180",
+      "byteLength": 2039,
+      "tier": "LITE"
+    },
+    "v41-storage-scenes.js": {
+      "sha256": "02c75376b4b24c627b5ca6d0ae62219ee6482a687102040a4eb09e8781ca32d8",
+      "byteLength": 14933,
+      "tier": "LITE"
+    },
+    "v47-charge-models.js": {
+      "sha256": "b82ceed6232b2bff618695b8b992e33eb82d8793084c6e76fc84871090c9d7db",
+      "byteLength": 14974,
+      "tier": "LITE"
+    },
+    "v47-charge-scenes.js": {
+      "sha256": "fbbcbf8b168a5854ca3686cfc6a6f53a0d3f6146cf3c6ceff6992653af263be0",
+      "byteLength": 7226,
+      "tier": "LITE"
+    },
+    "v47-geometry.js": {
+      "sha256": "958f95e32c8681451187d1b28b89f22996f52029e525c40d55dc944a6948ca6a",
+      "byteLength": 10346,
+      "tier": "LITE"
+    },
+    "v47-grid-models.js": {
+      "sha256": "c8e68fa90bdd56da13678eb6542cf950d289a20d8e198cc4553e85eb7ace170c",
+      "byteLength": 9019,
+      "tier": "LITE"
+    },
+    "v47-grid-scenes.js": {
+      "sha256": "b1f82e47f20326d8ed31cb6625871d78f6912d10d8df57c7baf1f9df1c020350",
+      "byteLength": 8702,
+      "tier": "LITE"
+    },
+    "v47-local-models.js": {
+      "sha256": "cf19b1a47600c07fae33ac7acf7ff293aae57e375133c03edce87c029471d8cf",
+      "byteLength": 5500,
+      "tier": "LITE"
+    },
+    "v47-microgrid-scenes.js": {
+      "sha256": "e93bf59f29c300cb7370a2e69d39105c72a82c866485e6a59712e2f028d058a2",
+      "byteLength": 7418,
+      "tier": "LITE"
+    },
+    "v47-routes.js": {
+      "sha256": "1d16841801d182fa13846326fe05d40d7f443cb67e93a2a8e28ba02cf5b51066",
+      "byteLength": 14742,
+      "tier": "LITE"
+    },
+    "v47-schematic.js": {
+      "sha256": "ed7b2ec55f58a1567cb74c6040d54f6a86cd5af02d2bd4ef509c4c10f3599c63",
+      "byteLength": 18811,
+      "tier": "LITE"
+    },
+    "v47-systems-core.js": {
+      "sha256": "4a4fed9a063f07fae622bfc67ca2f3a0fa21e8c9383793cfccd9f424ca02ffb6",
+      "byteLength": 2625,
+      "tier": "LITE"
+    },
+    "v47-wind-model.js": {
+      "sha256": "74218b463d3941993f627a60251abad8bcf6c4cb18ab4a58788552dbd94e24e3",
+      "byteLength": 4358,
+      "tier": "LITE"
+    },
+    "v47-wind-scenes.js": {
+      "sha256": "b8a18bd7c9f905925b8a91deb7f4ab6c9c2a8ecdf2fb5394fda3be928e6c8619",
+      "byteLength": 3507,
+      "tier": "LITE"
+    },
+    "vendor/LICENSE": {
+      "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454",
+      "byteLength": 1081,
+      "tier": "LITE"
+    },
+    "vendor/controls/OrbitControls.js": {
+      "sha256": "80efaadea4f8a636a65fb0bd08bfef62f3d93a0bb94e2e7500f23176c5c07f4e",
+      "byteLength": 32134,
+      "tier": "LITE"
+    },
+    "vendor/exporters/GLTFExporter.js": {
+      "sha256": "76526d2be01c3fdf17c8efcf7c1c67dfd1ef30ede3196865eb69fa49196f80aa",
+      "byteLength": 81884,
+      "tier": "LITE"
+    },
+    "vendor/libs/meshopt-decoder.js": {
+      "sha256": "f96eb3861ef2bd11ef28ae2a5e279a6f691a4731722b47328bf8cfced8e89c00",
+      "byteLength": 15383,
+      "tier": "LITE"
+    },
+    "vendor/loaders/GLTFLoader.js": {
+      "sha256": "cb9b5574e53b517ecff17ca2267faead2ceca8314d07da40e26b267747e9e3c0",
+      "byteLength": 110431,
+      "tier": "LITE"
+    },
+    "vendor/three.module.js": {
+      "sha256": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
+      "byteLength": 1314681,
+      "tier": "LITE"
+    },
+    "vendor/utils/BufferGeometryUtils.js": {
+      "sha256": "c25b7930e570e9ec56173cd3b866ec8d2e10016630db3937efb439daf1cedbf6",
+      "byteLength": 31768,
+      "tier": "LITE"
+    },
+    "viewer.js": {
+      "sha256": "0864ce3d30d88a8b918cdb34332968709a5987e2a7421c0a69c93e95df05c109",
+      "byteLength": 44032,
+      "tier": "LITE"
+    },
+    "wind-application-core.js": {
+      "sha256": "671c0b2fcb04c38c556e5d161dac855a57fde9828f15f6f115f1b966f25dfc7d",
+      "byteLength": 13656,
+      "tier": "LITE"
+    },
+    "wind-application.html": {
+      "sha256": "4e6d202382af309a6d96adc2e7a754f783ebac6530a8322970d79f00e854051a",
+      "byteLength": 5244,
+      "tier": "LITE"
+    },
+    "wind-application.js": {
+      "sha256": "d9f9afd6dcf4492798ca11d7f12057aa1bd27adff693a4ae4bc17c5a881082c1",
+      "byteLength": 10208,
+      "tier": "LITE"
+    },
+    "wind-catalog.js": {
+      "sha256": "1edc21c25a6be47e48bfb5d1eebf9f80eecef41808b8eff52dca4a001be59ec1",
+      "byteLength": 16075,
+      "tier": "LITE"
+    },
+    "wind-port-core.js": {
+      "sha256": "1f05bb97b729350f1a5d0f94e526d279611fb1e8d4c1e398cc618499b4b750bf",
+      "byteLength": 11324,
+      "tier": "LITE"
+    },
+    "wind.html": {
+      "sha256": "364f1ae0c9fbae37e73889c67ba3f95aa45e883ab53dcfc18367bfa9523d2c2c",
+      "byteLength": 4057,
+      "tier": "LITE"
+    },
+    "wind.js": {
+      "sha256": "97d21aec4203e578736cb230c4a73a7602d7bcbe5c22e8b067127c8f2758c89a",
+      "byteLength": 10358,
+      "tier": "LITE"
+    }
+  },
+  "derived": {
+    "site-workbench-exchange.js": "Do not create electrical terminals for standalone reference hulls or companion cabinets.",
+    "lazy-asset-controller.js": "PH36: bounded decoded geometry/texture source cache (32 MiB, 12 sources), disposal, and exterior retention after denied interior. No geometry or teaching text changes.",
+    "site-workbench-core.js": "SKU reference shells: validate and preserve versioned visual-only faces. No catalogue or entitlement changes.",
+    "site-workbench-geometry.js": "SKU reference shells: render frozen geometry in metres, no recalculation or invented terminals.",
+    "site-canvas.js": "SKU reference shells: explicit placement from the existing product workflow. PH41: local draft durability and explicit controlled-exit save; no geometry, calculation, entitlement or cloud receipt changes.",
+    "site-canvas-draft.js": "PH41: existing normal editor validation and read-only local scope conflict checks for complete temporary handoff. No asset entitlement or geometry-content changes.",
+    "site-cloud-transfer.js": "PH41: existing normal editor validation and read-only local scope conflict checks for complete temporary handoff. No asset entitlement or geometry-content changes.",
+    "site-canvas-storage.js": "PH41: optimistic concurrency metadata outside valid asset keys; fallback fills only empty/equal owner slots after atomic revision check. No IndexedDB schema upgrade or tier change.",
+    "site-exit-save.js": "PH41: local draft durability and explicit controlled-exit save; no geometry, calculation, entitlement or cloud receipt changes."
+  }
+}

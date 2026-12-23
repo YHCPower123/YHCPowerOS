@@ -1,0 +1,24 @@
+* text=auto eol=lf
+
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Preserve the authoritative source document byte-for-byte for SHA256 provenance.
+docs/product/SYSTEM_MASTER_PLAN_V1.md -text -diff
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.tar binary
+
+*.wasm binary
+
+# These bytes identify the desktop library (sourceIdentity); keep mixed line endings.
+apps/desktop/load-engine/native/coupled-kernel/** -text

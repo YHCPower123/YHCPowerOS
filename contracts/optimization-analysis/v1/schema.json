@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "Parameters": {
+      "additionalProperties": false,
+      "properties": {
+        "pluginCode": {
+          "const": "OPTIMIZATION_SENSITIVITY",
+          "title": "Plugincode",
+          "type": "string"
+        },
+        "defaultStepPercent": {
+          "maxLength": 16,
+          "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,4})?$",
+          "title": "Defaultsteppercent",
+          "type": "string"
+        },
+        "stepsEachSide": {
+          "const": 3,
+          "title": "Stepseachside",
+          "type": "integer"
+        },
+        "defaultMetric": {
+          "const": "IRR",
+          "title": "Defaultmetric",
+          "type": "string"
+        },
+        "supportedModels": {
+          "items": {
+            "enum": [
+              "PV",
+              "WIND",
+              "STORAGE",
+              "CHARGING",
+              "DIESEL"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Supportedmodels",
+          "type": "array"
+        },
+        "notes": {
+          "maxLength": 2000,
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pluginCode",
+        "defaultStepPercent",
+        "stepsEachSide",
+        "defaultMetric",
+        "supportedModels",
+        "notes"
+      ],
+      "title": "Parameters",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "format": "uuid",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceTypeCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "title": "Sourcetypecode",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Locator",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourceTypeCode",
+        "locator"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "Configuration": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "const": "OPTIMIZATION_ANALYSIS_PLUGIN",
+          "title": "Category",
+          "type": "string"
+        },
+        "countryCode": {
+          "pattern": "^[A-Z]{2}$",
+          "title": "Countrycode",
+          "type": "string"
+        },
+        "presetKey": {
+          "const": "OPTIMIZATION_SENSITIVITY",
+          "title": "Presetkey",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "projectTypes": {
+          "items": {
+            "enum": [
+              "RESIDENTIAL",
+              "COMMERCIAL_INDUSTRIAL",
+              "UTILITY_SCALE"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Projecttypes",
+          "type": "array"
+        },
+        "contractVersion": {
+          "const": "1.0.0",
+          "title": "Contractversion",
+          "type": "string"
+        },
+        "methodVersion": {
+          "const": "OPTIMIZATION_MEMORY_V1",
+          "title": "Methodversion",
+          "type": "string"
+        },
+        "sourceRefs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "maxItems": 100,
+          "title": "Sourcerefs",
+          "type": "array"
+        },
+        "parameters": {
+          "$ref": "#/$defs/Parameters"
+        }
+      },
+      "required": [
+        "category",
+        "countryCode",
+        "presetKey",
+        "name",
+        "projectTypes",
+        "contractVersion",
+        "methodVersion",
+        "sourceRefs",
+        "parameters"
+      ],
+      "title": "Configuration",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "const": "OPTIMIZATION_ANALYSIS_PLUGIN",
+      "title": "Category",
+      "type": "string"
+    },
+    "countryCode": {
+      "pattern": "^[A-Z]{2}$",
+      "title": "Countrycode",
+      "type": "string"
+    },
+    "presetKey": {
+      "const": "OPTIMIZATION_SENSITIVITY",
+      "title": "Presetkey",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Name",
+      "type": "string"
+    },
+    "projectTypes": {
+      "items": {
+        "enum": [
+          "RESIDENTIAL",
+          "COMMERCIAL_INDUSTRIAL",
+          "UTILITY_SCALE"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Projecttypes",
+      "type": "array"
+    },
+    "contractVersion": {
+      "const": "1.0.0",
+      "title": "Contractversion",
+      "type": "string"
+    },
+    "methodVersion": {
+      "const": "OPTIMIZATION_MEMORY_V1",
+      "title": "Methodversion",
+      "type": "string"
+    },
+    "sourceRefs": {
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "maxItems": 100,
+      "title": "Sourcerefs",
+      "type": "array"
+    },
+    "parameters": {
+      "$ref": "#/$defs/Parameters"
+    }
+  },
+  "required": [
+    "category",
+    "countryCode",
+    "presetKey",
+    "name",
+    "projectTypes",
+    "contractVersion",
+    "methodVersion",
+    "sourceRefs",
+    "parameters"
+  ],
+  "title": "Configuration",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.yhcpower.local/optimization-analysis/v1/schema.json",
+  "$ref": "#/$defs/Configuration"
+}

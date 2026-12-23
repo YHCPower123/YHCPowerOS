@@ -1,0 +1,1526 @@
+{
+  "fixtureVersion": "1.0.0",
+  "dataClass": "SYNTHETIC",
+  "description": "All subjects/grants/data are TEST. CN/VN do not attest actual coverage; ZZ is synthetic third country. Cases are semantic expectations; JSON Schema proves shapes only. policyOnlyCases are out-of-contract planning assertions, never grant inputs or deployed model/payment policy.",
+  "cases": [
+    {
+      "caseId": "free-cn-default",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_EDITION"
+        },
+        "coverage": "FOUND"
+      }
+    },
+    {
+      "caseId": "free-vn-default",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_VN",
+            "defaultCountry": "VN",
+            "bundledCountries": [
+              "VN"
+            ],
+            "artifactId": "SYNTHETIC:VN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_EDITION"
+        }
+      }
+    },
+    {
+      "caseId": "free-cn-deny-vn-read",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_COUNTRY"
+        }
+      }
+    },
+    {
+      "caseId": "free-cn-deny-vn-manifest",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "MANIFEST",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_COUNTRY"
+        }
+      }
+    },
+    {
+      "caseId": "free-cn-deny-vn-chunk",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "CHUNK",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_COUNTRY"
+        }
+      }
+    },
+    {
+      "caseId": "free-not-maintainer",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "MAINTAIN",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_OPERATION"
+        }
+      }
+    },
+    {
+      "caseId": "prebundle-not-entitlement",
+      "matrixId": "T12",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN",
+              "VN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_COUNTRY"
+        }
+      }
+    },
+    {
+      "caseId": "oem-explicit-second-country",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_GRANT"
+        }
+      }
+    },
+    {
+      "caseId": "oem-third-not-granted",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "ZZ",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_COUNTRY"
+        }
+      }
+    },
+    {
+      "caseId": "country-use-not-maintenance",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "MAINTAIN",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_OPERATION"
+        }
+      }
+    },
+    {
+      "caseId": "own-oem-scope",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            },
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "OEM",
+                "ownerOemId": "00000000-0000-4000-8000-000000000002"
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "OEM",
+            "ownerOemId": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_GRANT"
+        }
+      }
+    },
+    {
+      "caseId": "other-oem-scope",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            },
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "OEM",
+                "ownerOemId": "00000000-0000-4000-8000-000000000002"
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "OEM",
+            "ownerOemId": "00000000-0000-4000-8000-000000000003"
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_OWNER"
+        }
+      }
+    },
+    {
+      "caseId": "allowed-but-missing",
+      "matrixId": "T14",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_GRANT"
+        },
+        "coverage": "MISSING"
+      }
+    },
+    {
+      "caseId": "denied-even-if-data-exists",
+      "matrixId": "T14",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_COUNTRY"
+        }
+      }
+    },
+    {
+      "caseId": "synthetic-third-country",
+      "matrixId": "T14",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN",
+                "ZZ"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "ZZ",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_GRANT"
+        },
+        "coverage": "MISSING"
+      }
+    },
+    {
+      "caseId": "points-independent-0",
+      "matrixId": "T16",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_GRANT"
+        }
+      },
+      "testOnly": {
+        "pointsBalance": 0
+      }
+    },
+    {
+      "caseId": "points-independent-100",
+      "matrixId": "T16",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": true,
+          "reason": "ALLOWED_GRANT"
+        }
+      },
+      "testOnly": {
+        "pointsBalance": 100
+      }
+    },
+    {
+      "caseId": "no-cross-grant-union",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            },
+            {
+              "grantRef": "TEST:CN-maintenance-only",
+              "countryCodes": [
+                "CN"
+              ],
+              "featureCodes": [
+                "TOU_PERIOD"
+              ],
+              "operations": [
+                "MAINTAIN"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "MAINTAIN",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_OPERATION"
+        }
+      }
+    },
+    {
+      "caseId": "feature-grant-not-interchangeable",
+      "matrixId": "T13",
+      "input": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": {
+              "contractVersion": "1.0.0",
+              "oemId": "00000000-0000-4000-8000-000000000002"
+            }
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [
+            {
+              "grantRef": "TEST:SYNTHETIC-GRANT",
+              "countryCodes": [
+                "CN",
+                "VN"
+              ],
+              "featureCodes": [
+                "GEO_GRID"
+              ],
+              "operations": [
+                "READ",
+                "MANIFEST",
+                "CHUNK"
+              ],
+              "scope": {
+                "scopeType": "GLOBAL",
+                "ownerOemId": null
+              }
+            }
+          ]
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "VN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      },
+      "expected": {
+        "decision": {
+          "contractVersion": "1.0.0",
+          "kind": "DECISION",
+          "allowed": false,
+          "reason": "DENIED_FEATURE"
+        }
+      }
+    }
+  ],
+  "invalidExamples": [
+    {
+      "caseId": "reject-expiresAt",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [],
+          "expiresAt": "2030-01-01"
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      }
+    },
+    {
+      "caseId": "reject-pointsBalance",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [],
+          "pointsBalance": 0
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      }
+    },
+    {
+      "caseId": "reject-commercialTier",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": [],
+          "commercialTier": "980"
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      }
+    },
+    {
+      "caseId": "global-has-no-owner",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      }
+    },
+    {
+      "caseId": "country-explicit",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      }
+    },
+    {
+      "caseId": "models-outside-catalog-contract",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "context": {
+          "trustKind": "TEST",
+          "provenanceRef": "TEST:isolated-adapter",
+          "subject": {
+            "user": {
+              "contractVersion": "1.0.0",
+              "userId": "00000000-0000-4000-8000-000000000001"
+            },
+            "organization": null
+          },
+          "edition": {
+            "editionId": "SYNTHETIC_CN",
+            "defaultCountry": "CN",
+            "bundledCountries": [
+              "CN"
+            ],
+            "artifactId": "SYNTHETIC:CN:1"
+          },
+          "grants": []
+        },
+        "request": {
+          "featureCode": "MODEL_PV",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      }
+    },
+    {
+      "caseId": "decision-reason-consistency",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "DECISION",
+        "allowed": false,
+        "reason": "ALLOWED_EDITION"
+      }
+    },
+    {
+      "caseId": "no-implicit-context",
+      "value": {
+        "contractVersion": "1.0.0",
+        "kind": "REQUEST",
+        "request": {
+          "featureCode": "TOU_PERIOD",
+          "operation": "READ",
+          "countryCode": "CN",
+          "scope": {
+            "scopeType": "GLOBAL",
+            "ownerOemId": null
+          }
+        }
+      }
+    }
+  ],
+  "policyOnlyCases": [
+    {
+      "caseId": "shared-baseline",
+      "matrixId": "T12",
+      "input": {
+        "tiers": [
+          "FREE",
+          "OEM_980",
+          "OEM_3980"
+        ],
+        "networkAvailable": false,
+        "oemGrant": null
+      },
+      "expected": {
+        "sharedFeatures": [
+          "MODEL_WIND",
+          "MODEL_PV",
+          "MODEL_DIESEL",
+          "MODEL_STORAGE",
+          "MODEL_CHARGING",
+          "PROJECT_GROUP"
+        ],
+        "localCalculationViewLimit": null,
+        "localProjectLimit": null,
+        "publishedModelsLongTermUse": true,
+        "publishedModelsPermanentUpdates": true,
+        "requiresOnlineGate": false
+      }
+    },
+    {
+      "caseId": "custom-models-explicit-only",
+      "matrixId": "T13",
+      "input": {
+        "tiers": [
+          "FREE",
+          "OEM_980",
+          "OEM_3980"
+        ],
+        "customFeatures": [
+          "TEST_HEATING_COOLING",
+          "TEST_COMPRESSED_AIR",
+          "TEST_LIGHTING_SAVING",
+          "TEST_GREEN_LOGISTICS",
+          "TEST_BIOMASS"
+        ],
+        "explicitCustomGrant": [
+          false,
+          true
+        ]
+      },
+      "expected": {
+        "allowedByTierAlone": false,
+        "allowedByExplicitGrant": [
+          false,
+          true
+        ],
+        "executeCalculation": false
+      }
+    },
+    {
+      "caseId": "local-export-vs-generation",
+      "matrixId": "T16",
+      "input": {
+        "operations": [
+          {
+            "kind": "LOCAL_EXPORT",
+            "format": "PDF",
+            "formal": true,
+            "online": true
+          },
+          {
+            "kind": "LOCAL_EXPORT",
+            "format": "DOCX",
+            "formal": false,
+            "online": false
+          },
+          {
+            "kind": "AI_CALL"
+          },
+          {
+            "kind": "CLOUD_GENERATION"
+          },
+          {
+            "kind": "CATALOG_DOWNLOAD",
+            "online": true
+          }
+        ]
+      },
+      "expected": {
+        "involvesPoints": [
+          false,
+          false,
+          true,
+          true,
+          false
+        ],
+        "unitPrice": null,
+        "zeroBalancePolicy": "NOT_DEFINED",
+        "executeOrCharge": false
+      }
+    }
+  ]
+}

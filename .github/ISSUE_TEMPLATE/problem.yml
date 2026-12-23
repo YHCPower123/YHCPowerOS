@@ -1,0 +1,13 @@
+name: 问题或建议
+description: 报告问题，或者提出改进建议
+body:
+  - type: textarea
+    attributes:
+      label: 做了什么，看到了什么，希望怎样
+      description: 请去掉客户名称、电话和真实项目资料。安全问题请按 SECURITY.md 私下告诉我们。
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: 版本和使用方式
+      placeholder: 例如 0.1.89，桌面端

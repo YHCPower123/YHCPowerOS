@@ -1,0 +1,5 @@
+/* UI-only source presentation. The data-value-origin remains the existing fact. */
+.coupling-origin-cell[data-value-origin=SIMULATED],.source-legend [data-value-origin=SIMULATED]{color:#617587;background-color:#f1f4f7}
+.coupling-origin-cell[data-value-origin=PLATFORM],.source-legend [data-value-origin=PLATFORM]{color:#366888;background-color:#eaf3fa}
+.coupling-origin-cell[data-value-origin=USER],.coupling-origin-cell[data-value-origin=MEASURED],.source-legend [data-value-origin=USER]{color:#17394f;background-color:#fff}
+.source-legend [data-value-origin=USER]{box-shadow:inset 0 0 0 1px #dce6ee}

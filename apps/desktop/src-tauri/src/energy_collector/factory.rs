@@ -1,0 +1,266 @@
+//! Read-only receiver. The release build always pins its own demo endpoint.
+use super::*;
+const AGENT:&[u8]=concat!(include_str!("../../../../../scripts/energy-lab/plant_stream.py"),"\n",include_str!("../../../../../scripts/energy-lab/factory_receiver.py")).as_bytes();
+const TABLES:&str=include_str!("../../../../../scripts/energy-lab/factory_receiver.sql");
+
+fn connect(lab:&Lab,write:bool)->Result<Option<Connection>>{
+    check(&lab.folder)?;
+    for name in ["plant.sqlite3","plant.sqlite3-wal","plant.sqlite3-shm","plant-reader.dpapi","plant-reader.lock"]{
+        check(&lab.folder.join(name))?;
+    }
+    let path=lab.folder.join("plant.sqlite3");
+    if !write && !path.is_file(){return Ok(None)}
+    let db=if write{
+        fs::create_dir_all(&lab.folder)?;
+        Connection::open(path)?
+    }else{Connection::open_with_flags(path,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?};
+    db.busy_timeout(Duration::from_secs(2))?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")?;
+    if write {
+        db.execute_batch(&format!("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;BEGIN IMMEDIATE;{FEEDS}{TABLES}COMMIT;"))?;
+    }
+    Ok(Some(db))
+}
+
+pub(super) fn read_archive(lab:&Lab,arg:Value)->Result<Value>{
+    point_history(&mut connect(lab,false)?.ok_or("remote")?,arg)
+}
+
+pub(super) fn history(lab:&Lab, normal:&mut Connection,arg:Value)->Result<Value>{
+    if arg["catalog"]==true {
+        let mut list=point_history(normal,arg.clone())?;
+        if let Some(mut extra)=connect(lab,false)? {
+            let remote=point_history(&mut extra,arg)?;
+            list.as_array_mut().ok_or("catalog")?.extend(remote.as_array().ok_or("remote")?.iter().rev().cloned());
+        }
+        return Ok(list);
+    }
+    if arg["plan"].as_i64().is_some_and(|v|v<0){
+        return read_archive(lab,arg)
+    }
+    point_history(normal,arg)
+}
+
+// Latest values live in the receiver's session-local, pagefile-backed view.
+// Read-only, never used for history, settings, file paths or credentials.
+fn preview(scope: &str, generation:i64) -> Option<Value> {
+    const SIZE:usize=1<<20;
+    #[link(name="kernel32")]
+    unsafe extern "system" {
+        fn OpenFileMappingW(access:u32,inherit:i32,name:*const u16)->*mut std::ffi::c_void;
+        fn MapViewOfFile(handle:*mut std::ffi::c_void,access:u32,high:u32,low:u32,bytes:usize)->*const u8;
+        fn UnmapViewOfFile(data:*const u8)->i32;
+        fn CloseHandle(handle:*mut std::ffi::c_void)->i32;
+    }
+    let name:Vec<u16>=format!("Local\\YhcMeterV1-{scope}").encode_utf16().chain([0]).collect();
+    let mut body=Vec::new();
+    // SAFETY: request an exact, fixed size and FILE_MAP_READ. Copy bytes out
+    // before unmapping. A changed or odd sequence means an incomplete frame.
+    unsafe {
+        let handle=OpenFileMappingW(4,0,name.as_ptr());
+        if handle.is_null(){return None;}
+        let ptr=MapViewOfFile(handle,4,0,0,SIZE);
+        CloseHandle(handle);
+        if ptr.is_null(){return None;}
+        let seq=ptr.cast::<u32>().read_volatile();
+        let len=ptr.add(4).cast::<u32>().read_volatile() as usize;
+        if seq>0 && seq%2==0 && len<=SIZE-8 {
+            body.resize(len,0u8);
+            std::ptr::copy_nonoverlapping(ptr.add(8),body.as_mut_ptr(),len);
+        }
+        std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
+        let after=ptr.cast::<u32>().read_volatile();
+        UnmapViewOfFile(ptr);
+        if seq!=after{return None;}
+    }
+    let v:Value=serde_json::from_slice(&body).ok()?;
+    (v["generation"].as_i64()==Some(generation)).then_some(v)
+}
+
+fn set_periods(db:&mut Connection,arg:&Value)->Result<()> {
+    let plan=arg["plan"].as_i64().filter(|id|*id<0).ok_or("invalid factory")?;
+    let widths=arg["widths"].as_array().ok_or("intervals")?;
+    let tx=db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let (key,labels):(String,String)=tx.query_row("SELECT site,labels FROM plant_catalog WHERE plan=? AND state<>'removed'",[plan],|r|Ok((r.get(0)?,r.get(1)?)))?;
+    if serde_json::from_str::<Vec<String>>(&labels)?.len()!=widths.len() || widths.is_empty() ||
+        widths.iter().any(|i|!matches!(i.as_u64(),Some(1|5|15|30|60|300|900|1800|3600))) {
+        return Err("invalid saving period".into())
+    }
+    tx.execute("INSERT INTO plant_policy(site,widths) VALUES(?,?) ON CONFLICT(site) DO UPDATE SET widths=excluded.widths",
+        params![key,serde_json::to_string(widths)?])?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn live_for(data:&Value,key:&str,n:usize)->Option<Value>{
+    let site=data["sites"].as_array()?.iter().find(|s|s["id"]==key)?;
+    let period=site["period"].as_i64().filter(|p|matches!(p,1|2|3|5|15|30|60|120|180|300|900|1800))?;
+    let rows=site["rows"].as_array()?;
+    let at=site["at"].as_i64()?;
+    if rows.len()!=n || at>data["now"].as_i64()? || data["now"].as_i64()?-at>period+5 ||
+        !rows.iter().all(|r|r.as_array().is_some_and(|a|a.len()==10 && a.iter().all(|v|v.as_f64().is_some_and(|f|f.is_finite() && f.abs()<=1e7)))){return None;}
+    let tail=site["tail"].as_array()?;
+    if tail.len()>90 || !tail.iter().all(|x| x["at"].as_i64().is_some_and(|t|t>at-90&&t<=at) &&
+        x["rows"].as_array().is_some_and(|v|v.len()==n&&v.iter().all(|r|r.as_array().is_some_and(
+           |a|a.len()==10&&a.iter().all(|v|v.as_f64().is_some_and(|f|f.is_finite()&&f.abs()<=1e7)))))){return None}
+    Some(json!({"at":at,"rows":rows,"tail":tail,"ref":site["ref"].as_i64()?}))
+}
+
+pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
+    let Some(mut db)=connect(lab,op!="plant_status")? else{
+        return Ok(json!({"enabled":false,"status":"off","sites":[]}));
+    };
+    // Reconnect a previously enabled receiver after Windows or the process
+    // exited. Do not start a stopped reader, including concurrent user stops.
+    let resume=op=="plant_status" && arg["readOnly"]!=true && db.query_row("SELECT enabled=1 AND pulse<unixepoch()-75 AND status<>'expired' FROM plant_control",[],|r|r.get::<_,bool>(0))?;
+    if resume {db=connect(lab,true)?.ok_or("reader missing")?;}
+    if op=="plant_policy"{set_periods(&mut db,arg)?;} else if op=="plant_start" || resume {
+        if !lab.python.is_file(){return Err("runtime unavailable".into())}
+        let script=lab.folder.join(format!("plant-reader-{:x}.py",Sha256::digest(AGENT)));
+        check(&script)?;
+        if !script.exists(){
+            use std::io::Write;
+            let mut out=fs::OpenOptions::new().write(true).create_new(true).open(&script)?;
+            out.write_all(AGENT)?;out.sync_all()?;
+        }
+        if fs::read(&script)?.as_slice()!=AGENT{return Err("unexpected receiver".into())}
+        let tx=db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let n=tx.execute("UPDATE plant_control SET generation=generation+1,enabled=1,status='connecting',pulse=unixepoch()
+            WHERE (enabled=0 AND ?=0) OR (enabled=1 AND pulse<unixepoch()-75)",[resume as i64])?;
+        if n==1 {
+            let generation:i64=tx.query_row("SELECT generation FROM plant_control",[],|r|r.get(0))?;
+            let mut child=Command::new(&lab.python);
+            child.args(["-I","-B"]).arg(script).arg(generation.to_string());
+            #[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+            {
+                check(&lab.python)?;
+                if format!("{:x}",Sha256::digest(fs::read(&lab.python)?))!="435e222945e1a110559fb71b5ebff8c3d698689b5e5eee0371815c1141d72738"{
+                    return Err("runtime changed".into())
+                }
+                child.arg(match option_env!("YHC_PRODUCT_ENVIRONMENT"){
+                    Some("production")=>"--production",Some("staging")=>"--staging",_=>return Err("channel".into())
+                });
+            }
+            child.current_dir(&lab.folder).creation_flags(0x08000000).spawn()?;
+        }
+        tx.commit()?;
+    }else if op=="plant_stop" {
+        db.execute("UPDATE plant_control SET generation=generation+1,enabled=0,status='off'",[])?;
+    }else if op!="plant_status"{return Err("unknown receiver operation".into())}
+    let dashboard=op=="plant_status" && arg["dashboard"]==true;
+    let tx=db.transaction()?;
+    let mut state=tx.query_row("SELECT enabled,status,pulse,healthy,expires,receiver FROM plant_control",[],|r|
+       Ok(json!({"enabled":r.get::<_,i64>(0)?==1,"status":r.get::<_,String>(1)?,
+        "pulse":r.get::<_,i64>(2)?,"healthy":r.get::<_,i64>(3)?,"expires":r.get::<_,i64>(4)?,
+        "receiver":r.get::<_,String>(5)?})))?;
+    if dashboard {state.as_object_mut().ok_or("control")?.remove("receiver");}
+    let generation:i64=tx.query_row("SELECT generation FROM plant_control",[],|r|r.get(0))?;
+    let stream=if state["enabled"]==true{preview(&lab.scope,generation).unwrap_or(Value::Null)}else{Value::Null};
+    let has_policy:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plant_policy')",[],|r|r.get(0))?;
+    state["revision"]=json!(generation);
+    state["sourceAt"]=stream["now"].clone();
+    state["receivedAt"]=stream["receivedAt"].clone();
+    let mut sites=Vec::new();
+    let mut plants=tx.prepare("SELECT plan,park,factory,labels,state,site FROM plant_catalog ORDER BY park,factory")?;
+    let mut rows=plants.query([])?;
+    let mut packets=tx.prepare("SELECT received,packet FROM plant_frames WHERE plan=? ORDER BY seq DESC LIMIT ?")?;
+    while let Some(r)=rows.next()?{
+        let plan:i64=r.get(0)?;
+        let labels:Value=serde_json::from_str(&r.get::<_,String>(3)?)?;
+        let mut series=Vec::new();
+        let mut samples=packets.query([plan,if dashboard {3}else{96}])?;
+        while let Some(sample)=samples.next()?{
+            let mut packet:Value=serde_json::from_str(&sample.get::<_,String>(1)?)?;
+            packet["received"]=json!(sample.get::<_,i64>(0)?);series.push(packet);
+        }
+        series.reverse();
+        let key:String=r.get(5)?;
+        let n=labels.as_array().ok_or("meter labels")?.len();
+        let mut live=if r.get::<_,String>(4)?=="running"{live_for(&stream,&key,n)}else{None};
+        let mut widths=json!(vec![60;n]);
+        let mut current=None::<i64>;
+        if has_policy {
+            if let Some(v)=tx.query_row("SELECT widths FROM plant_policy WHERE site=?",[&key],|r|r.get::<_,String>(0)).optional()?{
+                widths=serde_json::from_str(&v)?;
+            }
+            current=tx.query_row("SELECT plan FROM plant_stream WHERE site=? ORDER BY plan LIMIT 1",[&key],|r|r.get(0)).optional()?;
+        }
+        let period=stream["sites"].as_array().and_then(|a|a.iter().find(|s|s["id"]==key))
+            .and_then(|s|s["period"].as_i64()).filter(|p|matches!(p,1|2|3|5|15|30|60|120|180|300|900|1800));
+        // The UI acknowledges only complete previews. Scope its cursor to
+        // this immutable stream plan and receiver generation. Archive writes
+        // never use this cursor. The current row always travels in full.
+        if dashboard && arg["revision"].as_i64()==Some(generation) && current.is_some() {
+            if let (Some(v), Some(since))=(live.as_mut(),arg["after"].get(current.unwrap().to_string()).and_then(Value::as_i64)){
+                let at=v["at"].as_i64().ok_or("clock")?;
+                if (at-90..=at).contains(&since) {
+                    if let Some(items)=v["tail"].as_array_mut(){
+                        items.retain(|x|x["at"].as_i64().is_some_and(|t|t>since&&t<at));
+                    }
+                }
+            }
+        }
+        sites.push(json!({"plan":plan,"period":period,"streamPlan":current,"park":r.get::<_,String>(1)?,"name":r.get::<_,String>(2)?,
+            "labels":labels,"state":r.get::<_,String>(4)?}));
+        let entry=sites.last_mut().ok_or("catalog")?;
+        entry["siteKey"]=json!(key);
+        entry["cloudProject"]=json!(key=="plant-27b528982bae4815b4c9c4fc05f50469");
+        entry["live"]=live.unwrap_or(Value::Null);
+        entry["frames"]=Value::Array(series);
+        entry["widths"]=widths;
+    }
+    state["sites"]=Value::Array(sites);
+    Ok(state)
+}
+
+// A historical roll-up has one common clock. Never average unlike periods
+// or split a coarse bin. The configured widths form a divisibility chain.
+// Only the factory stream protocol has the semantics required for summing.
+pub(super) fn rollup(db:&Connection,version:i64,plan:&Value,code:&str,start:i64,end:i64)->Result<Value>{
+    let devices=plan.as_array().filter(|ds|!ds.is_empty()&&ds.len()<=64).ok_or("scope")?;
+    let mut tags=Vec::new();
+    let mut width=1i64;
+    for (i,d) in devices.iter().enumerate(){
+        if d["protocol"]!="工厂用能"{return Err("scope".into())}
+        let p=d["points"].as_array().ok_or("tags")?.iter().find(|p|p["code"]==code).ok_or("channel")?;
+        let w=p["archiveSeconds"].as_i64().filter(|n|matches!(*n,1|5|15|30|60|300|900|1800|3600)).ok_or("period")?;
+        if p["sampleSeconds"]!=1||p["mode"]!=(if code=="soc"{"gauge"}else{"rate"}){return Err("mode".into())}
+        width=width.max(w);
+        let weight=if code=="soc"{[240.,320.,360.,280.][i%4]}else{1.};
+        tags.push((d["id"].as_str().ok_or("device")?,p["id"].as_str().ok_or("point")?,w,weight));
+    }
+    let divisor=if code=="soc"{tags.iter().map(|x|x.3).sum::<f64>()}else{1.};
+    let mut sums=std::collections::BTreeMap::<i64,(i64,f64,f64)>::new();
+    let mut query=db.prepare("SELECT slot,at,value,covered,area,gaps,width,step FROM point_bins
+      WHERE plan=? AND point=? AND device=? AND slot>=? AND slot<? ORDER BY slot")?;
+    let first=((start+width-1)/width)*width;
+    let stop=end-end%width;
+    for (device,point,w,weight) in tags{
+        if width%w!=0{return Err("clock".into())}
+        let mut rows=query.query(params![version,point,device,first,stop])?;
+        while let Some(row)=rows.next()?{
+            let slot=row.get::<_,i64>(0)?;
+            if slot%w!=0 || row.get::<_,i64>(6)?!=w || row.get::<_,i64>(7)?!=1{return Err("clock".into())}
+            let base=slot-slot%width;
+            let sum=sums.entry(base).or_default();
+            if row.get::<_,i64>(3)?==w && row.get::<_,i64>(5)?==0 && row.get::<_,i64>(1)?==slot+w {
+                if let Some(value)=row.get::<_,Option<f64>>(2)?{
+                    sum.0+=w;sum.1+=row.get::<_,f64>(4)?*weight;
+                    if slot+w==base+width{sum.2+=value*weight;}
+                }
+            }
+            if sums.len()>50000{return Ok(json!({"tooMany":true}))}
+        }
+    }
+    let mut packed=Vec::with_capacity(sums.len());
+    for (slot,(n,area,last)) in sums{
+        let ok=n==width*devices.len() as i64;
+        let seconds=if ok{width}else{0};
+        let v=ok.then_some(last/divisor);
+        // Do not add per-device peaks, which can occur at different seconds.
+        packed.push(json!([slot,1,width,slot+width,v,null,null,seconds,seconds,if ok{area/divisor}else{0.},if ok{0}else{1},"estimated"]));
+    }
+    let mut result=json!({"raw":[]});
+    result["packed"]=Value::Array(packed);
+    Ok(result)
+}

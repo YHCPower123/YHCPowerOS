@@ -1,0 +1,155 @@
+:root {
+  color-scheme: light;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+    "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --yhc-font-ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+    "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+  --yhc-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --yhc-navy-950: #071b31;
+  --yhc-navy-900: #0c2a49;
+  --yhc-navy-800: #123c64;
+  --yhc-blue-700: #155b93;
+  --yhc-blue-600: #245ba7;
+  --yhc-blue-action: #135b9d;
+  --yhc-text: #152942;
+  --yhc-text-strong: #102a43;
+  --yhc-text-muted: #6b7f94;
+  --yhc-page: #f4f7fa;
+  --yhc-paper: #f7fafc;
+  --yhc-surface: #ffffff;
+  --yhc-sidebar: #f5f8fb;
+  --yhc-line: #d9e3ec;
+  --yhc-control-line: #cbd9e4;
+  --yhc-table-head: #edf4f8;
+  --yhc-selected-soft: #eaf3fc;
+  --yhc-success: #20a66a;
+  --yhc-success-bg: #eef9f4;
+  --yhc-success-line: #a8dec5;
+  --yhc-warning: #906722;
+  --yhc-warning-bg: #fffaf0;
+  --yhc-warning-line: #e8c996;
+  --yhc-danger: #a52b36;
+  --yhc-danger-bg: #fff7f3;
+  --yhc-danger-line: #e1b2a0;
+  --yhc-info: #176b87;
+  --yhc-info-bg: #edf6fb;
+  --yhc-nav-accent: #ffc21c;
+
+  --yhc-radius-control: 9px;
+  --yhc-radius-card: 12px;
+  --yhc-radius-dialog: 15px;
+  --yhc-control-height: 44px;
+  --yhc-control-height-mobile: 48px;
+  /* Reusable dense layout contract for data-heavy Admin workbenches. */
+  --yhc-density-body-font: 0.8125rem;
+  --yhc-density-caption-font: 0.75rem;
+  --yhc-density-control-height: 34px;
+  --yhc-density-row-height: 40px;
+  --yhc-density-cell-padding: 0.35rem 0.45rem;
+  --yhc-density-panel-padding: 0.75rem;
+  --yhc-density-section-gap: 0.625rem;
+  --yhc-shadow-card: 0 10px 28px rgba(21, 61, 91, 0.055);
+  --yhc-shadow-dialog: 0 24px 70px rgba(4, 29, 48, 0.28);
+  --yhc-focus-color: #0d74b8;
+  --yhc-focus-ring: 0 0 0 3px var(--yhc-focus-color);
+
+  /* Compatibility aliases for the current Admin component vocabulary. */
+  --ink: var(--yhc-text);
+  --muted: var(--yhc-text-muted);
+  --accent: var(--yhc-blue-700);
+  --accent-dark: var(--yhc-blue-action);
+  --surface: var(--yhc-surface);
+  --soft: var(--yhc-paper);
+  --line: var(--yhc-line);
+  background: var(--yhc-page);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--yhc-page);
+  scroll-padding-top: 1rem;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--yhc-text);
+  background: var(--yhc-page);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+select,
+input:not([type="checkbox"]):not([type="radio"]),
+textarea {
+  min-height: var(--yhc-control-height);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--yhc-focus-color);
+  outline-offset: 3px;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+button {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+table {
+  color: #36566e;
+}
+
+th {
+  color: #24485f;
+  background: var(--yhc-table-head);
+}
+
+@media (max-width: 760px) {
+  button,
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    min-height: var(--yhc-control-height-mobile);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
