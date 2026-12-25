@@ -176,6 +176,9 @@ def create_app(
     from .site_config_routes import create_site_config_router, create_verification_router
     app.include_router(create_site_config_router())
     app.include_router(create_verification_router())
+    if resolved_settings.database_url is not None:
+        from .data_supply import include as include_data_supply
+        include_data_supply(app, resolved_settings.database_url.get_secret_value())
     from .publication.routes import create_publication_router
     from .publication.service import PostgresPublicationRepository, PublicationService
     if publication_repository is None and resolved_settings.database_url is not None:

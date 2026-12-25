@@ -15,6 +15,8 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"business-summary$", "OPERATIONS", "首页"),
     (r"(staff|operation-logs|system-health)(/|$)", OWNER, "后台人员"),
     (r"system-update(/|$)", OWNER, "系统更新"),
+    (r"data-grants(/|$)", OWNER, "数据授权"),
+    (r"data-updates(/|$)", OWNER, "数据更新"),
     (r"system/site-brand$", OWNER, "品牌设置"),
     (r"system/site-config(/|$)", OWNER, "系统配置"),
     (r"catalog/geo-grid(/|$)", "DATA", "行政区与电网"),
@@ -85,7 +87,7 @@ DRAFTS = [re.compile("(" + "|".join(methods) + ") " + path + "$") for methods, p
 )]
 ACTIONS = {"publish": "发布", "stop": "停用", "inactivate": "停用", "remove": "移除", "restore": "恢复", "withdraw": "撤回",
            "discard": "撤回草稿", "copy": "复制为草稿", "rollback": "回退", "archive": "归档", "maintenance": "维护", "broadcast": "发送消息", "test": "试发",
-           "confirm": "确认导入", "submit": "提交导入", "revert-preview": "准备撤回", "run": "立即同步", "check": "检查新版本", "update": "更新系统", "route": "更换下载线路", "month-range": "删除", "current-delete": "删除", "monthly-stop": "停用"}
+           "confirm": "确认导入", "submit": "提交导入", "revert-preview": "准备撤回", "run": "立即同步", "check": "检查新版本", "update": "更新系统", "route": "更换下载线路", "code": "更换授权码", "month-range": "删除", "current-delete": "删除", "monthly-stop": "停用"}
 
 
 @dataclass(frozen=True)

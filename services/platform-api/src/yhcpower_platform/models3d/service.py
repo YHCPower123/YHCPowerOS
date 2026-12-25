@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from ..calculation_rules.models import CalculationRuleError
+from ..data_supply.content import supplied
 from .files import ModelFileError, check, check_model, check_thumb, file_id
 from .models import MODELS, SCENES_KEY, VISUAL, defaults
 
@@ -65,7 +66,7 @@ class Models3dService:
 
     async def interior_file(self, name: str) -> bytes:
         try:
-            return await asyncio.to_thread((INTERIORS / f"{name}.glbz").read_bytes)
+            return await asyncio.to_thread(supplied("interior", f"{name}.glbz", INTERIORS).read_bytes)
         except OSError:
             raise ModelFileError("MODEL_3D_NOT_FOUND", 404) from None
 
