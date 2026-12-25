@@ -1,6 +1,6 @@
 [package]
 name = "yhcpower-desktop-rebuild"
-version = "0.1.93"
+version = "0.1.94"
 edition = "2024"
 rust-version = "1.88"
 build = "build.rs"
@@ -54,7 +54,7 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(windows)'.dependencies]
 ring = "=0.17.14"
 windows = { version = "=0.61.3", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_Security_Credentials"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 rcgen = "=0.13.2"

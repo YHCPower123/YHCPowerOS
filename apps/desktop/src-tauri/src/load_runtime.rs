@@ -382,7 +382,7 @@ pub(crate) fn inspect_bill_archives(resource_dir: &Path, archives: Vec<String>, 
         None if (1..=4).contains(&archives.len()) && archives.iter().map(String::len).sum::<usize>() <= 13_981_028 => serde_json::to_vec(&archives),
         _ => return Err("BILL_ZIP_LIMIT".into()),
     }.map_err(|_| "BILL_ZIP_INVALID")?;
-    let reader = bill_reader_bundle()?;
+    let reader = bill_reader_bundle(resource_dir)?;
     let (exe, dir) = locate_runtime(resource_dir)?;
     let result = run_fixed_input(&exe, &dir, input, Duration::from_secs(120), 512 * 1024, FixedModule::BillZip(reader.path()))
         .map_err(|_| "BILL_ZIP_INVALID")?;
@@ -393,21 +393,30 @@ pub(crate) fn inspect_bill_archives(resource_dir: &Path, archives: Vec<String>, 
 }
 
 #[cfg(yhc_bill_ocr)]
-fn bill_reader_bundle() -> Result<tempfile::TempDir, String> {
-    let bytes = include_bytes!(env!("YHC_BILL_OCR_BUNDLE"));
+fn bill_reader_bundle(_: &Path) -> Result<tempfile::TempDir, String> {
+    unpack_bill_reader(std::io::Cursor::new(include_bytes!(env!("YHC_BILL_OCR_BUNDLE"))))
+}
+
+/// The site edition brings the reader as a file of its own, which a new version seldom changes.
+#[cfg(not(yhc_bill_ocr))]
+fn bill_reader_bundle(resource_dir: &Path) -> Result<tempfile::TempDir, String> {
+    let missing = "BILL_ZIP_READER_UNAVAILABLE";
+    if !crate::site::edition() {
+        return Err(missing.into());
+    }
+    let path = crate::portable::runtime_path(resource_dir, "bill-reader/bill-reader.zip")?;
+    unpack_bill_reader(fs::File::open(path).map_err(|_| missing)?)
+}
+
+fn unpack_bill_reader(bundle: impl std::io::Read + std::io::Seek) -> Result<tempfile::TempDir, String> {
     let error = |_| "BILL_ZIP_READER_UNAVAILABLE".to_owned();
     let target = tempfile::Builder::new().prefix("yhc-bill-ocr-").tempdir()
         .map_err(|_| "BILL_ZIP_READER_UNAVAILABLE".to_owned())?;
     // The signed executable owns these files. Use a job directory so subsequent
     // imports do not execute stale vendor binaries from previous sessions.
-    zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(error)?
+    zip::ZipArchive::new(bundle).map_err(error)?
         .extract(target.path()).map_err(error)?;
     Ok(target)
-}
-
-#[cfg(not(yhc_bill_ocr))]
-fn bill_reader_bundle() -> Result<tempfile::TempDir, String> {
-    Err("BILL_ZIP_READER_UNAVAILABLE".into())
 }
 
 // Only this fixed professional module is added; no caller-supplied executable,

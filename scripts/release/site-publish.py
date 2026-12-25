@@ -1,12 +1,15 @@
-"""给做好的网站程序签名，放进公开仓库的发布分支。服务器上的更新助手（deploy/site/updater.py）从这些分支取。
+"""给做好的网站程序和通用桌面程序签名，放进公开仓库的发布分支。服务器上的更新助手（deploy/site/updater.py）从这些分支取。
 
     site-publish.py testing <site-build.sh 的输出> <更新说明.txt> [运行环境镜像 runtime.tar.gz]
+    site-publish.py desktop <build-site-desktop.py 的输出> <源码提交号>
     site-publish.py stable
+    site-publish.py desktop-stable
 
 在公开仓库的文件夹里运行。签名私钥从环境变量 SITE_SIGNING_KEY 读取（PEM，或电脑上的发布工具生成的 XML），
 YHC_REMOTE 是要推送的仓库，默认 origin。需要 git、openssl 和 cryptography。
 
 分支：site-testing 和 site 是做好的程序，latest.json 写明版本并签名；site-testing-info 和 site-info 只有这份发布信息、文件清单和版本所在的提交；site-runtime 是运行环境；site-speed 是测速用的 1 MB 文件。
+desktop-testing 和 desktop 是通用桌面程序，也各有一个 -info。
 """
 import base64
 import hashlib
@@ -26,6 +29,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 REMOTE = os.environ.get("YHC_REMOTE", "origin")
 BRANCH = {"testing": "site-testing", "stable": "site"}
+DESKTOP = {"testing": "desktop-testing", "stable": "desktop"}
+DESKTOP_KEPT = 3  # 桌面程序大，少留几次。留着上一次，服务器才能只下载有变化的文件
 PART = 40 * 1024 * 1024  # Gitee 每个文件最多 50 MB
 KEPT = 30  # 发布分支保留这么多次记录，然后重新开始，仓库不会越来越大
 AUTHOR = {"GIT_AUTHOR_NAME": "YHCPower", "GIT_AUTHOR_EMAIL": "369936909+YHCPower123@users.noreply.github.com",
@@ -83,7 +88,8 @@ class Branch:
             # 按原样存放，不受 .gitattributes 和 .gitignore 影响
             git("-c", "core.attributesFile=/dev/null", "add", "--all", "--force", ".", env=place, cwd=folder)
             tree = git("write-tree", env=place, cwd=folder).decode().strip()
-        fresh = fresh or not self.old or int(git("rev-list", "--count", self.old)) >= KEPT
+        kept = DESKTOP_KEPT if self.name in DESKTOP.values() else KEPT
+        fresh = fresh or not self.old or int(git("rev-list", "--count", self.old)) >= kept
         commit = git("commit-tree", tree, *([] if fresh else ["-p", self.old]), "-m", message).decode().strip()
         git("push", "-q", *(["--force"] if fresh and self.old else []), REMOTE, f"{commit}:refs/heads/{self.name}")
         print(f"{self.name}: {commit[:7]} {message}")
@@ -139,6 +145,11 @@ def runtime(identity, image, current):
     return {"id": identity, "parts": parts}
 
 
+def list_files(folder):
+    names = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+    (folder / "SHA256SUMS").write_text("".join(f"{sha256(folder / name)}  ./{name}\n" for name in names if name != "SHA256SUMS"), encoding="utf-8")
+
+
 def testing(folder, notes, image=None):
     key, branch = signing_key(), Branch(BRANCH["testing"])
     folder = Path(folder).resolve()
@@ -149,8 +160,7 @@ def testing(folder, notes, image=None):
     identity = (folder / "RUNTIME").read_text().strip()
     if not re.fullmatch(r"[0-9a-f]{12}", identity):
         raise SystemExit("运行环境编号不对")
-    names = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
-    (folder / "SHA256SUMS").write_text("".join(f"{sha256(folder / name)}  ./{name}\n" for name in names if name != "SHA256SUMS"), encoding="utf-8")
+    list_files(folder)
     if not Branch("site-speed", 1).old:
         with tempfile.TemporaryDirectory() as speed:
             (Path(speed) / "speed.bin").write_bytes(os.urandom(1 << 20))
@@ -162,9 +172,22 @@ def testing(folder, notes, image=None):
                              "files": sha256(folder / "SHA256SUMS"), "runtime": used}, key)
 
 
-def stable():
+def desktop(folder, release):
+    """通用桌面程序。版本号从安装程序核对用的同一处来：package.json。"""
+    key, folder = signing_key(), Path(folder).resolve()
+    if any(path.is_symlink() for path in folder.rglob("*")) or not (folder / "installer.exe").is_file():
+        raise SystemExit("桌面程序的文件夹不对")
+    size = sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+    list_files(folder)
+    now = moment()
+    publish(Branch(DESKTOP["testing"]), folder, {
+        "format": 1, "product": "yhcpoweros-desktop", "channel": "testing", "version": json.loads(Path("package.json").read_text(encoding="utf-8"))["version"],
+        "release": release, "builtAt": now, "publishedAt": now, "sizeBytes": size, "files": sha256(folder / "SHA256SUMS")}, key)
+
+
+def promote(names):
     """测试服验收过的同一份内容，只重新签发布信息。"""
-    key, source, branch = signing_key(), Branch(BRANCH["testing"]), Branch(BRANCH["stable"])
+    key, source, branch = signing_key(), Branch(names["testing"]), Branch(names["stable"])
     value = signed(source, key)
     if not value:
         raise SystemExit("还没有发布到测试服")
@@ -181,7 +204,11 @@ def stable():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["testing"] and len(sys.argv) in (4, 5):
         testing(*sys.argv[2:])
+    elif sys.argv[1:2] == ["desktop"] and len(sys.argv) == 4:
+        desktop(*sys.argv[2:])
     elif sys.argv[1:] == ["stable"]:
-        stable()
+        promote(BRANCH)
+    elif sys.argv[1:] == ["desktop-stable"]:
+        promote(DESKTOP)
     else:
         sys.exit(__doc__)

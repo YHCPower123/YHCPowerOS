@@ -1,0 +1,195 @@
+"""多端管理: the installer of this site is packed here and offered on its download page."""
+import asyncio
+import hashlib
+from io import BytesIO
+import json
+from datetime import datetime, timezone
+import time
+from zipfile import ZipFile
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from PIL import Image
+import pytest
+
+from test_site_pages import CONTENT, ORIGIN, SIGNED_IN, Official, Accounts
+from yhcpower_platform import client_programs, site_identity
+from yhcpower_platform.admin_staff.policy import Person, change, refusal
+from yhcpower_platform.client_programs import PREFIX, DesktopPackages, create_client_download_router, create_client_programs_router
+from yhcpower_platform.identity_oem.product_web_login import PREFIX as WEB, WebLogin
+from yhcpower_platform.identity_oem.product_web_public import create_public_pages_router
+from yhcpower_platform.site_brand import BRAND
+from yhcpower_platform.system_settings.update_notice import UpdateNoticeService
+
+OWNER = Person("1", "负责人", owner=True)
+
+
+class Settings:
+    def __init__(self, **content):
+        self.value = {**content, "revision": 1}
+
+    async def get(self):
+        return dict(self.value)
+
+    async def save(self, content, expected_revision, actor):
+        assert actor == "1" and expected_revision == self.value["revision"]
+        self.value = {**content, "revision": expected_revision + 1}
+        return self.value
+
+
+class Site:
+    """The folders that the host and the program share, and both routers of the website."""
+
+    def __init__(self, base, monkeypatch, environment="staging"):
+        self.updater, self.desktop = base / "updater", base / "desktop"
+        (self.updater / "requests").mkdir(parents=True)
+        self.desktop.mkdir()
+        monkeypatch.setattr(site_identity, "ORIGIN", ORIGIN)
+        monkeypatch.setattr(client_programs, "FOLLOW_SECONDS", 0.01)
+        monkeypatch.setattr(BRAND, "name", None)
+        monkeypatch.setattr(BRAND, "logo", None)
+        self.settings, self.packages = Settings(**CONTENT), DesktopPackages(self.desktop)
+        app, web = FastAPI(), WebLogin(Official(), Accounts(), ORIGIN)
+
+        @app.middleware("http")
+        async def signed_in(request, call_next):
+            request.state.admin_person = OWNER
+            return await call_next(request)
+        app.include_router(create_client_programs_router(str(self.updater), str(self.desktop), environment, self.settings))
+        app.include_router(create_client_download_router(self.packages))
+        app.include_router(web.router())
+        app.include_router(create_public_pages_router(web, self.settings, None, self.packages))
+        self.client = TestClient(app, base_url=ORIGIN)
+
+    def report(self, **desktop):
+        status = {"agentAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "job": None, "desktop": desktop}
+        (self.updater / "status.json").write_text(json.dumps(status))
+
+    def program(self, version="1.2.3", release="a" * 7, damaged=False):
+        folder = self.updater / "desktop"
+        (folder / "program/resources").mkdir(parents=True, exist_ok=True)
+        files = {"YHCPowerOS.exe": b"program" + version.encode(), "resources/model.bin": b"x" * 3000}
+        (folder / "manifest.txt").write_bytes("".join(f"{hashlib.sha256(data).hexdigest()}\t{len(data)}\t{name}\r\n" for name, data in files.items()).encode())
+        (folder / "program/YHCPowerOS.exe").write_bytes(files["YHCPowerOS.exe"])
+        for index in range(3):
+            (folder / f"program/resources/model.bin.part0{index}").write_bytes(b"x" * (999 if damaged and index == 2 else 1000))
+        (folder / "installer.exe").write_bytes(b"installer")
+        (folder / "readme.txt").write_text("先看这里")
+        Image.new("RGBA", (64, 64), "red").save(folder / "icon.ico")
+        (folder / "latest.json").write_text(json.dumps({"version": version, "release": release, "builtAt": "2026-12-25T00:00:00Z", "sizeBytes": 3000}))
+
+    def view(self):
+        return self.client.get(PREFIX).json()
+
+    def generate(self):
+        with self.client as client:  # keeps one event loop, as a running server does
+            assert client.post(PREFIX + "/desktop/generate").status_code == 200
+            return self.finished(client)
+
+    def finished(self, client):
+        for _ in range(200):
+            value = client.get(PREFIX).json()
+            if value["desktop"]["job"]["state"] != "RUNNING":
+                return value["desktop"]
+            time.sleep(.02)
+        raise AssertionError("still running")
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    return Site(tmp_path, monkeypatch)
+
+
+def test_the_package_carries_the_address_name_and_logo_of_this_site(site, monkeypatch):
+    site.report()
+    site.program()
+    monkeypatch.setattr(BRAND, "name", "晴天能源")
+    package = site.generate()["package"]
+    assert (package["version"], package["name"], package["fileName"]) == ("1.2.3", "晴天能源", "晴天能源-桌面版-1.2.3.zip")
+    link = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/link").json()["url"]
+    assert site.client.get(link.replace("trial=1", "trial=0")).status_code == 404
+    content = site.client.get(link).content
+    assert (len(content), hashlib.sha256(content).hexdigest()) == (package["sizeBytes"], package["sha256"])
+    outer = ZipFile(BytesIO(content))
+    assert outer.namelist() == ["双击绿色安装.exe", "安装前阅读.txt", "程序压缩包.zip"] and outer.testzip() is None
+    inner = ZipFile(BytesIO(outer.read("程序压缩包.zip")))
+    assert inner.testzip() is None and inner.read("resources/model.bin") == b"x" * 3000
+    assert json.loads(inner.read(".oem/site.json")) == {"schemaVersion": 1, "origin": ORIGIN, "environment": "staging", "name": "晴天能源"}
+    assert Image.open(BytesIO(inner.read(".oem/logo.png"))).format == "PNG"
+    assert site.view()["desktop"]["outdated"] is None
+    monkeypatch.setattr(BRAND, "name", "新名称")
+    assert site.view()["desktop"]["outdated"] == "BRAND"
+
+
+def test_a_newer_program_is_fetched_first(site):
+    site.program()
+    site.report(available={"version": "1.3.0", "release": "b" * 7, "builtAt": "", "sizeBytes": 1})
+    with site.client as client:
+        assert client.post(PREFIX + "/desktop/generate").json()["desktop"]["job"]["step"] == "DOWNLOAD"
+        assert client.post(PREFIX + "/desktop/generate").json()["detail"] == "DESKTOP_JOB_RUNNING"
+        request = json.loads((site.updater / "requests/request.json").read_text())
+        assert (request["action"], request["release"]) == ("desktop", "b" * 7)
+        site.program("1.3.0", "b" * 7)
+        site.report(available=None, job={"id": request["id"], "state": "DONE"})
+        assert site.finished(client)["package"]["version"] == "1.3.0"
+
+
+def test_failures_are_told_and_leave_nothing_behind(site):
+    site.report()
+    assert site.client.post(PREFIX + "/desktop/generate").json()["detail"] == "DESKTOP_PROGRAM_MISSING"
+    site.program(damaged=True)
+    result = site.generate()
+    assert (result["job"]["state"], result["job"]["message"], result["package"]) == ("FAILED", "DESKTOP_PROGRAM_DAMAGED", None)
+    assert list(site.desktop.iterdir()) == []
+
+
+def test_publishing_and_going_back(site):
+    site.report()
+    site.program()
+    first = site.generate()["package"]
+    assert "服务器下载" not in site.client.get("/download").text
+    assert site.client.get(WEB + "/download", headers=SIGNED_IN).status_code == 404
+    value = site.client.post(f"{PREFIX}/desktop/packages/{first['id']}/publish").json()["desktop"]
+    assert value["published"]["id"] == first["id"]
+    assert [site.settings.value[key] for key in ("version", "sizeBytes", "sha256")] == [first[key] for key in ("version", "sizeBytes", "sha256")]
+    assert site.settings.value["channels"] == CONTENT["channels"]
+    assert "服务器下载" in site.client.get("/download").text
+    assert site.client.get(WEB + "/download").status_code == 401
+    link = site.client.get(WEB + "/download", headers=SIGNED_IN).json()["url"]
+    assert hashlib.sha256(site.client.get(link).content).hexdigest() == first["sha256"]
+    assert site.client.get(link[:-1] + ("0" if link[-1] != "0" else "1")).status_code == 404
+    assert site.client.get(link.replace("until=", "until=9")).status_code == 404
+
+    site.program("1.3.0", "b" * 7)
+    second = site.generate()["package"]
+    site.client.post(f"{PREFIX}/desktop/packages/{second['id']}/publish")
+    assert site.client.get(link).status_code == 404  # no longer offered
+    back = site.client.post(PREFIX + "/desktop/withdraw").json()["desktop"]
+    assert back["published"]["id"] == first["id"] and site.settings.value["version"] == "1.2.3"
+    assert site.client.post(PREFIX + "/desktop/withdraw").json()["desktop"]["published"] is None
+    assert site.settings.value["version"] == CONTENT["version"] and "服务器下载" not in site.client.get("/download").text
+    assert site.client.post(PREFIX + "/desktop/withdraw").status_code == 409
+    assert len(list(site.desktop.glob("*.zip"))) == 1
+
+
+def test_the_desktop_announces_a_version_that_only_this_server_offers(site):
+    downloads = Settings(**{**CONTENT, "channels": []})
+    notice = UpdateNoticeService(Settings(enabled=True, version="", notes=""), downloads, site.packages)
+    assert asyncio.run(notice.current()) == {"notice": None}
+    site.report()
+    site.program()
+    package = site.generate()["package"]
+    site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish")
+    assert asyncio.run(notice.current())["notice"]["version"] == CONTENT["version"]
+
+
+def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatch):
+    site = Site(tmp_path, monkeypatch, "dev")
+    site.program()
+    assert site.client.post(PREFIX + "/desktop/generate").status_code == 503
+    client = FastAPI()
+    client.include_router(create_client_download_router(DesktopPackages(None)))
+    assert TestClient(client).get("/download/desktop/x?until=1&key=1").status_code == 404
+    staff = Person("2", "小王", roles=("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"))
+    assert refusal(staff, "GET", PREFIX) == refusal(staff, "POST", PREFIX + "/desktop/generate") == "ADMIN_OWNER_REQUIRED"
+    assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端管理", "生成安装包")

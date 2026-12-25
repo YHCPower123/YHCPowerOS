@@ -17,7 +17,9 @@ internal sealed class InstalledCopy
 {
     internal const string ManifestFile = "SHA256SUMS.txt";
     private const string Identifier = "com.yhcpoweros.product.";
-#if YHC_STAGING
+#if YHC_SITE
+    private const string OtherEnvironment = null;
+#elif YHC_STAGING
     private const string OtherEnvironment = "production";
 #else
     private const string OtherEnvironment = "staging";
@@ -73,7 +75,11 @@ internal sealed class InstalledCopy
         {
             string app = Path.Combine(folder, PortableDesktop.AppFileName);
             string manifest = Path.Combine(folder, ManifestFile);
+#if YHC_SITE
+            foreach (string file in new[] { app, manifest })
+#else
             foreach (string file in new[] { app, app + ".minisig", manifest })
+#endif
                 if (!File.Exists(file) || IsLink(file))
                     return null;
             for (string current = folder; current != null; current = Path.GetDirectoryName(current))
@@ -147,7 +153,7 @@ internal sealed class InstalledCopy
             while ((read = input.Read(buffer, kept, buffer.Length - kept)) != 0)
             {
                 string text = ascii.GetString(buffer, 0, kept + read);
-                if (text.IndexOf(other, StringComparison.Ordinal) >= 0)
+                if (OtherEnvironment != null && text.IndexOf(other, StringComparison.Ordinal) >= 0)
                     return false;
                 found |= text.IndexOf(own, StringComparison.Ordinal) >= 0;
                 int end = kept + read;

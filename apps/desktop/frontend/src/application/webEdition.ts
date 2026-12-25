@@ -23,7 +23,7 @@ export function usableOnWeb(screen: ScreenId): boolean {
   return usable.has(screen) || simulationScreens.has(screen);
 }
 
-export const desktopDownloadUrl = import.meta.env.VITE_DESKTOP_DOWNLOAD_URL || 'https://yhcpower.com/download';
+export const desktopDownloadUrl = import.meta.env.VITE_DESKTOP_DOWNLOAD_URL || '/download';
 
 /** Opens the "download the desktop app or order a custom edition" dialog. */
 export type WebGuide = (feature: string) => void;

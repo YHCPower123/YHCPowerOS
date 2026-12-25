@@ -58,7 +58,7 @@ def download_content(settings, on_server):
         f'<dl class="release">{rows}</dl>' if rows else '') + '</section>'
 
 
-def create_public_pages_router(web, repository, credentials_dir=None):
+def create_public_pages_router(web, repository, credentials_dir=None, packages=None):
     router = APIRouter()
     folder = Path(__file__).parent
     key_file = credentials_dir / 'backup-download-cdn.key' if credentials_dir else None
@@ -66,6 +66,10 @@ def create_public_pages_router(web, repository, credentials_dir=None):
     # The introduction is one finished file with its own small script.
     scripts = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(script).digest()).decode() + "'"
                        for script in re.findall(rb'<script>(.*?)</script>', about, re.S))
+
+    def own_package():
+        """The installer made in 多端管理, which this server hands out itself."""
+        return packages.offered() if packages is not None else None
 
     async def settings():
         try:
@@ -98,7 +102,8 @@ def create_public_pages_router(web, repository, credentials_dir=None):
             value = await repository.get()
         except SystemSettingsError:
             value = {'version': '', 'sizeBytes': 0, 'sha256': '', 'serverUrl': '', 'channels': []}
-        return page('product_web_download.html', download_content(value, signed_download(value['serverUrl'], key_file) is not None))
+        return page('product_web_download.html', download_content(
+            value, own_package() is not None or signed_download(value['serverUrl'], key_file) is not None))
 
     @router.get('/download/verify', include_in_schema=False)
     async def verify_page(request: Request):
@@ -112,7 +117,8 @@ def create_public_pages_router(web, repository, credentials_dir=None):
             web.accounts.throttle('download:' + user['userId'])
         except AccountError as error:
             raise HTTPException(error.status, error.code, headers=HEADERS) from None
-        url = signed_download((await settings())['serverUrl'], key_file)
+        package = own_package()
+        url = packages.link(package) if package else signed_download((await settings())['serverUrl'], key_file)
         if url is None:
             raise HTTPException(404, 'DOWNLOAD_UNAVAILABLE', headers=HEADERS)
         response.headers.update(HEADERS)

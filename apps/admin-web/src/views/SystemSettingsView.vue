@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import HomeInfoSettings from './HomeInfoSettings.vue';
-import DownloadPageSettings from './DownloadPageSettings.vue';
 import ServiceAccountReplies from './ServiceAccountReplies.vue';
 import LoginAnnouncementSettings from './LoginAnnouncementSettings.vue';
 import UpdateNoticeSettings from './UpdateNoticeSettings.vue';
@@ -50,7 +49,6 @@ async function save() {
   finally { busy.value = false; }
 }
 
-const downloadSaves = ref(0);
 const contact = ref<PlatformContactSettings | null>(null);
 const contactBusy = ref(false);
 const contactUploading = ref(false);
@@ -161,8 +159,7 @@ onMounted(() => { if (props.section === 'system') void load(); if (props.section
     </template>
     <template v-if="section === 'notices'">
       <HomeInfoSettings />
-      <DownloadPageSettings @saved="downloadSaves++" />
-      <UpdateNoticeSettings :key="downloadSaves" />
+      <UpdateNoticeSettings />
       <ServiceAccountReplies />
       <LoginAnnouncementSettings />
     </template>

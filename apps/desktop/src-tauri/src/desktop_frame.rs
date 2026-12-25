@@ -4,7 +4,7 @@ use tauri::WebviewWindow;
 
 fn environment() -> &'static str {
     let channel = if cfg!(feature = "product-https") {
-        option_env!("YHC_PRODUCT_ENVIRONMENT")
+        crate::site::environment()
     } else {
         option_env!("YHC_LOOPBACK_ENVIRONMENT")
     };

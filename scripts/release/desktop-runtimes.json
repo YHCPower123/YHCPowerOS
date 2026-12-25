@@ -1,0 +1,60 @@
+{
+  "python": {
+    "source": "https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip",
+    "version": "3.13.16",
+    "architecture": "windows-x64",
+    "zipSha256": "97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297",
+    "executableSha256": "31fe10b4ed82a2f960af0ef9931f46a4b84ff286f8b6ffd9dee098cf4f10f17f",
+    "algorithmVersion": "5.0.0"
+  },
+  "kernel": {
+    "schemaVersion": 1,
+    "module": "yhc_coupled_formal",
+    "abiVersion": 4,
+    "policy": {"policy": "COUPLED_RESIDENT_FINITE_SPIKE_V4", "guardPlaces": 12, "implementationVersion": "V10_SELECTED_20261025"},
+    "file": "coupled_kernel.dll"
+  },
+  "calculations": {
+    "formal-runtime": {
+      "schemaVersion": 1, "module": "yhc_load.yhc_pv_formal", "contractVersion": "2.1.0",
+      "methodVersions": ["CABLE_LOSS_REFERENCE_V1", "PV_FORMAL_FIRST_YEAR_V1", "STORAGE_FORMAL_FIRST_YEAR_V1", "WIND_FORMAL_FIRST_YEAR_V1",
+        "CHARGING_FORMAL_FIRST_YEAR_V1", "DIESEL_FORMAL_FIRST_YEAR_V1", "COUPLED_FORMAL_FIRST_YEAR_V1", "MODEL_FINANCIAL_STATEMENTS_V1"],
+      "files": ["yhc_cable/__init__.py", "yhc_cable/core.py",
+        "yhc_pv_formal/__init__.py", "yhc_pv_formal/__main__.py", "yhc_pv_formal/contract.py", "yhc_pv_formal/core.py",
+        "yhc_storage/__init__.py", "yhc_storage/__main__.py", "yhc_storage/contract.py", "yhc_storage/numeric.py", "yhc_storage/opportunity.py",
+        "yhc_storage/dispatch.py", "yhc_storage/tiers.py", "yhc_storage/highs.py", "yhc_storage/estimate.py", "yhc_storage/window_budget.py",
+        "yhc_storage_formal/__init__.py", "yhc_storage_formal/core.py", "yhc_storage_formal/lifecycle.py",
+        "yhc_wind_formal/__init__.py", "yhc_wind_formal/contract.py", "yhc_wind_formal/core.py", "yhc_wind_formal/lifecycle.py",
+        "yhc_charging_formal/__init__.py", "yhc_charging_formal/contract.py", "yhc_charging_formal/core.py",
+        "yhc_diesel_formal/__init__.py", "yhc_diesel_formal/contract.py", "yhc_diesel_formal/core.py",
+        "yhc_coupled_formal/__init__.py", "yhc_coupled_formal/contract.py", "yhc_coupled_formal/core.py", "yhc_coupled_formal/adapters.py",
+        "yhc_coupled_formal/energy.py", "yhc_coupled_formal/source_ledger.py", "yhc_coupled_formal/lifecycle.py",
+        "yhc_coupled_formal/resident_kernel.py", "yhc_coupled_formal/resident_host.py", "yhc_coupled_formal/resident_validation.py",
+        "yhc_finance/__init__.py", "yhc_finance/contract.py", "yhc_finance/core.py", "yhc_finance/statements.py", "yhc_finance/metrics.py", "yhc_finance/capability.py"],
+      "dependencies": ["yhc_pv/solar.py", "yhc_wind/__init__.py", "yhc_wind/core.py"]
+    },
+    "pv-runtime": {
+      "schemaVersion": 1, "module": "yhc_load.yhc_pv", "methodVersion": "NOAA_ISOTROPIC_HOURLY_MIDPOINT_V1",
+      "files": ["__init__.py", "__main__.py", "contract.py", "core.py", "solar.py", "tiers.py"]
+    },
+    "storage-budget-runtime": {
+      "schemaVersion": 1, "module": "yhc_load.yhc_storage", "methodVersion": "REGIONAL_WINDOW_BUDGET_V2",
+      "files": ["__init__.py", "__main__.py", "contract.py", "numeric.py", "opportunity.py", "dispatch.py", "tiers.py", "highs.py", "estimate.py", "window_budget.py"]
+    },
+    "storage-runtime": {
+      "schemaVersion": 1, "module": "yhc_load.yhc_storage", "methodVersion": "DAILY_PRICE_PREPLAN_V1",
+      "files": ["__init__.py", "__main__.py", "contract.py", "numeric.py", "opportunity.py", "dispatch.py", "tiers.py"]
+    },
+    "wind-runtime": {
+      "schemaVersion": 1, "module": "yhc_load.yhc_wind", "methodVersion": "WIND_CURVE_HEIGHT_V1",
+      "files": ["__init__.py", "__main__.py", "contract.py", "core.py", "tiers.py"]
+    }
+  },
+  "spotPrice": {
+    "contractVersion": "1.0.0",
+    "files": ["spot_banding.py", "spot_worker.py", "spot_xlsx.py"],
+    "policyVersion": "SPOT_BANDING_V1",
+    "rounding": "HALF_UP_6",
+    "runtimeFiles": ["_decimal.pyd", "_elementtree.pyd", "pyexpat.pyd", "python.exe", "python3.dll", "python313._pth", "python313.dll", "python313.zip"]
+  }
+}

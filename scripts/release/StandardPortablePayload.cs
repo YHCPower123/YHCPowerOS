@@ -109,6 +109,11 @@ internal sealed class StandardPortablePayload : IDisposable
                 catch (InvalidOperationException) { InvalidBrand = true; }
                 catch (CryptographicException) { InvalidBrand = true; }
             }
+#if YHC_SITE
+            // Without the website's files the program would not know where to connect.
+            if (Brand == null)
+                throw InvalidPackage();
+#endif
         }
         catch
         {
@@ -137,8 +142,12 @@ internal sealed class StandardPortablePayload : IDisposable
                 releaseFiles.Add(parts[2], new ReleaseFile(parts[0], length));
             }
         }
-        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName) || !releaseFiles.ContainsKey(PortableDesktop.AppFileName + ".minisig"))
+        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName))
             throw InvalidPackage();
+#if !YHC_SITE
+        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName + ".minisig"))
+            throw InvalidPackage();
+#endif
         return releaseFiles;
     }
 

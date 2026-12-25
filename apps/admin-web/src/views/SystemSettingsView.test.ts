@@ -240,7 +240,7 @@ it('organizes the visible settings as independently expandable panels', async ()
   vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('/platform-contact')
     ? emptyPlatformContact : { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null }));
   for (const [section, titles] of [['system', ['软件更新设置', 'AI 模型设置', '公众号文章同步']],
-    ['billing', ['支付设置', '扣费规则']], ['notices', ['首页信息设置', '桌面端下载页', '更新公告', '服务号自动回复', '登录公告', '平台联系方式']]] as const) {
+    ['billing', ['支付设置', '扣费规则']], ['notices', ['首页信息设置', '更新公告', '服务号自动回复', '登录公告', '平台联系方式']]] as const) {
     const wrapper = mount(View, { props: { section } });
     await flushPromises();
     expect(wrapper.findAll('details.settings-panel').map(panel => panel.get('summary').text())).toEqual(titles);

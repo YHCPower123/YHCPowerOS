@@ -31,63 +31,73 @@ class Choice(BaseModel):
     release: Annotated[str, Field(pattern=r"^[0-9a-f]{7,40}$")]
 
 
-def create_system_update_router(folder: str | None) -> APIRouter:
-    router = APIRouter(prefix=PREFIX)
-    base = Path(folder) if folder else None
+class Updater:
+    """The helper on the host, as seen from here: a status file to read and a request file to leave."""
 
-    def read() -> dict:
+    def __init__(self, folder: str | None):
+        self.base = Path(folder) if folder else None
+
+    def read(self) -> dict:
         try:
-            status = json.loads((base / "status.json").read_text(encoding="utf-8")) if base else None
+            status = json.loads((self.base / "status.json").read_text(encoding="utf-8")) if self.base else None
             seen = datetime.fromisoformat(status["agentAt"].replace("Z", "+00:00"))
         except (OSError, ValueError, KeyError, TypeError):
             return {"state": "MISSING"}
-        job = status.get("job") or {}
         # Unpacking may keep the updater busy for minutes.
-        silent = (datetime.now(timezone.utc) - seen).total_seconds() > (600 if job.get("state") == "RUNNING" else SILENT_AFTER)
-        return {**status, "state": "SILENT" if silent else "READY", "waiting": (base / "requests" / "request.json").exists()}
+        silent = (datetime.now(timezone.utc) - seen).total_seconds() > (600 if self.busy(status) else SILENT_AFTER)
+        return {**status, "state": "SILENT" if silent else "READY", "waiting": (self.base / "requests" / "request.json").exists()}
 
-    def ask(request: Request, action: str, release: str | None = None, route: str | None = None) -> dict:
-        person, status = person_of(request), read()
+    @staticmethod
+    def busy(status: dict) -> bool:
+        return any((job or {}).get("state") == "RUNNING" for job in (status.get("job"), (status.get("desktop") or {}).get("job")))
+
+    def ask(self, person, action: str, release: str | None = None, route: str | None = None) -> dict:
+        status = self.read()
         if status["state"] != "READY":
             raise HTTPException(503, "UPDATER_NOT_RUNNING")
-        if status["waiting"] or (status.get("job") or {}).get("state") == "RUNNING":
+        if status["waiting"] or self.busy(status):
             raise HTTPException(409, "UPDATE_IN_PROGRESS")
-        offered = status.get("available" if action == "update" else "previous") or {}
+        offered = {"update": status.get("available"), "rollback": status.get("previous"),
+                   "desktop": (status.get("desktop") or {}).get("available")}.get(action) or {}
         if release and offered.get("release") != release:
             raise HTTPException(409, "UPDATE_CHOICE_CHANGED")
         value = {"id": str(uuid4()), "action": action, "release": release, "by": person.name[:80], **({"route": route} if route else {})}
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=base / "requests", delete=False) as file:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.base / "requests", delete=False) as file:
                 temporary = file.name
                 json.dump(value, file, ensure_ascii=False)
-            os.replace(temporary, base / "requests" / "request.json")
+            os.replace(temporary, self.base / "requests" / "request.json")
         except OSError:
             if temporary:
                 Path(temporary).unlink(missing_ok=True)
             raise HTTPException(503, "UPDATER_NOT_RUNNING") from None
         return {**status, "waiting": True, "requestId": value["id"]}
 
+
+def create_system_update_router(folder: str | None) -> APIRouter:
+    router, updater = APIRouter(prefix=PREFIX), Updater(folder)
+
     @router.get("")
     def view(request: Request, response: Response):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        return read()
+        return updater.read()
 
     @router.post("/check")
     def check(request: Request):
-        return ask(request, "check")
+        return updater.ask(person_of(request), "check")
 
     @router.post("/route")
     def route(request: Request, body: Route):
-        return ask(request, "route", route=body.route)
+        return updater.ask(person_of(request), "route", route=body.route)
 
     @router.post("/update")
     def update(request: Request, body: Choice):
-        return ask(request, "update", body.release)
+        return updater.ask(person_of(request), "update", body.release)
 
     @router.post("/rollback")
     def rollback(request: Request, body: Choice):
-        return ask(request, "rollback", body.release)
+        return updater.ask(person_of(request), "rollback", body.release)
 
     return router

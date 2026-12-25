@@ -70,6 +70,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'site-config': page(() => import('./views/SiteConfigView.vue')),
   'data-update': page(() => import('./views/DataUpdateView.vue')),
   'data-grants': page(() => import('./views/DataGrantsView.vue')),
+  clients: page(() => import('./views/MultiClientView.vue')),
   'system-update': page(() => import('./views/SystemUpdateView.vue')),
   versions: page(() => import('./views/VersionStatusView.vue')),
 };

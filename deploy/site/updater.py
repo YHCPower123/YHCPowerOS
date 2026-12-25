@@ -13,6 +13,7 @@
 
 仓库里的分支：site-testing（测试服）和 site（正式服）是做好的程序，latest.json 写明版本并签名；
 site-testing-info 和 site-info 只有这份发布信息和文件清单，检查新版本时只取它，几十 KB；site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
+desktop-testing 和 desktop 是通用的桌面程序，同样各有一个 -info 分支。总后台「多端管理」要用时才下载，放进 data/updater/desktop，由网站程序加上本站的网址、名称和 LOGO 做成安装包。
 """
 import hashlib
 import json
@@ -35,6 +36,8 @@ PRODUCT = "yhcpoweros-site"
 LINES = {"gitee": "https://gitee.com/yhcpower/YHCPowerOS.git", "github": "https://github.com/YHCPower123/YHCPowerOS.git"}
 NAMES = {"gitee": "Gitee", "github": "GitHub"}
 BRANCH = {"testing": "site-testing", "stable": "site"}
+DESKTOP = {"testing": "desktop-testing", "stable": "desktop"}
+DESKTOP_PRODUCT = "yhcpoweros-desktop"
 SPEED_KEPT = 1800
 CHECK_EVERY = 3600
 LOOK = 12  # 秒。连接、测速各最多等这么久，两条线路同时进行
@@ -178,6 +181,19 @@ def descriptor(data, channel):
     return value
 
 
+def desktop_descriptor(data, channel):
+    try:
+        value = json.loads(data.decode("utf-8"))
+        good = (value["format"] == 1 and value["product"] == DESKTOP_PRODUCT and value["channel"] == channel and VERSION.match(value["version"])
+                and RELEASE.match(value["release"]) and MOMENT.match(value["builtAt"]) and MOMENT.match(value["publishedAt"]) and HEX64.match(value["files"])
+                and type(value["sizeBytes"]) is int and 0 < value["sizeBytes"] < 2 ** 30)
+    except (KeyError, TypeError, ValueError):
+        good = False
+    if not good:
+        raise Refused("桌面程序的发布信息不正常，没有采用")
+    return value
+
+
 def digest(path):
     value = hashlib.sha256()
     with open(path, "rb") as file:
@@ -226,6 +242,7 @@ class Updater:
         self.heads, self.measured, self.using, self.checking = {}, 0, None, False
         self.next_check = 0
         self.listed, self.plan, self.planned = None, None, None
+        self.desktop_heads, self.desktop_head, self.desktop_offer, self.desktop_job = {}, None, None, None
         self.written, self.status, self.writing = 0, None, threading.Lock()
 
     # 页面看到的内容
@@ -251,7 +268,8 @@ class Updater:
         status = {"format": 1, "channel": self.channel, "current": current, "previous": self.installed("yhc-site-previous"),
                   "available": offer and {**{key: offer[key] for key in ("version", "release", "builtAt", "publishedAt", "notes")}, "files": self.preview(offer, current)},
                   "lines": [self.lines[key] for key in LINES], "route": self.route, "using": self.using, "checking": self.checking,
-                  "checkedAt": self.checked, "checkError": self.error, "job": self.job, "history": self.history}
+                  "checkedAt": self.checked, "checkError": self.error, "job": self.job, "history": self.history,
+                  "desktop": {"available": self.desktop_offer, "loaded": load(SHARED + "/desktop/latest.json", None), "job": self.desktop_job}}
         self.say(status)
 
     def files(self, listed, current):
@@ -313,13 +331,15 @@ class Updater:
 
     def look(self, key):
         """这条线路上最新的版本是哪一个，顺便知道通不通。"""
-        line, branch = self.lines[key], "refs/heads/" + BRANCH[self.channel]
+        line, branch, desktop = self.lines[key], "refs/heads/" + BRANCH[self.channel], "refs/heads/%s-info" % DESKTOP[self.channel]
         try:
-            answer = dict(reversed(row.split("\t")) for row in git("ls-remote", self.addresses[key], branch, branch + "-info", limit=LOOK).decode().splitlines())
+            answer = dict(reversed(row.split("\t")) for row in git("ls-remote", self.addresses[key], branch, branch + "-info", desktop, limit=LOOK).decode().splitlines())
         except (Unreachable, OSError):
             line.update(state="DOWN", speed=None)
             self.heads.pop(key, None)
+            self.desktop_heads.pop(key, None)
             return
+        self.desktop_heads[key] = answer[desktop] if COMMIT.match(answer.get(desktop, "")) else None
         line["state"] = "READY"
         # 有发布信息分支就只看它
         self.heads[key] = next(((name, answer[name]) for name in (branch + "-info", branch) if COMMIT.match(answer.get(name, ""))), None)
@@ -372,6 +392,15 @@ class Updater:
 
     # 检查新版本
     def check(self, measure=False):
+        self.check_site(measure)
+        keys = self.order()
+        if keys:
+            before = {key: dict(self.lines[key]) for key in keys}
+            self.check_desktop(keys)
+            for key in keys:
+                self.lines[key].update(before[key])  # 只有桌面程序取不到时，不说这条线路连不上
+
+    def check_site(self, measure=False):
         self.next_check = time.time() + CHECK_EVERY
         self.error, self.checked = None, now()
         if not ensure_git():
@@ -429,6 +458,91 @@ class Updater:
             if not COMMIT.match(commit):
                 raise Refused("发布信息不正常，没有采用")
         return value, commit
+
+    # 桌面程序
+    def desktop_store(self):
+        folder = HOME + "/desktop.git"
+        if not os.path.isfile(folder + "/HEAD"):
+            shutil.rmtree(folder, ignore_errors=True)
+            git("init", "-q", "--bare", folder)
+        for place, _, names in os.walk(folder):
+            for name in names:
+                if name.endswith(".lock"):
+                    os.unlink(place + "/" + name)
+        return folder
+
+    def check_desktop(self, keys):
+        """只看有没有新的桌面程序。看不到不影响网站的更新。"""
+        found, name = [], "desktop-" + self.channel  # 见过的发布时间和网站分开记
+        for head in dict.fromkeys(self.desktop_heads.get(key) for key in keys):
+            if head is None or head == self.desktop_head:
+                continue
+            try:
+                folder, branch = self.desktop_store(), DESKTOP[self.channel] + "-info"
+                self.fetch(folder, [key for key in keys if self.desktop_heads.get(key) == head], branch, head, limit=30)
+                data, signature = (git("cat-file", "blob", "%s:%s" % (head, name), folder=folder) for name in ("latest.json", "latest.json.sig"))
+                if not signed(data, signature):
+                    raise Refused("签名不对")
+                found.append((desktop_descriptor(data, self.channel), head))
+            except (Refused, Unreachable, OSError, ValueError, subprocess.SubprocessError):
+                continue
+        if not found:
+            return
+        value, head = max(found, key=lambda pair: pair[0]["publishedAt"])
+        seen = load(HOME + "/accepted.json", {})
+        if value["publishedAt"] >= seen.get(name, ""):
+            self.desktop_offer, self.desktop_head = value, head
+            write(HOME + "/accepted.json", json.dumps({**seen, name: value["publishedAt"]}), 0o600)
+
+    def load_desktop(self, request):
+        """下载桌面程序，逐个文件和签名里的清单核对，再整个换上。以后只下载有变化的文件。"""
+        offer, message = self.desktop_offer, None
+        self.desktop_job = job = {"id": request["id"], "release": request["release"], "state": "RUNNING", "percent": 0, "received": None, "message": None}
+
+        def progress(percent, size):
+            job.update(percent=percent, received=size)
+            if time.time() - self.written > 1:
+                self.publish()
+        self.publish()
+        folder, new = WORK + "/desktop", SHARED + "/desktop.new"
+        try:
+            if not offer or offer["release"] != request["release"]:
+                raise Refused("可选的桌面程序刚有变化，请刷新页面再试")
+            if shutil.disk_usage(ROOT).free < 3 * 1024 ** 3:
+                raise Refused("服务器硬盘空间不够，至少要留出 3 GB")
+            store, branch = self.desktop_store(), DESKTOP[self.channel]
+            commit = self.fetch(store, self.order(), branch, progress=progress)
+            job.update(percent=None, received=None)
+            self.publish()
+            names = contents(store, commit)
+            shutil.rmtree(folder, ignore_errors=True)
+            os.mkdir(folder, 0o700)
+            if os.path.exists(store + "/index"):
+                os.unlink(store + "/index")
+            git("checkout", "-q", "-f", commit, "--", ".", folder=store, tree=folder, limit=600)
+            if digest(folder + "/SHA256SUMS") != offer["files"]:
+                raise Refused("下载的桌面程序和发布的不一样，没有采用。请先点“检查新版本”，再试一次")
+            with open(folder + "/SHA256SUMS", encoding="utf-8") as file:
+                listed = sums(file.read())
+            if set(names) - set(listed) - {"SHA256SUMS", "latest.json", "latest.json.sig"} or any(
+                    not os.path.isfile(folder + "/" + name) or digest(folder + "/" + name) != value for name, value in listed.items()):
+                raise Refused("桌面程序没有下载完整，没有采用，请再试一次")
+            write(folder + "/latest.json", json.dumps(offer, ensure_ascii=False), 0o644)
+            os.chmod(folder, 0o755)
+            shutil.rmtree(new, ignore_errors=True)
+            shutil.move(folder, new)
+            shutil.rmtree(SHARED + "/desktop", ignore_errors=True)
+            os.rename(new, SHARED + "/desktop")
+            git("-c", "pack.window=0", "gc", "-q", "--prune=now", folder=store, limit=600)  # 旧版本的文件不再留着
+        except Refused as reason:
+            message = str(reason)
+        except Unreachable:
+            message = None if (load(SHARED + "/desktop/latest.json", None) or {}).get("release") == request["release"] else "桌面程序没有下载完整，请稍后再试"
+        except (OSError, ValueError, subprocess.SubprocessError) as reason:
+            message = "更新助手没有完成：%s" % type(reason).__name__
+        shutil.rmtree(folder, ignore_errors=True)
+        job.update(state="FAILED" if message else "DONE", percent=None, received=None, message=message)
+        self.publish()
 
     # 执行
     def step(self, name, percent=None):
@@ -558,6 +672,8 @@ class Updater:
             self.check(measure=action == "check")
             self.checking = False
             return self.publish()
+        if action == "desktop":
+            return self.load_desktop(request)
         self.job = {"id": request["id"], "action": action, "release": release, "version": None, "from": self.current and self.current["release"],
                     "fromVersion": self.current and self.current["version"], "by": request["by"], "state": "RUNNING", "step": "START", "percent": None,
                     "startedAt": now(), "finishedAt": None, "message": None}
@@ -565,7 +681,7 @@ class Updater:
         try:
             if action == "update":
                 self.step("DOWNLOAD")
-                self.check()  # 点击以后再核对一次，页面上看到的可能已经换了
+                self.check_site()  # 点击以后再核对一次，页面上看到的可能已经换了
                 self.publish()
                 if not self.newer or self.newer["release"] != release:
                     raise Refused(self.error or "这个版本已经不是最新的，请刷新页面再选。什么都没有改动")
@@ -609,7 +725,7 @@ class Updater:
             shutil.rmtree(path, ignore_errors=True)
         try:
             value = json.loads(data.decode("utf-8"))
-            good = (value["action"] in ("check", "route", "update", "rollback") and re.match(r"[0-9a-f-]{36}\Z", value["id"])
+            good = (value["action"] in ("check", "route", "update", "rollback", "desktop") and re.match(r"[0-9a-f-]{36}\Z", value["id"])
                     and isinstance(value["by"], str) and len(value["by"]) <= 80
                     and (value["action"] != "route" or value.get("route") in ("auto",) + tuple(LINES))
                     and (value["action"] in ("check", "route") or RELEASE.match(value["release"])))
