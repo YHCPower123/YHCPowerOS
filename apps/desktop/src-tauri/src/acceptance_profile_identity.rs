@@ -15,7 +15,9 @@ impl Profile {
  pub fn admin_credential_id(self)->Result<String,String>{Ok(format!("accept-20261003-{}-admin",self.acceptance_key()?))}
  pub fn session_marker(self)->Result<String,String>{Ok(format!("YHC LOOPBACK {} SESSION v1\n",self.acceptance_key()?))}
  pub fn wechat_vault_key(self)->Result<&'static str,String>{
-  if self.client=="desktop-product" {return match self.environment {
+  if self.client=="desktop-product" {
+   if let Some(site)=crate::site::current() {return Ok(site.vault_key);}
+   return match self.environment {
    "staging" if self.identifier.contains(".installer-trial-")=>option_env!("YHC_DESKTOP_TRIAL_SIGN_IN").ok_or_else(||"ACCOUNT_ENDPOINT_REFUSED".into()),
    "staging"=>Ok("YHCPowerOS:Desktop:WeChat:v1:product:staging"),
    "production"=>Ok("YHCPowerOS:Desktop:WeChat:v1:product:production"),_=>Err("ACCOUNT_ENDPOINT_REFUSED".into())};}

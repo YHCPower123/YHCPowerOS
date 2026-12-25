@@ -652,9 +652,10 @@ pub fn demo(resources:&Path,op:String,arg:Value)->Result<Value>{
     if !matches!(op.as_str(),"plant_status"|"plant_start"|"plant_stop"|"plant_policy"|"point_history"){
         return Ok(Value::Null)
     }
-    let channel=match option_env!("YHC_PRODUCT_ENVIRONMENT"){
+    let channel=match crate::site::environment(){
         Some("staging")=>"staging",Some("production")=>"production",_=>return Err("unknown channel".into())
     };
+    let channel=crate::site::current().map_or(channel,|site|site.identifier);
     let mut lab=Lab::new(scope(Path::new(&format!("public-campus-v1-{channel}"))))?;
     lab.python=crate::portable::runtime_path(resources,"load-runtime/pythonw.exe")?;
     if op=="point_history"{

@@ -167,6 +167,9 @@ fn shown(app: &AppHandle, source: &Source) -> bool {
 
 /// What to show without an account brand; null means 源和储.
 pub(crate) fn view(app: &AppHandle) -> Value {
+    if let Some(site) = crate::site::current() {
+        return site.brand();
+    }
     match source().filter(|source| shown(app, source)) {
         Some(source) => json!({
             "name": source.name,

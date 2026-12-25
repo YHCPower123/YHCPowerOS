@@ -173,6 +173,9 @@ def create_app(
         app.include_router(create_admin_staff_router(staff_repository))
     from .system_update import create_system_update_router
     app.include_router(create_system_update_router(os.environ.get("YHCPOWER_UPDATER_DIR")))
+    from .client_programs import DesktopPackages, create_client_download_router, create_client_programs_router
+    desktop_packages = DesktopPackages(os.environ.get("YHCPOWER_DESKTOP_DIR"))
+    app.include_router(create_client_download_router(desktop_packages))
     from .site_config_routes import create_site_config_router, create_verification_router
     app.include_router(create_site_config_router())
     app.include_router(create_verification_router())
@@ -395,6 +398,8 @@ def create_app(
         download_settings_repository = PostgresContentRepository(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
             'product_download_settings', 'DOWNLOAD_SETTINGS')
+    app.include_router(create_client_programs_router(
+        os.environ.get("YHCPOWER_UPDATER_DIR"), os.environ.get("YHCPOWER_DESKTOP_DIR"), resolved_settings.environment, download_settings_repository))
     web_demo = None
     web = None
     catalog_constraint = acceptance.enforce_scope if acceptance else enforce_product_scope if product_access else None
@@ -417,7 +422,8 @@ def create_app(
         app.include_router(web.router())
         from .identity_oem.product_voice import TencentVoice, create_voice_router
         from .identity_oem.product_web_public import create_public_pages_router
-        app.include_router(create_public_pages_router(web, download_settings_repository, resolved_settings.wechat_login_credentials_dir))
+        app.include_router(create_public_pages_router(web, download_settings_repository, resolved_settings.wechat_login_credentials_dir,
+                                                      desktop_packages))
         if voice is None and resolved_settings.voice_asr_credential_file is not None:
             voice = TencentVoice(resolved_settings.voice_asr_credential_file)
         if voice is not None:
@@ -551,7 +557,7 @@ def create_app(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
             'update_notice', 'UPDATE_NOTICE')
     app.include_router(create_update_notice_router(
-        UpdateNoticeService(update_notice_repository, download_settings_repository), access_gate))
+        UpdateNoticeService(update_notice_repository, download_settings_repository, desktop_packages), access_gate))
     app.include_router(create_content_router(
         '/api/v2/admin/system/service-account-replies', SaveServiceAccountReplies,
         PostgresContentRepository(

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import HomeInfoSettings from './HomeInfoSettings.vue';
-import DownloadPageSettings from './DownloadPageSettings.vue';
 import ServiceAccountReplies from './ServiceAccountReplies.vue';
 import LoginAnnouncementSettings from './LoginAnnouncementSettings.vue';
 import UpdateNoticeSettings from './UpdateNoticeSettings.vue';
@@ -50,7 +49,6 @@ async function save() {
   finally { busy.value = false; }
 }
 
-const downloadSaves = ref(0);
 const contact = ref<PlatformContactSettings | null>(null);
 const contactBusy = ref(false);
 const contactUploading = ref(false);
@@ -161,8 +159,7 @@ onMounted(() => { if (props.section === 'system') void load(); if (props.section
     </template>
     <template v-if="section === 'notices'">
       <HomeInfoSettings />
-      <DownloadPageSettings @saved="downloadSaves++" />
-      <UpdateNoticeSettings :key="downloadSaves" />
+      <UpdateNoticeSettings />
       <ServiceAccountReplies />
       <LoginAnnouncementSettings />
     </template>
@@ -209,18 +206,6 @@ onMounted(() => { if (props.section === 'system') void load(); if (props.section
 </template>
 
 <style scoped>
-.settings-view :deep(.settings-panel) {
-  margin-block: 0 1rem; padding: 1rem; border: 1px solid var(--yhc-control-line);
-  border-radius: var(--yhc-radius-card); background: var(--yhc-surface);
-}
-.settings-view :deep(.settings-panel > .editor) { margin: 0; padding: 0; border: 0; box-shadow: none; }
-.settings-view :deep(.settings-panel > summary) {
-  cursor: pointer; font-size: 1.15rem; font-weight: 700; min-height: 36px;
-}
-.settings-view :deep(.settings-panel[open] > summary) { margin-bottom: .75rem; }
-.settings-view :deep(.settings-panel > summary:focus-visible) {
-  outline: 2px solid var(--yhc-blue-action); outline-offset: 2px;
-}
 .settings-view select { width: 100%; padding: .68rem .75rem; color: var(--yhc-text); background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
 .settings-actions { display: flex; align-items: center; gap: 1rem; }
 .field-error, [role="alert"] { color: var(--yhc-danger); }

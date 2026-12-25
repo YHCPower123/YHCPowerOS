@@ -113,6 +113,7 @@ mod catalog_business;
 mod catalog_update;
 mod catalog_query_cache;
 mod loopback_access;
+mod site;
 mod loopback_credential_store;
 mod product_catalog;
 mod scene_methods;
@@ -2201,6 +2202,10 @@ fn run_normal() {
     let product = cfg!(feature="product-https");
     if product {
         context.config_mut().app.windows[0].create = false;
+    }
+    if site::edition() {
+        let Some(site) = site::current() else { return site::explain_missing_files() };
+        context.config_mut().identifier = site.identifier.to_owned();
     }
     desktop_builder()
         .setup(move |app| {

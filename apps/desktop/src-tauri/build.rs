@@ -173,6 +173,17 @@ fn main() {
         println!("cargo:rustc-env=YHC_PRODUCT_ENVIRONMENT={environment}");
         environment
     });
+    // One program for every self-hosted website: address, name and logo come with its installer (src/site.rs).
+    println!("cargo:rerun-if-env-changed=YHC_DESKTOP_SITE");
+    let site = std::env::var("YHC_DESKTOP_SITE").as_deref() == Ok("1");
+    if site {
+        assert!(product_environment.as_deref() == Some("production")
+            && ["YHC_SOFTWARE_UPDATER_PUBKEY", "YHC_OEM_PUBLIC_KEY_DER", "YHC_OEM_PROGRAM_PUBKEY", "YHC_BILL_OCR_BUNDLE",
+                "YHC_PORTABLE_CATALOG_MANIFEST_SHA256", "YHC_BUNDLED_PROJECTS_SHA256", "YHC_ENERGY_SAMPLE_DIR", "YHC_KNOWLEDGE_BASIC_FILE",
+                "YHC_DESKTOP_ISOLATED_ACCEPTANCE"].iter().all(|name| std::env::var_os(name).is_none()),
+            "the site edition holds no data, keys or address of one website");
+        println!("cargo:rustc-env=YHC_DESKTOP_SITE=1");
+    }
     let acceptance = std::env::var_os("CARGO_FEATURE_ACCEPTANCE_DEBUG").is_some();
     assert!(!(product && (acceptance || loopback)), "product HTTPS must be built separately");
     assert!(!(acceptance && loopback),"TEST and loopback acceptance are mutually exclusive");
@@ -275,7 +286,7 @@ fn main() {
                     "portable catalog manifest requires an exact SHA-256");
                 println!("cargo:rustc-env=YHC_PORTABLE_CATALOG_MANIFEST_SHA256={digest}");
             }
-            overlay["identifier"] = serde_json::json!(format!("com.yhcpoweros.product.{environment}"));
+            overlay["identifier"] = serde_json::json!(format!("com.yhcpoweros.product.{}", if site { "site" } else { &environment }));
             if let Some(origin) = &trial_origin {
                 overlay["identifier"] = serde_json::json!(format!("com.yhcpoweros.product.staging.installer-trial-{}", origin.trim_start_matches("http://127.0.0.1:")));
             } else if isolated {

@@ -92,7 +92,7 @@ pub(crate) fn sha(bytes: &[u8]) -> String {
 }
 
 pub(crate) fn environment() -> Result<&'static str, String> {
-    option_env!("YHC_PRODUCT_ENVIRONMENT").ok_or_else(|| "SOFTWARE_CHANNEL_REFUSED".into())
+    crate::site::environment().ok_or_else(|| "SOFTWARE_CHANNEL_REFUSED".into())
 }
 
 fn local_clock() -> Result<(u64, u64), String> {

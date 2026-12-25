@@ -83,6 +83,10 @@ pub use crate::acceptance_profile_identity::Profile;
 impl Profile {
  pub fn compiled()->Result<Self,String>{
   if cfg!(feature="product-https") {
+   if crate::site::edition() {
+    let site = crate::site::current().ok_or("SITE_FILES_INVALID")?;
+    return Ok(Self {environment:site.environment, origin:site.origin, identifier:site.identifier, client:"desktop-product", credential:"wechat-product-session"});
+   }
    let environment = option_env!("YHC_PRODUCT_ENVIRONMENT").ok_or("PRODUCT_ENVIRONMENT_REQUIRED")?;
    let (origin, identifier) = match environment {
     _ if option_env!("YHC_DESKTOP_TRIAL_ORIGIN").is_some() =>

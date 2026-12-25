@@ -10,7 +10,12 @@ internal static class PortableDesktop
 {
     internal const string AppFileName = "YHCPowerOS.exe";
     internal const string PackageResource = "YHCPowerOS.PortablePayload";
-#if YHC_STAGING
+#if YHC_SITE
+    // One program for every self-hosted website; the website's name takes the place of the shortcut name.
+    internal const string EnvironmentName = "site";
+    internal const string EditionName = "桌面版";
+    internal const string ShortcutName = "桌面版.lnk";
+#elif YHC_STAGING
     internal const string EnvironmentName = "staging";
     internal const string EditionName = "测试版";
     internal const string ShortcutName = "源和储 YHCPowerOS 测试版.lnk";

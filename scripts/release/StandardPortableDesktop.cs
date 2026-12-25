@@ -14,6 +14,11 @@ using System.Windows.Forms;
 internal static class StandardPortableDesktop
 {
     private const string OfficialName = "源和储";
+#if YHC_SITE
+    private const string NotStarted = "安装未开始";
+#else
+    private const string NotStarted = "源和储 · 安装未开始";
+#endif
 
     [STAThread]
     private static int Main(string[] args)
@@ -33,17 +38,17 @@ internal static class StandardPortableDesktop
         catch (FileNotFoundException)
         {
             MessageBox.Show("找不到「程序压缩包.zip」。请将它与安装程序放在同一文件夹。",
-                "源和储 · 安装未开始", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                NotStarted, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (InvalidDataException)
         {
             MessageBox.Show("安装文件不完整。请重新下载安装包。",
-                "源和储 · 安装未开始", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                NotStarted, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception error)
         {
             MessageBox.Show("无法开始安装。" + Environment.NewLine + error.Message,
-                "源和储 · 安装未开始", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                NotStarted, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         return 1;
     }
@@ -210,7 +215,11 @@ internal static class StandardPortableDesktop
             Controls.Add(footer);
             installed = Task.Run(() => InstalledCopy.Find(payload.Brand, Programs, Desktop, Data));
             selectedPath = Path.Combine(Programs, payload.Brand == null ? PortableDesktop.EditionName :
+#if YHC_SITE
+                "site-" + payload.Brand.OrganizationId.ToString("N"));
+#else
                 PortableDesktop.EditionName + "-OEM-" + payload.Brand.OrganizationId.ToString("N"));
+#endif
             // A folder that is taken by something else, or a second copy wanted by the user.
             string first = selectedPath;
             for (int number = 2; number <= 100 && (Directory.Exists(selectedPath) || File.Exists(selectedPath)); number++)
@@ -335,10 +344,15 @@ internal static class StandardPortableDesktop
             {
                 using (var chooser = new FolderBrowserDialog())
                 {
-                    chooser.Description = "选择放置源和储软件文件夹的位置";
+                    chooser.Description = "选择放置" + (payload.Brand == null ? OfficialName : payload.Brand.Name) + "软件文件夹的位置";
                     chooser.ShowNewFolderButton = true;
                     if (chooser.ShowDialog(this) == DialogResult.OK)
-                        location.Text = Path.Combine(chooser.SelectedPath, "YHCPowerOS " + PortableDesktop.EditionName);
+                        location.Text = Path.Combine(chooser.SelectedPath,
+#if YHC_SITE
+                            ShortcutName(payload.Brand.Name));
+#else
+                            "YHCPowerOS " + PortableDesktop.EditionName);
+#endif
                 }
             };
             page.Controls.AddRange(new Control[] { location, browse });

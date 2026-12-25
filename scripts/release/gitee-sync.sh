@@ -4,6 +4,8 @@ set -euo pipefail
 target=${YHC_GITEE:-https://gitee.com/yhcpower/YHCPowerOS.git}
 # 发布信息放在它写到的版本后面。运行环境最大、很少变化，放在最后：传得慢也不耽误更新，服务器缺它时会从 GitHub 取
 branches=(main site-speed site-testing site-testing-info site site-info site-runtime)
+# 桌面程序由 publish-desktop.yml 自己同步：bash gitee-sync.sh desktop-testing desktop-testing-info
+[ $# = 0 ] || branches=("$@")
 for branch in "${branches[@]}"; do
   [ -n "$(git ls-remote origin "refs/heads/$branch")" ] || continue
   if [ "$branch" = main ]; then depth=(); force=; else depth=(--depth=31); force=+; fi
