@@ -4,6 +4,7 @@
 #   site.sh update <更新包文件夹>   备份、停旧版本、换新版本、检查；检查不通过就自动换回
 #   site.sh rollback               换回上一个版本
 #   site.sh climate                补齐气候数据缺的小时；更新时会自动做，后来才放入气候文件时再运行一次
+#   site.sh climate-collect [表格]  自己采集气候数据：不写表格先生成地点表，填好坐标后带上它再运行一次
 #   site.sh status                 列出正在运行的程序、版本和内存
 #   site.sh recover                更新中途断电或中断后，恢复到能用的版本
 #   site.sh setup-code             显示一次性的安装码，用来在总后台设置或重设管理员密码
@@ -435,6 +436,28 @@ climate() {
     say "气候数据没有开始补齐，网站照常使用"
 }
 
+# 自己采集气候数据（规则见 docs/data-collection）。表格先检查，有错就不开始；采集在后台进行，断开窗口不影响。
+climate_collect() {
+  local file=${1:-} folder=$ROOT/data/climate-collect run
+  install -d -o "$YHC_UID" -g "$YHC_GID" -m 755 "$folder"
+  run='exec python -m yhcpower_platform.weather_resource.collect'
+  if [ -z "$file" ]; then
+    docker exec -e YHCPOWER_BACKGROUND_TASKS=0 yhc-admin /bin/sh -ec "$CONNECT $run table /srv/data/climate-collect/places.xlsx"
+    say "地点表：$folder/places.xlsx。填好坐标后运行：site.sh climate-collect <填好的表格>"
+    return
+  fi
+  if docker exec yhc-admin /bin/sh -c 'grep -lsa "weather_resource.collec[t]" /proc/[0-9]*/cmdline' >/dev/null; then
+    say "正在采集，进度："; tail -3 "$folder/collect.log"; return
+  fi
+  [ -f "$file" ] || { say "找不到表格 $file"; return 1; }
+  [ "$(readlink -f "$file")" = "$folder/filled.xlsx" ] || install -o "$YHC_UID" -g "$YHC_GID" -m 644 "$file" "$folder/filled.xlsx"
+  docker exec -e YHCPOWER_BACKGROUND_TASKS=0 yhc-admin /bin/sh -ec "$CONNECT $run check /srv/data/climate-collect/filled.xlsx" || return 1
+  docker exec -d -e YHCPOWER_BACKGROUND_TASKS=0 yhc-admin /bin/sh -ec "$CONNECT"'
+    exec nice -n 10 python -m yhcpower_platform.weather_resource.collect run /srv/data/climate-collect/filled.xlsx \
+      >/srv/data/climate-collect/collect.log 2>&1'
+  say "已在后台开始采集。再次运行同一条命令可以看进度，记录在 $folder/collect.log"
+}
+
 update() {
   local package release folder; package=$(readlink -f "$1"); release=$(cat "$package/RELEASE"); folder=$ROOT/releases/$release
   [[ $release =~ ^[0-9a-f]{7,40}$ ]] || { say "更新包不完整"; return 1; }
@@ -464,8 +487,9 @@ case ${1:-} in
   recover) alone "-w 1800"; recover ;;
   updater) updater ;;
   climate) climate ;;
+  climate-collect) climate_collect "${2:-}" ;;
   oem-key) oem_key "${2:-}" ;;
   oem-apply) oem_apply ;;
   setup-code) setup_code ;;
-  *) sed -n '2,15p' "$0"; exit 64 ;;
+  *) sed -n '2,16p' "$0"; exit 64 ;;
 esac

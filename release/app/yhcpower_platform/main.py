@@ -912,6 +912,7 @@ def create_app(
     from .weather_resource.reference_hours_routes import create_weather_reference_hours_router
     reference_hours_service = WeatherReferenceHoursService(weather_repository, catalog_service, weather_artifact_store,
         CalculationRuleService(calculation_rule_repository).weather_seats)
+    app.state.weather_reference = reference_hours_service
     app.include_router(create_weather_reference_hours_router(reference_hours_service, access_gate,
         published_only=resolved_settings.acceptance_profile == 'staging'))
     if data_import_service is not None and resolved_settings.database_url is not None:
