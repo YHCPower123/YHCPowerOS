@@ -100,7 +100,7 @@ KINDS: tuple[Kind, ...] = (
         Releases("STORAGE_REVENUE_REFERENCE", "storage_revenue_reference", "r.object_id", "p.region_object_id"),
     ), published=("MECHANISM_PRICE", "ESG_MARKET_REFERENCE", "PROVINCE_CARBON_REFERENCE", "STORAGE_REVENUE_REFERENCE")),
     Kind("climate", "气候资源", "全年逐小时太阳辐射、风速和气温", regional=True, published=("WEATHER_RESOURCE",)),
-    # Years of real projects. A kind of its own, so that the sample goes without it and a licence can leave it out.
+    # Years of real projects. A kind of its own, so that a licence can leave it out.
     Kind("experience", "光伏参考值和修正系数", "多年项目积累的光伏参考小时、修正系数和上调比例，和气候资源一起使用", regional=True, published=("WEATHER_RESOURCE",)),
     Kind("products", "产品、场景和 3D 模型", "产品参数、应用场景、风机参数和 3D 模型库", parts=(
         Rows("product", (("product_catalog_state", "product_id"), ("product_catalog_source_evidence", "product_id")),
