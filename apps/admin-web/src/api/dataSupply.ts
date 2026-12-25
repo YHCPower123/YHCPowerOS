@@ -2,26 +2,26 @@ import { catalogFetch } from '../lib/acceptanceSession';
 
 export type DataKind = Readonly<{ key: string; title: string; text: string; regional: boolean }>;
 export type Province = Readonly<{ code: string; name: string }>;
-/** Stands for all provinces. */
-export const EVERYWHERE = 'CN';
+/** `ready`: prices, weather or the like of this country can be given out already. */
+export type Country = Readonly<{ code: string; name: string; ready: boolean; provinces: readonly Province[] }>;
 
-/** What one site may load. `hint` is the end of its licence code; the code itself is shown only once. */
+/** What one site may load. `provinces` has the code of a whole country or of single provinces. `hint` is the end of its licence code; the code itself is shown only once. */
 export type DataGrant = Readonly<{ id: string; name: string; sample: boolean; hint: string; kinds: readonly string[]; provinces: readonly string[]; expiresOn: string | null;
   active: boolean; expired: boolean; note: string; revision: number; bytes: number | null; monthBytes: number; last: Readonly<{ at: string; site: string; address: string }> | null }>;
-export type DataGrants = Readonly<{ builtAt: string | null; kinds: readonly DataKind[]; provinces: readonly Province[]; grants: readonly DataGrant[]; code?: string }>;
+export type DataGrants = Readonly<{ builtAt: string | null; kinds: readonly DataKind[]; countries: readonly Country[]; grants: readonly DataGrant[]; code?: string }>;
 export type GrantInput = Readonly<{ name: string; kinds: readonly string[]; provinces: readonly string[]; expiresOn: string | null; active: boolean; note: string }>;
 
 export type DataJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'CHECK' | 'DOWNLOAD' | 'PUT'; by: string; startedAt: string; finishedAt?: string; received: number; total: number;
   put: number; parts: number; message: string | null; counts: Readonly<{ added: number; changed: number; same: number; removed: number; kept: number }> | null }>;
 export type DataUpdate = Readonly<{ issuing: true } | { issuing: false; address: string; hint: string | null; auto: boolean; succeededAt: string | null; checkedAt: string | null;
-  grant: Readonly<{ name: string; sample: boolean; expiresOn: string | null; kinds: readonly string[]; provinces: readonly string[]; names: Readonly<Record<string, string>>; builtAt: string }> | null;
+  grant: Readonly<{ name: string; sample: boolean; expiresOn: string | null; kinds: readonly string[]; provinces: readonly string[]; names: Readonly<Record<string, string>>; country?: Readonly<Record<string, string>>; builtAt: string }> | null;
   job: DataJob | null; kinds: readonly DataKind[];
-  received: readonly Readonly<{ key: string; title: string; provinces: readonly string[]; kept: number; receivedAt: string }>[] }>;
+  received: readonly Readonly<{ key: string; title: string; places: readonly Readonly<{ name: string; provinces: readonly string[] }>[]; kept: number; receivedAt: string }>[] }>;
 
 const refusals: Readonly<Record<string, string>> = {
   DATA_ISSUER_OFF: '这个网站不对外发放数据。',
   DATA_GRANT_INPUT: '请填写名称，并至少选一类数据。',
-  DATA_GRANT_PROVINCE: '请至少选一个省份。',
+  DATA_GRANT_PROVINCE: '请至少选一个国家或省份。',
   DATA_GRANT_CHANGED: '这项授权刚被别人修改过，请刷新页面再改。',
   DATA_SUPPLY_STORAGE_UNAVAILABLE: '暂时读不到数据库，请稍后再试。',
   DATA_CODE_FORMAT: '授权码不完整，请重新复制。授权码以 YHC 开头。',
@@ -54,5 +54,9 @@ export const dataUpdates = {
   auto: (auto: boolean) => request<DataUpdate>('data-updates/auto', 'PUT', { auto }),
   run: (overwrite: readonly string[] = []) => request<DataUpdate>('data-updates/run', 'POST', { overwrite }),
 };
+
+/** 中国、越南（河内市、胡志明市） */
+export const placeNames = (countries: readonly Readonly<{ name: string; provinces: readonly string[] }>[], most = 100): string =>
+  countries.map(row => !row.provinces.length ? row.name : row.name + (row.provinces.length > most ? ` ${row.provinces.length} 个省` : `（${row.provinces.join('、')}）`)).join('、');
 
 export const size = (bytes: number): string => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB` : `${Math.ceil(bytes / 1024)} KB`;

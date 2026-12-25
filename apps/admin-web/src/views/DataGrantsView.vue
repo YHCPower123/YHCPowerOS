@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef } from 'vue';
-import { dataGrants, EVERYWHERE, size, type DataGrant, type DataGrants } from '../api/dataSupply';
+import { dataGrants, placeNames, size, type DataGrant, type DataGrants } from '../api/dataSupply';
 import { beijing } from '../api/messages';
 
 const saved = shallowRef<DataGrants | null>(null), error = ref(''), busy = ref(false);
 const editing = ref<DataGrant | 'NEW' | null>(null), renewing = ref<DataGrant | null>(null), code = ref<{ name: string; code: string } | null>(null), copied = ref(false);
-const form = reactive({ name: '', kinds: [] as string[], everywhere: true, provinces: [] as string[], expiresOn: '', active: true, note: '' });
+const form = reactive({ name: '', kinds: [] as string[], places: {} as Record<string, { on: boolean; whole: boolean; provinces: string[] }>, expiresOn: '', active: true, note: '' });
 const regional = computed(() => saved.value?.kinds.some(kind => kind.regional && form.kinds.includes(kind.key)));
+const chosen = computed(() => Object.entries(form.places).flatMap(([code, row]) => !row.on ? [] : row.whole || !regional.value ? [code] : row.provinces));
+const complete = computed(() => chosen.value.length > 0 && Object.values(form.places).every(row => !row.on || row.whole || !regional.value || row.provinces.length));
 
 const kindNames = (row: DataGrant) => saved.value!.kinds.filter(kind => row.kinds.includes(kind.key)).map(kind => kind.title).join('、');
-const places = (row: DataGrant) => row.provinces.includes(EVERYWHERE) ? '全国' : row.provinces.map(item => saved.value!.provinces.find(place => place.code === item)?.name ?? item).join('、') || '不分地区';
+const places = (row: DataGrant) => placeNames(saved.value!.countries.flatMap(country => {
+  const some = country.provinces.filter(item => row.provinces.includes(item.code)).map(item => item.name);
+  return row.provinces.includes(country.code) ? [{ name: `${country.name}（全国）`, provinces: [] }] : some.length ? [{ name: country.name, provinces: some }] : [];
+}));
 const state = (row: DataGrant) => !row.active ? '已停用' : row.expired ? '已到期' : '可以下载';
 
 async function run(work: () => Promise<DataGrants>, name = '') {
@@ -23,14 +28,18 @@ async function run(work: () => Promise<DataGrants>, name = '') {
   finally { busy.value = false; }
 }
 function edit(row: DataGrant | 'NEW') {
-  const from = row === 'NEW' ? null : row, everywhere = !from || from.provinces.includes(EVERYWHERE) || !from.provinces.length;
-  Object.assign(form, { name: from?.name ?? '', kinds: [...from?.kinds ?? saved.value!.kinds.map(kind => kind.key)], everywhere, provinces: everywhere ? [] : [...from!.provinces],
+  const from = row === 'NEW' ? null : row, all = saved.value!.countries;
+  const places = Object.fromEntries(all.map(country => {
+    const provinces = country.provinces.map(item => item.code).filter(code => from?.provinces.includes(code)), whole = from?.provinces.includes(country.code) ?? false;
+    return [country.code, { on: from ? whole || provinces.length > 0 : country === all[0], whole: whole || !provinces.length, provinces: whole ? [] : provinces }];
+  }));
+  Object.assign(form, { name: from?.name ?? '', kinds: [...from?.kinds ?? saved.value!.kinds.map(kind => kind.key)], places,
     expiresOn: from?.expiresOn ?? '', active: from?.active ?? true, note: from?.note ?? '' });
   editing.value = row; code.value = renewing.value = null; error.value = '';
 }
 function save() {
   const row = editing.value!, name = form.name.trim();
-  const input = { name, kinds: [...form.kinds], provinces: form.everywhere ? [EVERYWHERE] : [...form.provinces], expiresOn: form.expiresOn || null, active: form.active, note: form.note.trim() };
+  const input = { name, kinds: [...form.kinds], provinces: [...chosen.value], expiresOn: form.expiresOn || null, active: form.active, note: form.note.trim() };
   return run(() => row === 'NEW' ? dataGrants.create(input) : dataGrants.change(row.id, row.revision, input), name);
 }
 async function copy() { try { await navigator.clipboard.writeText(code.value!.code); copied.value = true; } catch { error.value = '没有复制成功，请手动选中复制。'; } }
@@ -54,15 +63,20 @@ onMounted(() => run(dataGrants.load));
         <fieldset><legend>可以下载的数据</legend>
           <label v-for="kind in saved.kinds" :key="kind.key" class="choice"><input v-model="form.kinds" type="checkbox" :value="kind.key"><span><b>{{ kind.title }}</b><small>{{ kind.text }}</small></span></label>
         </fieldset>
-        <fieldset v-if="regional"><legend>地区</legend>
-          <label class="choice"><input v-model="form.everywhere" type="radio" :value="true">全国</label>
-          <label class="choice"><input v-model="form.everywhere" type="radio" :value="false" data-some>只选几个省</label>
-          <div v-if="!form.everywhere" class="provinces"><label v-for="place in saved.provinces" :key="place.code"><input v-model="form.provinces" type="checkbox" :value="place.code">{{ place.name }}</label></div>
+        <fieldset><legend>国家和地区</legend>
+          <div v-for="country in saved.countries" :key="country.code" :data-country="country.code">
+            <label class="choice"><input v-model="form.places[country.code]!.on" type="checkbox"><span><b>{{ country.name }}</b><small v-if="!country.ready">这个国家还没有电价和气候数据，补齐并发布后，对方会自动收到</small></span></label>
+            <div v-if="form.places[country.code]!.on && regional && country.provinces.length" class="inside">
+              <label class="choice"><input v-model="form.places[country.code]!.whole" type="radio" :name="'whole-' + country.code" :value="true">全国</label>
+              <label class="choice"><input v-model="form.places[country.code]!.whole" type="radio" :name="'whole-' + country.code" :value="false" data-some>只选几个省</label>
+              <div v-if="!form.places[country.code]!.whole" class="provinces"><label v-for="place in country.provinces" :key="place.code"><input v-model="form.places[country.code]!.provinces" type="checkbox" :value="place.code">{{ place.name }}</label></div>
+            </div>
+          </div>
         </fieldset>
         <label class="field">到期日<input v-model="form.expiresOn" type="date"><small>到这一天为止可以下载，不填就长期有效</small></label>
         <label class="field">备注<input v-model="form.note" maxlength="500" placeholder="只有您能看到"></label>
         <label v-if="editing !== 'NEW'" class="choice"><input v-model="form.active" type="checkbox">允许下载</label>
-        <div class="actions"><button :disabled="busy || !form.name.trim() || !form.kinds.length || (regional && !form.everywhere && !form.provinces.length)" data-save>{{ editing === 'NEW' ? '生成授权码' : '保存' }}</button>
+        <div class="actions"><button :disabled="busy || !form.name.trim() || !form.kinds.length || !complete" data-save>{{ editing === 'NEW' ? '生成授权码' : '保存' }}</button>
           <button type="button" class="quiet" :disabled="busy" @click="editing = null">取消</button></div>
       </form>
       <div v-else class="actions"><button type="button" data-new @click="edit('NEW')">新建授权</button>
@@ -73,7 +87,7 @@ onMounted(() => run(dataGrants.load));
         <p v-if="row.sample">新装的网站不填授权码就能下载这一份，用来试用。</p>
         <dl>
           <dt>数据</dt><dd>{{ kindNames(row) }}</dd>
-          <dt>地区</dt><dd>{{ places(row) }}</dd>
+          <dt>国家和地区</dt><dd>{{ places(row) }}</dd>
           <template v-if="!row.sample"><dt>到期日</dt><dd>{{ row.expiresOn ?? '长期有效' }}</dd><dt>授权码</dt><dd>末四位 {{ row.hint }}</dd></template>
           <template v-if="row.bytes !== null"><dt>全部下载</dt><dd>约 {{ size(row.bytes) }}</dd></template>
           <dt>最近下载</dt><dd>{{ row.last ? `${beijing(row.last.at)}${row.sample ? '' : `，${row.last.site || row.last.address}`}，30 天内共 ${size(row.monthBytes)}` : '还没有下载过' }}</dd>
@@ -98,6 +112,7 @@ legend { margin-bottom: .4rem; padding: 0; }
 .choice { display: flex; align-items: flex-start; gap: .5rem; padding: .3rem 0; }
 .choice small { display: block; }
 input[type='checkbox'], input[type='radio'] { width: auto; min-height: 0; margin-top: .25rem; }
+.inside { padding-left: 1.5rem; }
 .provinces { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .3rem .8rem; padding: .5rem 0 0 1.5rem; }
 .provinces label { display: flex; gap: .4rem; }
 .state { margin-left: .5rem; font-size: .85rem; font-weight: 400; color: var(--yhc-text-muted); }

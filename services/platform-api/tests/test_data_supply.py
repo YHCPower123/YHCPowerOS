@@ -9,7 +9,7 @@ import pytest
 from yhcpower_platform.admin_staff.policy import Person, refusal
 from yhcpower_platform.data_supply.apply import plan
 from yhcpower_platform.data_supply.issuer import CODE, code_digest, gives_out, granted_parts, new_code
-from yhcpower_platform.data_supply.kinds import digest, dumps, loads
+from yhcpower_platform.data_supply.kinds import Places, digest, dumps, loads
 from yhcpower_platform.data_supply.receiver import Failed, Receiver, Source
 
 
@@ -30,11 +30,28 @@ def test_what_people_changed_here_stays():
 
 
 def test_a_licence_covers_its_kinds_and_provinces():
-    index = {"parts": {name: name for name in ("base/CN", "prices/CN_P_37", "prices/CN_P_44", "climate/CN_P_37", "experience/CN_P_37", "products/CN", "knowledge/CN")}}
-    assert set(granted_parts(index, ["prices", "products"], ["CN_P_37"])) == {"base/CN", "prices/CN_P_37", "products/CN"}
-    assert set(granted_parts(index, ["prices"], ["CN"])) == {"base/CN", "prices/CN_P_37", "prices/CN_P_44"}
+    names = ("base/ALL", "base/CN", "base/VN", "prices/CN", "prices/CN_P_37", "prices/CN_P_44", "prices/VN_P_01", "climate/CN_P_37", "experience/CN_P_37",
+             "products/ALL", "products/CN", "products/VN", "knowledge/ALL")
+    index = {"parts": {name: name for name in names}, "country": {"CN": "CN", "VN": "VN", "CN_P_37": "CN", "CN_P_44": "CN", "VN_P_01": "VN"}}
+    # What holds for a whole country comes with every province of it, and nothing of another country does.
+    assert set(granted_parts(index, ["prices", "products"], ["CN_P_37"])) == {"base/ALL", "base/CN", "prices/CN", "prices/CN_P_37", "products/ALL", "products/CN"}
+    assert set(granted_parts(index, ["prices"], ["CN"])) == {"base/ALL", "base/CN", "prices/CN", "prices/CN_P_37", "prices/CN_P_44"}
+    assert set(granted_parts(index, ["prices"], ["CN_P_44", "VN"])) == {"base/ALL", "base/CN", "base/VN", "prices/CN", "prices/CN_P_44", "prices/VN_P_01"}
+    # Licences without a region were made when there was only one country.
+    assert set(granted_parts(index, ["knowledge"], [])) == {"base/ALL", "base/CN", "knowledge/ALL"}
     # Weather may be given without the values from real projects.
     assert "experience/CN_P_37" not in granted_parts(index, ["prices", "market", "climate", "products"], ["CN_P_37"])
+
+
+def test_places_know_their_country():
+    region = lambda key, level, code, parent=None: dict(release_id=key, object_id=key, region_code=code, display_name=code, region_level=level, parent=parent)
+    places = Places([region("cn", "COUNTRY", "CN"), region("sd", "PROVINCE", "CN_P_37", "cn"), region("jn", "CITY", "CN_C_1", "sd"),
+                     region("vn", "COUNTRY", "VN"), region("hue", "CITY", "VN_C_1", "vn")],
+                    [dict(area="grid", region="jn")], [dict(area="grid", country="CN"), dict(area="new", country="VN")])
+    assert places.scopes("jn", None, True) == places.scopes("grid", None, True) == {"CN_P_37"} and places.scopes("grid", None, False) == {"CN"}
+    # A country without provinces, and an area that no region uses yet, belong to the country as a whole.
+    assert places.scopes("hue", None, True) == places.scopes("new", None, True) == places.scopes(None, "VN", True) == {"VN"}
+    assert places.scopes("unknown", "CN", True) == set() and places.scopes(None, None, False) == {"ALL"}
 
 
 def test_codes_and_who_gives_data_out():

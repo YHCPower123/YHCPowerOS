@@ -10,7 +10,7 @@ import json
 from uuid import UUID
 
 from ..weather_resource.reference_hours import with_reference
-from .kinds import ANCHORS, BY_KEY, CLIMATE_TABLE, COUNTRY, EXPERIENCE, EXPERIENCE_TABLE, Kind, Places, Releases, Rows, digest, dumps, read_units
+from .kinds import ANCHORS, BY_KEY, CLIMATE_TABLE, EXPERIENCE, EXPERIENCE_TABLE, FIRST, Kind, Places, Releases, Rows, digest, dumps, read_units
 
 SYSTEM = UUID("00000000-0000-4000-8000-000000000001")  # The author of base data that no signed-in person made.
 BATCH = 2000
@@ -63,13 +63,16 @@ def key_columns(kind: Kind) -> dict[str, str]:
 
 
 async def erase(connection, columns: dict[str, str], units) -> None:
-    ids: dict[str, set] = {}
+    ids: dict[tuple, set] = {}
     for unit in units:
         for table, rows in unit.items():
             if table not in ANCHORS:
-                ids.setdefault(table, set()).update(str(row[columns[table]]).lower() if isinstance(row[columns[table]], bool) else str(row[columns[table]]) for row in rows)
-    for table, wanted in ids.items():
-        await connection.fetchval("SELECT public.data_supply_erase($1,$2,$3::text[])", table, columns[table], sorted(wanted))
+                for row in rows:
+                    value = row[columns[table]]
+                    # Another country may have a rule of the same name.
+                    ids.setdefault((table, row.get("country_code")), set()).add(str(value).lower() if isinstance(value, bool) else str(value))
+    for (table, country), wanted in ids.items():
+        await connection.fetchval("SELECT public.data_supply_erase($1,$2,$3::text[],$4)", table, columns[table], sorted(wanted), country)
 
 
 async def write(connection, units) -> None:
@@ -104,8 +107,8 @@ async def write_climate(connection, units: dict[str, dict | None]) -> set[str]:
     rows, missing = [], set()
     for unit, tables in units.items():
         region, year = unit.split("|")
-        text = await connection.fetchval("SELECT metadata::text FROM public.weather_resource_current WHERE country_code=$1 AND region_object_id=$2 AND source_year=$3",
-                                         COUNTRY, UUID(region), int(year))
+        text = await connection.fetchval("SELECT metadata::text FROM public.weather_resource_current WHERE region_object_id=$1 AND source_year=$2",
+                                         UUID(region), int(year))
         here = json.loads(text) if text else None
         if tables and CLIMATE_TABLE in tables:
             row, values = plain(tables[CLIMATE_TABLE][0]), here or {}
@@ -120,7 +123,7 @@ async def write_climate(connection, units: dict[str, dict | None]) -> set[str]:
         "INSERT INTO public.weather_resource_current(country_code,region_object_id,source_year,resource_level,resource_version,artifact_sha256,metadata,updated_by) "
         "VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8) ON CONFLICT(country_code,region_object_id,source_year) DO UPDATE SET resource_level=EXCLUDED.resource_level,"
         "resource_version=EXCLUDED.resource_version,artifact_sha256=EXCLUDED.artifact_sha256,metadata=EXCLUDED.metadata,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()",
-        [(COUNTRY, UUID(row["regionObjectId"]), row["year"], row["level"], row["resourceVersion"], row["artifactSha256"], dumps(row), SYSTEM)
+        [(row["countryCode"], UUID(row["regionObjectId"]), row["year"], row["level"], row["resourceVersion"], row["artifactSha256"], dumps(row), SYSTEM)
          for row in rows])
     return missing
 
@@ -156,8 +159,8 @@ async def apply_part(connection, part: dict, sha256: str, *, overwrite: bool = F
                 await write_climate(connection, dict.fromkeys(remove))
             for unit in remove if kind.key == "climate" else ():
                 region, year = unit.split("|")
-                await connection.execute("DELETE FROM public.weather_resource_current WHERE country_code=$1 AND region_object_id=$2 AND source_year=$3",
-                                         COUNTRY, UUID(region), int(year))
+                await connection.execute("DELETE FROM public.weather_resource_current WHERE region_object_id=$1 AND source_year=$2",
+                                         UUID(region), int(year))
         else:
             await erase(connection, key_columns(kind), [mine[unit] for unit in (*remove, *replace) if unit in mine])
             for unit in await number_taken(connection, {unit: units[unit] for unit, step in steps.items() if step in ("ADD", "REPLACE")}):
@@ -176,10 +179,14 @@ async def apply_part(connection, part: dict, sha256: str, *, overwrite: bool = F
             changed = [unit for unit, step in steps.items() if step in ("ADD", "REPLACE")]
             for source in kind.parts:
                 if isinstance(source, Rows) and source.clock:
-                    prefix = source.name + ":"
                     for names, removed in ((changed, False), (remove, True)):
-                        if listed := sorted(name[len(prefix):] for name in names if name.startswith(prefix)):
-                            await connection.execute("SELECT public.data_supply_changed($1,$2::text[],$3)", source.clock, listed, removed)
+                        listed: dict[str, list] = {}
+                        for name in sorted(names):
+                            if name.startswith(source.name + ":"):
+                                *country, key = name.removeprefix(source.name + ":").split(":", 1) if source.countries else (name.removeprefix(source.name + ":"),)
+                                listed.setdefault(country[0] if country else FIRST, []).append(key)
+                        for country, keys in listed.items():
+                            await connection.execute("SELECT public.data_supply_changed($1,$2::text[],$3,$4)", source.clock, keys, removed, country)
         await connection.execute("DELETE FROM public.data_supply_unit WHERE kind=$1 AND unit=ANY($2::text[])", kind.key, gone)
         await connection.execute("UPDATE public.data_supply_unit SET provinces=array_remove(provinces,$3) WHERE kind=$1 AND unit=ANY($2::text[])", kind.key, shared, province)
         await connection.executemany(

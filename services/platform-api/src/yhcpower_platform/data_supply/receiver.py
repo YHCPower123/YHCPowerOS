@@ -26,10 +26,10 @@ from ..admin_staff.routes import person_of
 from ..database import connect
 from ..site_config import Store
 from .apply import NeedsUpdate, apply_part, publish
-from .build import CLIMATE_FOLDER, climate_root, content_roots
+from .build import CLIMATE_FOLDER, FORMAT, climate_root, content_roots
 from .content import ALLOWED, FOLDER as CONTENT
 from .issuer import CODE, PREFIX
-from .kinds import BY_KEY, CHOICES, KINDS, loads
+from .kinds import BY_KEY, CHOICES, EVERYONE, KINDS, SCOPE, loads
 
 LOG = logging.getLogger(__name__)
 ADMIN = "/api/v2/admin/data-updates"
@@ -121,10 +121,10 @@ class Source:
             if response.status_code != 200:
                 raise self.refusal(response)
             value = response.json()
-            if value["format"] != 1:
+            if value["format"] != FORMAT:
                 raise Failed("数据的格式比本站的程序新，请先更新系统，再更新数据。")
             for part in value["parts"]:
-                if not re.fullmatch(r"[0-9a-f]{64}", part["sha256"]) or not 0 < part["bytes"] <= MAX_PART or not re.fullmatch(r"CN(?:_P_[0-9]{2})?", part["province"]):
+                if not re.fullmatch(r"[0-9a-f]{64}", part["sha256"]) or not 0 < part["bytes"] <= MAX_PART or not re.fullmatch(SCOPE, part["province"]):
                     raise ValueError
             return value
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
@@ -205,7 +205,7 @@ class Receiver:
             await self.keep(job=job)
             async with self.source(state.get("address") or SOURCE, self.code.read(), self.site) as source:
                 manifest = await source.manifest()
-                await self.keep(grant={key: manifest[key] for key in ("name", "sample", "expiresOn", "kinds", "provinces", "names", "builtAt")}, checkedAt=now())
+                await self.keep(grant={key: manifest[key] for key in ("name", "sample", "expiresOn", "kinds", "provinces", "names", "country", "builtAt")}, checkedAt=now())
                 parts = await self._load(source, manifest, overwrite)
             job["step"], job["parts"] = "PUT", len(parts)
             job["counts"] = await self._put(parts, overwrite)
@@ -334,12 +334,23 @@ class Receiver:
         state = await self.state()
         parts = await self.run_sql(lambda c: c.fetch("SELECT kind,province,kept,received_at FROM public.data_supply_part ORDER BY kind,province"))
         code = self.code.read()
-        names = (state.get("grant") or {}).get("names", {})
+        grant = state.get("grant") or {}
+        names, country = grant.get("names", {}), grant.get("country", {})
         groups = []
+
+        def group(scopes) -> list[dict]:
+            """The countries and, where only some provinces came, their names."""
+            found: dict[str, list] = {}
+            for scope in scopes:
+                if scope != EVERYONE:
+                    listed = found.setdefault(country.get(scope, scope[:2]), [])
+                    if scope in country:
+                        listed.append(names.get(scope, scope))
+            return [{"name": names.get(code, code), "provinces": listed} for code, listed in found.items()]
         for kind in KINDS:
             rows = [row for row in parts if row["kind"] == kind.key]
             if rows:
-                groups.append({"key": kind.key, "title": kind.title, "provinces": [names.get(row["province"], row["province"]) for row in rows] if kind.regional else [],
+                groups.append({"key": kind.key, "title": kind.title, "places": group(row["province"] for row in rows),
                                "kept": sum(row["kept"] for row in rows), "receivedAt": max(row["received_at"] for row in rows).isoformat()})
         return {"address": state.get("address") or SOURCE, "hint": code[-4:] if code else None, "auto": state.get("auto", True), "succeededAt": state.get("succeededAt"),
                 "checkedAt": state.get("checkedAt"), "grant": state.get("grant"), "job": self.job or state.get("job"), "received": groups,
