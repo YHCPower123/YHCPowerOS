@@ -15,8 +15,7 @@ export async function discoverAcceptance(): Promise<'DISABLED' | AcceptanceProfi
   const privateAdminOrigin = typeof p.origin === 'string' && typeof environment === 'string'
     && new RegExp('^http://admin-' + (environment === 'production' ? 'production' : 'staging')
       + '\\.yhcpower\\.localhost:[0-9]+$').test(p.origin);
-  const publicAdminOrigin = (environment === 'production' && p.origin === 'https://admin.example.com')
-    || (environment === 'staging' && p.origin === 'https://staging.example.com');
+  const publicAdminOrigin = typeof p.origin === 'string' && /^https:\/\/[a-z0-9.-]+$/.test(p.origin);
   let profile: AcceptanceProfile;
   if (p.mode === 'PLATFORM_ADMIN' && (environment === 'production' || environment === 'staging')
       && p.clientId === 'platform-admin' && typeof p.origin === 'string'

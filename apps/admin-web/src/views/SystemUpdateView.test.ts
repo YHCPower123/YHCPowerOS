@@ -1,0 +1,79 @@
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import SystemUpdateView from './SystemUpdateView.vue';
+
+enableAutoUnmount(afterEach);
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+const current = { release: 'aaaaaaa', version: '0.1.93', builtAt: '2026-12-25T07:00:00Z' };
+const available = { release: 'bbbbbbb', version: '0.1.94', builtAt: '2026-12-26T07:00:00Z', publishedAt: '2026-12-26T08:00:00Z', notes: ['电价页面更快'] };
+const idle = { state: 'READY', waiting: false, current, previous: { ...current, release: 'ccccccc', version: '0.1.92' }, available, checkedAt: '2026-12-26T08:10:00Z', checkError: null, job: null, history: [] };
+const job = { id: '1', action: 'update', release: 'bbbbbbb', version: '0.1.94', fromVersion: '0.1.93', by: '负责人', state: 'RUNNING', step: 'DOWNLOAD', percent: 40, startedAt: '2026-12-26T08:11:00Z', finishedAt: null, message: null };
+
+function server(answers: (object | null)[]) {
+  const sent: [string, unknown][] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.method === 'POST') sent.push([String(input).split('/system-update')[1]!, init.body ? JSON.parse(String(init.body)) : undefined]);
+    const answer = answers.length > 1 ? answers.shift() : answers[0];
+    return answer ? Response.json(answer) : new Response('', { status: 502 });
+  });
+  return sent;
+}
+const next = async () => { await vi.advanceTimersByTimeAsync(2000); await flushPromises(); };
+
+it('updates after a confirmation and follows it while the site is away', async () => {
+  const sent = server([idle, { ...idle, waiting: true }, { ...idle, job }, null, { ...idle, current: available, available: null, job: { ...job, state: 'DONE', step: null, percent: null } }]);
+  const page = mount(SystemUpdateView);
+  await flushPromises();
+  expect(page.text()).toContain('电价页面更快');
+  await page.get('[data-update]').trigger('click');
+  expect(sent).toEqual([]);
+  await page.get('[data-confirm]').trigger('click');
+  await flushPromises();
+  expect(sent).toEqual([['/update', { release: 'bbbbbbb' }]]);
+  await next();
+  expect(page.get('[data-running]').text()).toMatch(/下载\s*40%/);
+  expect(page.get('[data-update]').attributes('disabled')).toBeDefined();
+  await next();
+  expect(page.text()).toContain('会自动恢复');
+  await next();
+  expect(page.get('[data-result]').text()).toContain('已更新到 0.1.94');
+});
+
+it('goes back to the previous version and says why an update failed', async () => {
+  const failed = { ...idle, job: { ...job, state: 'FAILED', message: '签名不对' }, history: [{ ...job, state: 'FAILED', message: '签名不对' }] };
+  const sent = server([failed]);
+  const page = mount(SystemUpdateView);
+  await flushPromises();
+  expect(page.get('tbody').text()).toContain('签名不对');
+  await page.get('[data-rollback]').trigger('click');
+  expect(page.text()).toContain('换回 0.1.92');
+  await page.get('[data-confirm]').trigger('click');
+  await flushPromises();
+  expect(sent).toEqual([['/rollback', { release: 'ccccccc' }]]);
+});
+
+it('shows both lines and lets the owner choose one', async () => {
+  const lines = [{ key: 'gitee', name: 'Gitee', state: 'READY', speed: 3 * 1048576, measuredAt: null }, { key: 'github', name: 'GitHub', state: 'DOWN', speed: null, measuredAt: null }];
+  const sent = server([{ ...idle, lines, route: 'auto', job: { ...job, state: 'DONE' } }]);
+  const page = mount(SystemUpdateView);
+  await flushPromises();
+  expect(page.get('[data-lines]').text()).toMatch(/Gitee\s*每秒 3\.0 MB\s*GitHub\s*连不上/);
+  await page.get('[data-route=auto]').trigger('click');
+  await page.get('[data-route=gitee]').trigger('click');
+  await flushPromises();
+  expect(sent).toEqual([['/route', { route: 'gitee' }]]);
+  expect(page.find('[data-result]').exists()).toBe(false);
+});
+
+it('offers nothing without a working updater', async () => {
+  server([{ state: 'MISSING' }]);
+  const missing = mount(SystemUpdateView);
+  await flushPromises();
+  expect(missing.text()).toContain('还没有安装更新助手');
+  server([{ ...idle, state: 'SILENT' }]);
+  const silent = mount(SystemUpdateView);
+  await flushPromises();
+  expect(silent.get('[data-update]').attributes('disabled')).toBeDefined();
+});

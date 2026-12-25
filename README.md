@@ -69,6 +69,8 @@ AGPL-3.0 的要点：可以使用、修改和商用；把修改后的版本发�
 需要 Node.js 22 以上、pnpm 11.18、Python 3.12 以上；桌面端程序另需 Rust 1.88 以上。
 
 ```bash
+git clone --single-branch https://github.com/YHCPower123/YHCPowerOS.git   # 其他分支是自动发布的网站程序，开发用不到
+cd YHCPowerOS
 pnpm install
 
 # 网页界面：类型检查和构建

@@ -62,7 +62,8 @@ def create_public_pages_router(web, repository, credentials_dir=None):
     router = APIRouter()
     folder = Path(__file__).parent
     key_file = credentials_dir / 'backup-download-cdn.key' if credentials_dir else None
-    about = (folder / 'product_web_about.html').read_bytes()
+    picture = base64.b64encode((folder / 'product_web_about.png').read_bytes())
+    about = (folder / 'product_web_about.html').read_bytes().replace(b'__PICTURE__', b'data:image/png;base64,' + picture)
     # The introduction is one finished file with its own small script.
     scripts = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(script).digest()).decode() + "'"
                        for script in re.findall(rb'<script>(.*?)</script>', about, re.S))

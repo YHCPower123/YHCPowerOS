@@ -698,13 +698,15 @@ fn calibration_response(value:&Value,radiation:&Value)->Result<bool,String>{
  }else if source["methodVersion"]=="PV_IRRADIANCE_PUBLIC_REFERENCE_V1"{
   let reference=&source["reference"];let level=reference["level"].as_str().ok_or_else(invalid)?;
   let class=reference["resourceClass"].as_u64();
-  let uplift=if level=="CITY"{match class{Some(1..=4)=>"0",_=>return Err(invalid())}}else{"0"};
+  if level=="CITY"&&class.is_none(){return Err(invalid());}
+  // Historical city references carry a small ratio of their own; new ones have none.
+  let historical=|v:&str|level=="CITY"&&v.strip_prefix("0.").is_some_and(|d|(1..=2).contains(&d.len())&&d.bytes().all(|b|b.is_ascii_digit()));
   if source["status"]!="AVAILABLE"||source["sampleCount"]!=0
    ||!matches!(level,"COUNTY"|"CITY"|"PROVINCE")
    ||(!reference["resourceClass"].is_null()&&class.is_none_or(|n|!(1..=4).contains(&n)))
    ||(!reference["year"].is_null()&&reference["year"].as_i64().is_none_or(|n|!(1900..=2200).contains(&n)))
    ||["regionId","regionName"].iter().any(|k|reference[k].as_str().is_none_or(|s|s.trim().is_empty()))
-   ||(reference["upliftRatio"]!="0"&&reference["upliftRatio"]!=uplift)
+   ||reference["upliftRatio"].as_str().is_none_or(|v|v!="0"&&!historical(v))
    ||[&source["ratio"],&reference["hours"],&reference["targetHours"]].iter().any(|v|!decimal(v,12,false)||v.as_str().unwrap().parse::<f64>().map_or(true,|n|!n.is_finite()||n<=0.0))
    ||reference["sourceRefs"].as_array().is_none_or(|rows|rows.is_empty()||rows.iter().any(|r|["title","locator"].iter().any(|k|r[k].as_str().is_none_or(|s|s.trim().is_empty())))){return Err(invalid());}
   serde_json::json!({"status":"AVAILABLE","ratio":source["ratio"],"sampleCount":0,"methodVersion":"PV_IRRADIANCE_PUBLIC_REFERENCE_V1","reference":reference})
@@ -1359,8 +1361,8 @@ mod tests {
  }
  #[test]
  fn formal_runtime_calibration_public_reference_binds_source_level_and_class(){
-  for (level,class,uplift) in [("COUNTY",None,"0"),("PROVINCE",None,"0"),("CITY",Some(1),"0"),("CITY",Some(2),"0"),("CITY",Some(3),"0"),("CITY",Some(4),"0")] {
-   let target="1600";
+  for (level,class,uplift) in [("COUNTY",None,"0"),("PROVINCE",None,"0"),("CITY",Some(1),"0.1"),("CITY",Some(4),"0.05"),("CITY",Some(1),"0"),("CITY",Some(2),"0"),("CITY",Some(3),"0"),("CITY",Some(4),"0")] {
+   let target=match uplift{"0.1"=>"1760","0.05"=>"1680",_=>"1600"};
    let reference=json!({"level":level,"regionId":"synthetic","regionName":"测试来源","hours":"1600","year":null,"resourceClass":class,"upliftRatio":uplift,"targetHours":target,"sourceRefs":[{"title":"公开参考","locator":"测试页"}]});
    let source=json!({"methodVersion":"PV_IRRADIANCE_PUBLIC_REFERENCE_V1","status":"AVAILABLE","ratio":"1.1","sampleCount":0,"reference":reference});
    let raw=json!({"pvIrradianceCorrection":source}).to_string();

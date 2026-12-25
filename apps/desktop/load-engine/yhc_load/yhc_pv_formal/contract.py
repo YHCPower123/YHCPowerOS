@@ -335,9 +335,9 @@ def irradiance_correction(radiation):
         if reference.get('year') is not None and type(reference['year']) is not int:fail(code)
         if category is not None and (type(category) is not int or category not in (1,2,3,4)):fail(code)
         if level=='CITY' and category is None:fail(code)
-        legacy_uplift={1:'0',2:'0',3:'0',4:'0'}[category] if level=='CITY' else '0'
         uplift=reference.get('upliftRatio')
-        if uplift not in ('0',legacy_uplift):fail(code)
+        # Historical city references carry a small ratio of their own; new ones have none.
+        if uplift!='0' and (level!='CITY' or type(uplift) is not str or re.fullmatch(r'0\.[0-9]{1,2}',uplift) is None):fail(code)
         if decimal(reference.get('targetHours'),positive=True)!=decimal(reference.get('hours'),positive=True)*(1+Fraction(uplift)):fail(code)
         refs=reference.get('sourceRefs')
         if type(refs) is not list or not refs or any(type(s) is not dict or any(type(s.get(k)) is not str or not s[k].strip() for k in ('title','locator')) for s in refs):fail(code)

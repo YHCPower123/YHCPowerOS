@@ -1,0 +1,17 @@
+#!/bin/bash
+# 把 main 和发布分支原样同步到 Gitee，提交号和 GitHub 相同。令牌从环境变量 GITEE_TOKEN 读取，不写进地址和日志。
+set -euo pipefail
+target=${YHC_GITEE:-https://gitee.com/yhcpower/YHCPowerOS.git}
+# 发布信息放在最后，它写到的文件先到齐
+branches=(main site-speed site-runtime site-testing site)
+for branch in "${branches[@]}"; do
+  [ -n "$(git ls-remote origin "refs/heads/$branch")" ] || continue
+  if [ "$branch" = main ]; then depth=(); force=; else depth=(--depth=31); force=+; fi
+  git fetch -q ${depth[@]+"${depth[@]}"} origin "+refs/heads/$branch:refs/gitee/$branch"
+  for try in 1 2 3; do
+    git -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
+      push "$target" "${force}refs/gitee/$branch:refs/heads/$branch" && break
+    [ "$try" != 3 ] || exit 1
+    sleep 20
+  done
+done

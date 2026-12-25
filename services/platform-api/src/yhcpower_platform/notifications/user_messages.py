@@ -8,8 +8,8 @@ import re
 import time
 
 from ..identity_oem.wechat_identity import WechatIdentityError, _request
+from ..site_identity import MINI_APP
 
-MINI_APP = "wx0000000000000001"
 BEIJING = timezone(timedelta(hours=8))
 TOPICS = {"account": "充值与套餐", "project": "项目到期提醒", "article": "文章与公告", "alarm": "设备告警"}
 SOURCES = ("title", "detail", "time", "amount", "topic")

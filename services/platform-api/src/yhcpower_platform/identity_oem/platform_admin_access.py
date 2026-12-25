@@ -73,7 +73,7 @@ class PlatformAdminAccess:
     def session_reference(self, token):
         identity = self.official.admin_identity
         digest = token_hash(f"platform-admin-session:{self.environment}:{identity.app_id}:{identity.open_id}:{token}")
-        if self.environment == "staging" and self.separate_mobile:
+        if self.separate_mobile:
             return "admin-v1:" + digest
         return digest
 

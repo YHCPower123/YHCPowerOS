@@ -65,6 +65,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   staff: page(() => import('./views/StaffView.vue')),
   logs: page(() => import('./views/LogsView.vue')),
   settings: page(settings, { section: 'system' }),
+  'system-update': page(() => import('./views/SystemUpdateView.vue')),
   versions: page(() => import('./views/VersionStatusView.vue')),
 };
 

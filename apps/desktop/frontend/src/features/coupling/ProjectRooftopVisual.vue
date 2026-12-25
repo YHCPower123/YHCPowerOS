@@ -3,6 +3,8 @@ import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, u
 import type { RooftopDesign, RooftopProduct, RooftopView } from "../../../../../../packages/ui-components/src/rooftop/design";
 import RooftopPreviewImage from "../../../../../../packages/ui-components/src/rooftop/RooftopPreviewImage.vue";
 import { readProjectVisual, readSiteDesign, readSiteRenderImages, visualScope, type SiteDesign, type SiteRenderImage } from "../../infrastructure/projectVisuals";
+import { isWebEdition } from "../../application/webEdition";
+import { siteSampleAssets } from "./siteSamples";
 import WorkspacePanel from "./WorkspacePanel.vue";
 
 const RooftopVisualEntry = defineAsyncComponent(() => import("../tools/RooftopVisualEntry.vue"));
@@ -32,8 +34,10 @@ const productSelection = shallowRef<{ products: RooftopProduct[]; selectedKey: s
 let previousFocus: HTMLElement | undefined;
 let galleryRead = 0;
 const views = [{ id: "plan", name: "效果图" }, { id: "three", name: "3D图" }] as const;
-const sampleAssets = import.meta.glob<string>("../../assets/bundled-project-visuals/*/*.{jpg,jpeg,png,webp,svg,glb}", { eager: true, query: "?url", import: "default" });
+const bundledAssets = import.meta.glob<string>("../../assets/bundled-project-visuals/*/*.{jpg,jpeg,png,webp,svg,glb}", { eager: true, query: "?url", import: "default" });
 const sampleDirectory = `../../assets/bundled-project-visuals/${props.projectId}/`;
+// A website built from the public source keeps these pictures beside its own brand files.
+const sampleAssets = Object.keys(bundledAssets).length || !isWebEdition() ? bundledAssets : siteSampleAssets(props.projectId, sampleDirectory);
 const sampleGallery: GalleryImage[] = [];
 if (props.bundledSample) {
   const cover = sampleAssets[sampleDirectory + "last-view.png"];

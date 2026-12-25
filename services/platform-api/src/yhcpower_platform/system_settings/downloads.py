@@ -5,14 +5,16 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from ..site_identity import OWN_HOSTS
+
 HOSTS = {
     'baidu': re.compile(r'pan\.baidu\.com'),
     'quark': re.compile(r'pan\.quark\.cn'),
     'wework': re.compile(r'(?:drive|work|doc)\.weixin\.qq\.com|docs\.qq\.com'),
     'feishu': re.compile(r'(?:[a-z0-9-]+\.)*feishu\.cn'),
 }
-# Installers in our own object storage, behind the download domain.
-SERVER_HOST = re.compile(r'download(?:\.yhcpower|-staging\.example)\.com')
+# Installers in the site's own object storage, on a host of the site's own domain.
+SERVER_HOST = OWN_HOSTS
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2048)]
 
 

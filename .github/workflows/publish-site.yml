@@ -1,0 +1,92 @@
+# 每次更新开源仓库的 main，自动做好网站程序、签名，放进发布分支，再把同样的内容同步到 Gitee。
+# 测试服在总后台「系统更新」里就能看到。发布给正式服：Actions → 发布网站 → Run workflow → 选 stable。
+#
+# 需要两项加密设置（Settings → Secrets and variables → Actions）：
+#   SITE_SIGNING_KEY  签名密钥
+#   GITEE_TOKEN       Gitee 私人令牌，权限只要 projects。没有它时只更新 GitHub
+name: 发布网站
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: testing 重新制作并发布到测试服；stable 把测试服现在的版本发布给正式服
+        type: choice
+        options: [testing, stable]
+        default: testing
+concurrency:
+  group: publish-site
+permissions:
+  contents: read
+
+jobs:
+  # 制作时会运行很多第三方工具，所以这一步接触不到密钥。
+  build:
+    if: github.repository == 'YHCPower123/YHCPowerOS' && inputs.channel != 'stable'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm install --global pnpm@11.18.0
+      - run: pnpm install --frozen-lockfile --filter ./apps/desktop/frontend... --filter ./apps/admin-web...
+      - run: node scripts/web.mjs build
+        working-directory: apps/desktop/frontend
+      - run: npx vite build --base=/admin/ --outDir dist --emptyOutDir
+        working-directory: apps/admin-web
+      - run: bash scripts/release/site-build.sh apps/desktop/frontend/dist-web apps/admin-web/dist out/site
+      - name: 运行环境（有变化时才制作）
+        run: |
+          id=$(cat out/site/RUNTIME)
+          if git fetch -q --depth 1 origin site-testing 2>/dev/null && [ "$(git show FETCH_HEAD:RUNTIME)" = "$id" ]; then exit 0; fi
+          docker build -t "yhc-platform:runtime-$id" -f deploy/site/runtime.Dockerfile deploy/site
+          docker save "yhc-platform:runtime-$id" | gzip > out/runtime.tar.gz
+      - run: tar -cf site.tar -C out .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site.tar
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' || inputs.channel == 'stable')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary :all: cryptography==50.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.channel != 'stable'
+        with:
+          name: site
+      - name: 签名并发布
+        env:
+          SITE_SIGNING_KEY: ${{ secrets.SITE_SIGNING_KEY }}
+          CHANNEL: ${{ inputs.channel || 'testing' }}
+        run: |
+          if [ -z "$SITE_SIGNING_KEY" ]; then echo "::warning::还没有设置 SITE_SIGNING_KEY，这次没有发布"; exit 0; fi
+          if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py stable; exit; fi
+          mkdir "$RUNNER_TEMP/out"; tar -xf site.tar -C "$RUNNER_TEMP/out"
+          image="$RUNNER_TEMP/out/runtime.tar.gz"; [ -f "$image" ] || image=
+          python scripts/release/site-publish.py testing "$RUNNER_TEMP/out/site" deploy/site/更新说明.txt ${image:+"$image"}
+      - name: 同步到 Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then echo "::warning::没有设置 GITEE_TOKEN，请在 Gitee 仓库页面点同步按钮"; exit 0; fi
+          bash scripts/release/gitee-sync.sh

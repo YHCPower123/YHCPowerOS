@@ -9,17 +9,16 @@ import re
 import secrets
 from uuid import UUID
 
+from ..site_identity import MINI_APP, ORIGIN, PROFILE_URL
 from .account_service import hash_password, token_hash
 from .aliyun_sms import AliyunSms, SmsError
 from .wechat_demo import DemoError, matching, qr
 from .wechat_identity import MINI_INVITE, WechatIdentity, WechatIdentityClient, WechatIdentityError
 
-ORIGIN = "https://staging.example.com"
 PREFIX = "/auth/wechat"
 ADMIN_PREFIX = "/admin" + PREFIX
 CHALLENGE = r"[a-f0-9]{32}"
 PROOF = r"[A-Za-z0-9_-]{43}"
-PROFILE_URL = "https://mp.weixin.qq.com/mp/profile_ext?action=home&__biz=MzYyNTQ1NjYyNA%3D%3D#wechat_redirect"
 FOLLOW_ACTIONS = frozenset({
     "follow-message-begin", "follow-message-check", "follow-message-claim", "message-scan",
     "message-exchange", "message-identity", "message-status", "message-confirm", "confirm-followed",
@@ -115,7 +114,6 @@ class StagingWechatLoginRepository:
 
 # Separate QR purpose without changing the existing public OAuth callback.
 ADMIN_CHALLENGE_PREFIX = "ad3c15a0"
-MINI_APP = "wx0000000000000001"
 
 
 def invite_scene(code):
@@ -139,6 +137,7 @@ class StagingWechatLogin:
         if mini_product and not mini_release and origin != ORIGIN:
             raise ValueError("Trial mini-program origin mismatch")
         self.mini_product = mini_product
+        self.mini_release = mini_release
         self.admin_mini = admin_identity is not None and admin_identity.app_id == MINI_APP
         if self.admin_mini and not mini_product:
             raise ValueError("A mini-program administrator requires the mini-program sign-in")

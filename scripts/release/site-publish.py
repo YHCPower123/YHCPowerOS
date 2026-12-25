@@ -1,0 +1,179 @@
+"""给做好的网站程序签名，放进公开仓库的发布分支。服务器上的更新助手（deploy/site/updater.py）从这些分支取。
+
+    site-publish.py testing <site-build.sh 的输出> <更新说明.txt> [运行环境镜像 runtime.tar.gz]
+    site-publish.py stable
+
+在公开仓库的文件夹里运行。签名私钥从环境变量 SITE_SIGNING_KEY 读取（PEM，或电脑上的发布工具生成的 XML），
+YHC_REMOTE 是要推送的仓库，默认 origin。需要 git、openssl 和 cryptography。
+
+分支：site-testing 和 site 是做好的程序，latest.json 写明版本并签名；site-runtime 是运行环境；site-speed 是测速用的 1 MB 文件。
+"""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from xml.etree import ElementTree
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+REMOTE = os.environ.get("YHC_REMOTE", "origin")
+BRANCH = {"testing": "site-testing", "stable": "site"}
+PART = 40 * 1024 * 1024  # Gitee 每个文件最多 50 MB
+KEPT = 30  # 发布分支保留这么多次记录，然后重新开始，仓库不会越来越大
+AUTHOR = {"GIT_AUTHOR_NAME": "YHCPower", "GIT_AUTHOR_EMAIL": "YHCPower123@users.noreply.github.com",
+          "GIT_COMMITTER_NAME": "YHCPower", "GIT_COMMITTER_EMAIL": "YHCPower123@users.noreply.github.com"}
+
+
+def git(*arguments, **options):
+    result = subprocess.run(["git", "-c", "core.autocrlf=false", *arguments], stdout=subprocess.PIPE, env={**os.environ, **AUTHOR, **options.pop("env", {})}, **options)
+    if result.returncode:
+        raise SystemExit(f"git {arguments[0]} 没有成功")
+    return result.stdout
+
+
+def signing_key():
+    text = os.environ.get("SITE_SIGNING_KEY", "").strip().lstrip("\ufeff")
+    if not text:
+        raise SystemExit("还没有放入签名密钥：仓库 Settings → Secrets and variables → Actions → SITE_SIGNING_KEY")
+    if not text.startswith("<"):
+        return serialization.load_pem_private_key(text.encode(), None)
+    part = {node.tag: int.from_bytes(base64.b64decode(node.text), "big") for node in ElementTree.fromstring(text)}
+    public = rsa.RSAPublicNumbers(part["Exponent"], part["Modulus"])
+    return rsa.RSAPrivateNumbers(part["P"], part["Q"], part["D"], part["DP"], part["DQ"], part["InverseQ"], public).private_key()
+
+
+def sha256(path):
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def moment():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class Branch:
+    """仓库里的一个发布分支，现在的内容和新的提交。"""
+
+    def __init__(self, name, history=KEPT + 1):
+        self.name, self.ref = name, f"refs/remotes/{REMOTE}/{name}"
+        self.old = None
+        if git("ls-remote", REMOTE, f"refs/heads/{name}").strip():
+            git("fetch", "-q", "--force", f"--depth={history}", REMOTE, f"refs/heads/{name}:{self.ref}")
+            self.old = git("rev-parse", self.ref).decode().strip()
+
+    def read(self, name):
+        if not self.old:
+            return None
+        result = subprocess.run(["git", "cat-file", "blob", f"{self.old}:{name}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return result.stdout if result.returncode == 0 else None
+
+    def push(self, folder, message, fresh=False):
+        """把文件夹里的全部内容作为一次提交推上去。"""
+        with tempfile.TemporaryDirectory() as scratch:
+            place = {"GIT_INDEX_FILE": scratch + "/index", "GIT_WORK_TREE": str(folder)}
+            place["GIT_DIR"] = os.path.abspath(git("rev-parse", "--absolute-git-dir").decode().strip())
+            # 按原样存放，不受 .gitattributes 和 .gitignore 影响
+            git("-c", "core.attributesFile=/dev/null", "add", "--all", "--force", ".", env=place, cwd=folder)
+            tree = git("write-tree", env=place, cwd=folder).decode().strip()
+        fresh = fresh or not self.old or int(git("rev-list", "--count", self.old)) >= KEPT
+        commit = git("commit-tree", tree, *([] if fresh else ["-p", self.old]), "-m", message).decode().strip()
+        git("push", "-q", *(["--force"] if fresh and self.old else []), REMOTE, f"{commit}:refs/heads/{self.name}")
+        print(f"{self.name}: {commit[:7]} {message}")
+
+
+def publish(branch, folder, value, key):
+    text = json.dumps(value, ensure_ascii=False, indent=1).encode() + b"\n"
+    (folder / "latest.json").write_bytes(text)
+    (folder / "latest.json.sig").write_bytes(key.sign(text, padding.PKCS1v15(), hashes.SHA256()))
+    branch.push(folder, f"{value['version']} {value['release']}")
+
+
+def signed(branch, key):
+    """分支里现在的发布信息，只相信自己签过的。"""
+    text, signature = branch.read("latest.json"), branch.read("latest.json.sig")
+    if not text or not signature:
+        return None
+    try:
+        key.public_key().verify(signature, text, padding.PKCS1v15(), hashes.SHA256())
+    except InvalidSignature:
+        return None
+    return json.loads(text)
+
+
+def runtime(identity, image, current):
+    """运行环境没有变时用已经发布过的那一份。变了就换上新的，正式版还在用的那一份留着。"""
+    for value in current:
+        if value and value["runtime"]["id"] == identity:
+            return value["runtime"]
+    if not image:
+        raise SystemExit(f"运行环境 {identity} 还没有发布过，需要先制作")
+    branch = Branch("site-runtime", 1)
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        for value in current:
+            for part in value["runtime"]["parts"] if value else ():
+                (folder / part["file"]).write_bytes(branch.read(part["file"]))
+        parts = []
+        with open(image, "rb") as file:
+            while block := file.read(PART):
+                name = f"runtime-{identity}.{len(parts):02d}"
+                (folder / name).write_bytes(block)
+                parts.append({"file": name, "sha256": hashlib.sha256(block).hexdigest()})
+        branch.push(folder, f"运行环境 {identity}", fresh=True)
+    return {"id": identity, "parts": parts}
+
+
+def testing(folder, notes, image=None):
+    key, branch = signing_key(), Branch(BRANCH["testing"])
+    folder = Path(folder).resolve()
+    if any(path.is_symlink() for path in folder.rglob("*")):
+        raise SystemExit("不能带有链接")
+    (folder / "release/release-key.pub").write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    manifest = json.loads((folder / "release/manifest.json").read_text())
+    identity = (folder / "RUNTIME").read_text().strip()
+    if not re.fullmatch(r"[0-9a-f]{12}", identity):
+        raise SystemExit("运行环境编号不对")
+    names = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+    (folder / "SHA256SUMS").write_text("".join(f"{sha256(folder / name)}  ./{name}\n" for name in names if name != "SHA256SUMS"), encoding="utf-8")
+    if not Branch("site-speed", 1).old:
+        with tempfile.TemporaryDirectory() as speed:
+            (Path(speed) / "speed.bin").write_bytes(os.urandom(1 << 20))
+            Branch("site-speed", 1).push(speed, "测速用的文件")
+    used = runtime(identity, image, (signed(branch, key), signed(Branch(BRANCH["stable"]), key)))
+    lines = [line.strip()[:300] for line in Path(notes).read_text(encoding="utf-8").splitlines() if line.strip()][:30]
+    publish(branch, folder, {"format": 2, "product": "yhcpoweros-site", "channel": "testing", "version": manifest["applicationVersion"],
+                             "release": (folder / "RELEASE").read_text().strip(), "builtAt": manifest["builtAt"], "publishedAt": moment(), "notes": lines,
+                             "files": sha256(folder / "SHA256SUMS"), "runtime": used}, key)
+
+
+def stable():
+    """测试服验收过的同一份内容，只重新签发布信息。"""
+    key, source, branch = signing_key(), Branch(BRANCH["testing"]), Branch(BRANCH["stable"])
+    value = signed(source, key)
+    if not value:
+        raise SystemExit("还没有发布到测试服")
+    with tempfile.TemporaryDirectory() as folder:
+        archive = subprocess.Popen(["git", "archive", source.old], stdout=subprocess.PIPE)
+        subprocess.run(["tar", "-x", "-C", folder], stdin=archive.stdout, check=True)
+        if archive.wait():
+            raise SystemExit("取不出测试服的版本")
+        if sha256(folder + "/SHA256SUMS") != value["files"]:
+            raise SystemExit("测试服的版本和签名对不上")
+        publish(branch, Path(folder), {**value, "channel": "stable", "publishedAt": moment()}, key)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["testing"] and len(sys.argv) in (4, 5):
+        testing(*sys.argv[2:])
+    elif sys.argv[1:] == ["stable"]:
+        stable()
+    else:
+        sys.exit(__doc__)

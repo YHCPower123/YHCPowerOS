@@ -171,6 +171,8 @@ def create_app(
                         if resolved_settings.database_url is not None else None)
     if staff_repository is not None:
         app.include_router(create_admin_staff_router(staff_repository))
+    from .system_update import create_system_update_router
+    app.include_router(create_system_update_router(os.environ.get("YHCPOWER_UPDATER_DIR")))
     from .publication.routes import create_publication_router
     from .publication.service import PostgresPublicationRepository, PublicationService
     if publication_repository is None and resolved_settings.database_url is not None:
@@ -212,8 +214,9 @@ def create_app(
             admin_identity=(load_platform_admin_wechat(resolved_settings.platform_admin_wechat_file)
                             if resolved_settings.platform_admin_wechat_file else None),
         )
-        staging_admin = (resolved_settings.environment == 'staging'
-                         and resolved_settings.platform_admin_origin == ORIGIN)
+        # The admin site shares the address of the website, so its scans need paths of their own.
+        shared_admin = (resolved_settings.platform_admin_origin is not None
+                        and resolved_settings.platform_admin_origin == resolved_settings.wechat_login_origin)
         def promotion_guard(request):
             from .identity_oem.account_service import AccountError
             from .identity_oem.wechat_demo import DemoError
@@ -225,11 +228,20 @@ def create_app(
         if funds_enabled or resolved_settings.product_wechat_official:
             invite_root = official.origin + PREFIX + "/invite"
         app.include_router(create_staging_wechat_router(
-            official, production=resolved_settings.environment == "production", separate_admin=staging_admin,
+            official, production=resolved_settings.environment == "production", separate_admin=shared_admin,
             promotion_guard=promotion_guard if invite_root else None,
         ))
-        if staging_admin:
+        if shared_admin:
             app.include_router(create_staging_wechat_router(official, admin_only=True))
+        if background_tasks and resolved_settings.product_wechat_official:
+            from .site_identity import register_app_ids
+
+            @app.on_event("startup")
+            async def register_site_identity():
+                try:
+                    await register_app_ids(resolved_settings.database_url.get_secret_value())
+                except (asyncpg.PostgresError, OSError, TimeoutError):
+                    logging.getLogger(__name__).error("The WeChat app ids could not be registered; sign-in keeps the earlier ones")
         if resolved_settings.product_wechat_official:
             from .identity_oem.service_account_welcome import create_service_account_welcome_router
             app.include_router(create_service_account_welcome_router(
@@ -246,7 +258,7 @@ def create_app(
             if resolved_settings.platform_admin_origin is not None:
                 from .identity_oem.platform_admin_access import PlatformAdminAccess
                 admin_access = PlatformAdminAccess(account_service, official, resolved_settings.environment,
-                                                  resolved_settings.platform_admin_origin, separate_mobile=staging_admin, staff=staff_repository)
+                                                  resolved_settings.platform_admin_origin, separate_mobile=shared_admin, staff=staff_repository)
                 official.admin_staff = staff_repository.member
                 app.include_router(admin_access.router())
 
@@ -403,7 +415,7 @@ def create_app(
             app.include_router(create_voice_router(web, voice))
         if (resolved_settings.environment == "staging" and official is not None
                 and resolved_settings.product_wechat_official and not web_demo
-                and resolved_settings.product_web_origin == "https://staging.example.com"):
+                and resolved_settings.product_web_origin == official.origin):
             from .identity_oem.energy_alarm_resident import resident_router, Hub
             app.include_router(resident_router(resolved_settings.product_web_origin, official.identity, account_service,
                                                 mini_owner=official.mini_owner if official.mini_product else None,

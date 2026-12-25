@@ -9,8 +9,9 @@ METHOD = "PV_IRRADIANCE_EMPIRICAL_V1"
 CITY_METHOD = "PV_IRRADIANCE_CITY_ESTIMATE_V1"
 REFERENCE_METHOD = "PV_IRRADIANCE_PUBLIC_REFERENCE_V1"
 MANUAL_METHOD = "PV_IRRADIANCE_MANUAL_V1"
-# Set your own values here, in yhc_pv_formal/contract.py and in formal_runtime.rs.
-RESOURCE_UPLIFT = {1: "0", 2: "0", 3: "0", 4: "0"}
+RESOURCE_CLASSES = (1, 2, 3, 4)
+# Historical city references raised the hours by a small ratio of their own; new ones never do.
+HISTORICAL_UPLIFT = re.compile(r"0\.[0-9]{1,2}")
 
 
 def positive(value):
@@ -125,14 +126,13 @@ def reference_statistics(reference, *, baseline_hours):
             or (s.get("url") is not None and (type(s["url"]) is not str or not s["url"].startswith("https://"))) for s in refs)):
         raise ValueError("IRRADIANCE_REFERENCE_SOURCE_REQUIRED")
     category = reference.get("resourceClass")
-    if category is not None and (type(category) is not int or category not in RESOURCE_UPLIFT):
+    if category is not None and (type(category) is not int or category not in RESOURCE_CLASSES):
         raise ValueError("IRRADIANCE_RESOURCE_CLASS_INVALID")
     if reference["level"] == "CITY" and category is None:
         raise ValueError("IRRADIANCE_RESOURCE_CLASS_REQUIRED")
     # Current references use city hours directly; retain exact historical snapshots.
-    legacy_uplift = RESOURCE_UPLIFT[category] if reference["level"] == "CITY" else "0"
     uplift = reference.get("upliftRatio")
-    if uplift not in ("0", legacy_uplift):
+    if uplift != "0" and (reference["level"] != "CITY" or type(uplift) is not str or HISTORICAL_UPLIFT.fullmatch(uplift) is None):
         raise ValueError("IRRADIANCE_REFERENCE_STATISTICS_MISMATCH")
     with localcontext() as context:
         context.prec = 50
@@ -148,7 +148,7 @@ def prepare_public_reference(row, *, baseline, reference, notes):
     # Reuse exact source identity checks; do not change any original observations.
     empty = prepare_county(row, baseline=baseline, samples=[], notes=notes)
     ref = deepcopy(reference)
-    if ref.get("level") == "CITY" and (type(ref.get("resourceClass")) is not int or ref["resourceClass"] not in RESOURCE_UPLIFT):
+    if ref.get("level") == "CITY" and (type(ref.get("resourceClass")) is not int or ref["resourceClass"] not in RESOURCE_CLASSES):
         raise ValueError("IRRADIANCE_RESOURCE_CLASS_REQUIRED")
     ref["upliftRatio"] = "0"
     with localcontext() as context:

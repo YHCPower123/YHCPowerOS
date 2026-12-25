@@ -16,10 +16,9 @@ import tempfile
 import threading
 import time
 
+from ..site_identity import MINI_APP as MINI, ORIGIN
 from .wechat_identity import WechatIdentity
 
-MINI = 'wx0000000000000001'
-ORIGIN = 'https://staging.example.com'
 ROOT = Path('/tmp/yhc-alarms-084')
 FIELDS = ('告警名称:{{thing1.DATA}}\n告警设备:{{thing2.DATA}}\n告警级别:{{thing3.DATA}}\n'
           '发生时间:{{time4.DATA}}\n备注:{{thing5.DATA}}')

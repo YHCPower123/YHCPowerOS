@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 
 Environment = Literal["dev", "staging", "production"]
+SITE_ADDRESS = re.compile(r"https://[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+")
 LOCAL_WECHAT_CREDENTIALS_FILE = Path("/run/yhcpower/knowledge-wechat/credentials.json")
 
 
@@ -103,10 +104,8 @@ class Settings(BaseModel):
             local = re.fullmatch(r"https://localhost:([1-9][0-9]{3,4})", self.product_web_origin)
             local_web = (self.environment == "dev" and local is not None
                          and 1024 <= int(local[1]) <= 65535 and self.acceptance_profile is None)
-            official_web = self.product_wechat_official and (
-                self.environment == "production" and self.product_web_origin == "https://yhcpower.com"
-                or self.environment == "staging" and self.product_web_origin == self.wechat_login_origin
-                == "https://staging.example.com")
+            official_web = self.product_wechat_official and SITE_ADDRESS.fullmatch(self.product_web_origin) and (
+                self.environment == "production" or self.product_web_origin == self.wechat_login_origin)
             if self.database_url is None or not (local_web or official_web):
                 raise ValueError("Web login requires an isolated localhost HTTPS dev origin or the official website")
         if self.production_catalog_distribution and (
@@ -114,10 +113,7 @@ class Settings(BaseModel):
             or self.catalog_artifact_dir is None or not self.catalog_artifact_dir.is_absolute()
         ):
             raise ValueError('Production catalog distribution requires product login and an absolute artifact directory')
-        if self.wechat_login_origin and not re.fullmatch(
-            r'https://[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+',
-            self.wechat_login_origin,
-        ):
+        if self.wechat_login_origin and not SITE_ADDRESS.fullmatch(self.wechat_login_origin):
             raise ValueError('WeChat login origin must be an HTTPS hostname without a path or port')
         if self.wechat_login_credentials_dir is not None and not self.wechat_login_credentials_dir.is_absolute():
             raise ValueError('WeChat login credential directory must be absolute')
@@ -127,11 +123,10 @@ class Settings(BaseModel):
             origin = re.fullmatch(rf"http://admin-{self.environment}\.yhcpower\.localhost:([1-9][0-9]{{3,4}})",
                                   self.platform_admin_origin or "")
             admin_origin_allowed = (origin is not None and 1024 <= int(origin[1]) <= 65535
-                                    or self.environment == "production"
-                                    and self.platform_admin_origin == "https://admin.example.com"
-                                    or self.environment == "staging"
-                                    and self.platform_admin_origin == self.wechat_login_origin
-                                    == "https://staging.example.com")
+                                    or self.platform_admin_origin is not None
+                                    and SITE_ADDRESS.fullmatch(self.platform_admin_origin) is not None
+                                    and (self.environment == "production"
+                                         or self.platform_admin_origin == self.wechat_login_origin))
             if not (admin_origin_allowed and self.product_wechat_official
                     and self.platform_admin_wechat_file is not None and self.platform_admin_wechat_file.is_absolute()):
                 raise ValueError("Platform Admin requires product mode, an approved origin and an absolute WeChat identity path")

@@ -61,7 +61,7 @@ def trial_scope(settings):
     parsed = urlsplit(url)
     local = settings.environment == "dev" and parsed.hostname in ("127.0.0.1", "localhost", "::1")
     staged = (settings.environment == "staging" and settings.product_wechat_official
-              and settings.wechat_login_origin == "https://staging.example.com")
+              and bool(settings.wechat_login_origin))
     if (not (local or staged) or parsed.path != "/"+PREFIX+scope.hex or parsed.query or parsed.fragment
             or parsed.scheme not in ("postgres", "postgresql") or parsed.username != "yhcpower_runtime"
             or not parsed.hostname or settings.acceptance_profile or settings.staging_wechat_simulator

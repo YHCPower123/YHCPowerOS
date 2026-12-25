@@ -2,7 +2,22 @@ import type { ProposalDocument } from './proposalRender'
 
 export const BRAND = '源和储 · 项目方案'
 // 104px derivative of public/brand/源和储_注册商标_用户提供原图.png for standalone files.
-export const BRAND_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGgAAABoCAYAAAAdHLWhAAAArklEQVR42u3RMQEAAAQAQU1EFFwIYjDc8AX+IqtHfwsTAAkQIAESIEACBEiABAiQAAkQIAECJEACBEiAAAmQAAESIAECJECABEiAAAkQIAESIEACJECABAiQAAkQIAECJEACBEiABAiQAAESIAECJECABEiAAAmQAAESIEACJECABAiQEYAECJAACRAgAQIkQAIESIAAmQBIgAAJkAABEiBAAiRAgARIgAAJECDdtZhlVBmEl46aAAAAAElFTkSuQmCC'
+export let BRAND_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGgAAABoCAYAAAAdHLWhAAAArklEQVR42u3RMQEAAAQAQU1EFFwIYjDc8AX+IqtHfwsTAAkQIAESIEACBEiABAiQAAkQIAECJEACBEiAAAmQAAESIAECJECABEiAAAkQIAESIEACJECABAiQAAkQIAECJEACBEiABAiQAAESIAECJECABEiAAAmQAAESIEACJECABAiQEYAECJAACRAgAQIkQAIESIAAmQBIgAAJkAABEiBAAiRAgARIgAAJECDdtZhlVBmEl46aAAAAAElFTkSuQmCC'
+/** A website shows the logo that lies on its own server; the desktop application carries its logo itself. */
+export async function useSiteLogo(url: string): Promise<void> {
+  try {
+    const answer = await fetch(url)
+    if (!answer.ok) return
+    const file = await answer.blob()
+    const logo = await new Promise<string>((done, failed) => {
+      const reader = new FileReader()
+      reader.onload = () => done(String(reader.result))
+      reader.onerror = failed
+      reader.readAsDataURL(file)
+    })
+    if (localPhoto(logo)) BRAND_LOGO = logo
+  } catch { /* The logo built into the program stays. */ }
+}
 export function localPhoto(src: string): boolean {
   if (src.length > 32 * 1024 * 1024) return false
   const match = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(src)

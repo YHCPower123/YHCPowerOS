@@ -11,13 +11,11 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 from ..request_guard import request_address
 from .wechat_identity import MINI_INVITE, WechatIdentity, WechatIdentityError
-from .staging_wechat_login import PROFILE_URL, ORIGIN
+from ..site_identity import MINI_APP as MINI, OFFICIAL_APP as SERVICE, PROFILE_URL
 from .energy_alarm_trial import Trial
 from .account_service import AccountError, token_hash
 
 PREFIX = '/api/v2/account/web-login/mini'
-SERVICE = 'wx0000000000000002'
-MINI = 'wx0000000000000001'
 SAFE = {'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
 
@@ -586,7 +584,7 @@ def attach_preferences(router,web):
     if not web.mini_product:
         return
     # Production serves the account and its messages. Energy and project previews are still on trial.
-    trial=web.origin==ORIGIN
+    trial=not getattr(web.official,'mini_release',False)
     pending={}
     official=web.official
 

@@ -16,14 +16,13 @@ from urllib.error import URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ..site_identity import MINI_APP, OFFICIAL_APP
+
 
 _API_ORIGIN = "https://api.weixin.qq.com"
 _RESPONSE_LIMIT = 64 * 1024
 _INVALID_RESPONSE = "WECHAT_IDENTITY_RESPONSE_INVALID"
-_STAGING_APPS = {
-    "official-account": "wx0000000000000002",
-    "mini-program": "wx0000000000000001",
-}
+_STAGING_APPS = {"official-account": OFFICIAL_APP, "mini-program": MINI_APP}
 STAGING_WECHAT_CREDENTIALS_DIR = Path("/run/yhcpower/staging-wechat")
 _STAGING_CREDENTIAL_OWNER = 0
 # A scene holds at most 32 characters. The prefix keeps promotion codes apart from login scans.
@@ -134,7 +133,7 @@ def read_staging_credential(path: Path) -> object:
     with os.fdopen(os.open(path, os.O_RDONLY | flags), "rb") as handle:
         info = os.fstat(handle.fileno())
         if not stat.S_ISREG(info.st_mode) or (os.name == "posix" and
-                (info.st_uid != _STAGING_CREDENTIAL_OWNER or info.st_gid != os.getegid()
+                (info.st_uid not in (_STAGING_CREDENTIAL_OWNER, os.geteuid()) or info.st_gid != os.getegid()
                  or stat.S_IMODE(info.st_mode) != 0o640)):
             raise ValueError()
         data = handle.read(513)
