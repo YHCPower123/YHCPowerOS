@@ -111,3 +111,49 @@ it.each([
   expect(fetcher.mock.calls.some(([url]) => url === '/api/v2/admin-access/session')).toBe(allowed);
   wrapper.unmount();
 });
+
+it.each([
+  [{ wechat: false, password: false, setup: true }, true],
+  [{ wechat: true, password: true, setup: false }, false],
+])('signs in with a password when the site offers %j', async (signIn, setsUp) => {
+  const origin = 'https://www.example.com';
+  vi.stubGlobal('location', { origin });
+  const admin = { ...session, mode: 'PLATFORM_ADMIN', environment: 'production', clientId: 'platform-admin' };
+  const sent: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/acceptance/entry') return Response.json({ mode: admin.mode, environment: admin.environment, origin, clientId: admin.clientId, signIn });
+    if (init?.method === 'POST') {
+      sent.push([url, JSON.parse(String(init.body))]);
+      return sent.length === 1 ? Response.json({ detail: setsUp ? 'ADMIN_SETUP_CODE_WRONG' : 'ADMIN_PASSWORD_WRONG' }, { status: 401 }) : Response.json(admin);
+    }
+    return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response('{}', { status: 401 });
+  }));
+  const wrapper = mount(AcceptanceRoot, { global: { stubs: { App: { template: '<div data-original-app />' } } } });
+  await flushPromises();
+  expect(wrapper.find('[data-admin-wechat-start]').exists()).toBe(signIn.wechat);
+  const submit = async () => {
+    if (setsUp) { await wrapper.get('[name=code]').setValue('abcde-fghjk'); await wrapper.get('[name=again]').setValue('SYNTHETIC pass'); }
+    await wrapper.get('[name=password]').setValue('SYNTHETIC pass');
+    await wrapper.get('form').trigger('submit'); await flushPromises();
+  };
+  await submit();
+  expect(wrapper.get('[role=alert]').text()).toContain(setsUp ? '安装码不对' : '密码不对');
+  await submit();
+  expect(wrapper.find('[data-original-app]').exists()).toBe(true);
+  expect(sent[1]).toEqual(setsUp ? ['/api/v2/admin-access/setup', { code: 'abcde-fghjk', password: 'SYNTHETIC pass' }]
+    : ['/api/v2/admin-access/password', { password: 'SYNTHETIC pass' }]);
+  await wrapper.get('[data-acceptance-logout]').trigger('click'); await flushPromises();
+  expect(wrapper.find('[name=code]').exists()).toBe(false);  // the code is used; from now on it is the password
+  expect(wrapper.find('[name=password]').exists()).toBe(true);
+  wrapper.unmount();
+});
+
+it('tells how to get a setup code when nobody can sign in', async () => {
+  vi.stubGlobal('location', { origin: 'https://www.example.com' });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/entry') ? Response.json({ mode: 'PLATFORM_ADMIN', environment: 'production',
+    origin: 'https://www.example.com', clientId: 'platform-admin', signIn: { wechat: false, password: false, setup: false } }) : new Response('{}', { status: 401 })));
+  const wrapper = mount(AcceptanceRoot, { global: { stubs: { App: true } } });
+  await flushPromises();
+  expect(wrapper.get('[data-no-way]').text()).toContain('setup-code');
+  wrapper.unmount();
+});

@@ -115,7 +115,7 @@ it("says that an occupied classification must be edited instead of duplicated", 
 });
 
 it("stops only the selected row after a separate confirmation in a signed-in session", async () => {
-  configureAcceptance({ mode: "PLATFORM_ADMIN", environment: "staging", origin: "https://admin.example", clientId: "platform-admin" });
+  configureAcceptance({ mode: "PLATFORM_ADMIN", environment: "staging", origin: "https://admin.example", clientId: "platform-admin", signIn: { wechat: true, password: false, setup: false } });
   api.preview.mockResolvedValue({ fingerprint: "p1", targetCount: 1, changeCount: 1, impactedPriceAreaObjectIds: [areaId] });
   const wrapper = open("STOP");
   expect(api.confirm).not.toHaveBeenCalled();

@@ -28,7 +28,8 @@ def test_sms_verification_requires_a_pass_for_the_same_attempt():
 
 def test_send_requests_a_provider_generated_code_and_never_returns_it():
     service = AliyunSms()
-    with patch.object(service, "_call", return_value={"Success": True, "Code": "OK"}) as call:
+    with (patch.object(service, "_credential", return_value={"accessKeyId": "I" * 16, "accessKeySecret": "K" * 30}),
+          patch.object(service, "_call", return_value={"Success": True, "Code": "OK"}) as call):
         assert service.send("19900000000", "attempt") is None
         action, fields = call.call_args.args
         assert action == "SendSmsVerifyCode"

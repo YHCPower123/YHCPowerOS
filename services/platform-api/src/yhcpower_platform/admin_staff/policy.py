@@ -16,6 +16,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"(staff|operation-logs|system-health)(/|$)", OWNER, "后台人员"),
     (r"system-update(/|$)", OWNER, "系统更新"),
     (r"system/site-brand$", OWNER, "品牌设置"),
+    (r"system/site-config(/|$)", OWNER, "系统配置"),
     (r"catalog/geo-grid(/|$)", "DATA", "行政区与电网"),
     (r"catalog/tou-plans(/|$)", "DATA", "分时时段"),
     (r"catalog/realtime-tariffs(/|$)", "DATA", "实时电价"),

@@ -67,3 +67,47 @@ def test_a_caller_on_the_public_port_cannot_pretend_to_be_someone_else():
     answers = run(RequestGuard(app('main'), limit=0, secret='shared'),
                   [('POST', '/api/v2/admin/things', {'content': b'x', 'headers': {'x-yhcpower-client-address': '6.6.6.6', 'x-yhcpower-handover': 'guess'}})])
     assert answers[0].json()['from'] == '8.8.8.8'
+
+
+def test_a_change_of_the_site_settings_starts_the_program_again(tmp_path):
+    import json, os, signal, socket, subprocess, sys, time, urllib.request
+    from yhcpower_platform.site_config import Store
+    (tmp_path / 'served.py').write_text('''
+import os
+from fastapi import FastAPI
+def make():
+    app = FastAPI()
+    @app.get('/state')
+    def state(): return {'pid': os.getpid(), 'revision': os.environ.get('YHCPOWER_SITE_CONFIG_REVISION'), 'folder': os.environ.get('YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR')}
+    return app
+''')
+    (tmp_path / 'key').write_text('ab' * 32)
+    (tmp_path / 'config').mkdir()
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+    environment = {**os.environ, 'PYTHONPATH': os.pathsep.join([str(tmp_path), os.environ.get('PYTHONPATH', ''), *sys.path]),
+                   'YHCPOWER_SITE_CONFIG_DIR': str(tmp_path / 'config'), 'YHCPOWER_SITE_CONFIG_KEY_FILE': str(tmp_path / 'key')}
+    server = subprocess.Popen([sys.executable, '-m', 'yhcpower_platform.serve', '--host', '127.0.0.1', '--port', str(port), '--app', 'served:make'], env=environment)
+
+    def state(revision):
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/state', timeout=20) as answer:
+                    value = json.load(answer)
+                if value['revision'] == revision:
+                    return value
+            except OSError:
+                pass
+            time.sleep(0.2)
+        raise AssertionError('never reached revision ' + revision)
+    try:
+        before = state('0')
+        Store(tmp_path / 'config', tmp_path / 'key').change(0, 'mini', lambda _: {'appId': 'wx' + 'a' * 16, 'appSecret': 'S' * 32})
+        after = state('1')
+        assert before['pid'] != after['pid'] and json.loads(open(after['folder'] + '/mini-program.json').read())['appSecret'] == 'S' * 32
+        assert not os.path.exists(before['folder'])
+    finally:
+        server.send_signal(signal.SIGTERM)
+        assert server.wait(40) == 0
+    assert not os.path.exists(after['folder'])

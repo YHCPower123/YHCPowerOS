@@ -15,7 +15,7 @@ import { accessNotice, accessTo, accountAccessKey, missingAccess, type PaidTier 
 import WebPreviewNotice from "./WebPreviewNotice.vue";
 import { expertNavigation, expertScreens, screenLabel, type ScreenId, type WorkMode } from "../app/screen";
 import { projectLibraryFilters, type ProjectLibraryFilter } from "../application/projectLibrary";
-import {siteName,type DesktopBrand} from '../application/desktopBrand';
+import {siteLogo,siteName,type DesktopBrand} from '../application/desktopBrand';
 
 const props = defineProps<{ screen: ScreenId; mode: WorkMode; activeProjectName?: string | null;
   brand?: DesktopBrand|null; accountName?:string|null; projectLoginRequired?: boolean;
@@ -189,7 +189,7 @@ const sidebarTitle = computed(() => {
   return props.screen === 'project-workspace' || props.screen === 'project-ai' ? (props.activeProjectName || '项目测算') : props.screen === "start" ? "AI智能工作台" : props.screen === "price-library" ? "地区列表" : props.mode === "expert" && expertScreens.has(props.screen) ? "项目对话" : label.value;
 });
 const isExpertPage = computed(() => props.mode === "expert" && expertScreens.has(props.screen));
-const brandUrl = computed(()=>props.brand?props.brand.logoUrl:"/brand/源和储_注册商标_用户提供原图.png");
+const brandUrl = computed(()=>props.brand?props.brand.logoUrl:siteLogo??"/brand/源和储_注册商标_用户提供原图.png");
 const brandName = computed(()=>props.brand?.name??siteName??"源和储注册商标");
 const logoFailed = ref(false);
 watch(brandUrl,()=>{logoFailed.value=false;});

@@ -1,7 +1,13 @@
 import { acceptSession, acceptanceProfile, catalogFetch, clearAcceptanceSession, configureAcceptance,
-  sessionPath, type AcceptanceProfile } from '../lib/acceptanceSession';
+  sessionPath, type AcceptanceProfile, type SignInWays } from '../lib/acceptanceSession';
 
 const requestOptions: RequestInit = { credentials: 'same-origin', redirect: 'error', cache: 'no-store' };
+
+/** A server from before the password signs in with WeChat only. */
+function signInWays(value: unknown): SignInWays {
+  const ways = value && typeof value === 'object' ? value as Record<string, unknown> : { wechat: true };
+  return { wechat: ways.wechat === true, password: ways.password === true, setup: ways.setup === true };
+}
 
 export async function discoverAcceptance(): Promise<'DISABLED' | AcceptanceProfile['mode']> {
   const response = await fetch('/api/v1/acceptance/entry', requestOptions);
@@ -20,7 +26,7 @@ export async function discoverAcceptance(): Promise<'DISABLED' | AcceptanceProfi
   if (p.mode === 'PLATFORM_ADMIN' && (environment === 'production' || environment === 'staging')
       && p.clientId === 'platform-admin' && typeof p.origin === 'string'
       && (privateAdminOrigin || publicAdminOrigin) && p.origin === location.origin) {
-    profile = { mode: p.mode, environment, origin: p.origin, clientId: p.clientId };
+    profile = { mode: p.mode, environment, origin: p.origin, clientId: p.clientId, signIn: signInWays(p.signIn) };
   } else if (p.mode === 'LOOPBACK_ACCEPTANCE' && (environment === 'local' || environment === 'staging')) {
     const candidates = [
       { environment: 'local', origin: 'http://127.0.0.1:18205', clientId: 'admin-local-acceptance', credentialId: 'accept-20261003-local-admin' },
@@ -87,6 +93,38 @@ export async function pollAdminWechat(): Promise<{state: 'waiting' | 'scanned' |
 
 export async function cancelAdminWechat(): Promise<void> {
   await wechatRequest('cancel');
+}
+
+const passwordRefusals: Readonly<Record<string, string>> = {
+  ADMIN_PASSWORD_WRONG: '密码不对。',
+  ADMIN_PASSWORD_WEAK: '密码太简单。至少 10 个字符，不能只有数字，也不要重复同几个字符。',
+  ADMIN_PASSWORD_LOCKED: '错误次数太多，请 15 分钟后再试。',
+  ADMIN_SETUP_CODE_WRONG: '安装码不对，或者已经用过。请在服务器上重新取得一个。',
+};
+async function passwordAnswer(response: Response): Promise<Response> {
+  if (response.ok) return response;
+  const detail = (await response.json().catch(() => null) as { detail?: unknown } | null)?.detail;
+  throw new Error((typeof detail === 'string' && passwordRefusals[detail]) || '没有成功，请稍后再试。');
+}
+
+/** Signs the owner in with the password, or sets a new one with a setup code. */
+export async function passwordSignIn(password: string, code?: string): Promise<void> {
+  const profile = acceptanceProfile.value;
+  if (profile?.mode !== 'PLATFORM_ADMIN') throw new Error('后台访问配置不可用。');
+  const response = await fetch('/api/v2/admin-access/' + (code === undefined ? 'password' : 'setup'), { ...requestOptions, method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-YHCPower-Client-Id': profile.clientId },
+    body: JSON.stringify(code === undefined ? { password } : { code, password }) });
+  const session: unknown = await (await passwordAnswer(response)).json();
+  acceptanceProfile.value = { ...profile, signIn: { ...profile.signIn, password: true, setup: profile.signIn.setup && code === undefined } };
+  acceptSession(session);
+}
+
+/** Everyone signed in with the old password is signed out by the server. */
+export async function changePassword(password: string, current: string): Promise<void> {
+  await passwordAnswer(await catalogFetch('/api/v2/admin-access/password', { method: 'PUT',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, ...(current ? { current } : {}) }) }));
+  const profile = acceptanceProfile.value;
+  if (profile?.mode === 'PLATFORM_ADMIN') acceptanceProfile.value = { ...profile, signIn: { ...profile.signIn, password: true } };
 }
 
 export async function logoutAcceptance(): Promise<void> {

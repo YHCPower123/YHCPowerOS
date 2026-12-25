@@ -1,10 +1,12 @@
 import { shallowRef } from 'vue';
 
+/** How the owner may sign in to this site now. `setup`: a setup code from the server is waiting to be used. */
+export type SignInWays = Readonly<{ wechat: boolean; password: boolean; setup: boolean }>;
 export type AcceptanceProfile =
   | Readonly<{ mode: 'LOOPBACK_ACCEPTANCE'; environment: 'local' | 'staging';
       origin: string; clientId: string; credentialId: string }>
   | Readonly<{ mode: 'PLATFORM_ADMIN'; environment: 'staging' | 'production';
-      origin: string; clientId: 'platform-admin' }>;
+      origin: string; clientId: 'platform-admin'; signIn: SignInWays }>;
 export type AcceptanceSession = Readonly<{ mode: AcceptanceProfile['mode']; environment: AcceptanceProfile['environment'];
   clientId: string; userId: string; displayName: string; csrfToken: string; expiresAt: string; credentialExpiresAt?: string }>;
 export const acceptanceProfile = shallowRef<AcceptanceProfile | null>(null);

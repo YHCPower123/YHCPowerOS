@@ -37,7 +37,7 @@ function amountInFen(text: string, minimum = 1): number | null {
 
 const validation = computed(() => {
   if ((paymentEnabled.value || aiDebitEnabled.value) && !paymentConfigured.value) {
-    return '请先在服务端配置至少一个支付渠道。';
+    return '请先到“系统管理”的“系统配置”里填写微信支付或支付宝。';
   }
   if (paymentEnabled.value && !tiers.value.length) return '收款启用前请添加一个充值档位。';
   if (welcomeLoginPoints.value !== '0' && positiveInteger(welcomeLoginPoints.value) === null) {

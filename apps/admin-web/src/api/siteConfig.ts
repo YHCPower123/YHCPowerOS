@@ -1,0 +1,40 @@
+import { catalogFetch } from '../lib/acceptanceSession';
+
+export type SectionKey = 'official' | 'mini' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'verification';
+/** `kept` names the secrets that are saved. Their contents never come back from the server. */
+export type SectionState = Readonly<{ source: 'ADMIN' | 'SERVER' | 'NONE'; values: Readonly<Record<string, string>>; kept: readonly string[] }>;
+export type SiteConfig = Readonly<{ revision: number; applied: boolean; origin: string; addresses: Readonly<Partial<Record<SectionKey, string>>>;
+  alipaySandbox: boolean; sections: Readonly<Record<SectionKey, SectionState>> }>;
+export type CheckResult = 'OK' | 'APP_ID' | 'APP_SECRET' | 'ADDRESS_NOT_ALLOWED' | 'NO_ANSWER';
+
+const refusals: Readonly<Record<string, string>> = {
+  SITE_CONFIG_REVISION: '配置刚被别人修改过，请刷新页面再改。',
+  SITE_CONFIG_REFUSED: '这几项放在一起不能使用。请核对是不是同一个账号的，公钥要用平台提供的，不是自己的。',
+  SITE_CONFIG_UNREADABLE: '保存过的配置不能读取，没有改动它。请联系维护人员检查服务器上的密钥文件。',
+  SITE_CONFIG_NOT_SAVED: '服务器没有保存成功，请检查硬盘空间。',
+  SITE_CONFIG_NOT_AVAILABLE: '这台服务器还不能在后台填写配置，请先更新到新版本。',
+  ADMIN_OWNER_REQUIRED: '这一项由负责人操作。',
+};
+/** The server names the field that it could not accept. */
+export class FieldRefused extends Error {
+  constructor(readonly field: string) { super('标红的一项格式不对，请重新复制。'); }
+}
+
+async function request<T>(path = '', init?: RequestInit): Promise<T> {
+  let response: Response;
+  try { response = await catalogFetch('/api/v2/admin/system/site-config' + path, init); }
+  catch (reason) { throw reason instanceof TypeError ? new Error('暂时连不上服务器，请稍后再试。') : reason; }
+  const value = await response.json().catch(() => null) as { detail?: unknown } | null;
+  if (response.ok && value) return value as T;
+  const detail = typeof value?.detail === 'string' ? value.detail : '';
+  if (detail.startsWith('SITE_CONFIG_INPUT:')) throw new FieldRefused(detail.slice(18));
+  throw new Error(refusals[detail] ?? '没有成功，请稍后再试。');
+}
+
+export const siteConfig = {
+  load: () => request<SiteConfig>(),
+  save: (section: SectionKey, expectedRevision: number, values: Readonly<Record<string, string>>) => request<SiteConfig>('/' + section, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedRevision, values }) }),
+  remove: (section: SectionKey, expectedRevision: number) => request<SiteConfig>(`/${section}?expectedRevision=${expectedRevision}`, { method: 'DELETE' }),
+  check: (section: SectionKey) => request<{ result: CheckResult }>(`/${section}/validate`, { method: 'POST' }),
+};

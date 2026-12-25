@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import App from './App.vue';
+import PasswordSignIn from './components/PasswordSignIn.vue';
 import { minute } from './lib/displayText';
 import { cancelAdminWechat, discoverAcceptance, loginAcceptance, logoutAcceptance, pollAdminWechat, startAdminWechat,
   type AdminWechatChallenge } from './api/acceptance';
@@ -12,6 +13,7 @@ const challenge = ref<AdminWechatChallenge | null>(null);
 const scanned = ref(false);
 const busy = ref(false);
 const message = ref('');
+const ways = computed(() => acceptanceProfile.value?.mode === 'PLATFORM_ADMIN' ? acceptanceProfile.value.signIn : null);
 const isPlatformAdmin = computed(() => acceptanceProfile.value?.mode === 'PLATFORM_ADMIN');
 const environmentLabel = computed(() => acceptanceProfile.value?.environment === 'local' ? '本地' : '测试服');
 let expiryTimer: ReturnType<typeof setInterval> | undefined;
@@ -122,12 +124,13 @@ async function logout() {
     <p v-if="state === 'loading'" role="status">正在核验访问配置…</p>
     <section v-else-if="state === 'configured' && isPlatformAdmin" class="admin-wechat" aria-labelledby="admin-login-title">
       <h1 id="admin-login-title">平台管理员登录</h1>
+      <PasswordSignIn v-if="ways && !challenge" :ways="ways" />
       <template v-if="challenge">
         <img :src="challenge.qrImage" alt="微信管理员登录二维码" width="220" height="220" />
         <p role="status">{{ scanned ? '已扫码，请在手机上确认管理员登录。' : challenge.mode ? '请用已授权的管理员微信扫一扫，在小程序确认。' : '请用已授权的管理员微信扫一扫。' }}</p>
         <button type="button" :disabled="busy" @click="cancelWechat">取消扫码</button>
       </template>
-      <button v-else type="button" :disabled="busy" data-admin-wechat-start @click="startWechat">
+      <button v-else-if="ways?.wechat" type="button" :disabled="busy" data-admin-wechat-start @click="startWechat">
         {{ busy ? '正在获取…' : '获取微信登录二维码' }}
       </button>
       <p v-if="message" role="alert">{{ message }}</p>
@@ -144,7 +147,7 @@ async function logout() {
 
 <style scoped>
 .acceptance-entry { min-height: 100vh; display: grid; place-items: center; background: #f4f7f8; color: #173338; font-family: sans-serif; }
-.acceptance-entry form, .admin-wechat { width: min(420px, 90vw); padding: 32px; border: 1px solid #d3dfdf; border-radius: 12px; background: white; }
+.acceptance-entry > form, .admin-wechat { width: min(420px, 90vw); padding: 32px; border: 1px solid #d3dfdf; border-radius: 12px; background: white; }
 .admin-wechat img { display: block; margin-inline: auto; max-width: 100%; height: auto; }
 .acceptance-entry label, .acceptance-entry input { display: block; width: 100%; }
 .acceptance-entry input { box-sizing: border-box; margin: 8px 0 20px; padding: 10px; }

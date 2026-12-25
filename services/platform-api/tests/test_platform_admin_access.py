@@ -189,6 +189,9 @@ def test_staging_https_admin_uses_separate_mobile_routes(tmp_path, monkeypatch):
     callbacks = []
 
     class Identity:
+        def configured(self, provider):
+            return True
+
         def official_account_authorization(self, callback, state):
             callbacks.append(callback)
             return "https://example.test/oauth"

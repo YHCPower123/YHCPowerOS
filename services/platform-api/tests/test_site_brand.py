@@ -33,7 +33,8 @@ def test_pages_show_the_name_and_logo_of_the_site():
     assert "登录源和储" in page.get("/").text and page.get(SHIPPED_LOGO).text == "shipped"
     brand.name, brand.logo = "绿能通", b"own"
     answer = page.get("/")
-    assert "登录绿能通" in answer.text and '<meta name="site-brand" content="绿能通">' in answer.text and SHIPPED_LOGO in answer.text
+    assert "登录绿能通" in answer.text and '<meta name="site-brand" content="绿能通">' in answer.text and SHIPPED_LOGO not in answer.text
+    assert '<link href="/workspace/brand.png">' in answer.text and '<meta name="site-logo" content="/workspace/brand.png">' in answer.text
     assert int(answer.headers["content-length"]) == len(answer.content) and "etag" not in answer.headers
     assert page.get("/data").json() == {"name": "源和储"}
     assert page.get(SHIPPED_LOGO).content == b"own"

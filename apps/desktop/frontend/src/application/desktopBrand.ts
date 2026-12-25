@@ -5,6 +5,8 @@ export interface DesktopBrand {name:string;logoUrl:string|null}
 export const shippedName = '源和储';
 /** A website whose owner chose another name says so in the page (server: site_brand.py). */
 export const siteName = typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name=site-brand]')?.content.trim() || null;
+/** Its own logo, when it has one. */
+export const siteLogo = typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name=site-logo]')?.content || null;
 export const defaultDesktopBrandName = siteName ?? shippedName;
 /** The OEM brand that the desktop shows now; null means 源和储. Set by App.vue. */
 export const shownDesktopBrand = shallowRef<DesktopBrand|null>(null);

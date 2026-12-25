@@ -42,11 +42,11 @@ class AliyunSms:
     def _credential(self):
         try:
             value = read_staging_credential(self.path)
-            if (isinstance(value, dict) and set(value) == {"accessKeyId", "accessKeySecret"}
-                    and isinstance(value["accessKeyId"], str) and isinstance(value["accessKeySecret"], str)
+            if (isinstance(value, dict) and {"accessKeyId", "accessKeySecret"} <= set(value) <= {"accessKeyId", "accessKeySecret", "signName", "templateCode"}
+                    and all(isinstance(text, str) and text for text in value.values())
                     and re.fullmatch(r"[A-Za-z0-9]{12,128}", value["accessKeyId"])
                     and re.fullmatch(r"[A-Za-z0-9]{16,128}", value["accessKeySecret"])):
-                return value["accessKeyId"], value["accessKeySecret"]
+                return value
         except (OSError, ValueError):
             pass
         raise SmsError("SMS_NOT_CONFIGURED")
@@ -59,7 +59,8 @@ class AliyunSms:
         return True
 
     def _call(self, action, parameters):
-        key_id, secret = self._credential()
+        credential = self._credential()
+        key_id, secret = credential["accessKeyId"], credential["accessKeySecret"]
         host = "dypnsapi.aliyuncs.com"
         path, headers = _signed_request(
             host, "2017-05-25", action, parameters, key_id, secret,
@@ -82,9 +83,11 @@ class AliyunSms:
         return result
 
     def send(self, phone, request_id):
+        # Signature and template belong to the Aliyun account. Files without them are from before they could be set.
+        credential = self._credential()
         result = self._call("SendSmsVerifyCode", {
             "CountryCode": "86", "PhoneNumber": phone, "OutId": request_id,
-            "SignName": "恒创联众", "TemplateCode": "100001",
+            "SignName": credential.get("signName", "恒创联众"), "TemplateCode": credential.get("templateCode", "100001"),
             "TemplateParam": '{"code":"##code##","min":"5"}',
             "CodeType": "1",
             "ValidTime": "300", "Interval": "60", "CodeLength": "6",

@@ -33,7 +33,7 @@ export async function savePaymentSettings(update: PaymentSettingsUpdate): Promis
   if (response.status === 422) {
     const body = await response.json().catch(() => null);
     if (body?.detail === 'WECHAT_PAY_CREDENTIALS_NOT_CONFIGURED') {
-      throw new Error('请先在服务端配置至少一个支付渠道。');
+      throw new Error('请先到“系统管理”的“系统配置”里填写微信支付或支付宝。');
     }
     throw new Error('请核对首登赠送、推荐奖励、充值档位、OEM 价格和推广设置。');
   }
