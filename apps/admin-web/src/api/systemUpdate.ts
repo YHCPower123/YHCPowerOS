@@ -2,12 +2,17 @@ import { catalogFetch } from '../lib/acceptanceSession';
 
 /** What the updater on the server reports. It downloads, checks and installs; the page only asks. */
 export type SiteVersion = Readonly<{ release: string; version: string | null; builtAt: string | null }>;
-export type OfferedVersion = Readonly<{ release: string; version: string; builtAt: string; publishedAt: string; notes: readonly string[] }>;
+export type FileGroup = 'web' | 'admin' | 'app' | 'migrations' | 'tools';
+/** The files of a version and which of them differ from the running one; during an update also the result of comparing each with the signed list. */
+export type UpdateFiles = Readonly<{ total: number; changed: number; groups?: readonly Readonly<{ key: FileGroup; total: number; changed: number }>[];
+  list?: readonly Readonly<{ name: string; change: 'NEW' | 'CHANGED' }>[]; checked?: number;
+  wrong?: readonly Readonly<{ name: string; problem: 'MISSING' | 'DIFFERENT' | 'EXTRA' }>[] }>;
+export type OfferedVersion = Readonly<{ release: string; version: string; builtAt: string; publishedAt: string; notes: readonly string[]; files?: UpdateFiles | null }>;
 export type LineKey = 'github' | 'gitee';
 export type UpdateLine = Readonly<{ key: LineKey; name: string; state: 'UNKNOWN' | 'READY' | 'DOWN'; speed: number | null; measuredAt: string | null }>;
 export type UpdateStep = 'START' | 'DOWNLOAD' | 'VERIFY' | 'BACKUP' | 'SWITCH' | 'CHECK' | 'RESTORE';
 export type UpdateJob = Readonly<{ id: string; action: 'update' | 'rollback'; release: string; version: string | null; fromVersion: string | null; by: string;
-  state: 'RUNNING' | 'DONE' | 'FAILED'; step: UpdateStep | null; percent: number | null; startedAt: string; finishedAt: string | null; message: string | null }>;
+  state: 'RUNNING' | 'DONE' | 'FAILED'; step: UpdateStep | null; percent: number | null; startedAt: string; finishedAt: string | null; message: string | null; files?: UpdateFiles | null; received?: string | null }>;
 export type SystemUpdate = Readonly<{ state: 'MISSING' | 'SILENT' | 'READY'; waiting?: boolean; checking?: boolean; channel?: string; lines?: readonly UpdateLine[]; route?: 'auto' | LineKey; using?: LineKey | null; current?: SiteVersion | null; previous?: SiteVersion | null;
   available?: OfferedVersion | null; checkedAt?: string | null; checkError?: string | null; job?: UpdateJob | null; history?: readonly UpdateJob[] }>;
 

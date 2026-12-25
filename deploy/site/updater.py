@@ -12,7 +12,7 @@
 /srv/yhcpower/data/updater   status.json 由助手写、网站只读；requests/ 由总后台写
 
 仓库里的分支：site-testing（测试服）和 site（正式服）是做好的程序，latest.json 写明版本并签名；
-site-testing-info 和 site-info 只有这份发布信息，检查新版本时只取它，几 KB；site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
+site-testing-info 和 site-info 只有这份发布信息和文件清单，检查新版本时只取它，几十 KB；site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
 """
 import hashlib
 import json
@@ -40,6 +40,7 @@ CHECK_EVERY = 3600
 LOOK = 12  # 秒。连接、测速各最多等这么久，两条线路同时进行
 STALLED = 45  # 秒。下载时这么久没有任何进展就换线路
 POLL = 2
+FILES_SHOWN = 300  # 页面上最多列出这么多个文件名
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 RELEASE = re.compile(r"[0-9a-f]{7,40}\Z")
 VERSION = re.compile(r"[0-9]{1,4}(\.[0-9]{1,4}){2}\Z")
@@ -121,7 +122,8 @@ def git(*arguments, folder=None, tree=None, limit=60, progress=None):
                 tail = (tail + piece)[-4096:]
                 found = re.findall(rb"Receiving objects:\s+(\d+)%", tail)
                 if found:
-                    progress(int(found[-1]))
+                    size = re.findall(rb"\), ([0-9.]+ [KMG]?i?B)", tail)
+                    progress(int(found[-1]), size[-1].decode() if size else None)
         output = process.communicate()[0]
     finally:
         timer.cancel()
@@ -195,6 +197,21 @@ def contents(folder, commit):
     return names
 
 
+def sums(text):
+    """SHA256SUMS 里的文件和指纹。"""
+    listed = {}
+    for line in text.splitlines():
+        value, name = line.split("  ", 1)
+        listed[name[2:] if name.startswith("./") else name] = value
+    return listed
+
+
+def group(name):
+    """页面上按这几类显示。"""
+    parts = name.split("/")
+    return parts[1] if parts[0] == "release" and len(parts) > 2 and parts[1] in ("web", "admin", "app", "migrations") else "tools"
+
+
 class Updater:
     def __init__(self):
         config = load(HOME + "/config.json", {})
@@ -208,6 +225,7 @@ class Updater:
         self.lines = {key: {"key": key, "name": NAMES[key], "state": "UNKNOWN", "speed": None, "measuredAt": None} for key in LINES}
         self.heads, self.measured, self.using, self.checking = {}, 0, None, False
         self.next_check = 0
+        self.listed, self.plan, self.planned = None, None, None
         self.written, self.status, self.writing = 0, None, threading.Lock()
 
     # 页面看到的内容
@@ -231,10 +249,37 @@ class Updater:
         self.current = current
         self.newer = offer
         status = {"format": 1, "channel": self.channel, "current": current, "previous": self.installed("yhc-site-previous"),
-                  "available": offer and {key: offer[key] for key in ("version", "release", "builtAt", "publishedAt", "notes")},
+                  "available": offer and {**{key: offer[key] for key in ("version", "release", "builtAt", "publishedAt", "notes")}, "files": self.preview(offer, current)},
                   "lines": [self.lines[key] for key in LINES], "route": self.route, "using": self.using, "checking": self.checking,
                   "checkedAt": self.checked, "checkError": self.error, "job": self.job, "history": self.history}
         self.say(status)
+
+    def files(self, listed, current):
+        """新版本有哪些文件，哪些和正在运行的不一样。服务器自有的内容会放在程序上面，不算。"""
+        base = "%s/releases/%s/" % (ROOT, current["release"]) if current else None
+        groups, changes = {}, []
+        for name in sorted(listed):
+            row = groups.setdefault(group(name), {"key": group(name), "total": 0, "changed": 0})
+            row["total"] += 1
+            mine = base + name[len("release/"):] if base and name.startswith("release/") else None
+            if not mine or os.path.isfile(ROOT + "/own/" + name[len("release/"):]):
+                continue
+            try:
+                change = None if digest(mine) == listed[name] else "CHANGED"
+            except OSError:
+                change = "NEW"
+            if change:
+                row["changed"] += 1
+                changes.append({"name": name[len("release/"):], "change": change})
+        return {"total": len(listed), "changed": len(changes), "groups": list(groups.values()), "list": changes[:FILES_SHOWN]}
+
+    def preview(self, offer, current):
+        """更新前就能看到要换哪些文件。清单的指纹在签名里，对不上就不显示。"""
+        key = (offer["files"], current and current["release"])
+        if self.planned != key:
+            listed = self.listed if self.listed and self.listed[0] == offer["files"] else None
+            self.plan, self.planned = listed and self.files(listed[1], current), key
+        return self.plan
 
     def say(self, status):
         with self.writing:
@@ -316,7 +361,7 @@ class Updater:
             self.using = key
             try:
                 git("fetch", "--progress", "--depth", "1", "--no-tags", "--force", self.addresses[key], "refs/heads/%s:refs/heads/%s" % (branch, branch),
-                    folder=folder, limit=limit, progress=progress or (lambda percent: None))
+                    folder=folder, limit=limit, progress=progress or (lambda percent, size: None))
                 found = git("rev-parse", "refs/heads/" + branch, folder=folder).decode().strip()
             except (Unreachable, OSError):
                 self.lines[key]["state"] = "DOWN"
@@ -372,7 +417,14 @@ class Updater:
         current = self.installed("yhc-site")
         if value["publishedAt"] < load(HOME + "/accepted.json", {}).get(self.channel, "") and not (current and current["release"] == value["release"]):
             raise Refused("给出的版本比以前见过的旧，没有采用")
-        if info:  # 内容是不是这个版本，由签名里的清单决定，不由这个编号决定
+        if info:
+            try:
+                text = git("cat-file", "blob", commit + ":SHA256SUMS", folder=folder)
+                if hashlib.sha256(text).hexdigest() == value["files"]:
+                    self.listed, self.planned = (value["files"], sums(text.decode("utf-8"))), None
+            except (Unreachable, ValueError):
+                pass  # 早先发布的没有清单，下载后照样逐个核对
+            # 内容是不是这个版本，由签名里的清单决定，不由这个编号决定
             commit = git("cat-file", "blob", commit + ":commit", folder=folder).decode("ascii", "replace").strip()
             if not COMMIT.match(commit):
                 raise Refused("发布信息不正常，没有采用")
@@ -381,6 +433,8 @@ class Updater:
     # 执行
     def step(self, name, percent=None):
         self.job.update(step=name, percent=percent)
+        if name != "DOWNLOAD":
+            self.job.pop("received", None)
         self.publish()
 
     def unpack(self, offer):
@@ -402,13 +456,25 @@ class Updater:
         wrong = Refused("下载的文件和发布的不一样，什么都没有改动")
         if digest(folder + "/SHA256SUMS") != offer["files"]:
             raise wrong
-        listed = {}
         with open(folder + "/SHA256SUMS", encoding="utf-8") as file:
-            for line in file:
-                value, name = line.rstrip("\n").split("  ", 1)
-                listed[name[2:] if name.startswith("./") else name] = value
-        if set(names) != set(listed) | {"SHA256SUMS", "latest.json", "latest.json.sig"} or any(digest(folder + "/" + name) != value for name, value in listed.items()):
-            raise wrong
+            listed = sums(file.read())
+        report = {**self.files(listed, self.current), "checked": 0, "wrong": []}
+        self.job["files"] = report
+        bad = {name: "EXTRA" for name in set(names) - set(listed) - {"SHA256SUMS", "latest.json", "latest.json.sig"}}
+        for name, value in listed.items():
+            path = folder + "/" + name
+            if not os.path.isfile(path):
+                bad[name] = "MISSING"
+            elif digest(path) != value:
+                bad[name] = "DIFFERENT"
+            else:
+                report["checked"] += 1
+            if time.time() - self.written > 1:
+                self.step("VERIFY", 100 * (report["checked"] + len(bad)) // len(listed))
+        report["wrong"] = [{"name": name, "problem": bad[name]} for name in sorted(bad)][:FILES_SHOWN]
+        if bad:
+            raise Refused("有 %d 个文件没有下载完整，或者和发布的不一样。什么都没有改动，网站继续用现在的版本" % len(bad))
+        self.step("VERIFY")
         manifest = load(folder + "/release/manifest.json", {})
         with open(folder + "/RELEASE") as file, open(folder + "/RUNTIME") as runtime:
             matching = file.read().strip() == offer["release"] and runtime.read().strip() == offer["runtime"]["id"]
@@ -440,8 +506,9 @@ class Updater:
                 ["docker", "image", "inspect", image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
             raise Refused("运行环境装不上，什么都没有改动")
 
-    def percent(self, value):
-        if value != self.job.get("percent") and time.time() - self.written > 1:
+    def percent(self, value, size):
+        if (value, size) != (self.job.get("percent"), self.job.get("received")) and time.time() - self.written > 1:
+            self.job["received"] = size
             self.step("DOWNLOAD", value)
 
     def site(self, script, *arguments):
@@ -469,7 +536,8 @@ class Updater:
             message = ("新版本检查没有通过，已自动换回原来的版本，网站可以照常使用" if current and current["release"] == self.job["from"]
                        else "没有完成，请把服务器上 /srv/yhcpower/updater/last.log 的内容发给维护人员")
         self.job.update(state="DONE" if done else "FAILED", step=None, percent=None, finishedAt=now(), message=None if done else message)
-        self.history = [self.job] + self.history[:9]
+        files = self.job.get("files")
+        self.history = [{**self.job, "files": files and {key: files[key] for key in ("total", "changed", "checked")}}] + self.history[:9]
         shutil.rmtree(WORK, ignore_errors=True)
         os.makedirs(WORK, 0o700, exist_ok=True)
         if done and self.job["action"] == "update":
@@ -516,7 +584,7 @@ class Updater:
         except Refused as reason:
             message = str(reason)
         except Unreachable:
-            message = "下载没有成功，请稍后再试。什么都没有改动"
+            message = "文件没有下载完整，没有更新。网站继续用现在的版本，请稍后再试"
         except (OSError, ValueError, subprocess.SubprocessError) as reason:
             message = "更新助手没有完成：%s" % type(reason).__name__
         self.finish(message)

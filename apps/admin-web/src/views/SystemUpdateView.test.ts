@@ -84,3 +84,22 @@ it('offers nothing without a working updater', async () => {
   await flushPromises();
   expect(silent.get('[data-update]').attributes('disabled')).toBeDefined();
 });
+
+it('lists the files before the update, and names the ones that did not match after it', async () => {
+  const files = { total: 5, changed: 2, groups: [{ key: 'web', total: 3, changed: 2 }, { key: 'app', total: 2, changed: 0 }], list: [{ name: 'web/a.js', change: 'NEW' }, { name: 'web/b.js', change: 'CHANGED' }] };
+  const offered = { ...idle, available: { ...available, files } };
+  server([offered, { ...offered, waiting: true }, { ...offered, job: { ...job, step: 'VERIFY', percent: 60, files: { ...files, checked: 3, wrong: [] } } },
+    { ...offered, job: { ...job, state: 'FAILED', step: null, percent: null, message: '有 1 个文件没有下载完整', files: { ...files, checked: 4, wrong: [{ name: 'release/web/b.js', problem: 'DIFFERENT' }] } } }]);
+  const page = mount(SystemUpdateView);
+  await flushPromises();
+  expect(page.get('[data-files]').text()).toContain('这次要更换 2 个文件，新版本共 5 个');
+  expect(page.get('[data-files]').text()).toContain('web/a.js 新增');
+  await page.get('[data-update]').trigger('click');
+  await page.get('[data-confirm]').trigger('click');
+  await flushPromises();
+  await next();
+  expect(page.get('[data-running] [data-files]').text()).toContain('已经一致 3 个，共 5 个');
+  await next();
+  expect(page.get('[data-compared]').text()).toContain('比对没有通过');
+  expect(page.get('[data-compared]').text()).toContain('release/web/b.js：和发布的不一样');
+});

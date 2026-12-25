@@ -154,7 +154,7 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'settings', role: 'OWNER', icon: 'settings', text: '检查更新的时间、AI 模型和文章同步',
       title: '系统设置', help: ['软件检查更新的时间、AI 模型和公众号文章同步。'] },
     { key: 'system-update', role: 'OWNER', icon: 'release', text: '更新到新版本，或退回上一个版本',
-      title: '系统更新', help: ['有新版本时在这里更新。更新前自动备份数据，新版本检查不通过会自动换回原来的版本。', '退回只换程序，录入的数据都保留。只能退回到上一个版本。'] },
+      title: '系统更新', help: ['有新版本时在这里更新。先下载并逐个比对文件，全部一致才更换版本；更换前自动备份数据，新版本检查不通过会自动换回原来的版本。', '退回只换程序，录入的数据都保留。只能退回到上一个版本。'] },
     { key: 'versions', role: 'OWNER', icon: 'release', text: '桌面端版本和后台服务情况',
       title: '版本状态', help: ['桌面端已发布的版本和后台服务的运行情况。'] },
   ] },

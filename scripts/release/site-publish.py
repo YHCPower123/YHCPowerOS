@@ -6,7 +6,7 @@
 在公开仓库的文件夹里运行。签名私钥从环境变量 SITE_SIGNING_KEY 读取（PEM，或电脑上的发布工具生成的 XML），
 YHC_REMOTE 是要推送的仓库，默认 origin。需要 git、openssl 和 cryptography。
 
-分支：site-testing 和 site 是做好的程序，latest.json 写明版本并签名；site-testing-info 和 site-info 只有这份发布信息和版本所在的提交；site-runtime 是运行环境；site-speed 是测速用的 1 MB 文件。
+分支：site-testing 和 site 是做好的程序，latest.json 写明版本并签名；site-testing-info 和 site-info 只有这份发布信息、文件清单和版本所在的提交；site-runtime 是运行环境；site-speed 是测速用的 1 MB 文件。
 """
 import base64
 import hashlib
@@ -98,7 +98,7 @@ def publish(branch, folder, value, key):
     commit = branch.push(folder, title)
     # 服务器检查新版本时只取这一份，不用下载整个版本
     with tempfile.TemporaryDirectory() as info:
-        for name in ("latest.json", "latest.json.sig"):
+        for name in ("latest.json", "latest.json.sig", "SHA256SUMS"):  # 有文件清单，更新前就能看到要换哪些文件
             (Path(info) / name).write_bytes((folder / name).read_bytes())
         (Path(info) / "commit").write_text(commit + "\n")
         Branch(branch.name + "-info", 1).push(info, title, fresh=True)
