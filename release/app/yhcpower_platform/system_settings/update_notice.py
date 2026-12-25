@@ -20,16 +20,18 @@ class SaveUpdateNotice(BaseModel):
 
 
 class UpdateNoticeService:
-    def __init__(self, repository, downloads):
+    def __init__(self, repository, downloads, packages=None):
         self.repository = repository
         self.downloads = downloads
+        self.packages = packages
 
     async def settings(self):
         return self._for_version(await self.repository.get(), (await self.downloads.get())['version'])
 
     async def current(self):
         notice, download = await self.repository.get(), await self.downloads.get()
-        offered = download['serverUrl'] or any(channel['enabled'] for channel in download['channels'])
+        offered = (download['serverUrl'] or any(channel['enabled'] for channel in download['channels'])
+                   or self.packages is not None and self.packages.offered())
         if not notice['enabled'] or not download['version'] or not offered:
             return {'notice': None}
         value = self._for_version(notice, download['version'])

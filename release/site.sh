@@ -82,7 +82,7 @@ start_api() {
     --env-file "$ROOT/api.env" $(api_defaults) -e "YHCPOWER_ENVIRONMENT=$YHC_ENVIRONMENT" -e YHCPOWER_VERSION_MANIFEST=/srv/release/manifest.json \
     -e "YHCPOWER_WECHAT_LOGIN_ORIGIN=$YHC_ORIGIN" -e "YHCPOWER_PRODUCT_WEB_ORIGIN=$YHC_ORIGIN" \
     -e "YHCPOWER_KNOWLEDGE_MEDIA_ROOT=$([ -d "$folder/knowledge-v2" ] && echo /srv/release || echo /srv/data/content)/knowledge-v2" \
-    -e YHCPOWER_CONTENT_DIR=/srv/data/content -e YHCPOWER_DATA_SUPPLY_DIR=/srv/data/supply -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
+    -e YHCPOWER_CONTENT_DIR=/srv/data/content -e YHCPOWER_DATA_SUPPLY_DIR=/srv/data/supply -e YHCPOWER_DESKTOP_DIR=/srv/data/desktop -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
     -e YHCPOWER_SITE_CONFIG_DIR=/srv/data/site-config -e YHCPOWER_SITE_CONFIG_KEY_FILE=/srv/secrets/site-config.key \
     -e YHCPOWER_CLOUD_PROJECT_DIR=/srv/data/cloud-projects -e YHCPOWER_DATABASE_POOL_SIZE=8 -e YHCPOWER_TRUSTED_PROXY=1 \
     $([ ! -d "$folder/app" ] || printf -- '-e PYTHONPATH=/srv/release/app') \
@@ -186,10 +186,10 @@ site_config_folder() {
   chown "$YHC_UID:$YHC_GID" "$key.new"; chmod 400 "$key.new"; mv "$key.new" "$key"
 }
 
-# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。
+# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。data/desktop：在「多端管理」生成的桌面安装包。
 data_folders() {
   local name; chmod 755 "$ROOT/data"
-  for name in supply content catalog cloud-projects ai; do
+  for name in supply content catalog cloud-projects ai desktop; do
     [ -d "$ROOT/data/$name" ] || { mkdir "$ROOT/data/$name"; chown "$YHC_UID:$YHC_GID" "$ROOT/data/$name"; }
   done
 }
