@@ -246,6 +246,8 @@ async def read_formal_snapshot(connection: Any, *, scope_type: str = "GLOBAL", o
             LEFT JOIN public.catalog_release_business_month month ON month.release_id=cr.release_id
             {joins}
             WHERE cr.status IN ('PUBLISHED','INACTIVE') AND co.category_code=ANY($1::text[])
+              -- A residential price that was replaced is out of use; desktops refuse a package that still has it.
+              AND NOT (cr.status='INACTIVE' AND co.category_code='RETAIL_TOU_TARIFF' AND cr.schema_version='2.0.0')
               AND ((co.scope_type='GLOBAL' AND co.owner_oem_id IS NULL)
                    OR (co.scope_type=$2 AND co.owner_oem_id::text=$3))
               {predicate}

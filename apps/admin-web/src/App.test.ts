@@ -119,6 +119,15 @@ describe("Admin menu", () => {
     wrapper.unmount();
   });
 
+  it("offers the table import on the price page before a province is chosen", async () => {
+    const wrapper = await renderWithFetch(admin(OWNER).mock);
+    await openPage(wrapper, "data", "proxy-tariffs");
+    await wrapper.get("[data-open-import]").trigger("click");
+    expect(wrapper.get("h1").text()).toBe("表格导入");
+    expect(wrapper.find("[data-open-import]").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it("shows staff only what they maintain", async () => {
     const wrapper = await renderWithFetch(admin(STAFF).mock);
     expect(wrapper.findAll("nav button").map(button => button.text())).toEqual(["首页", "能力包与插件", "测算规则", "系统管理"]);

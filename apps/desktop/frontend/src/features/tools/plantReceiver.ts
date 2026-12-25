@@ -18,6 +18,8 @@ export function observeReceipt(prev:Receiver|undefined,r:Receiver,now:number):Re
  return r
 }
 export function status(r:Receiver,now:number,s?:Station){
+ // The reader rests while no park page is open. Opening one starts it again.
+ if(r.enabled&&r.status==='idle')return '打开园区后更新'
  if(r.enabled&&now-r.pulse>75)return '连接中断'
  if(!r.enabled||r.status!=="connected")return state[r.status]||"未连接"
  if(now>=r.expires||now-r.healthy>65)return '正在重新连接'

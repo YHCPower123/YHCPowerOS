@@ -11,8 +11,8 @@ function page(html: string, guard: (event: Event) => void) {
 }
 
 it('opens the simulations and keeps management pages as layouts', () => {
-  for (const screen of ['start', 'ai-chat', 'library', 'price-library', 'knowledge', 'products', 'coupling-workspace', 'pv-simulation-tool', 'storage-simulation-tool'] as const) expect(usableOnWeb(screen)).toBe(true);
-  for (const screen of ['iot-operations', 'scene-tools', 'optimization-tool', 'finance-tool', 'project-workspace'] as const) expect(usableOnWeb(screen)).toBe(false);
+  for (const screen of ['start', 'ai-chat', 'library', 'price-library', 'knowledge', 'products', 'coupling-workspace', 'pv-simulation-tool', 'storage-simulation-tool', 'project-workspace', 'project-ai'] as const) expect(usableOnWeb(screen)).toBe(true);
+  for (const screen of ['iot-operations', 'scene-tools', 'optimization-tool', 'finance-tool'] as const) expect(usableOnWeb(screen)).toBe(false);
 });
 
 it('guides from every control of a layout page while tabs and return still work', () => {

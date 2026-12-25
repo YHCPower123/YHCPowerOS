@@ -20,7 +20,7 @@ vi.mock('../api/catalog', async original => ({
   updateCatalogDraft:vi.fn(), catalogAction:vi.fn(),
 }));
 const clone=<T,>(value:T):T=>JSON.parse(JSON.stringify(value));
-const makeRecord=(index=0)=>({release:{releaseId:`r-${index}`,objectId:`o-${index}`,categoryCode:'RETAIL_TOU_TARIFF',schemaVersion:'2.0.0',status:'PUBLISHED',scopeType:'GLOBAL',ownerOemId:null,sourceRefs:[{sourceId:'source-test',sourceTypeCode:'SOURCE_REVIEW',locator:'TEST fixture'}]},data:clone(samples.records[index]!)});
+const makeRecord=(index=0)=>({release:{releaseId:`r-${index}`,objectId:`o-${index}`,categoryCode:'RETAIL_TOU_TARIFF',schemaVersion:'2.0.0',status:'PUBLISHED',scopeType:'GLOBAL',ownerOemId:null,sourceRefs:[{sourceId:'source-test',sourceTypeCode:'SOURCE_REVIEW',locator:'TEST fixture'}]},data:{...clone(samples.records[index]!),...samples.records[index]!.countryCode==='CN'?{countryCode:'TH'}:{}}});
 let records:ReturnType<typeof makeRecord>[];
 const mounted:ReturnType<typeof mount>[]=[];
 beforeEach(()=>{ vi.setSystemTime(new Date("2026-12-22T00:00:00Z"));
@@ -29,13 +29,13 @@ beforeEach(()=>{ vi.setSystemTime(new Date("2026-12-22T00:00:00Z"));
   vi.mocked(imports.getCatalogUiSnapshot).mockResolvedValue(null as any);
   vi.mocked(catalog.listAdminCatalog).mockImplementation(async type=>type==='retail-tou-tariffs'?clone(records):[]);
   vi.mocked(catalog.fetchPublishedGeoOptions).mockImplementation(async country=>({countryCode:country,status:'RESOLVED',
-    countries:['CN','VN'].map(code=>({countryCode:code,displayName:code==='CN'?'中国':'越南',regionObjectId:code,regionReleaseId:code+'-r'})),
+    countries:['CN','TH','VN'].map(code=>({countryCode:code,displayName:{CN:'中国',TH:'其他国家',VN:'越南'}[code]!,regionObjectId:code,regionReleaseId:code+'-r'})),
     regions:[{regionCode:country+'-P',displayName:country==='CN'?'浙江省':'河内市',level:'PROVINCE',regionObjectId:country+'-p',regionReleaseId:country+'-pr',parentRegionObjectId:country},
       {regionCode:country+'-C',displayName:'样例城市',level:'CITY',regionObjectId:country+'-c',regionReleaseId:country+'-cr',parentRegionObjectId:country+'-p'},
       {regionCode:country+'-D',displayName:'样例区县',level:'COUNTY',regionObjectId:country+'-d',regionReleaseId:country+'-dr',parentRegionObjectId:country+'-c'}],
-    priceAreas:[{priceAreaCode:country,displayName:country+'测试价区',priceAreaObjectId:samples.records[country==='CN'?0:1]!.priceAreaObjectId,priceAreaReleaseId:samples.records[country==='CN'?0:1]!.priceAreaReleaseId}],
-    residentialAreaBindings:[{regionObjectId:country+'-p',priceAreaObjectId:samples.records[country==='CN'?0:1]!.priceAreaObjectId,coverageType:'PROVINCE_DEFAULT'}]}));
-  vi.mocked(catalog.resolvePublishedPriceArea).mockImplementation(async (_location,_month,country)=>({status:'RESOLVED',priceAreaObjectId:samples.records[country==='CN'?0:1]!.priceAreaObjectId}));
+    priceAreas:[{priceAreaCode:country,displayName:country+'测试价区',priceAreaObjectId:samples.records[country==='VN'?1:0]!.priceAreaObjectId,priceAreaReleaseId:samples.records[country==='VN'?1:0]!.priceAreaReleaseId}],
+    residentialAreaBindings:[{regionObjectId:country+'-p',priceAreaObjectId:samples.records[country==='VN'?1:0]!.priceAreaObjectId,coverageType:'PROVINCE_DEFAULT'}]}));
+  vi.mocked(catalog.resolvePublishedPriceArea).mockImplementation(async (_location,_month,country)=>({status:'RESOLVED',priceAreaObjectId:samples.records[country==='VN'?1:0]!.priceAreaObjectId}));
   vi.mocked(catalog.createPriceAreaYearResolver).mockImplementation((_year,country,fetcher,signal)=>
     (location,month,area)=>catalog.resolvePublishedPriceArea(location,month,country,area,fetcher,signal));
   vi.mocked(catalog.fetchPublishedTariffYear).mockResolvedValue({priceAreaObjectId:'',year:2025,items:[]});
@@ -46,16 +46,18 @@ beforeEach(()=>{ vi.setSystemTime(new Date("2026-12-22T00:00:00Z"));
 afterEach(()=>{mounted.splice(0).forEach(w=>w.unmount());vi.restoreAllMocks();});
 async function chip(w:ReturnType<typeof mount>,label:string,value:string){const row=w.findAll('.filter-row').find(r=>r.find('strong').text()===label)!;const button=row.findAll('button').find(b=>b.text()===value);expect(button,`${label} offers ${value}`).toBeDefined();await button!.trigger('click');await flushPromises();}
 async function open(){const w=mount(View,{props:{initialCatalogType:'proxy-tariffs'}});mounted.push(w);await flushPromises();return w;}
-async function select(w:ReturnType<typeof mount>,country='CN',month='4月'){
+async function select(w:ReturnType<typeof mount>,country='TH',month='4月'){
+  await w.get('[data-country-select]').setValue(country);await flushPromises();
   await chip(w,'用电分类','居民用电');
-  if(country!=='CN'){await w.get('[data-country-select]').setValue(country);await flushPromises();}
   await w.get('[data-region-cascade] select').setValue(country+'-P');await flushPromises();
   await chip(w,'查询年度','2025');await chip(w,'查询月份',month);
 }
 
-it('offers residents beside both industrial categories before any matching price exists',async()=>{
-  const w=await open();const row=w.findAll('.filter-row').find(r=>r.find('strong').text()==='用电分类')!;
-  expect(row.findAll('button').map(b=>b.text())).toEqual(['全部','居民用电','工商业用电','大工业用电']);
+it('offers residents here for other countries only; China has its own page',async()=>{
+  const w=await open(),offered=()=>w.findAll('.filter-row').find(r=>r.find('strong').text()==='用电分类')?.findAll('button').map(b=>b.text())??[];
+  expect(offered()).not.toContain('居民用电');
+  await w.get('[data-country-select]').setValue('TH');await flushPromises();
+  expect(offered()).toContain('居民用电');
 });
 it('does not reload identical identity metadata for resident months or a repeated category click',async()=>{
   const w=await open();await select(w);
@@ -63,18 +65,17 @@ it('does not reload identical identity metadata for resident months or a repeate
   await chip(w,'查询月份','5月');await chip(w,'用电分类','居民用电');
   expect(catalog.fetchPublishedGeoOptions).toHaveBeenCalledTimes(reads);
 });
-it('uses the original cascade and month controls to show the CN three-tier core table',async()=>{
+it('uses the original cascade and month controls to show the three-tier core table',async()=>{
   const w=await open();await select(w);
-  await w.findAll('[data-region-cascade] select')[1]!.setValue('CN-C');await flushPromises();
-  await w.findAll('[data-region-cascade] select')[2]!.setValue('CN-D');await flushPromises();
-  expect(catalog.fetchResidentialEffective).toHaveBeenCalledWith('CN',samples.records[0]!.priceAreaObjectId,'2025-04',samples.records[0]!.schemeCode,expect.anything(),expect.any(AbortSignal));
+  await w.findAll('[data-region-cascade] select')[1]!.setValue('TH-C');await flushPromises();
+  await w.findAll('[data-region-cascade] select')[2]!.setValue('TH-D');await flushPromises();
+  expect(catalog.fetchResidentialEffective).toHaveBeenCalledWith('TH',samples.records[0]!.priceAreaObjectId,'2025-04',samples.records[0]!.schemeCode,expect.anything(),expect.any(AbortSignal));
   expect(w.findAll('[data-tier-row]')).toHaveLength(3);
   expect((w.get('[data-price="allDayPrice-0-0"]').element as HTMLInputElement).value).toBe('0.5380');
   expect(w.find('[data-residential-view] [data-country]').exists()).toBe(false);
   expect(w.find('[data-residential-view] [data-area]').exists()).toBe(false);
   await chip(w,'用电分类','工商业用电');
   expect(w.find('[data-residential-view]').exists()).toBe(false);
-  expect(w.text()).toContain('代理购电价');
 });
 it('keeps the resident selection across CN→VN, resolves May policy and never calls industrial retail',async()=>{
   const w=await open();await select(w,'VN','5月');
@@ -133,7 +134,7 @@ it('drops a late CN detail after switching to VN',async()=>{
   let complete!:(value:ReturnType<typeof makeRecord>)=>void;
   const late=new Promise<ReturnType<typeof makeRecord>>(resolve=>{complete=resolve;});
   const original=vi.mocked(catalog.fetchResidentialEffective).getMockImplementation()!;
-  vi.mocked(catalog.fetchResidentialEffective).mockImplementation(async(...args)=>args[0]==='CN'?{status:'RESOLVED',record:{...makeRecord(),release:{...makeRecord().release,releaseId:'fresh-release'}}}:original(...args));
+  vi.mocked(catalog.fetchResidentialEffective).mockImplementation(async(...args)=>args[0]==='TH'?{status:'RESOLVED',record:{...makeRecord(),release:{...makeRecord().release,releaseId:'fresh-release'}}}:original(...args));
   vi.mocked(catalog.getAdminCatalog).mockImplementation(async(_type,id)=>id==='fresh-release'?late:records.find(r=>r.release.releaseId===id)!);
   const w=await open();await select(w);
   await w.get('[data-country-select]').setValue('VN');await flushPromises();

@@ -31,14 +31,14 @@ class Ledger:
             raise HTTPException(401)
         return {'a': PUBLIC, 'b': MEMBER, 'c': OEM}[token[0]]
 
-    async def knowledge_member(self, owner):
+    async def oem_member(self, owner):
         return owner in self.active
 
     async def member_access_until(self, owner):
         return int(time.time()) + 57 if owner in self.active else None
 
     async def file_export(self, owner, request_id, action, *, max_points, knowledge, authorize):
-        member = await self.knowledge_member(owner)
+        member = await self.oem_member(owner)
         await authorize(member)
         self.events.append((owner, action, max_points, knowledge['version']))
         return {'points': 0 if member else 300}

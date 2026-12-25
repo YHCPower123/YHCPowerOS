@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {invoke} from "@tauri-apps/api/core";
+import { productName } from '../../application/desktopBrand';
 import {observeReceipt,status as reception,type Receiver} from "./plantReceiver";
 import { shallowRef,onBeforeUnmount,onMounted,computed, inject, nextTick, ref, watch } from "vue";
 import { devices, energyKey, formatPoint, stamp } from "./energyLab";
@@ -232,7 +233,7 @@ function toggle(){
   <div class="board" :style="{'--accent':palette[focus]||'#53e0dc'}">
     <header class="mast">
      <div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path d="M18 2L33 10V26L18 34L3 26V10Z" stroke="#56dcfb" fill="#124667" stroke-width="2"/><path d="M20 4L9 21H17L15 32L28 14H19Z" fill="#62f4d5"/></svg>
-       <div><b>源和储</b><small>{{site ? "能碳管理" : "园区 01"}}</small></div></div>
+       <div><b>{{ productName() }}</b><small>{{site ? "能碳管理" : "园区 01"}}</small></div></div>
      <h1>{{focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
      <div class="signal"><span role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
        <time>{{last?timeOf(last.at):'--:--:--'}}</time><button type="button" class="expand" @click="toggle">{{full?'退出全屏':'全屏展示'}}</button>

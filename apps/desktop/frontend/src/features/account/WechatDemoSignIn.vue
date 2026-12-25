@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,onMounted,onUnmounted,ref} from 'vue';
 import type {ProductAccountStatus} from '../../application/productAccount';
+import {productName} from '../../application/desktopBrand';
 import {demoWechat,type DemoPoll,type DemoTicket} from './localWechatDemo';
 const emit=defineEmits<{close:[];signedIn:[account:ProductAccountStatus]}>();
 const props=defineProps<{directoryConnecting?:boolean}>();
@@ -115,11 +116,11 @@ onUnmounted(()=>{alive=false;unschedule();clearFinish();void cancel();dialog.val
 
 <template>
   <dialog ref="dialog" class="wechat-dialog" aria-labelledby="wechat-signin-title" @cancel.prevent="close">
-    <header><strong>源和储<span v-if="ticket && !official"> · 扫码模拟</span></strong><button type="button" class="secondary" :disabled="busy || polling || directoryConnecting" @click="close">关闭</button></header>
+    <header><strong>{{ productName() }}<span v-if="ticket && !official"> · 扫码模拟</span></strong><button type="button" class="secondary" :disabled="busy || polling || directoryConnecting" @click="close">关闭</button></header>
     <p v-if="directoryConnecting" role="status">登录已确认，正在载入项目数据…</p>
     <p v-else-if="checking" role="status">正在检查本机登录状态…</p>
     <template v-else-if="canResume">
-      <h2 id="wechat-signin-title">登录源和储</h2>
+      <h2 id="wechat-signin-title">登录{{ productName() }}</h2>
       <div v-if="rememberedName" class="remembered-account">
         <span class="remembered-avatar" aria-hidden="true">{{ initials }}</span>
         <strong>{{ rememberedName }}</strong>

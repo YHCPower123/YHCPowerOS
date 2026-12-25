@@ -784,6 +784,8 @@ async function removeMeter(){
   if(!disposed)formError.value='未能删除该计量点。请确认资料已保存后重试。';
  }finally{changing.value=false;}
 }
+// On the web a project has one metering point and names none.
+const isCurrentScope=(value:string|undefined)=>value===scope.value||!native&&value===undefined;
 defineExpose({
  screenAssistantBillLoads,
  canLeave:()=>changing.value?Promise.resolve(false):inner.value?.canLeave()??Promise.resolve(true),
@@ -801,11 +803,11 @@ defineExpose({
  readAssistantBillDetails:(kind:BillDetailKind)=>inner.value?.readAssistantBillDetails(kind),
  assistantReview:(...args:Parameters<InstanceType<typeof ProjectWorkspace>['assistantReview']>)=>inner.value?.assistantReview(...args)??false,
   assistantParameterEdit:(message:string)=>changing.value?null:inner.value?.assistantParameterEdit?.(message)??null,
-  prepareAssistantParameterValue:(meterScope:string|undefined,key:string,inputText:string)=>meterScope===scope.value&&!changing.value?inner.value?.prepareAssistantParameterValue(key,inputText)??{message:'请等待项目资料加载。'}:{message:'请先选择要调整的计量点。'},
+  prepareAssistantParameterValue:(meterScope:string|undefined,key:string,inputText:string)=>isCurrentScope(meterScope)&&!changing.value?inner.value?.prepareAssistantParameterValue(key,inputText)??{message:'请等待项目资料加载。'}:{message:'请先选择要调整的计量点。'},
   applyAssistantWindMechanism:(meterScope:string|undefined,...args:Parameters<InstanceType<typeof ProjectWorkspace>['applyAssistantWindMechanism']>)=>
-   meterScope===scope.value&&!changing.value?inner.value?.applyAssistantWindMechanism(...args)??Promise.resolve(false):Promise.resolve(false),
+   isCurrentScope(meterScope)&&!changing.value?inner.value?.applyAssistantWindMechanism(...args)??Promise.resolve(false):Promise.resolve(false),
  applyAssistantParameterEdit:(meterScope:string|undefined,...args:Parameters<InstanceType<typeof ProjectWorkspace>['applyAssistantParameterEdit']>)=>
-  meterScope===scope.value&&!changing.value?inner.value?.applyAssistantParameterEdit?.(...args)??Promise.resolve(false):Promise.resolve(false),
+  isCurrentScope(meterScope)&&!changing.value?inner.value?.applyAssistantParameterEdit?.(...args)??Promise.resolve(false):Promise.resolve(false),
  prepareAssistantRecommendations:()=>inner.value?.prepareAssistantRecommendations?.(),
  readProjectResultTarget:(version:string)=>{
   if(changing.value||scope.value==='TOTAL')return null;

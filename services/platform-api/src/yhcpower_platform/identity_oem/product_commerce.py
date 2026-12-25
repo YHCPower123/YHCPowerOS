@@ -1,8 +1,10 @@
 """Desktop payment orders and account-owned settlement."""
+import asyncio
 from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import json
+import logging
 import re
 from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
@@ -13,15 +15,19 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..commerce_wallet import LiveCommerceWallet
 from ..consumption_billing import POINTS_PER_YUAN, PREPAID_TOTAL_SQL, PROMOTION_SPENT_SQL, available_wallet_points
+from ..request_guard import request_address
 from .account_service import AccountError
 from .alipay_web_pay import AlipayPayError
 from .wechat_demo import qr
+from .wechat_identity import WechatIdentityError
 from .wechat_native_pay import MAX_NOTIFY_BYTES, WechatPayError
 
 
 PREFIX = "/api/v2/account/payment"
 NOTIFY_PATH = "/api/v2/payments/wechat/notify"
 ALIPAY_NOTIFY_PATH = "/api/v2/payments/alipay/notify"
+MINI_PAYMENT = "/api/v2/account/web-login/mini/payment"
+VIRTUAL = "WECHAT_VIRTUAL"  # Paid inside the mini program.
 MONTHLY = "PERSONAL_MONTHLY"
 PROJECT_INPUT_EXPORT_POINTS = 300
 CASH_TOPUP = "CASH_TOPUP"
@@ -31,6 +37,7 @@ MIN_RECHARGE_FEN = 100
 MAX_RECHARGE_FEN = 300_000
 LEGACY_MONTHLY_PRICE_FEN = 990
 PAYMENT_CONTRACT = "x-yhc-payment-contract"
+MINI_CONTRACT = "x-yhc-mini-payment"
 Channel = Literal["WECHAT", "ALIPAY"]
 PROVIDER_ERRORS = (WechatPayError, AlipayPayError)
 ORDER_NOT_FOUND = {"WECHAT_PAY_ORDER_NOT_FOUND", "ALIPAY_ORDER_NOT_FOUND"}
@@ -86,6 +93,18 @@ class Checkout(BaseModel):
     replaceOrderId: UUID | None = None
 
 
+class MiniCheckout(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{1,256}$")
+    sku: str = Field(pattern=r"^[A-Za-z0-9_-]{1,48}$")
+
+
+class MiniOrder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{1,256}$")
+    orderId: UUID
+
+
 class ProjectExportQuote(BaseModel):
     model_config = ConfigDict(extra="forbid")
     maxPoints: int = Field(strict=True, ge=0, le=PROJECT_INPUT_EXPORT_POINTS)
@@ -99,7 +118,9 @@ def order_view(row, *, can_pay=False, legacy=False):
     return {
         "id": str(row["order_id"]), "sku": row["sku"], "kind": row["kind"], "amountFen": row["amount_fen"],
         "points": shown_points, "state": row["state"], "createdAt": row["created_at"],
-        "expiresAt": row["expires_at"], "paidAt": row["paid_at"], "channel": row["channel"],
+        "expiresAt": row["expires_at"], "paidAt": row["paid_at"],
+        # Desktop versions know one kind of WeChat payment.
+        "channel": "WECHAT" if row["channel"] == VIRTUAL else row["channel"],
         "qrImage": qr(row["code_url"]) if payable and row["channel"] == "WECHAT" and row["code_url"] else None,
         "checkoutReady": payable and row["channel"] == "ALIPAY",
     }
@@ -151,8 +172,9 @@ def monthly_term(successful_at, previous):
 
 class ProductCommerce:
     def __init__(self, billing, settings, provider, *, monthly_enabled=True, alipay=None, funds_enabled=False,
-                 invite_root=None, wechat_wallet_recharge_enabled=False, project_packs=False):
+                 invite_root=None, wechat_wallet_recharge_enabled=False, project_packs=False, virtual=None):
         self.billing = billing
+        self.virtual = virtual
         self.settings = settings
         self.providers = {"WECHAT": provider, "ALIPAY": alipay}
         self.monthly_enabled = monthly_enabled
@@ -177,13 +199,15 @@ class ProductCommerce:
             return project_pack_offers(await self.project_state(connection, owner)).get(sku)
         return self.available_offers(settings).get(sku)
 
-    async def overview(self, owner, *, include_monthly=True, modern=True, web_checkout=True, include_funds=False):
+    async def overview(self, owner, *, include_monthly=True, modern=True, web_checkout=True, include_funds=False,
+                       mini=False):
         include_funds = include_funds and (self.prepaid_enabled or self.invite_root is not None)
         settings = await self.settings.read()
         async with self.billing.connect() as connection:
             orders = await connection.fetch(
                 f"SELECT {ORDER_FIELDS} FROM public.product_payment_order WHERE user_id = $1 "
-                "AND ($2 OR kind <> $3) AND ($4 OR channel='WECHAT') AND ($5 OR (kind<>$6 AND channel <> 'BALANCE')) "
+                "AND ($2 OR kind <> $3) AND ($4 OR channel IN ('WECHAT','WECHAT_VIRTUAL')) AND NOT (channel='WECHAT_VIRTUAL' AND state='WAITING') "
+                "AND ($5 OR (kind<>$6 AND channel <> 'BALANCE')) "
                 "ORDER BY created_at DESC LIMIT 20",
                 owner, include_monthly, MONTHLY, web_checkout, include_funds and self.prepaid_enabled, CASH_TOPUP,
             )
@@ -209,10 +233,12 @@ class ProductCommerce:
             name: bool(provider) and settings.paymentEnabled and (web_checkout or name == "WECHAT")
             for name, provider in self.providers.items()
         }
+        mini_payment = mini and self.virtual is not None and settings.paymentEnabled
         return {
+            **({"miniPayment": mini_payment} if mini else {}),
             "enabled": any(channels.values()), "channels": channels, "balance": balances.get(owner, 0),
             **({"funds": {
-                **funds, "rechargeEnabled": self.prepaid_enabled and channels["WECHAT"],
+                **funds, "rechargeEnabled": self.prepaid_enabled and (channels["WECHAT"] or mini_payment),
                 "balanceEnabled": self.prepaid_enabled and settings.paymentEnabled and web_checkout,
             }} if funds is not None else {}),
             "offers": [
@@ -239,27 +265,13 @@ class ProductCommerce:
                 "(grant_row.edition='PERSONAL_MONTHLY' AND grant_row.monthly_expires_at>now()))", owner)
             return int(deadline.timestamp()) if deadline is not None else None
 
-    async def personal_member(self, owner):
+    async def oem_member(self, owner):
         async with self.billing.connect() as connection:
-            return await self.personal_member_at(connection, owner)
+            return await self.oem_member_at(connection, owner)
 
     @staticmethod
-    async def personal_member_at(connection, owner):
-        return bool(await connection.fetchval(
-            "SELECT EXISTS(SELECT 1 FROM public.product_oem_entitlement grant_row "
-            "JOIN public.product_oem_active_entitlement active USING (organization_id) "
-            "WHERE grant_row.administrator_id=$1 AND ("
-            "(grant_row.edition='PERSONAL' AND grant_row.monthly_expires_at IS NULL) OR "
-            "(grant_row.edition='PERSONAL_MONTHLY' AND grant_row.monthly_expires_at>now())))", owner,
-        ))
-
-    async def knowledge_member(self, owner):
-        async with self.billing.connect() as connection:
-            return await self.knowledge_member_at(connection, owner)
-
-    @staticmethod
-    async def knowledge_member_at(connection, owner):
-        """Every OEM edition reads member knowledge, the team edition too."""
+    async def oem_member_at(connection, owner):
+        """Someone with any OEM edition now: monthly, personal or team. All of them have the personal benefits."""
         return bool(await connection.fetchval(
             "SELECT EXISTS(SELECT 1 FROM public.product_oem_active_entitlement WHERE administrator_id=$1)", owner))
 
@@ -270,7 +282,6 @@ class ProductCommerce:
         operation = "knowledge-article-export" if knowledge is not None else "project-input-export"
         free_table = "product_knowledge_export_free_receipt" if knowledge is not None else "product_project_input_export_free_receipt"
         identity = uuid5(NAMESPACE_URL, f"yhcpower.com/{operation}/{owner}/{request_id}")
-        member_at = self.knowledge_member_at if knowledge is not None else self.personal_member_at
         async with self.billing.connect() as connection, connection.transaction():
             available = await LiveCommerceWallet.lock_balance(connection, owner)
             if knowledge is not None:
@@ -284,7 +295,7 @@ class ProductCommerce:
                 if bound is None:
                     if action != "reserve":
                         raise HTTPException(409, "PROJECT_EXPORT_RESERVATION_EXPIRED")
-                    await authorize(await member_at(connection, owner))
+                    await authorize(await self.oem_member_at(connection, owner))
                     await connection.execute(
                         "INSERT INTO public.product_knowledge_export_receipt "
                         "(receipt_id,user_id,article_id,article_version,source_sha256) VALUES($1,$2,$3,$4,$5)",
@@ -312,7 +323,7 @@ class ProductCommerce:
                     if max_points is None or hold["reserved_points"] > max_points:
                         raise HTTPException(409, "PROJECT_EXPORT_PRICE_CHANGED")
                     return {"points": hold["reserved_points"], "status": "RESERVED"}
-                member = await member_at(connection, owner)
+                member = await self.oem_member_at(connection, owner)
                 if member:
                     await connection.execute(
                         f"INSERT INTO public.{free_table}(receipt_id,user_id) VALUES($1,$2)",
@@ -523,7 +534,12 @@ class ProductCommerce:
                 f'SELECT {WITHDRAWAL_FIELDS}, user_id AS "userId", receipt FROM public.product_promotion_withdrawal '
                 "ORDER BY (state='SUBMITTED') DESC, created_at DESC LIMIT 100",
             )
-            return [dict(row) for row in rows]
+            people = await connection.fetch(
+                'SELECT user_id AS "userId", display_name AS "displayName", login_name AS "loginName" '
+                "FROM public.product_account_names($1::uuid[])", [row["userId"] for row in rows],
+            )
+        names = {person["userId"]: dict(person) for person in people}
+        return [{**row, **names.get(row["userId"], {})} for row in map(dict, rows)]
 
     async def review_withdrawal(self, request_id, reviewer, review):
         if not self.funds_enabled:
@@ -577,7 +593,7 @@ class ProductCommerce:
                 if pending and pending["order_id"] != replace_order_id:
                     raise HTTPException(409, "PAYMENT_ORDER_CHANGED")
             if pending:
-                if not replace_order_id:
+                if not replace_order_id and pending["channel"] != VIRTUAL:
                     raise HTTPException(409, "PAYMENT_SWITCH_PENDING")
                 reconciled = await self.refresh(owner, pending["order_id"], replace_unpaid=True)
                 if reconciled["state"] == "FULFILLED":
@@ -697,6 +713,12 @@ class ProductCommerce:
                 raise HTTPException(409, "PAYMENT_ORDER_CHANGED")
         else:
             row, quote = await self.prepare_order(owner, sku, channel, legacy=legacy, cash=cash)
+            if row["channel"] == VIRTUAL:
+                # An attempt left behind in the mini program never blocks another way to pay.
+                row = await self.refresh(owner, row["order_id"], replace_unpaid=True)
+                if row["state"] == "FULFILLED":
+                    return row
+                row, quote = await self.prepare_order(owner, sku, channel, legacy=legacy, cash=cash)
             if row["channel"] != channel:
                 return row  # The caller must explicitly request a channel switch for this order.
             repriced = order_quote(row) != quote
@@ -790,6 +812,9 @@ class ProductCommerce:
             # A replacement must not race an in-flight QR issuance for the old order.
             await connection.execute(ORDER_LOCK, str(identity))
             row = await self.order(owner, identity)
+            if row["channel"] == VIRTUAL:
+                await self.refresh_virtual(connection, row, replace_unpaid)
+                return await self.order(owner, identity)
             provider = self.providers.get(row["channel"])
             if row["state"] != "WAITING" or provider is None:
                 return row
@@ -824,6 +849,72 @@ class ProductCommerce:
                 )
         return await self.order(owner, identity)
 
+    async def refresh_virtual(self, connection, row, replace_unpaid=False):
+        """WeChat offers no way to close an order, so one closed here is still delivered if it turns out paid."""
+        identity = row["order_id"]
+        known = await connection.fetchrow(
+            "SELECT payer_open_id, provided_at FROM public.product_payment_order WHERE order_id=$1", identity)
+        if self.virtual is None or known["provided_at"] is not None:
+            return
+        payment = await self.virtual.query(identity.hex, known["payer_open_id"]) if known["payer_open_id"] else None
+        if payment is not None and payment.state == "SUCCESS":
+            await self.settle(payment, channel=VIRTUAL)
+            if not payment.delivered:
+                try:
+                    await self.virtual.deliver(identity.hex)
+                except WechatPayError:
+                    return  # The purchase has arrived; the next round tells WeChat again.
+            await connection.execute(
+                "UPDATE public.product_payment_order SET provided_at=now() WHERE order_id=$1", identity)
+        elif row["state"] == "WAITING" and (replace_unpaid or row["expires_at"] <= datetime.now(timezone.utc)):
+            await connection.execute(
+                "UPDATE public.product_payment_order SET state='CLOSED' WHERE order_id=$1 AND state='WAITING'", identity)
+
+    async def virtual_checkout(self, owner, sku, payer, session_key):
+        """A new order for every attempt, because WeChat refuses to see a trade number twice."""
+        if self.virtual is None:
+            raise HTTPException(503, "PAYMENT_CHANNEL_UNAVAILABLE")
+        cash = cash_offer(sku) if self.prepaid_enabled else None
+        async with self.billing.connect() as connection, connection.transaction():
+            await connection.execute(CHECKOUT_LOCK, f"{owner}:{sku}")
+            waiting = await connection.fetchval(
+                "SELECT order_id FROM public.product_payment_order WHERE user_id=$1 AND sku=$2 AND state='WAITING'", owner, sku)
+            if waiting is not None:
+                previous = await self.refresh(owner, waiting, replace_unpaid=True)
+                if previous["state"] == "FULFILLED":
+                    return previous, None
+            row, _ = await self.prepare_order(owner, sku, VIRTUAL, cash=cash)
+            if row["order_id"] == waiting:
+                raise HTTPException(409, "PAYMENT_SWITCH_PENDING")
+            payment = self.virtual.checkout(row["order_id"].hex, sku, row["amount_fen"], session_key)
+            await connection.execute(
+                "UPDATE public.product_payment_order SET payer_open_id=$2 WHERE order_id=$1", row["order_id"], payer)
+        return row, payment
+
+    async def check_virtual_orders(self, *, older=False):
+        """People close the mini program right after paying, so WeChat is also asked without them."""
+        async with self.billing.connect() as connection:
+            rows = await connection.fetch(
+                "SELECT order_id, user_id FROM public.product_payment_order WHERE payer_open_id IS NOT NULL "
+                "AND provided_at IS NULL AND created_at > now() - $1::interval ORDER BY created_at",
+                timedelta(days=3) if older else timedelta(minutes=30))
+        for row in rows:
+            try:
+                await self.refresh(row["user_id"], row["order_id"])
+            except Exception as error:  # One order must not hold up the others.
+                logging.getLogger(__name__).error(
+                    "Mini program order %s could not be checked: %s", row["order_id"], getattr(error, "detail", type(error).__name__))
+
+    async def watch_virtual_orders(self):
+        turn = 0
+        while True:
+            try:
+                await self.check_virtual_orders(older=turn % 30 == 0)
+            except (OSError, TimeoutError, asyncpg.PostgresError):
+                logging.getLogger(__name__).warning("Mini program orders could not be read")
+            turn += 1
+            await asyncio.sleep(30)
+
     @staticmethod
     async def query_provider(provider, identity):
         try:
@@ -833,7 +924,7 @@ class ProductCommerce:
                 raise
             return None
 
-    async def settle(self, payment, *, channel: Channel = "WECHAT"):
+    async def settle(self, payment, *, channel: Channel | Literal["WECHAT_VIRTUAL"] = "WECHAT"):
         try:
             identity = UUID(hex=payment.trade_no)
         except ValueError:
@@ -856,7 +947,7 @@ class ProductCommerce:
                 if row["transaction_id"] != payment.transaction_id:
                     raise HTTPException(422, "PAYMENT_ORDER_MISMATCH")
                 return
-            if row["state"] != "WAITING":
+            if row["state"] != "WAITING" and channel != VIRTUAL:
                 raise HTTPException(409, "PAYMENT_ORDER_CLOSED")
             if row["kind"] == MONTHLY and payment.successful_at is None:
                 raise HTTPException(422, "PAYMENT_TIME_MISSING")
@@ -930,7 +1021,7 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
     def view_for(request, row):
         if (row["kind"] == CASH_TOPUP or row["channel"] == "BALANCE") and not funds_client(request):
             raise HTTPException(404, "PAYMENT_ORDER_NOT_FOUND")
-        provider = commerce.providers.get(row["channel"])
+        provider = commerce.providers.get(row["channel"])  # None for an order of the mini program: it has no QR code.
         if row["kind"] == CASH_TOPUP and (not commerce.prepaid_enabled or row["channel"] != "WECHAT"):
             provider = None
         return order_view(row, can_pay=provider is not None, legacy=request.headers.get(PAYMENT_CONTRACT) not in ("2", "3"))
@@ -938,12 +1029,13 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
     @router.get(PREFIX)
     async def overview(request: Request, response: Response):
         response.headers["Cache-Control"] = "no-store"
-        response.headers["Vary"] = f"{OEM_PAYMENT_CONTRACT}, {PAYMENT_CONTRACT}, {FUNDS_CONTRACT}"
+        response.headers["Vary"] = f"{OEM_PAYMENT_CONTRACT}, {PAYMENT_CONTRACT}, {FUNDS_CONTRACT}, {MINI_CONTRACT}"
         contract = request.headers.get(PAYMENT_CONTRACT)
         return await commerce.overview(
             await owner(request, allow_web=True),
             include_monthly=request.headers.get(OEM_PAYMENT_CONTRACT) == "2",
             modern=contract in ("2", "3"), web_checkout=contract == "3", include_funds=funds_client(request),
+            **({"mini": True} if request.headers.get(MINI_CONTRACT) == "1" else {}),
         )
 
     @router.post(PREFIX + "/project-input-export/{request_id}/{action}")
@@ -1015,7 +1107,7 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
                 user_id, body.sku, channel=body.channel or ("WECHAT" if contract != "3" else None),
                 replace_order_id=body.replaceOrderId, legacy=not modern, include_funds=funds_client(request),
             )
-            if contract != "3" and row["channel"] != "WECHAT":
+            if contract != "3" and row["channel"] not in ("WECHAT", VIRTUAL):
                 raise HTTPException(409, "PAYMENT_ORDER_CHANGED")
             return view_for(request, row)
         except PROVIDER_ERRORS as error:
@@ -1027,7 +1119,7 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
         user_id = await owner(request, allow_web=True)
         try:
             row = await commerce.refresh(user_id, identity)
-            if request.headers.get(PAYMENT_CONTRACT) != "3" and row["channel"] != "WECHAT":
+            if request.headers.get(PAYMENT_CONTRACT) != "3" and row["channel"] not in ("WECHAT", VIRTUAL):
                 raise HTTPException(409, "PAYMENT_ORDER_CHANGED")
             return view_for(request, row)
         except PROVIDER_ERRORS as error:
@@ -1041,6 +1133,43 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
             raise HTTPException(422, "PAYMENT_CHANNEL_UNAVAILABLE")
         try:
             return {"checkoutUrl": await commerce.open_alipay_checkout(user_id, identity)}
+        except PROVIDER_ERRORS as error:
+            raise HTTPException(502, error.code) from None
+
+    async def mini_payer(request, response, code):
+        """The mini program has no web session. The one-time code from WeChat says who is paying."""
+        if web_login is None or not web_login.mini_product or commerce.virtual is None:
+            raise HTTPException(503, "PAYMENT_CHANNEL_UNAVAILABLE")
+        web_login.check(request)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            accounts.throttle("mini-payment:" + request_address(request))
+            identity, session_key = await commerce.virtual.sign_in(code)
+        except AccountError as error:
+            raise HTTPException(error.status, error.code) from None
+        except WechatIdentityError:
+            raise HTTPException(401, "MINI_LOGIN_REJECTED") from None
+        return await web_login.call(web_login.official.mini_owner, web_login.mini_member(identity)), identity.open_id, session_key
+
+    def mini_view(row, payment=None):
+        view = order_view(row)
+        title = f"{view['points']} 源力点" if row["kind"] == "POINTS" else DESCRIPTIONS[row["kind"]]
+        return {**{key: view[key] for key in ("id", "state", "amountFen")}, "title": title,
+                **({"payment": payment, "sandbox": commerce.virtual.sandbox} if payment else {})}
+
+    @router.post(MINI_PAYMENT)
+    async def mini_checkout(request: Request, response: Response, body: MiniCheckout):
+        user_id, payer, session_key = await mini_payer(request, response, body.code)
+        try:
+            return mini_view(*await commerce.virtual_checkout(user_id, body.sku, payer, session_key))
+        except PROVIDER_ERRORS as error:
+            raise HTTPException(502, error.code) from None
+
+    @router.post(MINI_PAYMENT + "/check")
+    async def mini_check(request: Request, response: Response, body: MiniOrder):
+        user_id, _, _ = await mini_payer(request, response, body.code)
+        try:
+            return mini_view(await commerce.refresh(user_id, body.orderId))
         except PROVIDER_ERRORS as error:
             raise HTTPException(502, error.code) from None
 

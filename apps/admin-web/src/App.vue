@@ -4,7 +4,7 @@ import { fetchAdminProfile, type AdminProfile } from './api/adminStaff';
 import AdminPageLoadState from './components/AdminPageLoadState.vue';
 import PageHelp from './components/PageHelp.vue';
 import { chooseTrialIdentity, tryingIdentity } from './lib/trialIdentity';
-import { adminMenu, adminPages, groupKey, mayOpen, savesDirectly } from './lib/adminMenu';
+import { adminMenu, adminPages, groupKey, importedPages, mayOpen, savesDirectly } from './lib/adminMenu';
 import GroupView from './views/GroupView.vue';
 import { moduleIcons } from '../../../packages/ui-components/src/moduleIcons';
 
@@ -25,7 +25,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'proxy-tariffs': page(review, { initialCatalogType: 'proxy-tariffs', openProvince: true }),
   spot: page(review, { initialCatalogType: 'proxy-tariffs', initialSpotView: true }),
   weather: page(() => import('./views/WeatherResourceAdminView.vue')),
-  residential: page(review, { initialCatalogType: 'proxy-tariffs', initialUserCategory: '居民用电', openProvince: true }),
+  residential: page(() => import('./views/ResidentialPricesView.vue')),
   'grid-prices': page(() => import('./views/EsgBasicDataView.vue'), { section: 'prices' }),
   carbon: page(() => import('./views/EsgBasicDataView.vue'), { section: 'carbon' }),
   'rule-capacity': page(() => import('./components/tools/GridCapacityRulePanel.vue')),
@@ -75,13 +75,18 @@ const menu = computed(() => adminMenu.map(group => ({ group, pages: group.pages.
 const known = (key: string) => adminPages.has(key) || adminMenu.some(group => groupKey(group) === key);
 const fromHash = () => { const key = location.hash.replace(/^#\/?/, ''); return known(key) ? key : 'home'; };
 const current = ref(fromHash());
+/** The page that 表格导入 was opened from, so that it starts with that page's data. */
+const importFor = ref('');
+provide('importForPage', importFor);
 const info = computed(() => adminPages.get(current.value));
 const group = computed(() => info.value?.group ?? adminMenu.find(row => groupKey(row) === current.value)!);
 const groupPages = computed(() => menu.value.find(row => row.group.key === group.value.key)?.pages ?? []);
+const canImport = computed(() => importedPages.has(current.value) && mayOpen(profile.value, adminPages.get('imports')!));
 const title = computed(() => info.value?.title ?? group.value.title);
 
 function open(key: string) {
   if (blocked.value || !known(key)) return;
+  if (key === 'imports') importFor.value = importedPages.has(current.value) ? current.value : '';
   current.value = key;
   if (location.hash !== `#/${key}`) history.pushState(null, '', `#/${key}`);
   document.querySelector('.workspace')?.scrollTo?.(0, 0);
@@ -120,6 +125,7 @@ onUnmounted(() => {
       <header class="page-bar">
         <div><button v-if="info && groupPages.length > 1" type="button" class="back" data-back :disabled="blocked" @click="open(groupKey(group))">‹ {{ group.title }}</button><h1>{{ title }}</h1></div>
         <p v-if="blocked" role="status">有未保存的修改，保存或撤回后才能切换页面。</p>
+        <button v-if="canImport" type="button" class="import" data-open-import :disabled="blocked" @click="open('imports')">表格导入</button>
         <PageHelp v-if="info" :title="info.title" :help="info.help" />
       </header>
       <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
@@ -152,6 +158,8 @@ nav button:focus-visible { outline: 2px solid var(--yhc-nav-accent); outline-off
 .back { min-height: 0; padding: .1rem 0; color: var(--yhc-blue-action); font-size: .9rem; cursor: pointer; background: none; border: 0; }
 .back:hover:not(:disabled) { text-decoration: underline; }
 .back:disabled { cursor: not-allowed; opacity: .5; }
+.import { min-height: 2.25rem; padding: .35rem .9rem; color: #fff; cursor: pointer; background: var(--yhc-blue-action); border: 1px solid var(--yhc-blue-action); border-radius: var(--yhc-radius-control); }
+.import:disabled { cursor: not-allowed; opacity: .5; }
 .page-bar h1 { margin: .15rem 0 0; font-size: 1.5rem; }
 .page-bar p { margin: 0; color: var(--yhc-warning); }
 .identity { width: min(100%, 90rem); margin: 0 auto 1rem; padding: .6rem 1rem; background: var(--yhc-selected-soft); border-radius: var(--yhc-radius-control); }

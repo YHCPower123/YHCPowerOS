@@ -35,7 +35,10 @@ export class FinancialWorkflow{
 export function sameFinancialTiers(a:FinancialRequest['ledger']['accounts'][number]['taxes']['tiers'],b:typeof a){return (['LOW','MIDDLE','HIGH'] as const).every(t=>Object.keys(b[t]).every(k=>a[t][k as keyof typeof a[typeof t]]===b[t][k as keyof typeof b[typeof t]]));}
 export interface FinancialSession{request:FinancialRequest;result:FinancialResult;adoption?:FinancialAdoption}
 const recent:FinancialSession[]=[];
+const requests=new WeakMap<FinancialResult,FinancialRequest>();
+export const financialRequest=(result:FinancialResult)=>requests.get(result);
 export function rememberFinancialSession(request:FinancialRequest,result:FinancialResult,adoption?:FinancialAdoption){
+ requests.set(result,request);
  const index=recent.findIndex(s=>s.result.ledgerId===result.ledgerId);if(index>=0)recent.splice(index,1);
  recent.unshift(freezeFinancialTree(structuredClone({request,result,...(adoption?{adoption}:{})})));recent.splice(10);
 }

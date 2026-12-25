@@ -56,7 +56,7 @@ test('PC QR never confirms by itself, includes invitation for new users only',()
  }
 });
 test('ordinary access never replays a terminal login or swallows an invalid code',()=>{
- for(const args of [{scene:'invalid'},{article:'art7'},{verifyPhone:'1'},{browse:'1'},{browse:'knowledge'}]){
+ for(const args of [{scene:'invalid'},{article:'art7'},{verifyPhone:'1'},{browse:'knowledge'}]){
   const {p,calls}=visit(true,args);p.onReady();assert.deepEqual(calls,[]);
   if(args.scene)assert.equal(p.data.scanState,'error');
   if(args.browse)assert.ok(p.data.url.includes('workspace?entry=mini'));
@@ -68,7 +68,7 @@ test('late lookup cannot resurrect a closed page; failed lookup retains a useful
  assert.equal(p.data.nickname,'');
  const a=visit();wx.login=r=>r.fail();a.p.onReady();
  assert.equal(a.p.data.scanState,'home');assert.equal(a.p.data.busy,false);
- a.p.browse();assert.ok(a.nav[0].endsWith('?browse=1'));
+ a.p.openWeb({currentTarget:{dataset:{view:'knowledge'}}});assert.ok(a.nav[0].endsWith('?browse=knowledge'));
 });
 test('explicit home entry and a missing trial route recover to a clean page without forwarding secrets',()=>{
  assert.equal(require('../src/app.json').entryPagePath,qr.path);

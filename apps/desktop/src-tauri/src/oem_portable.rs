@@ -229,6 +229,95 @@ pub(crate) fn restore_shortcut(
     change_shortcut(executable, desktop, state_dir, brand_name, icon, None, true, true)
 }
 
+/// Name and icon of the desktop shortcut that the OEM package created.
+pub(crate) struct PackageShortcut<'a> {
+    pub executable: &'a Path,
+    pub desktop: &'a Path,
+    /// Only for this shortcut; the deployed account brand has its own record.
+    pub state_dir: &'a Path,
+    pub brand_name: &'a str,
+    pub brand_icon: &'a Path,
+    pub standard_name: &'a str,
+}
+
+impl PackageShortcut<'_> {
+    /// Follows the package's benefit: 源和储 after expiry, the brand again after renewal.
+    ///
+    /// The package's own shortcut is the one that shows the package's icon, or the one recorded
+    /// here when it was changed. Any other shortcut stays as it is, a deleted one is not made
+    /// again, and a name chosen by the user is kept.
+    pub(crate) fn follow(&self, active: bool) -> Result<(), String> {
+        let record = self.state_dir.join("package-shortcut.json");
+        let _apartment = ComApartment::new().map_err(|_| FILE_ERROR)?;
+        let installation = self.executable.canonicalize().map_err(|_| FILE_ERROR)?;
+        let own = |path: &Path, icon: &Path| {
+            portable::no_link(path).is_ok_and(|file| file.is_file())
+                && load_link(path).is_ok_and(|link| {
+                    link_target(&link).as_ref() == Some(&installation) && link_uses_icon(&link, icon)
+                })
+        };
+        let changed = if record.try_exists().map_err(|_| FILE_ERROR)? {
+            let metadata = portable::no_link(&record)?;
+            if !metadata.is_file() || metadata.len() > 4096 {
+                return Err(FILE_ERROR.into());
+            }
+            serde_json::from_slice::<PathBuf>(&fs::read(&record).map_err(|_| FILE_ERROR)?)
+                .ok()
+                .filter(|path| path.parent() == Some(self.desktop) && own(path, self.executable))
+        } else if active {
+            return Ok(());
+        } else {
+            None
+        };
+        if active {
+            if let Some(path) = changed {
+                self.change(&path, self.standard_name, self.brand_name, self.brand_icon)?;
+            }
+            return fs::remove_file(&record).map_err(|_| FILE_ERROR.into());
+        }
+        if changed.is_some() {
+            return Ok(());
+        }
+        let mut found: Vec<PathBuf> = fs::read_dir(self.desktop).map_err(|_| FILE_ERROR)?
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("lnk")))
+            .filter(|path| own(path, self.brand_icon))
+            .collect();
+        found.sort();
+        // A copy that the user made has the same icon; the original has the name that was installed.
+        let Some(path) = found.iter().find(|path| named(path, self.brand_name))
+            .or_else(|| (found.len() == 1).then(|| &found[0])) else { return Ok(()) };
+        let path = self.change(path, self.brand_name, self.standard_name, self.executable)?;
+        let mut temporary = NamedTempFile::new_in(self.state_dir).map_err(|_| FILE_ERROR)?;
+        serde_json::to_writer(&mut temporary, &path).map_err(|_| FILE_ERROR)?;
+        temporary.persist(&record).map_err(|_| FILE_ERROR)?;
+        Ok(())
+    }
+
+    fn change(&self, path: &Path, from: &str, to: &str, icon: &Path) -> Result<PathBuf, String> {
+        let current = path.file_stem().and_then(|stem| stem.to_str()).ok_or(FILE_ERROR)?;
+        let name = if named(path, from) { to } else { current };
+        match change_shortcut(self.executable, self.desktop, self.state_dir, name, icon, Some(path), false, false)? {
+            ShortcutOutcome::Deployed(path) => Ok(path),
+            _ => Err(FILE_ERROR.into()),
+        }
+    }
+}
+
+/// Whether a shortcut has this name, or this name with the number added when it was taken.
+fn named(path: &Path, name: &str) -> bool {
+    let name = shortcut_stem(name);
+    path.file_stem().and_then(|stem| stem.to_str()).and_then(|stem| stem.strip_prefix(name.as_str()))
+        .is_some_and(|rest| rest.is_empty() || rest.strip_prefix(" (").and_then(|rest| rest.strip_suffix(')'))
+            .is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())))
+}
+
+fn shortcut_stem(name: &str) -> String {
+    name.chars()
+        .map(|ch| if ch.is_control() || "\\/:<>\"|?*".contains(ch) { '_' } else { ch })
+        .collect::<String>().trim().trim_end_matches([' ', '.']).into()
+}
+
 fn change_shortcut(
     executable: &Path,
     desktop: &Path,
@@ -301,9 +390,7 @@ fn change_shortcut(
     if !portable::no_link(icon)?.is_file() {
         return Err(FILE_ERROR.into());
     }
-    let mut stem: String = brand_name.chars()
-        .map(|ch| if ch.is_control() || "\\/:<>\"|?*".contains(ch) { '_' } else { ch })
-        .collect::<String>().trim().trim_end_matches([' ', '.']).into();
+    let mut stem = shortcut_stem(brand_name);
     if stem.is_empty() {
         return Err("OEM_BRAND_NAME_INVALID".into());
     }
@@ -731,10 +818,71 @@ mod tests {
             deploy_shortcut(&self.program, &self.desktop, &self.state, name, icon, selected, automatic)
         }
 
+        fn package(&self) -> PackageShortcut<'_> {
+            PackageShortcut {
+                executable: &self.program, desktop: &self.desktop, state_dir: &self.state,
+                brand_name: "样品能源 测试版", brand_icon: &self.icon, standard_name: "源和储 YHCPowerOS 测试版",
+            }
+        }
+
         fn links(&self) -> Vec<PathBuf> {
             fs::read_dir(&self.desktop).unwrap().map(|entry| entry.unwrap().path())
                 .filter(|path| path.extension().is_some_and(|extension| extension == "lnk")).collect()
         }
+    }
+
+    #[test]
+    fn package_shortcut_follows_expiry_and_renewal() {
+        let fixture = ShortcutFixture::new();
+        let branded = fixture.desktop.join("样品能源 测试版.lnk");
+        let taken = fixture.desktop.join("源和储 YHCPowerOS 测试版.lnk");
+        let other = fixture.work.path().join("Other.exe");
+        fs::write(&other, b"another executable").unwrap();
+        write_shortcut(&taken, &other, &other).unwrap();
+        let foreign = fs::read(&taken).unwrap();
+        // The user's own link to this program without the package's icon is not ours.
+        let own_link = fixture.desktop.join("我的入口.lnk");
+        write_shortcut(&own_link, &fixture.program, &fixture.program).unwrap();
+        let own_bytes = fs::read(&own_link).unwrap();
+        write_shortcut(&branded, &fixture.program, &fixture.icon).unwrap();
+        fs::create_dir(&fixture.state).unwrap();
+        let shows = |path: &Path, icon: &Path| {
+            let _apartment = ComApartment::new().unwrap();
+            link_uses_icon(&load_link(path).unwrap(), icon)
+        };
+
+        fixture.package().follow(true).unwrap();
+        assert!(shows(&branded, &fixture.icon));
+        let standard = fixture.desktop.join("源和储 YHCPowerOS 测试版 (2).lnk");
+        for _ in 0..2 {
+            fixture.package().follow(false).unwrap();
+            assert!(!branded.exists() && shows(&standard, &fixture.program));
+            assert_eq!(fixture.links().len(), 3);
+        }
+        for _ in 0..2 {
+            fixture.package().follow(true).unwrap();
+            assert!(!standard.exists() && shows(&branded, &fixture.icon));
+            assert_eq!(fixture.links().len(), 3);
+        }
+        assert_eq!(fs::read(&taken).unwrap(), foreign);
+        assert_eq!(fs::read(&own_link).unwrap(), own_bytes);
+
+        // A name chosen by the user stays; only the icon follows.
+        let renamed = fixture.desktop.join("办公室电脑.lnk");
+        fs::rename(&branded, &renamed).unwrap();
+        fixture.package().follow(false).unwrap();
+        assert!(shows(&renamed, &fixture.program));
+        fixture.package().follow(true).unwrap();
+        assert!(shows(&renamed, &fixture.icon));
+
+        // Deleted in either state: nothing is made again.
+        fixture.package().follow(false).unwrap();
+        fs::remove_file(&renamed).unwrap();
+        for active in [false, true, false] {
+            fixture.package().follow(active).unwrap();
+            assert_eq!(fixture.links().len(), 2);
+        }
+        assert_eq!(fs::read(&own_link).unwrap(), own_bytes);
     }
 
     #[test]

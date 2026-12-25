@@ -1,3 +1,4 @@
+import { readAgencyPrice } from './billAgencyPrice';
 import type { CatalogQueryWorkflow, ClassifiedResponse, GeoNavigationRegion } from './catalogQueryWorkflow';
 import type { CatalogContentScope, CatalogRecord } from './catalogTypes';
 import { Exact } from './economicDecimal';
@@ -206,7 +207,7 @@ function resultText(month: string, location: string, tou: CatalogRecord | undefi
     const peak = price('PEAK'), valley = price('VALLEY');
     const labels = dimensions.map(([key]) => displayDimension(tariff.data[key])).filter(Boolean);
     if (labels.length) lines.push('适用条件　' + labels.join(' · '));
-    lines.push('代理购电价（元/kWh） '+(tariff.data.agencyPurchasePriceCnyPerKwh??'未公布'),
+    lines.push('代理购电价（元/kWh） '+(readAgencyPrice(tariff.data)??'未公布'),
       '到户分时单价（元/kWh）', tiers.map(([code, label]) => label + ' ' + (price(code) ?? '未公布')).join('；'),
       '峰谷价差（峰－谷）　' + (peak == null || valley == null ? '缺少峰价或谷价，无法计算' : Exact.of(String(peak)).sub(String(valley)).text() + ' 元/kWh'));
   } else if(kind!=='TOU')lines.push(priceStatus === 'STOPPED' ? '该月适用代理购电价已停用。' : '该月暂无适用的代理购电价，无法计算峰谷价差。');

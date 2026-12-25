@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from ..catalog_access import PRODUCT_FEATURE_CODE
+from ..request_guard import request_address
 from .account_service import AccountError
 from .wechat_demo import DemoError
 
@@ -54,7 +55,7 @@ def create_demo_router(demo, accounts, gate, *, official=None):
     def throttle(request):
         try:
             # Same bounded limiter as login, separated from ordinary account passwords.
-            accounts.throttle("wechat-demo:"+str(request.client.host if request.client else "local"))
+            accounts.throttle("wechat-demo:"+request_address(request))
         except AccountError as exc:
             raise HTTPException(exc.status,exc.code) from None
 

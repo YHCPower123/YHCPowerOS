@@ -32,7 +32,7 @@ def test_projects_are_bought_for_a_year_added_up_and_renewed(owned_database):
             await add_account_access(db)
             row = await db.fetchrow("SELECT content,published_revision FROM public.calculation_rule_release r JOIN public.calculation_rule_state s "
                                     "USING(country_code,rule_key,published_revision) WHERE rule_key='ACCOUNT_ACCESS'")
-            assert json.loads(row["content"]) == default_rule() and row["published_revision"] == 2
+            assert json.loads(row["content"]) == default_rule() and row["published_revision"] == 3
             free, personal, team = [await seed_account(db) for _ in range(3)]
         billing, settings = repositories(owned_database)
         await configure(settings, free)
@@ -116,10 +116,29 @@ def test_projects_are_bought_for_a_year_added_up_and_renewed(owned_database):
         await commerce.purchase_balance(personal, "PROJECTS-1", BalanceQuote(requestId=uuid4(), amountFen=500, points=0))
         assert (await projects(personal))[0]["limit"] == 2
 
-        # Member knowledge is part of every OEM edition; the other personal benefits are unchanged.
-        assert [await commerce.knowledge_member(owner) for owner in (free, personal, team)] == [False, True, True]
+        # Every OEM edition has the personal benefits, the team edition too.
+        assert [await commerce.oem_member(owner) for owner in (free, personal, team)] == [False, True, True]
         assert await commerce.member_access_until(free) is None and await commerce.member_access_until(team) is not None
-        assert await commerce.personal_member(team) is False
+
+        # The admin account list names what was paid for, with the end of a monthly edition.
+        async with fixture_admin(owned_database) as db:
+            await db.execute((MIGRATIONS / "000164_account_paid_editions.up.sql").read_text(encoding="utf-8"))
+            monthly, lapsed = await seed_account(db), await seed_account(db)
+            await db.execute("INSERT INTO public.staging_wechat_phone(user_id,phone) VALUES($1,'13800001234')", monthly)
+        for owner in (monthly, lapsed):
+            await buy(owner, "PERSONAL_MONTHLY", 990)
+        await admin("UPDATE public.product_oem_entitlement SET monthly_started_at=now()-interval '40 days',monthly_expires_at=now()-interval '1 day' "
+                    "WHERE administrator_id=$1", lapsed)
+        ids = [free, personal, team, monthly, lapsed]
+        rows = {row["userId"]: row for row in json.loads(await admin("SELECT public.account_management_summaries($1::uuid[],false)", ids))}
+        assert [rows[str(owner)]["entitlements"] for owner in ids] == [[], ["PERSONAL"], ["TEAM"], ["PERSONAL_MONTHLY"], []]
+        assert [bool(rows[str(owner)]["entitlementExpiresAt"]) for owner in ids] == [False, False, False, True, False]
+        assert (rows[str(monthly)]["phone"], rows[str(free)]["phone"]) == ("138****1234", None)
+        assert rows[str(team)]["addedProjects"] == 200 and rows[str(free)]["addedProjects"] == 0
+        # A monthly edition beside a lasting one has no end to show.
+        await buy(monthly, "PERSONAL", 98_000)
+        row, = json.loads(await admin("SELECT public.account_management_summaries($1::uuid[],false)", [monthly]))
+        assert (row["entitlements"], row["entitlementExpiresAt"]) == (["PERSONAL", "PERSONAL_MONTHLY"], None)
 
         # Paid packs block going back.
         down = (MIGRATIONS / "000150_cloud_project_packs.down.sql").read_text(encoding="utf-8")

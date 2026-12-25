@@ -1,7 +1,7 @@
 import {validateBusinessChunk, type BusinessSelection} from "./catalogBusiness";
 import type { CatalogDistributionClient } from "../infrastructure/catalogDistributionClient";
 import {sameContentScope} from './catalogAccess';
-import {priceLibraryCandidateAreas} from './priceLibraryIndex';
+import {priceLibraryAreas,priceLibraryCandidateAreas} from './priceLibraryIndex';
 import type {InstalledReadSelection} from '../infrastructure/catalogDistributionClient';
 
 /** Task-only diagnostics, never catalog/UI data; final builds leave its flag unset. */
@@ -97,12 +97,14 @@ export interface VerifiedLocalCatalog {
   "tou-plans": CatalogChunk;
   "proxy-tariffs": CatalogChunk;
   "retail-tou-tariffs"?: CatalogChunk;
+  /** Provinces and cities, each with the county its government sits in; from the region rule. */
+  regionSeats?: Readonly<Record<string,string>>;
 }
 /** Authentic GEO-only display/selection input; no complete-catalog assertion. */
-export type GeoSelectionCatalog=Pick<VerifiedLocalCatalog,'packageId'|'formalRevision'|'projection'|'contentScope'|'geo-grid'>
+export type GeoSelectionCatalog=Pick<VerifiedLocalCatalog,'packageId'|'formalRevision'|'projection'|'contentScope'|'geo-grid'|'regionSeats'>
   & Partial<Pick<VerifiedLocalCatalog,'proxy-tariffs'>>;
 /** Real installed GEO and retail only, never a full four-category catalog. */
-export type RetailSelectionCatalog=Pick<VerifiedLocalCatalog,'packageId'|'formalRevision'|'projection'|'contentScope'|'geo-grid'|'retail-tou-tariffs'>;
+export type RetailSelectionCatalog=Pick<VerifiedLocalCatalog,'packageId'|'formalRevision'|'projection'|'contentScope'|'geo-grid'|'retail-tou-tariffs'|'regionSeats'>;
 /** Page-owned coverage, not a complete verified catalog or Project input. */
 export interface InstalledPriceLibraryCatalog extends VerifiedLocalCatalog {
   kind:'INSTALLED_SELECTION';selection:InstalledReadSelection;
@@ -176,7 +178,8 @@ export async function readInstalledCatalogChunk(client:CatalogDistributionClient
  if(value.contractVersion!==geo['geo-grid'].contractVersion)throw Error('CATALOG_MIXED_CONTRACT_VERSION');
  return value;
 }
-export async function loadInstalledPriceLibraryCatalog(client:CatalogDistributionClient,geo:GeoSelectionCatalog,region:string,year:number,month:string|null):Promise<InstalledPriceLibraryCatalog>{
+/** Without a region, every price area of the package. */
+export async function loadInstalledPriceLibraryCatalog(client:CatalogDistributionClient,geo:GeoSelectionCatalog,region:string|null,year:number,month:string|null):Promise<InstalledPriceLibraryCatalog>{
   if((client.state.status!=='READY'&&client.state.status!=='OFFLINE')||!sameCatalogGeneration(geo,client.state))throw Error('CATALOG_ACTIVE_IDENTITY_CHANGED');
   // A client passed through component props can be a Vue proxy. Copy the small
   // identity explicitly; structuredClone rejects proxies before the first read.
@@ -184,12 +187,12 @@ export async function loadInstalledPriceLibraryCatalog(client:CatalogDistributio
     ...(client.state.projection?{projection:client.state.projection}:{}),
     ...(client.state.contentScope?{contentScope:{...client.state.contentScope,featureCodes:[...client.state.contentScope.featureCodes]}}:{})};
   const selection:InstalledReadSelection={packageId:geo.packageId,formalRevision:geo.formalRevision,
-    priceAreaObjectIds:priceLibraryCandidateAreas(geo,region),months:month?[month]:Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`)};
+    priceAreaObjectIds:region===null?priceLibraryAreas(geo):priceLibraryCandidateAreas(geo,region),months:month?[month]:Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`)};
   const tou=await client.readInstalledSelection('tou-plans',selection);
   const tariff=await client.readInstalledSelection('proxy-tariffs',selection);
   const retail=geo['geo-grid'].contractVersion==='3.0.0'?await client.readInstalledSelection('retail-tou-tariffs',selection):null;
   const result:InstalledPriceLibraryCatalog={kind:'INSTALLED_SELECTION',selection,packageId:geo.packageId,formalRevision:geo.formalRevision,
-    ...(geo.projection?{projection:geo.projection}:{}),...(geo.contentScope?{contentScope:geo.contentScope}:{}),'geo-grid':geo['geo-grid'],
+    ...(geo.projection?{projection:geo.projection}:{}),...(geo.contentScope?{contentScope:geo.contentScope}:{}),...(geo.regionSeats?{regionSeats:geo.regionSeats}:{}),'geo-grid':geo['geo-grid'],
     'tou-plans':chunk(tou.content,'tou-plans',geo.formalRevision),'proxy-tariffs':chunk(tariff.content,'proxy-tariffs',geo.formalRevision),
     ...(retail?{'retail-tou-tariffs':chunk(retail.content,'retail-tou-tariffs',geo.formalRevision)}:{})};
   for(const c of [result['tou-plans'],result['proxy-tariffs'],result['retail-tou-tariffs']].filter(c=>c!==undefined)){
@@ -209,7 +212,7 @@ export async function loadInstalledRetailCatalog(client:CatalogDistributionClien
  const retail=chunk(read.content,'retail-tou-tariffs',geo.formalRevision);
  if(retail.projection!==geo.projection||retail.contractVersion!==geo['geo-grid'].contractVersion)throw Error('CATALOG_PROJECTION_MISMATCH');
  return {packageId:geo.packageId,formalRevision:geo.formalRevision,...(geo.projection?{projection:geo.projection}:{}),
-  ...(geo.contentScope?{contentScope:geo.contentScope}:{}),'geo-grid':geo['geo-grid'],'retail-tou-tariffs':retail};
+  ...(geo.contentScope?{contentScope:geo.contentScope}:{}),...(geo.regionSeats?{regionSeats:geo.regionSeats}:{}),'geo-grid':geo['geo-grid'],'retail-tou-tariffs':retail};
 }
 
 async function loadLocalCatalog(client: CatalogDistributionClient, allowOffline: boolean, installedGeo?:GeoSelectionCatalog): Promise<VerifiedLocalCatalog> {
@@ -236,6 +239,7 @@ async function loadLocalCatalog(client: CatalogDistributionClient, allowOffline:
   if (new Set(versions).size !== 1) throw new Error("CATALOG_MIXED_CONTRACT_VERSION");
   const result: VerifiedLocalCatalog = {
     packageId, formalRevision,
+    ...(installedGeo?.regionSeats ? {regionSeats: installedGeo.regionSeats} : {}),
     ...(projection ? {projection} : {}),
     ...(contentScope ? {contentScope} : {}),
     "geo-grid": chunk(geo.content, "geo-grid", formalRevision),

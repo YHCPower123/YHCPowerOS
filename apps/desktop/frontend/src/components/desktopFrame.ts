@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
@@ -37,6 +37,11 @@ export function useGlobalRail() {
 
 type Caption = {enabled:boolean;maximized:boolean;env:string;version:string}
 export type CaptionAction = 'toggle'|'minimize'|'close'
+/** Two frames, or a moment where a hidden window gets no frames. */
+const drawn = () => new Promise<void>(resolve => {
+  const timer = window.setTimeout(resolve, 200)
+  requestAnimationFrame(() => requestAnimationFrame(() => { window.clearTimeout(timer); resolve() }))
+})
 export function useDesktopFrame() {
   const enabled = ref(false), maximized = ref(false), badge = ref(''), version = ref('')
   let mounted = false, sequence = 0
@@ -66,7 +71,8 @@ export function useDesktopFrame() {
     if (!('__TAURI_INTERNALS__' in window)) return
     mounted = true
     window.addEventListener('resize',refresh)
-    void run('install')
+    // The window stays hidden until this page can be seen; the program shows it anyway after a while.
+    void run('install').then(() => nextTick()).then(drawn).then(() => { if (mounted) void send('show').catch(() => {}) })
   })
   onUnmounted(() => {
     mounted = false

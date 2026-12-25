@@ -1,0 +1,6 @@
+{
+ "key": "dW50cnVzdGVkIGNvbW1lbnQ6IFlIQ1Bvd2VyT1MgVEVTVCBPTkxZClJXUmFWNUthYXRGd3gxaElNc3RlOWgzK001MzJMTURvblBmWEgzUkVkSEprSlBWUHFicVBSNDRMCg==",
+ "installer": "TEST installer 1.2.3\n4f4c7f1654a4ddfa29bb627e298fb228f7feb5716949e3d80020ef143af9b6f8\n",
+ "signature": "untrusted comment: YHCPowerOS TEST ONLY\nRURaV5KaatFwxyj03hncuuEzg0IqVyvggupfukTka56I4wjrFDSzhjVlN+zWSfHVzJptIBtCYXQ4Y4k1ivTd1RGpsxSv+xeoUAc=\ntrusted comment: timestamp:1798134425\tfile:installer.exe\ttest\nmYIJ7+qNm6iEYVFI7zKFJj7rHo9SRzqSifSTpeQJqwADID79VvJHZEVbXdD8UiNxgp/DALsXqk4aI8kfbyBRDA==\n",
+ "list": "1310ca2c8932dbd118668bd97442558a3e1f546b5e15c69699dfbd6024f548d8\t7\tYHCPowerOS.exe\n1a2fc26dc7ea5a2a4748b7cb2b1ef193d96ab2c99f93092f69e63075b28d1278\t9\tYHCPowerOS.exe.minisig\n08f166476de183f7a1b2874d544d37912aaf8d19b92013e1aafe233ba231024a\t300000\tresources/data/weather.json.gz\n"
+}

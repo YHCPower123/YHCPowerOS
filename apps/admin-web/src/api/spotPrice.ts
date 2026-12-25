@@ -14,6 +14,8 @@ export type AdminSpotPort=Readonly<{
  geo:(country:string)=>Promise<PublishedGeoOptions>;
  /** Provinces alone, so that the page need not wait for every county. */
  provinces?:(country:string)=>Promise<PublishedGeoOptions>;
+ /** One province with its cities and counties. */
+ province?:(country:string,provinceObjectId:string)=>Promise<PublishedGeoOptions>;
  nodes:(query:SpotQuery,year:number,month?:string)=>Promise<readonly SpotNode[]>;
  year:(query:SpotQuery,year:number)=>Promise<readonly SpotYearMonth[]>;
  month:(query:SpotQuery,month:string)=>Promise<SpotRecord|null>;
@@ -42,6 +44,7 @@ export function createAdminSpotPort(actorId:string,fetcher:typeof fetch=catalogF
  return {
  geo:country=>fetchPublishedGeoOptions(country,undefined,fetcher),
  provinces:country=>fetchPublishedGeoOptions(country,undefined,fetcher,undefined,{regionScope:'PROVINCES'}),
+ province:(country,provinceObjectId)=>fetchPublishedGeoOptions(country,undefined,fetcher,undefined,{provinceObjectId}),
  async nodes(query,year,month){const body=await request(`${admin}?${params(query,{year:String(year),...(month?{businessMonth:month}:{})})}`);if(!object(body)||body.countryCode!==query.countryCode||body.year!==year||!Array.isArray(body.nodes))invalid();return body.nodes as SpotNode[];},
  async year(query,year){const url=query.nodeId?`${admin}/${encodeURIComponent(query.nodeId)}/year`:`${consumer}/year`;if(!query.nodeId&&!query.regionObjectId)return [];
  const body=await request(`${url}?${params(query,{year:String(year)})}`);if(!object(body)||body.countryCode!==query.countryCode||body.year!==year||!Array.isArray(body.months)||body.months.length!==12||(query.nodeId?body.nodeId!==query.nodeId:body.regionObjectId!==query.regionObjectId))invalid();

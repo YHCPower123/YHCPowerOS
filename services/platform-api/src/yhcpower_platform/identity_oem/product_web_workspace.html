@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>用户工作台 · 源和储</title>
+<title>源和储</title>
 <style nonce="__NONCE__">
 .sku-stage{box-sizing:border-box;position:relative;padding:16px;border-radius:14px;background:linear-gradient(135deg,#f6fafb,#e1ebf0);border:1px solid #dbe6eb;margin:10px 0;color:#214152}
 .sku-stage p{font-size:14px;font-weight:600;margin:0;overflow-wrap:anywhere}
@@ -29,31 +29,10 @@
   .round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
   .round[aria-expanded=true],.round:hover{background:#e8f1fa}
   .workbench{width:min(100%,79rem);box-sizing:border-box;padding:4.75rem clamp(1rem,4vw,2.5rem) 2rem}
-  .chat-layout{min-height:calc(100dvh - 7rem);padding:0;background:none;border:none;display:flex;flex-direction:column}
-  .hero{text-align:center;padding-top:clamp(1rem,18.5dvh,15rem)}
-  .hero-logo{display:block;position:relative;width:6.5rem;height:6.5rem;margin:0 auto 1.15rem}
-  .hero-logo img{width:100%;height:100%;object-fit:contain}
-  .hero-logo::after{content:'';position:absolute;right:-4px;top:7px;width:10px;height:10px;border-radius:50%;background:#ffbe24;box-shadow:0 0 0 6px #ffca242c}
-  .hero h1{font-weight:750;font-size:clamp(1.35rem,3vw,1.9rem);margin:0 0 .45rem}
   .workbench-nav{display:flex;align-items:center;justify-content:center;gap:.65rem;pointer-events:auto}
   .workbench-nav :is(button,a){display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.25rem;padding:.2rem 1rem;border:1px solid #c6d7e8;border-radius:999px;background:#fff;color:#245b90;font-size:inherit;font-weight:600;text-decoration:none;white-space:nowrap}
   .workbench-nav :is(button,a):hover{background:#e8f1fa}
   .back,.tool{background:#fff;color:#245b90;border-color:#c6d7e8}
-  .chat-layout.chat-active .hero,.chat-layout.chat-active .home-copy{display:none}
-  .chat-layout.chat-active #chat-composer{position:sticky;bottom:max(0px,env(safe-area-inset-bottom))}
-  .chat-layout.chat-active .messages{margin-bottom:1rem;flex:1}
-  .messages{display:grid;align-content:start;gap:1rem}
-  .message{width:fit-content;max-width:min(44rem,90%);padding:.68rem .9rem;background:#e8f2fc;border:1px solid #d2e1ef;border-radius:.8rem;white-space:pre-wrap;overflow-wrap:anywhere;justify-self:end}
-  .answer{background:#fff;justify-self:start;display:grid;grid-template-columns:1fr;position:relative;margin-left:3rem}
-  .answer::before{content:'AI';position:absolute;left:-3rem;top:0;display:grid;place-items:center;width:2.15rem;height:2.15rem;border-radius:10px;background:#245a9b;color:#fff;font-size:.86rem}
-  #compose{margin:0;display:grid;gap:.6rem;padding:.9rem 1rem;border:1px solid #bdcfe1;border-radius:1.25rem;background:#fff;box-shadow:0 12px 32px #24476213}
-  #question{resize:vertical;width:100%;min-height:5rem;box-sizing:border-box;border:0;background:transparent;font:inherit;color:inherit;padding:.15rem 0;line-height:1.55}
-  #question::placeholder{color:#60758b}.composer-actions{display:flex;align-items:center;gap:.7rem}.composer-actions #send{margin-left:auto;padding:.35rem .9rem}
-  .composer-actions .tool{border-radius:.7rem}.composer-actions .tool:disabled{color:#526f89;opacity:.75}
-  .home-copy>p{text-align:center;color:#59758e;margin:1.45rem 0 1.7rem}
-  .home-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem}
-  .home-cards article{border:1px solid #d3e0ed;background:#fff;border-radius:1rem;padding:1.15rem;color:#59758e}
-  .home-cards strong{display:block;color:#142d46;margin-bottom:.43rem}
   .drawer{position:fixed;z-index:5;top:4.5rem;width:min(23rem,calc(100% - 2rem));box-sizing:border-box;max-height:calc(100dvh - 6rem);overflow:auto;box-shadow:0 14px 40px #26456726}
   .drawer-left{left:1rem}.drawer-right{right:1rem}.drawer-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem}.drawer-heading h2{margin:0}
   .account-name-row{display:flex;align-items:center;gap:.7rem;margin-block:.9rem}
@@ -62,16 +41,12 @@
   #account-name-form label{width:100%}
   #account-name-form input{width:100%;min-width:0}
   #account-status:empty{display:none}
-  .board{display:grid;gap:.5rem;margin-top:1rem}.board details{background:#f8fbff;border:1px solid #d2e0ee;border-radius:.65rem;padding:.55rem .7rem}
-  .board summary{cursor:pointer;font-weight:650}.board p{margin:.3rem 0;color:#526f8c;font-size:.9rem}
   #cloud-projects{display:grid;gap:.5rem;margin:.7rem 0}#cloud-projects button{text-align:left}
-  #cloud-create{display:grid;margin-top:1rem}#cloud-create input{width:100%;min-width:0}
   #cloud-files{padding-left:1.25rem;overflow-wrap:anywhere}
   .catalog-panel{margin-top:.75rem}
   #login-dialog{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));color:inherit;border:1px solid #bfd1e4;border-radius:1rem;padding:1rem;box-shadow:0 16px 50px #24476940}
   #login-dialog::backdrop{background:#122e4b55}#login-frame{display:block;width:100%;height:min(29rem,64dvh);border:0}
-  #login-dialog #mini-auth{padding:1rem 0 0}#chat-status{color:#526f89;margin:.35rem 0}
-  .citation{margin-top:.5rem}
+  #login-dialog #mini-auth{padding:1rem 0 0}
   .catalog-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.6rem;margin-block:.85rem}
   .catalog-items .catalog-card{display:grid;align-content:start;gap:.25rem;padding:.65rem .8rem;min-width:0;text-align:left;color:#142d46;background:#f7fbff;border-color:#c6d7e8;border-radius:.7rem;overflow-wrap:anywhere}
   .catalog-card:hover{background:#eef5fc}
@@ -94,33 +69,37 @@
   .catalog-specs div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:.65rem;padding:.5rem .25rem;border-bottom:1px solid #dfe9f3}
   .catalog-specs dt{color:#526f89}
   .catalog-specs dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
-  .tariff-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .8rem;margin-bottom:.8rem}
-  .tariff-summary h3,.tariff-summary p{margin:0}
-  .tariff-summary h3{font-size:1.25rem}
-  .tariff-month{background:#e8f1fa;color:#245b90;border-radius:999px;padding:.12rem .65rem}
-  .tariff-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.85rem}
-  .tariff-block{min-width:0;border:1px solid #d2e0ee;border-radius:.85rem;padding:clamp(.7rem,2vw,1rem)}
-  .tariff-block h3{margin:0 0 .45rem}
-  .tariff-note{margin:.45rem 0;color:#526f89}
-  #classes{width:100%;min-width:0}
-  .tariff-conditions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .65rem;margin:.7rem 0}
-  .tariff-conditions div{min-width:0;overflow-wrap:anywhere}
-  .tariff-conditions dt{color:#526f89;font-size:.85rem}
-  .tariff-conditions dd,.tariff-values dd{margin:0;font-weight:600}
-  .tariff-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(5.35rem,100%),1fr));gap:.4rem;margin:.65rem 0 0;font-variant-numeric:tabular-nums}
-  .tariff-values div{min-width:0;border-radius:.6rem;background:#edf4fa;padding:.45rem .5rem;text-align:center}
-  .tariff-values dt{font-size:.92rem}
-  .tariff-values dd{font-size:1.15rem;overflow-wrap:anywhere}
-  [data-tier=SHARP],[data-tier=PEAK]{--tier-bg:#fff0e7;--tier-fg:#8a390f}
-  [data-tier=FLAT]{--tier-bg:#eaf1fa;--tier-fg:#25527e}
-  [data-tier=VALLEY],[data-tier=DEEP_VALLEY]{--tier-bg:#e4f4eb;--tier-fg:#21644c}
-  .tariff-values [data-tier],.tariff-time-tier{background:var(--tier-bg,#edf4fa);color:var(--tier-fg,#245b90)}
-  .tariff-day h4{margin:.65rem 0 .2rem;font-size:.95rem}
-  .tariff-day ul{list-style:none;margin:0;padding:0}
-  .tariff-day li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px solid #e4ecf2;font-variant-numeric:tabular-nums}
-  .tariff-day li:last-child{border-bottom:0}
-  .tariff-time-tier{min-width:1.7rem;border-radius:999px;padding:.05rem .35rem;text-align:center;font-weight:650}
-  @media (max-width:50rem){.tariff-results{grid-template-columns:1fr}}
+  .place{display:grid;gap:.6rem;margin:0 0 .9rem}
+  .month{display:flex;align-items:center;gap:.4rem}
+  .month input{flex:1;min-width:0;text-align:center;font-weight:600}
+  .month button{flex:none;width:44px;padding:0;font-size:1.4rem;line-height:1;background:#fff;color:#245b90;border-color:#c6d7e8}
+  .place-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+  .place-row select{width:100%;min-width:0}
+  #status:empty{display:none}
+  .now{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem .7rem;border-radius:.8rem;padding:.8rem 1rem;margin-bottom:.9rem;background:var(--tier-bg,#edf4fa);color:var(--tier-fg,#245b90)}
+  .now strong{font-size:1.7rem;line-height:1.2;font-variant-numeric:tabular-nums}
+  .chip-row{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+  .chip-row::-webkit-scrollbar{display:none}
+  .chip-row button{flex:none;min-height:36px;padding:.1rem .85rem;border-radius:999px;background:#fff;color:#33566f;border-color:#c6d7e8;font-weight:500;white-space:nowrap}
+  .chip-row button[aria-pressed=true]{background:#225c9d;border-color:#225c9d;color:#fff}
+  #classes{display:grid;gap:.55rem;margin-bottom:.9rem}
+  .class-row{display:grid;grid-template-columns:4.6em minmax(0,1fr);align-items:center;gap:.4rem}
+  .class-row>span{color:#526f89;font-size:.9rem}
+  .day-bar{position:relative;display:flex;height:30px;margin:.8rem 0 0;border-radius:.45rem;overflow:hidden}
+  .day-bar span{flex:1 1 0;min-width:0;background:var(--tier-fill,#b9c9d6)}
+  .day-bar i{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#142d46;box-shadow:0 0 0 1px #fff}
+  .day-hours{display:flex;justify-content:space-between;margin:.2rem 0 .6rem;color:#526f89;font-size:.8rem;font-variant-numeric:tabular-nums}
+  .tiers{list-style:none;margin:0;padding:0}
+  .tiers li{display:grid;grid-template-columns:2.6rem 5.2rem minmax(0,1fr);align-items:baseline;gap:.6rem;padding:.65rem 0;border-top:1px solid #e4ecf2;font-variant-numeric:tabular-nums}
+  .tiers b{text-align:center;border-radius:.4rem;padding:.05rem 0;background:var(--tier-bg,#edf4fa);color:var(--tier-fg,#245b90)}
+  .tiers strong{font-size:1.15rem}
+  .tiers span{color:#33566f;line-height:1.6}
+  .tariff-note{margin:.7rem 0 0;color:#526f89;font-size:.9rem}
+  [data-tier=SHARP]{--tier-bg:#fde4e0;--tier-fg:#96271a;--tier-fill:#d9593f}
+  [data-tier=PEAK]{--tier-bg:#fff0e0;--tier-fg:#8a4a0f;--tier-fill:#f0a24b}
+  [data-tier=FLAT]{--tier-bg:#eaf1fa;--tier-fg:#25527e;--tier-fill:#9dbfe0}
+  [data-tier=VALLEY]{--tier-bg:#e4f4eb;--tier-fg:#21644c;--tier-fill:#69b893}
+  [data-tier=DEEP_VALLEY]{--tier-bg:#d5ebe3;--tier-fg:#124c39;--tier-fill:#2c7f62}
   @media (max-width: 42rem) {
     :root{font-size:14px;line-height:1.55;-webkit-text-size-adjust:100%;text-size-adjust:100%}
     h1,#conversation-title{font-size:18px;line-height:1.3;margin-bottom:.75rem;overflow-wrap:anywhere}
@@ -130,27 +109,10 @@
     .round{width:44px;height:44px;min-height:44px}
     .round svg{width:20px;height:20px}
     .workbench{padding:4rem .8rem 1rem}
-    .hero{padding-top:clamp(.35rem,2.5dvh,1.25rem)}
-    .hero-logo{width:3.65rem;height:3.65rem;margin-bottom:.55rem}
-    .hero h1{font-size:18px;font-weight:700;line-height:1.3;margin-bottom:.3rem}
-    .messages{gap:.65rem}
-    .message{box-sizing:border-box;padding:.55rem .65rem}
-    .answer{margin-left:2.3rem;max-width:calc(100% - 2.3rem)}
-    .answer::before{left:-2.3rem;width:1.85rem;height:1.85rem;border-radius:8px}
-    #compose{gap:.4rem;padding:.55rem .7rem;border-radius:1rem}
-    #question{font-size:16px;min-height:4rem;line-height:1.4}
-    #question::placeholder{font-size:14px}
     button{min-height:44px}
-    .composer-actions{gap:.5rem;font-size:13px}
-    .home-copy>p,.home-cards article{font-size:12.5px;line-height:1.5}
-    .home-copy>p{margin:.7rem 0 .85rem}
-    .home-cards{grid-template-columns:1fr;gap:.5rem}
-    .home-cards article{padding:.6rem .75rem;border-radius:.75rem}
-    .home-cards strong{font-size:13.5px;margin-bottom:.2rem}
     .drawer{top:4rem;width:min(23rem,calc(100% - 1.6rem));max-height:calc(100dvh - 5rem);padding:.8rem}
     .drawer-left{left:.8rem}.drawer-right{right:.8rem}
     .drawer-heading{gap:.65rem}
-    #cloud-create,.board{margin-top:.7rem}
     form{gap:.65rem;margin-block-end:.8rem}
     .catalog-panel{padding:.8rem;margin-top:0}
     .catalog-panel form label{flex:1 1 8rem;min-width:0}
@@ -172,16 +134,18 @@
   #account-payment-dialog::backdrop{background:#15324a80}
   #account-payment-dialog form{margin:.8rem 0}
   #account-payment-dialog select{max-width:100%}
-  #account-payment-qr{display:block;width:12rem;max-width:100%;margin:.65rem auto}
   @media (max-width:42rem){
     :root[data-ui-font-size="small"]{font-size:75%}
     :root[data-ui-font-size="large"]{font-size:100%}
-    .shell{display:grid;grid-template-columns:1fr 1fr;row-gap:.4rem;background:#f4f8fb}
-    #right-menu{grid-column:2;grid-row:1;justify-self:end}
-    .workbench-nav{grid-column:1/-1;grid-row:2;gap:.25rem;font-size:min(1rem,3.8vw)}
-    .workbench-nav :is(button,a){min-height:44px;padding:.15rem .4rem}
-    .workbench{padding-top:7.75rem}
-    .drawer{top:7.75rem;max-height:calc(100dvh - 8.5rem)}
+    body{background:#f4f8fb}
+    .shell{align-items:center;gap:.4rem;padding:.45rem .7rem;background:#fff;border-bottom:1px solid #dbe6ee;pointer-events:auto}
+    .round{border:0;box-shadow:none}
+    .workbench-nav{flex:1;gap:0;justify-content:space-around;font-size:min(1.08rem,4.3vw)}
+    .workbench-nav button{min-height:44px;padding:0 .3rem;border:0;border-radius:0;color:#526f89;font-weight:500}
+    .workbench-nav button[aria-current=page]{color:#17497f;font-weight:700;box-shadow:inset 0 -3px #225c9d}
+    .workbench{padding:calc(44px + 1.6rem) .7rem 1.5rem}
+    .catalog-panel>h2{display:none}
+    .drawer{top:calc(44px + 1.4rem);max-height:calc(100dvh - 44px - 2rem)}
   }
 
   .visual-workspace-dialog { width:min(96vw,1440px);max-width:96vw;max-height:96vh;padding:1rem;border:1px solid #d5e2eb;border-radius:1rem;color:#17394f;background:#fff; }
@@ -189,52 +153,33 @@
   .visual-workspace-dialog header { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem; }
   .visual-workspace-dialog h2 { margin:0; }
   .visual-workspace-dialog iframe { display:block;width:100%;height:72vh;border:1px solid #d5e2eb;border-radius:.5rem; }
-  #site-design-dialog > header { display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto; }
-  #site-design-heading { min-width:0;width:clamp(9rem,12vw,12rem);max-width:100%; }
-  #site-design-title { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-  #site-catalog{width:min(92vw,700px);padding:20px;border:0;border-radius:16px;color:#183848;max-height:88vh}
-  #site-catalog::backdrop{background:#122f4770}
-  #site-catalog form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  #site-catalog input{padding:10px;border:1px solid #c6d3df;border-radius:8px;flex:1;min-width:140px}
-  #site-catalog-results{display:grid;gap:8px;margin-top:12px}
-  #site-catalog-results .catalog-card{width:100%}
-  #site-design-actions { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem; }
-  #site-design-results { display:flex;align-items:center;gap:.55rem;min-width:0;overflow-x:auto;padding:3px; }
-  #site-design-results p,#site-design-results a { flex:none;white-space:nowrap; }
   .visual-thumbnail { position:relative;flex:0 0 auto;width:9rem;aspect-ratio:16/10;overflow:hidden;padding:0;border:1px solid #c1d6e1;border-radius:.55rem;background:#e9f1f5;text-align:start; }
   .visual-thumbnail img { display:block;width:100%;height:100%;object-fit:contain; }
   .visual-thumbnail span { position:absolute;inset:auto 0 0;padding:.75rem .45rem .3rem;color:#fff;font-size:.78rem;line-height:1.35;background:linear-gradient(transparent,rgb(13 35 53 / 92%)); }
-  .knowledge-article-heading { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.8rem;padding:.9rem;margin-block:.7rem;border-radius:.65rem;background:#15475a;color:white; }
-  .knowledge-article-heading > div { flex:1 1 14rem; }
-  .knowledge-article-heading .catalog-meta { color:#d3eff5; }
-  .knowledge-article-heading > .knowledge-visual-media { flex:0 0 auto;width:min(100%,12rem); }
-  .knowledge-article-heading .visual-thumbnail { display:block;width:100%; }
-  .knowledge-article-heading .visual-thumbnail img { object-fit:cover; }
+  .knowledge-visual-media:empty { display:none; }
+  .knowledge-visual-media .visual-thumbnail { display:block;width:min(100%,20rem); }
+  .knowledge-visual-media .visual-thumbnail img { object-fit:cover; }
   .knowledge-visual-controls { display:flex;justify-content:flex-end;gap:.3rem;margin-top:.3rem; }
   .knowledge-visual-controls button { min-height:1.6rem;width:1.75rem;padding:0;line-height:1; }
   #knowledge-visual-choices:not(:empty) { display:flex;gap:.45rem;flex-wrap:wrap;margin:.45rem 0; }
-  #site-image-preview { width:min(94vw,1050px); }
-  #site-design-preview { display:block;width:100%;max-height:74vh;object-fit:contain;margin-top:.65rem; }
-  #site-load-progress:not([hidden]) { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.22rem .3rem;margin-top:.32rem;color:#486879;font-size:.68rem;line-height:1.35; }
-  #site-load-progress progress { grid-column:1/-1;width:100%;height:.3rem;accent-color:#1d6599; }
-  #site-load-progress .site-step-name,#site-load-progress .site-step-state { display:block; }
-  #site-retry-assets { grid-column:1/-1;justify-self:start;font-size:inherit;padding:.22rem .48rem; }
-  #site-design-status { margin:.3rem 0 0;color:#486879;font-size:.72rem;line-height:1.4; }
-  #site-design-status:empty { display:none; }
-  #site-design-frame { margin-top:.55rem; }
-  #site-design-frame:not(:empty) { min-height:72vh; }
-  @media(max-width:720px){#site-design-dialog > header { grid-template-columns:minmax(0,1fr) auto; }#site-design-results { grid-column:1/-1;grid-row:2; }#site-design-title{max-width:100%;}}
-  .visual-chat-preview {display:flex;align-items:center;gap:.75rem;min-width:0;padding:.5rem .65rem;border:1px solid #d5e2eb;border-radius:.75rem;background:#edf4f8}
-  .visual-chat-preview img {width:3.75rem;height:3.25rem;flex:none;object-fit:cover;border-radius:.35rem}
-  .visual-chat-preview span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .visual-chat-preview button {flex:none;padding:.25rem .6rem;border:0;background:transparent;color:#245b90}
-  #attach-project-files:disabled {display:none}
-  #site-ai-consent {max-width:min(26rem,calc(100vw - 2rem))}
-  #site-ai-consent form {display:flex;justify-content:flex-end;gap:.65rem;margin:0}
-.knowledge-library-layout { display:grid; grid-template-columns:minmax(180px, 230px) minmax(0, 1fr); align-items:start; gap:16px; }
-#knowledge-nav { display:grid; gap:6px; }
-#knowledge-nav button[aria-pressed="true"] { font-weight:700; border-color:#1e608f; }
-#knowledge-items .catalog-card img, .knowledge-overview img { width:100%; aspect-ratio:16 / 9; object-fit:contain; display:block; }
+#knowledge-query { width:100%; margin-bottom:.6rem; }
+#knowledge-items { display:block; margin:.4rem 0 0; }
+#knowledge-items .catalog-card { grid-template-columns:7.2rem minmax(0,1fr); gap:.1rem .8rem; width:100%; padding:.8rem 0; background:none; border:0; border-bottom:1px solid #e1eaf1; border-radius:0; }
+#knowledge-items .catalog-card img { grid-row:1 / span 3; width:100%; aspect-ratio:16 / 10; object-fit:cover; border-radius:.5rem; background:#e9f1f5; }
+#knowledge-items .catalog-card :not(img) { grid-column:2; }
+#knowledge-items .catalog-card strong { font-size:1.08rem; line-height:1.4; }
+#knowledge-items .catalog-summary { line-height:1.5; }
+#knowledge-more { display:block; width:100%; margin-top:.9rem; background:#fff; color:#245b90; border-color:#c6d7e8; }
+.article-top { position:sticky; top:calc(44px + .9rem); z-index:3; display:flex; margin:0 -.2rem .4rem; padding:.35rem .2rem; background:#fff; }
+.knowledge-overview img { width:100%; aspect-ratio:16 / 9; object-fit:contain; display:block; }
+.knowledge-detail-title { margin:.2rem 0 .3rem; font-size:1.55rem; line-height:1.35; }
+#knowledge-detail { font-size:1.12rem; padding-top:0; }
+#knowledge-detail h4 { font-size:1.2rem; line-height:1.4; margin-top:1.7rem; scroll-margin-top:7rem; }
+#knowledge-detail p, #knowledge-detail li { line-height:1.8; }
+#knowledge-detail blockquote { margin:1rem 0; border-left:4px solid #6ea3d2; }
+#knowledge-detail .catalog-table { font-size:1rem; }
+.article-next { display:grid; gap:.5rem; margin-top:2rem; padding-top:1rem; border-top:1px solid #dbe6ee; }
+.article-next button { background:#fff; color:#245b90; border-color:#c6d7e8; text-align:left; padding:.6rem .8rem; line-height:1.4; }
 .knowledge-overview { display:block; width:100%; margin:18px 0; padding:0; }
 .knowledge-lead { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; gap:clamp(16px,3vw,36px); margin-block:16px; }
 @media(max-width:740px) { .knowledge-lead { grid-template-columns:minmax(0,1fr); } }
@@ -243,60 +188,24 @@
 .knowledge-overview-dialog img { display:block; width:min(88vw, 1600px); height:auto; }
 .knowledge-overview-dialog.original-size img { width:auto; max-width:none; }
 .knowledge-tutorial-frame { display:block; width:100%; height:540px; border:0; }
-.knowledge-contents { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
+.knowledge-contents { margin:1rem 0; border:1px solid #d5e2eb; border-radius:.7rem; padding:0 .8rem; }
+.knowledge-contents summary { min-height:44px; display:flex; align-items:center; font-weight:600; color:#245b90; cursor:pointer; }
+.knowledge-contents button { display:block; width:100%; padding:.3rem 0; text-align:left; background:none; color:#214a66; border:0; border-top:1px solid #e4ecf2; border-radius:0; font-weight:500; }
 .knowledge-reference { color:#17537d; text-decoration:underline; }
-.answer:has(.knowledge-answer) { box-sizing:border-box; width:min(65rem, calc(100% - 3rem)); max-width:none; padding:0; border:0; background:transparent; white-space:normal; }
-.knowledge-answer { padding:clamp(12px,2vw,24px); background:#f9fbfd; color:#182f47; border:1px solid #d2dfe9; border-inline-start:4px solid #3b739a; border-radius:12px; }
-.knowledge-answer h3 { margin:.1rem 0 .7rem; font-size:1.25em; }
-.knowledge-answer-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
-.knowledge-answer-grid.has-media { grid-template-columns:minmax(0,1fr) minmax(170px,30%); }
-.knowledge-answer aside { display:grid; align-content:start; gap:10px; }
-.knowledge-answer aside img { display:block; width:100%; aspect-ratio:16 / 9; object-fit:contain; }
-.knowledge-answer details { margin-top:8px; padding-block-start:8px; border-top:1px solid #dee8ef; }
-@media(max-width:740px) { .knowledge-answer-grid.has-media { grid-template-columns:minmax(0,1fr); } }
-@media(max-width:640px) { .knowledge-library-layout { grid-template-columns:minmax(0,1fr); } #knowledge-nav { display:flex; flex-wrap:wrap; } }
-  #ai-access-card:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.85rem 1rem;margin-bottom:.25rem;border:1px solid #cfdeed;border-radius:.75rem;background:#fff;color:#16364e}
-  #ai-access-card h2{margin:0 0 .25rem;font-size:1rem}#ai-access-card p{margin:0;line-height:1.5;font-size:.9rem}
-  #ai-access-card button{flex-shrink:0;min-height:42px;padding:.5rem 1rem}
-  #chat-composer:has(#ai-access-card:not([hidden])) textarea{min-height:3.2em;height:3.2em}
-  @media(max-width:560px){#ai-access-card:not([hidden]){align-items:flex-start;flex-wrap:wrap}#ai-access-card button{margin-left:auto}}
 </style>
 </head>
 <body>
 <header class="shell">
   <button class="round" id="left-menu" type="button" data-panel="account-panel" aria-label="用户账户" title="用户账户" aria-expanded="false" aria-controls="account-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V20"/></svg></button>
-  <nav class="workbench-nav" aria-label="工作台导航">
-    <button type="button" data-panel="tariff-panel">电价库</button>
+  <nav class="workbench-nav" aria-label="资料查询">
+    <button type="button" data-panel="tariff-panel">电价查询</button>
     <button type="button" data-panel="knowledge-panel">知识库</button>
     <button type="button" data-panel="product-panel">产品库</button>
-    <a href="/download">下载</a>
-    <a href="/about">介绍</a>
   </nav>
   <button class="round" id="right-menu" type="button" data-panel="projects-panel" aria-label="项目库" title="项目库" aria-expanded="false" aria-controls="projects-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3z"/></svg></button>
 </header>
 <main class="workbench">
-  <section id="chat-panel" class="chat-layout" data-work-panel>
-    <div class="hero"><span class="hero-logo"><img src="/workspace/brand.png" alt="源和储"></span><h1 id="greeting">嗨，我们一起探索新能源</h1></div>
-    <h1 id="conversation-title" hidden>AI智能工作台</h1>
-    <div id="messages" class="messages" aria-live="polite"></div>
-    <div id="chat-composer">
-      <p id="chat-status" role="status"></p>
-      <section id="ai-access-card" hidden aria-label="继续对话" role="status"><div><h2 id="ai-access-title"></h2><p id="ai-access-description"></p></div><button type="button" id="ai-access-action"></button></section>
-      <form id="compose">
-        <div id="visual-chat-preview" class="visual-chat-preview" hidden><img id="visual-chat-thumbnail" alt=""><span id="visual-chat-filename"></span><button id="visual-chat-remove" type="button" aria-label="移除图片">×</button></div>
-        <textarea id="question" aria-label="你的问题" placeholder="例如：什么是光伏自发自用、余电上网？" maxlength="2000"></textarea>
-        <div class="composer-actions"><input id="visual-chat-image" type="file" accept="image/png,image/jpeg" hidden><button class="tool" id="visual-chat-choose" type="button">＋ 添加资料</button><button class="tool" id="attach-project-files" type="button" disabled>上传项目附件</button><button type="submit" id="send">发送</button></div>
-      </form>
-    </div>
-    <div class="home-copy" id="workbench-home-info">
-      <p>用 AI 解答新能源问题，查阅平台已发布的行业资料。</p>
-      <div class="home-cards">
-        <article><strong>按地区和月份查电价</strong>例如：查湖南衡阳 2026 年 9 月的工商业分时电价。</article>
-        <article><strong>找行业知识和产品</strong>在知识库按关键词搜索，在产品库按类别或品牌筛选。</article>
-        <article><strong>查看已同步项目</strong>在项目库查看云端项目、下载附件原件。完整测算请在桌面端进行。</article>
-      </div>
-    </div>
-  </section>
+  <div id="returning" hidden></div>
   <section id="account-panel" class="drawer drawer-left" aria-labelledby="account-title" hidden>
     <div class="drawer-heading"><h2 id="account-title">用户账户</h2><button class="back" type="button" data-close-drawer>收起</button></div>
     <div class="account-row"><span id="font-size-label">字体调整</span><div class="font-switch" role="group" aria-labelledby="font-size-label">
@@ -322,92 +231,41 @@
     <div class="drawer-heading"><h2 id="account-payment-title"></h2><button type="button" class="back" id="account-payment-close">关闭</button></div>
     <form id="account-payment-form">
       <label id="account-payment-offer-label">选择档位<select id="account-payment-offer"></select></label>
-      <label id="account-payment-amount-label" hidden>充值金额（元）<input id="account-payment-amount" type="number" min="1" max="3000" step="0.01" value="50"></label>
-      <button id="account-payment-submit" type="submit">微信支付</button>
+      <label id="account-payment-amount-label" hidden>充值金额（元）<input id="account-payment-amount" type="number" min="1" max="3000" step="1" value="50"></label>
+      <button id="account-payment-submit" type="submit">去付款</button>
     </form>
     <p id="account-payment-status" role="status"></p>
-    <img id="account-payment-qr" alt="微信支付二维码" hidden>
-    <button class="back" id="account-payment-check" type="button" hidden>查询支付结果</button>
   </dialog>
   <section id="projects-panel" class="drawer drawer-right" aria-labelledby="projects-title" hidden>
     <div class="drawer-heading"><h2 id="projects-title">项目库</h2><button class="back" type="button" data-close-drawer>收起</button></div>
     <p id="cloud-project-status" role="status">暂无云端项目。</p>
     <div id="cloud-projects"></div>
-    <form id="cloud-create" hidden>
-      <label>项目名称<input id="cloud-name" maxlength="120" required></label>
-      <label>项目附件（单个不超过 5 MiB）<input id="cloud-attachments" type="file" multiple></label>
-      <button type="submit">创建云端项目</button>
-    </form>
-    <form id="cloud-import-complete" hidden>
-      <label>已保存的完整项目交接 ZIP（不重新测算，最大 128 MiB）<input id="cloud-complete-file" type="file" accept=".zip,application/zip" required></label>
-      <button type="submit">暂存完整项目</button>
-    </form>
-    <button class="back" type="button" id="open-independent-site">打开 AI效果图</button>
-    <button class="back" type="button" id="project-workbench">查看项目工作台</button>
   </section>
-  <section id="project-board" class="drawer drawer-right" aria-labelledby="board-title" hidden><div class="drawer-heading"><h2 id="board-title">项目板块</h2><button class="back" type="button" data-close-drawer>收起</button></div><button type="button" id="open-project-site" hidden>AI效果图</button><div id="project-sections" class="board"></div></section>
+  <section id="project-board" class="drawer drawer-right" aria-labelledby="board-title" hidden>
+    <div class="drawer-heading"><h2 id="board-title">项目</h2><button class="back" type="button" data-panel="projects-panel">返回项目库</button></div>
+    <h3>项目文件</h3>
+    <ul id="cloud-files"></ul>
+    <p>完整内容请在桌面端查看。</p>
+  </section>
 
-  <dialog id="site-catalog" aria-label="选择布置产品">
-    <form id="site-catalog-search"><input type="search" placeholder="搜索型号或产品名称" aria-label="布置产品关键词" maxlength="150" required>
-      <button type="submit">查找</button><button type="button" id="site-catalog-back">返回布置</button>
-    </form>
-    <p class="catalog-meta">可布置组件、逆变器、储能设备、柴油机组、充电设备和风机。组件应用于整张图，其他设备点选放置。示意尺寸仅用于展示，不参与项目测算。</p>
-    <div id="site-catalog-results" aria-live="polite"></div>
-  </dialog>
-  <dialog id="site-design-dialog" class="visual-workspace-dialog" aria-labelledby="site-design-title">
-    <header>
-      <div id="site-design-heading">
-        <h2 id="site-design-title">AI效果图</h2>
-        <div id="site-load-progress" aria-label="场地设计加载进度" hidden>
-          <progress id="site-load-steps" aria-label="已完成的加载步骤" max="3" value="0"></progress>
-          <span><span class="site-step-name">编辑器</span><span id="site-progress-editor" class="site-step-state"></span></span>
-          <span><span class="site-step-name">项目数据</span><span id="site-progress-draft" class="site-step-state"></span></span>
-          <span><span class="site-step-name">图片与成果</span><span id="site-progress-assets" class="site-step-state"></span></span>
-          <button id="site-retry-assets" type="button" hidden>重试加载成果</button>
-        </div>
-        <p id="site-design-status" role="status"></p>
-      </div>
-      <div id="site-design-results"></div>
-      <div id="site-design-actions">
-        <button type="button" id="site-catalog-open" hidden>从产品库布置</button>
-        <button type="button" id="site-design-recover" hidden>恢复待保存草稿</button>
-        <button type="button" id="site-design-keep-pending" hidden>保留待处理草稿并关闭</button>
-        <button type="button" id="site-design-create" disabled>用此设计创建项目</button>
-        <button type="button" id="site-design-close">关闭</button>
-      </div>
-    </header>
-    <div id="site-design-frame"></div>
-  </dialog>
-  <dialog id="site-image-preview" class="visual-workspace-dialog" aria-labelledby="site-image-preview-title">
-    <header><h2 id="site-image-preview-title"></h2><form method="dialog">
-      <button value="edit">进入场地设计</button>
-      <button value="close" autofocus>关闭</button>
-    </form></header>
-    <img id="site-design-preview" alt="">
-  </dialog>
-  <dialog id="site-ai-consent" class="visual-workspace-dialog" aria-labelledby="site-ai-consent-title" aria-describedby="site-ai-consent-message">
-    <h2 id="site-ai-consent-title">确认发送图片</h2>
-    <p id="site-ai-consent-message"></p>
-    <form method="dialog"><button value="cancel" autofocus>取消</button><button value="allow">确认发送</button></form>
-  </dialog>
   <dialog id="knowledge-visual-dialog" class="visual-workspace-dialog" aria-labelledby="knowledge-visual-title">
     <header><h2 id="knowledge-visual-title">查看 3D</h2><button type="button" id="knowledge-visual-close">关闭</button></header>
     <nav id="knowledge-visual-choices" aria-label="选择互动资源"></nav>
     <div id="knowledge-visual-frame"></div>
   </dialog>
   <section id="knowledge-panel" class="catalog-panel" data-work-panel hidden>
-    <button class="back" type="button" data-panel="chat-panel">返回聊天</button><h2>知识库</h2>
+    <h2>知识库</h2>
     <div id="knowledge-browse">
-      <form id="knowledge-filter"><label>关键词<input id="knowledge-query" type="search" placeholder="搜索标题或正文"></label><label>分类<select id="knowledge-category"></select></label><button>搜索</button></form>
-      <div class="knowledge-library-layout">
-        <nav id="knowledge-nav" aria-label="知识分类"></nav>
-        <div id="knowledge-items" class="catalog-items"></div>
-      </div>
+      <input id="knowledge-query" type="search" placeholder="搜索文章" aria-label="搜索文章">
+      <nav id="knowledge-nav" class="chip-row" aria-label="知识分类"></nav>
+      <p id="knowledge-guest" class="tariff-note" hidden></p>
+      <div id="knowledge-items" class="catalog-items"></div>
+      <button id="knowledge-more" type="button" hidden>查看更多</button>
     </div>
     <article id="knowledge-detail" class="catalog-detail" tabindex="-1" hidden></article>
   </section>
   <section id="product-panel" class="catalog-panel" data-work-panel hidden>
-    <button class="back" type="button" data-panel="chat-panel">返回聊天</button><h2>产品库</h2>
+    <h2>产品库</h2>
     <div id="product-browse">
       <form id="product-filter"><label>名称或型号<input id="product-query" type="search"></label><label>类别<select id="product-category"></select></label><label>品牌<input id="product-brand" type="search"></label><button>搜索</button></form>
       <div id="product-items" class="catalog-items"></div><button id="product-next" type="button" hidden>查看更多</button>
@@ -415,68 +273,28 @@
     <article id="product-detail" class="catalog-detail" tabindex="-1" hidden></article>
   </section>
   <section id="tariff-panel" class="catalog-panel" data-work-panel aria-labelledby="catalog-heading" hidden>
-    <button class="back" type="button" data-panel="chat-panel">返回聊天</button>
-    <h2 id="catalog-heading">已发布分时电价</h2>
-    <form id="filters">
-      <label>国家<select id="country" name="country"><option value="CN">中国</option></select></label>
-      <label>业务月<input id="month" name="month" type="month" min="0001-01" max="9998-12" required></label>
-      <label>省份<select id="province" name="province" required disabled></select></label>
-      <label>城市<select id="city" name="city" required disabled></select></label>
-      <button id="read" type="submit" disabled>查询</button>
+    <h2 id="catalog-heading">分时电价</h2>
+    <form id="filters" class="place">
+      <div class="month"><button type="button" id="month-before" aria-label="上个月">‹</button><input id="month" name="month" type="month" min="0001-01" max="9998-12" aria-label="月份" required><button type="button" id="month-after" aria-label="下个月">›</button></div>
+      <div class="place-row">
+        <select id="province" name="province" aria-label="省份" disabled></select>
+        <select id="city" name="city" aria-label="城市" disabled></select>
+      </div>
     </form>
     <p id="status" role="status"></p>
+    <button id="tariff-again" type="button" class="back" hidden></button>
     <div id="result" hidden>
-      <div class="tariff-summary"><h3 id="area"></h3><p id="tariff-month" class="tariff-month"></p></div>
-      <div class="tariff-results">
-        <div id="tariff-rates" class="tariff-block">
-          <h3>代理购电分档电价</h3>
-          <label>电价类别<select id="classes"></select></label>
-          <p id="tariff-meta" class="tariff-note" role="status"></p>
-          <dl id="tariff-conditions" class="tariff-conditions" hidden></dl>
-          <p id="tariff-unit" class="tariff-note" hidden>元/kWh（含税）</p>
-          <dl id="rates" class="tariff-values" aria-label="分档电价（含税，元/kWh）" hidden></dl>
-        </div>
-        <div class="tariff-block">
-          <h3>适用分时时段</h3>
-          <p id="period-meta" class="tariff-note" hidden></p>
-          <p id="period-empty" class="tariff-note" hidden>所选月份暂无适用的分时时段。</p>
-          <div id="periods" hidden></div>
-        </div>
-      </div>
+      <p id="now" class="now" hidden></p>
+      <div id="classes"></div>
+      <div id="day-types" class="chip-row" role="group" aria-label="日期类型" hidden></div>
+      <div id="day" hidden><div id="day-bar" class="day-bar" role="img"></div><div class="day-hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 时</span></div></div>
+      <ul id="tiers" class="tiers"></ul>
+      <p id="tariff-note" class="tariff-note"></p>
     </div>
   </section>
 </main>
 <script nonce="__NONCE__">
-  __AI_CONVERSATION_ACCESS__
-  async function refreshWorkbenchHomeInfo() {
-    const home = document.getElementById('workbench-home-info');
-    try {
-      const response = await fetch('/api/v2/system/desktop-home-info?countryCode=CN', {
-        credentials: 'omit', cache: 'no-store',
-      });
-      if (!response.ok) return;
-      const {theme, cards} = await response.json();
-      if (typeof theme !== 'string' || !Array.isArray(cards) || cards.length !== 3 ||
-          !cards.every(card => typeof card?.title === 'string' && typeof card.description === 'string')) return;
-      const themeNodes = theme.split(/(\*\*[^*\n]+\*\*)/).map((text, index) => {
-        if (index % 2 === 0) return document.createTextNode(text);
-        const bold = document.createElement('strong');
-        bold.textContent = text.slice(2, -2);
-        return bold;
-      });
-      home.querySelector('p').replaceChildren(...themeNodes);
-      home.querySelectorAll('.home-cards article').forEach((article, index) => {
-        article.querySelector('strong').textContent = cards[index].title;
-        article.lastChild.textContent = cards[index].description;
-      });
-    } catch {
-      // The built-in copy remains available when this request fails.
-    }
-  }
-  void refreshWorkbenchHomeInfo();
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) void refreshWorkbenchHomeInfo();
-  });
+__PRODUCT_VISUAL__
 </script>
 <dialog id="login-dialog" aria-labelledby="login-title">
   <div class="drawer-heading"><h2 id="login-title">登录后继续</h2><button class="back" type="button" id="cancel-login">关闭</button></div>
@@ -485,17 +303,15 @@
 </dialog>
 <script nonce="__NONCE__">
   const byId = id => document.getElementById(id);
-  const homeQuestionPrompt = byId('question').placeholder;
-  const country = byId('country'), month = byId('month'), province = byId('province'), city = byId('city');
-  const status = byId('status'), result = byId('result'), read = byId('read'), classes = byId('classes');
+  const country = {value:'CN'}, month = byId('month'), province = byId('province'), city = byId('city');
+  const status = byId('status'), result = byId('result'), classes = byId('classes'), again = byId('tariff-again');
   const sessionPath = '/api/v2/account/web-login/session';
   const catalog = '/api/v2/catalog';
   const tierNames = {SHARP:'尖', PEAK:'峰', FLAT:'平', VALLEY:'谷', DEEP_VALLEY:'深谷'};
   const dayNames = {ALL_DAYS:'全部日期', ORDINARY:'普通日', WORKDAY:'工作日', WEEKEND:'周末', HOLIDAY:'节假日', SPECIAL_HOLIDAY:'特殊节假日'};
   const tariffFields = [['userCategory','用电分类'], ['userType','购电类型'], ['billingMode','计价方式'], ['voltageLevel','电压等级']];
-  let geo, tariffItems = [], generation = 0, expiryTimer;
+  let geo, tariffItems = [], tariffChoice, periodGroups = new Map(), dayType, tariffAreas = '', generation = 0, expiryTimer;
   const saved = new URLSearchParams(location.search);
-  const recent = [];
   const miniEntry = saved.get('entry') === 'mini' || sessionStorage.getItem('mini-entry') === '1';
   if (miniEntry) {
     sessionStorage.setItem('mini-entry', '1');
@@ -507,41 +323,18 @@
   const dialog = byId('login-dialog'), frame = byId('login-frame');
   const drawers = [...document.querySelectorAll('.drawer')];
   const menus = [byId('left-menu'), byId('right-menu')];
-  let pendingAction, currentAccount, projectMode = false;
-  let chatAccessCode=null,chatLoginRequested=false,retainedDraftOwner=null,chatGeneration=0,chatProjectKey=null;
-  function showChatAccess(code){
-    chatAccessCode=code;
-    const prompt=conversationAccessPrompt(code),card=byId('ai-access-card');
-    card.hidden=!prompt;
-    if(!prompt)return;
-    byId('ai-access-title').textContent=prompt.title;
-    byId('ai-access-description').textContent=prompt.description;
-    byId('ai-access-action').textContent=prompt.action;
-  }
-  byId('ai-access-action').addEventListener('click',()=>{
-    if(chatAccessCode==='LOGIN'){chatLoginRequested=true;pendingAction=undefined;showLogin();}
-    else if(chatAccessCode==='TOP_UP'&&currentAccount){
-      if(byId('account-panel').hidden)openPanel('account-panel');
-      byId('account-points').scrollIntoView?.({block:'center'});
-      document.querySelector('[data-account-payment="points"]')?.focus();
-    }
-  });
+  let pendingAction, currentAccount;
   let sessionReadId = 0, savingName = false;
-  let activeCloudProject, pendingProjectId, projectListTicket = 0;
-  let cloudProjectsAvailable = false, temporaryRelayEnabled = false;
+  let activeCloudProject, projectListTicket = 0;
   const cloudPath = '/api/v2/projects/cloud';
-  const maxProjectFile = 5 * 1024 * 1024;
 
-  const siteDialog = byId('site-design-dialog');
   const sceneDialog = byId('knowledge-visual-dialog');
   const visualPages = new Set(['/visual-v62/pv-systems.html','/visual-v62/pv-asset-guide.html',
     '/visual-v62/storage-systems.html','/visual-v62/storage-interior.html','/visual-v62/energy-systems.html',
     '/visual-v62/pv-china-grid-guide.html','/visual-v62/application.html','/visual-v62/viewer.html',
     '/visual-v62/index.html','/visual-v62/foundations.html','/visual-v62/charging.html','/visual-v62/charging-application.html',
     '/visual-v62/wind.html','/visual-v62/wind-application.html','/visual-v62/storage-flow.html']);
-  let siteEditorSession, cachedSiteAssets, newProjectDesign, sceneFrame, visualChatFile, visualChatUrl;
-  const siteConsent = byId('site-ai-consent');
-  const siteImagePreview = byId('site-image-preview');
+  let sceneFrame;
   let demoCatalogue, stopKnowledgeRotation, stopKnowledgePlayer, viewedKnowledgeCard;
   function visualLinks(references, citations) {
     if (!Array.isArray(references)) return [];
@@ -628,414 +421,12 @@
     }, 3000);
     stopKnowledgeRotation = () => window.clearInterval(timer);
   }
-  const projectDesignPath = id => cloudPath + '/' + id + '/visual-design';
-  function siteImageUrl(image) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(Error('image'));
-      reader.onerror = reject;
-      reader.readAsDataURL(image);
-    });
-  }
-  function siteDecodedBlob(source) {
-    const match=typeof source==='string' && source.match(/^data:(image\/(?:png|jpeg|webp)|model\/gltf-binary|application\/octet-stream);base64,([A-Za-z0-9+/=]+)$/);
-    if (!match) throw Error('image');
-    const bytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(match[2]):Uint8Array.from(atob(match[2]), character => character.charCodeAt(0));
-    return new Blob([bytes],{type:match[1]});
-  }
-  async function encodeDesign(value) {
-    if (value && typeof value.arrayBuffer === 'function' && typeof value.type === 'string') {
-      return {$blob:await siteImageUrl(value), ...(typeof value.name === 'string' ? {name:value.name} : {})};
-    }
-    if (Array.isArray(value)) return Promise.all(value.map(encodeDesign));
-    if (value && typeof value === 'object') return Object.fromEntries(await Promise.all(
-      Object.entries(value).map(async ([key,item]) => [key,await encodeDesign(item)])));
-    return value;
-  }
-  function decodeDesign(value, files = []) {
-    if (Array.isArray(value)) return value.map(item => decodeDesign(item,files));
-    if (value && typeof value === 'object') {
-      if (Object.hasOwn(value,'$blob')) {
-        const blob=typeof value.$blob==='number'?files[value.$blob]:siteDecodedBlob(value.$blob);
-        if (!blob) throw Error('image');
-        return typeof value.name === 'string' ? new File([blob],value.name,{type:blob.type}) : blob;
-      }
-      return Object.fromEntries(Object.entries(value).map(([key,item]) => [key,decodeDesign(item,files)]));
-    }
-    return value;
-  }
-  function currentSite(session) {
-    return siteEditorSession === session && currentAccount?.userId === session.owner;
-  }
-  function displaySiteResults(session, design) {
-    const gallery = byId('site-design-results');
-    session.urls.forEach(url => URL.revokeObjectURL(url));
-    session.urls.length = 0;
-    gallery.replaceChildren();
-    const outputs=design?.outputs;
-    if (!outputs) return;
-    function add(label, blob, download = false) {
-      if (!blob?.size) return;
-      const url = URL.createObjectURL(blob);
-      session.urls.push(url);
-      if (download) {
-        const link=document.createElement('a');
-        link.href=url; link.download=label+'.glb'; link.textContent=label;
-        gallery.append(link);
-      } else {
-        gallery.append(visualThumbnail(label,url,() => {
-          const preview=byId('site-design-preview');
-          preview.src=url; preview.alt=label;
-          byId('site-image-preview-title').textContent=label;
-          siteImagePreview.returnValue='';
-          siteImagePreview.showModal();
-        }));
-      }
-    }
-    for (const view of outputs.images ?? []) add(view.label,view.image);
-    if (!(outputs.images?.length)) add('视角效果图',outputs.png);
-    if (outputs.topology) add('拓扑图',new Blob([outputs.topology],{type:'image/svg+xml'}));
-    if (outputs.wiring) add('接线图',new Blob([outputs.wiring],{type:'image/svg+xml'}));
-    add('下载 3D 模型',outputs.glb,true);
-    if (design.capacity?.qualified) gallery.append(libraryText('p','图纸设计容量 · '+design.capacity.pvKw+' kWp'));
-  }
-  siteImagePreview.addEventListener('close',() => {
-    byId('site-design-preview').removeAttribute('src');
-    if (siteImagePreview.returnValue==='edit') byId('site-design-frame').querySelector('iframe')?.focus();
-  });
-  function confirmSiteImage(session, message) {
-    if (!currentSite(session) || siteConsent.open) return Promise.resolve(false);
-    byId('site-ai-consent-message').textContent=message;
-    siteConsent.returnValue='cancel';
-    return new Promise(resolve => {
-      siteConsent.addEventListener('close', () => resolve(currentSite(session) && siteConsent.returnValue==='allow'), {once:true});
-      siteConsent.showModal();
-    });
-  }
-  async function siteProviders(session, host, frame) {
-    const current=() => currentSite(session) && frame.isConnected && frame.contentWindow===host && host.yhcV62Editor===session.editor;
-    try {
-      const status=await request('/api/v2/ai/site-visual-status');
-      if (!current()) return;
-      const confirm=message => confirmSiteImage(session,message);
-      const quote = status.billing;
-      if (status.recognizeDestination) host.yhcSiteVisionProvider={destination:status.recognizeDestination,confirm,
-        ...(quote && {billing:{ruleRevision:quote.ruleRevision,points:quote.recognizeMaxPoints}}),
-        async recognize({images,billing}) {
-        if (!currentSite(session)) throw Error('已切换设计。');
-        const selected=images.find(image => image.view==='top');
-        if (!selected) throw Error('请选择顶视参考图。');
-        const data=await siteImageUrl(selected.file);
-        if (!currentSite(session)) throw Error('已切换设计。');
-        const result=await request('/api/v2/ai/site-recognize',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({view:'top',image:data,...(billing&&{billing})})});
-        if (!currentSite(session)) throw Error('已切换设计。');
-        if (result.deductedPoints !== undefined) byId('site-design-status').textContent='AI 底图识别扣除 '+result.deductedPoints+' 源力点。';
-        if (result.status!=='candidate') throw Error(result.unknowns?.join('、') || '当前图片没有可靠轮廓。');
-        return result.sceneVision;
-      }};
-      const geometryReferences=status.renderGeometryReferences===true;
-      const sceneFacts=geometryReferences&&status.renderSceneFacts===true;
-      host.yhcSiteRenderProvider=status.renderDestination?{destination:status.renderDestination,confirm,
-        sceneDevices:status.renderSceneDevices===true,
-        viewContext:status.renderViewContext===true,
-        geometryReferences,
-        sceneFacts,
-        ...(quote && {billing:{ruleRevision:quote.ruleRevision,points:quote.renderMaxPoints}}),
-        async render({image,billing,sceneDevices,viewContext,framing},onSubmitted) {
-        if (!current()) throw Error('已切换设计。');
-        const references=geometryReferences?framing:undefined;
-        const [data,standardView,regions,photo]=await Promise.all([
-          siteImageUrl(image),
-          references && siteImageUrl(references.standardView),
-          references && siteImageUrl(references.regions),
-          references?.photo && siteImageUrl(references.photo),
-        ]);
-        if (!current()) throw Error('已切换设计。');
-        const modelFacts=sceneFacts?references?.sceneFacts:undefined;
-        const encodedFraming=standardView && regions?{standardView,regions,...(photo && {photo}),
-          ...(modelFacts&&{sceneFacts:modelFacts})}:undefined;
-        onSubmitted?.();
-        const result=await request('/api/v2/ai/site-render',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({image:data,billing,sceneDevices,viewContext,framing:encodedFraming})});
-        if (!current()) throw Error('已切换设计。');
-        if (result.deductedPoints !== undefined) byId('site-design-status').textContent='AI 效果图扣除 '+result.deductedPoints+' 源力点。';
-        return siteDecodedBlob(result.image);
-      }}:undefined;
-    } catch {
-      if (current()) host.yhcSiteRenderProvider=undefined;
-    } finally {
-      if (current()) host.dispatchEvent(new host.Event('yhc-v62-render-provider-ready'));
-    }
-  }
-  function siteLoadStep(session, step, message, complete = false) {
-    if (!currentSite(session)) return;
-    byId('site-progress-'+step).textContent = message;
-    if (complete) session.completedSteps.add(step);
-    byId('site-load-steps').value = session.completedSteps.size;
-  }
-  function siteLoadPercent(session, step) {
-    let last = -1;
-    return (loaded,total) => {
-      const percent = Math.min(100,Math.floor(loaded*100/total));
-      if (percent !== last) {
-        last = percent;
-        siteLoadStep(session,step,percent===100?'正在恢复…':'下载 '+percent+'%');
-      }
-    };
-  }
-  function siteDesignReady(session, design) {
-    if (!currentSite(session)) return;
-    displaySiteResults(session,design);
-    siteLoadStep(session,'assets','已就绪',true);
-    if(!session.exitSave?.editingBlocked)byId('site-design-status').textContent='';
-    byId('site-design-create').disabled=session.exitSave?.editingBlocked??false;
-    session.ready=true;
-    byId('site-catalog-open').hidden=!session.editor?.placeProduct;
-    const frame=byId('site-design-frame').querySelector('iframe');if(frame)frame.inert=session.exitSave?.editingBlocked??false;
-  }
-  async function restoreSiteAssets(session) {
-    if (!currentSite(session) || session.loadingAssets || session.ready) return;
-    session.loadingAssets=true;
-    byId('site-retry-assets').hidden=true;
-    byId('site-design-status').textContent='场景已打开。可以继续编辑，图库正在恢复。';
-    siteLoadStep(session,'assets','正在读取…');
-    try {
-      const {owner,projectId,revision}=session;
-      let assets;
-      if (cachedSiteAssets?.owner===owner && cachedSiteAssets.projectId===projectId && cachedSiteAssets.revision===revision) {
-        siteLoadStep(session,'assets','读取缓存…');
-        assets=cachedSiteAssets.assets;
-      } else {
-        const saved=await request(projectDesignPath(projectId),{
-          headers:{'X-YHCPower-Visual-View':'assets','X-YHCPower-Visual-Revision':revision},
-          cache:'no-cache',signal:session.controller.signal,
-        },siteLoadPercent(session,'assets'));
-        if (!currentSite(session)) return;
-        if (saved.revision!==revision || !Array.isArray(saved.files)) throw Error('409');
-        assets=decodeDesign(saved.design,saved.files.map(siteDecodedBlob));
-        cachedSiteAssets={owner,projectId,revision,assets};
-      }
-      await session.editor.restoreSavedGallery(assets.media?.gallery);
-      siteDesignReady(session,{...assets,capacity:session.capacity});
-    } catch(error) {
-      if (!currentSite(session)) return;
-      siteLoadStep(session,'assets','加载未完成');
-      byId('site-design-status').textContent=error.message==='409'
-        ? '云端设计已更新，请关闭后重新打开。'
-        : '场景可继续编辑。已保存成果读取失败，请重试后再保存。';
-      byId('site-retry-assets').hidden=error.message==='409';
-    } finally {
-      session.loadingAssets=false;
-    }
-  }
-  byId('site-retry-assets').addEventListener('click',() => restoreSiteAssets(siteEditorSession));
-  async function openSiteDesign(project, selectedFile) {
-    const owner=currentAccount?.userId;
-    if (!owner || siteDialog.open) return;
-    siteEditorSession?.controller.abort();
-    const session={owner,projectId:project?.projectId,urls:[],editor:null,saving:false,revision:null,
-      controller:new AbortController(),completedSteps:new Set(),ready:false};
-    byId('site-catalog-open').hidden=true;
-    siteEditorSession=session;
-    byId('site-design-title').textContent=(project?.name ? project.name+' · ' : '')+'AI效果图';
-    byId('site-design-status').textContent='正在加载场地设计…';
-    byId('site-design-recover').hidden=true;byId('site-design-keep-pending').hidden=true;
-    byId('site-design-create').hidden=Boolean(project);
-    byId('site-design-create').disabled=true;
-    byId('site-design-results').replaceChildren();
-    siteDialog.showModal();
-    byId('site-load-progress').hidden=false;
-    byId('site-retry-assets').hidden=true;
-    siteLoadStep(session,'editor','正在启动…');
-    siteLoadStep(session,'draft','正在读取…');
-    siteLoadStep(session,'assets','等待场景');
-    const frame=document.createElement('iframe');
-    frame.title='V62 场地设计编辑器';frame.inert=true;
-    const frameReady=new Promise((resolve,reject) => {
-      frame.addEventListener('load',() => {
-        if (!frame.contentWindow?.yhcV62Editor) { reject(Error('editor')); return; }
-        siteLoadStep(session,'editor','已就绪',true);
-        resolve(frame.contentWindow);
-      },{once:true});
-      frame.addEventListener('error',() => reject(Error('editor')),{once:true});
-    });
-    frame.src='/visual-v62/site-canvas.html?host=1&load=5&current-view=1';
-    byId('site-design-frame').replaceChildren(frame);
-    try {
-      const draft=project ? request(projectDesignPath(project.projectId),{
-        headers:{'X-YHCPower-Visual-View':'draft'},signal:session.controller.signal,
-      },siteLoadPercent(session,'draft')) : Promise.resolve({revision:null,design:null});
-      const [host,saved]=await Promise.all([frameReady,draft]);
-      if (!currentSite(session)) return;
-      session.revision=saved.revision;
-      const design=saved.design ? decodeDesign(saved.design) : null;
-      session.capacity=design?.capacity;
-      session.editor=host.yhcV62Editor;
-      const key=project ? 'project:'+project.projectId+':'+(saved.revision ?? 'initial') : 'independent';
-      const {createExitSave,acquireExitLease}=await import('/visual-v62/site-exit-save.js');
-      if (!currentSite(session)) return;
-      session.releaseEdit=await acquireExitLease('account:'+owner+':project:'+(project?.projectId??'independent'));
-      if(!currentSite(session)){session.releaseEdit();return;}
-      session.exitSave=createExitSave({scope:'account:'+owner+':project:'+(project?.projectId??'independent'),revision:session.revision,draftScope:'account:'+owner+':'+key,
-        capture:async()=>{await session.editor.flushDraft();return session.editor.getDesign();},current:()=>currentSite(session),
-        status:message=>{if(currentSite(session))byId('site-design-status').textContent=message;},
-        persist:async(captured,baseline)=>{
-          if(!currentSite(session))throw Error('ACCOUNT_STALE_OPERATION');
-          if(session.projectId){
-            if(session.pendingWrite?.design!==captured||session.pendingWrite.revision!==baseline){
-              const wire=await encodeDesign(captured);if(!currentSite(session))throw Error('ACCOUNT_STALE_OPERATION');
-              session.pendingWrite={design:captured,wire,revision:baseline};
-            }
-            const response=await writeProjectDesign(session.projectId,session.pendingWrite.wire,baseline);
-            session.pendingWrite=undefined;
-            session.revision=response.revision;cachedSiteAssets=undefined;
-          }
-          session.savedDesign=captured;
-          if(currentSite(session))displaySiteResults(session,captured);
-          return session.revision;
-        }});
-      const recoveryScope=session.exitSave.recoveryScope;
-      const scopePrefix='account:'+owner+':'+(project?'project:'+project.projectId+':':'independent');
-      if(recoveryScope&&(project?(!recoveryScope.startsWith(scopePrefix)||!/^(initial|[a-f0-9-]{1,128})$/.test(recoveryScope.slice(scopePrefix.length))):recoveryScope!==scopePrefix))throw Error('VISUAL_SCOPE_CHANGED');
-      await session.editor.loadDesign({scope:recoveryScope??('account:'+owner+':'+key),fallbackDesign:design ?? undefined,
-        deferGallery:saved.hasAssets===true});
-      if (!currentSite(session)) return;
-      if(session.exitSave.editingBlocked){
-        byId('site-design-recover').hidden=false;byId('site-design-keep-pending').hidden=false;
-        byId('site-design-status').textContent='发现本机待保存草稿，请确认恢复；未覆盖云端项目。';
-      }
-      const changed=event=>session.exitSave.mark({draftSaved:event.detail?.draftSaved!==false});host.addEventListener('yhc-v62-change',changed);
-      session.stopChanges=()=>host.removeEventListener('yhc-v62-change',changed);
-      session.selectedFile=selectedFile;
-      if (selectedFile&&!session.exitSave.editingBlocked) {
-        await session.editor.setReferenceImage(selectedFile);session.selectedFile=undefined;
-        if (currentSite(session) && visualChatFile===selectedFile) clearVisualChatFile();
-      }
-      if (!currentSite(session)) return;
-      siteLoadStep(session,'draft','已就绪',true);
-      void siteProviders(session,host,frame);
-      if (saved.hasAssets===true) void restoreSiteAssets(session);
-      else siteDesignReady(session,design);
-    } catch(error) {
-      if (currentSite(session)) {
-        session.controller.abort();
-        const failed=error.message==='editor'?'editor':'draft';
-        siteLoadStep(session,failed,'加载未完成');
-        byId('site-design-status').textContent=String(error).includes('MODEL_SNAPSHOT_INVALID')?
-          '模型版本、尺寸或绑定不完整，已停止打开并保留原图纸。':'暂时无法读取项目设计，请关闭后重试。';
-      }
-    }
-  }
-  function writeProjectDesign(id, design, revision) {
-    return request(projectDesignPath(id),{method:'PUT',headers:{'Content-Type':'application/json',...(revision?{'If-Match':revision}:{})},
-      body:JSON.stringify(design)});
-  }
-  async function saveSiteDesign(create) {
-    const session=siteEditorSession;
-    if(!create||!session?.ready||session.saving||session.projectId||session.editor.isRendering?.())return;
-    session.saving=true;
-    const frame=byId('site-design-frame').querySelector('iframe');if(frame)frame.inert=true;
-    byId('site-design-create').disabled=true;
-    try{
-      if(!session.exitSave.dirty)session.exitSave.mark();
-      if(!await session.exitSave.flush()||!currentSite(session))return;
-      const wire=await encodeDesign(session.savedDesign);if(!currentSite(session))return;
-      newProjectDesign={owner:session.owner,design:wire};
-      siteDialog.close();
-      if(byId('projects-panel').hidden)openPanel('projects-panel');
-      byId('cloud-project-status').textContent='请填写项目名称，创建并保留此设计。';
-      byId('cloud-name').focus();
-    }catch{if(currentSite(session))byId('site-design-status').textContent='创建未完成，本机草稿仍保留。';}
-    finally{session.saving=false;byId('site-design-create').disabled=false;if(currentSite(session)){if(frame)frame.inert=!session.ready||session.exitSave.editingBlocked;byId('site-design-create').disabled=session.exitSave.editingBlocked;}}
-  }
-  siteDialog.addEventListener('close', () => {
-    if (siteDialog.open) return;
-    if (siteCatalog.open) siteCatalog.close();
-    if (siteConsent.open) siteConsent.close('cancel');
-    if (siteImagePreview.open) siteImagePreview.close('close');
-    siteEditorSession?.controller.abort();
-    siteEditorSession?.stopChanges?.();
-    siteEditorSession?.releaseEdit?.();
-    siteEditorSession?.urls.forEach(url => URL.revokeObjectURL(url));
-    siteEditorSession=undefined;
-    byId('site-design-frame').replaceChildren();
-    byId('site-design-results').replaceChildren();
-  });
-  async function closeSiteDesign(){
-    const session=siteEditorSession;if(!session||session.saving||session.editor?.isRendering?.())return false;
-    if(!session.ready&&session.exitSave?.dirty)return false;
-    session.saving=true;byId('site-design-close').disabled=true;const frame=byId('site-design-frame').querySelector('iframe');if(frame)frame.inert=true;
-    try{if(session.exitSave&&!await session.exitSave.flush()){byId('site-design-keep-pending').hidden=!session.exitSave.canKeepPending;return false;}
-      if(currentSite(session)){siteDialog.close();return true;}return false;
-    }finally{session.saving=false;byId('site-design-close').disabled=false;if(currentSite(session)){if(frame)frame.inert=!session.ready||session.exitSave.editingBlocked;byId('site-design-create').disabled=session.exitSave.editingBlocked;}}
-  }
-  siteDialog.addEventListener('cancel',event => {event.preventDefault();void closeSiteDesign();});
-  byId('site-design-close').addEventListener('click',()=>void closeSiteDesign());
-  byId('site-design-recover').addEventListener('click',async()=>{
-    if(siteEditorSession?.exitSave?.recover()){byId('site-design-recover').hidden=true;const frame=byId('site-design-frame').querySelector('iframe');if(frame)frame.inert=!siteEditorSession.ready;byId('site-design-create').disabled=false;if(siteEditorSession.selectedFile){const selected=siteEditorSession.selectedFile;siteEditorSession.selectedFile=undefined;await siteEditorSession.editor.setReferenceImage(selected);}}
-  });
-  byId('site-design-keep-pending').addEventListener('click',()=>{if(!siteEditorSession?.saving&&siteEditorSession?.exitSave?.canKeepPending)siteDialog.close();});
-  window.addEventListener('beforeunload',event=>{
-    if(siteEditorSession?.exitSave?.dirty||siteEditorSession?.saving){event.preventDefault();event.returnValue='';}
-  });
-  byId('site-design-create').addEventListener('click',() => saveSiteDesign(true));
-  byId('open-independent-site').addEventListener('click', () => withSession(() => openSiteDesign(null)));
-  byId('open-project-site').addEventListener('click', () => withSession(() => { if (activeCloudProject) return openSiteDesign(activeCloudProject); }));
-  function clearVisualChatFile() {
-    if (visualChatUrl) URL.revokeObjectURL(visualChatUrl);
-    visualChatUrl=undefined;
-    visualChatFile=undefined;
-    byId('visual-chat-thumbnail').removeAttribute('src');
-    byId('visual-chat-filename').textContent='';
-    byId('visual-chat-preview').hidden=true;
-  }
-  function selectVisualChatFile(file) {
-    if (!file) return;
-    if (!['image/png','image/jpeg'].includes(file.type) || file.size<1 || file.size>6*1024*1024) {
-      byId('chat-status').textContent='请选择不超过 6 MB 的 PNG 或 JPEG 图片。';
-      return;
-    }
-    clearVisualChatFile();
-    visualChatFile=file;
-    visualChatUrl=URL.createObjectURL(file);
-    byId('visual-chat-thumbnail').src=visualChatUrl;
-    byId('visual-chat-filename').textContent=file.name || '粘贴的图片';
-    byId('visual-chat-preview').hidden=false;
-    byId('chat-status').textContent='';
-  }
-  byId('visual-chat-choose').addEventListener('click',() => byId('visual-chat-image').click());
-  byId('visual-chat-remove').addEventListener('click',() => {
-    clearVisualChatFile();
-    byId('question').focus();
-  });
-  byId('visual-chat-image').addEventListener('change', event => {
-    selectVisualChatFile(event.target.files?.[0]);
-    event.target.value='';
-  });
-  byId('question').addEventListener('paste', event => {
-    const files=event.clipboardData?.files;
-    const file=Array.from(files ?? []).find(item => item.type.startsWith('image/'));
-    if (!file) return;
-    event.preventDefault();
-    selectVisualChatFile(file);
-  });
-
-
   let miniCheckTimer;
   let knowledgeSnapshot, projectProductsOffset = 0;
   const panels = [...document.querySelectorAll('[data-work-panel]')];
-  const chatPanel = byId('chat-panel');
   const panelPositions = {};
-  let activePanel = 'chat-panel', chatNearBottom = true;
+  let activePanel = 'tariff-panel';
 
-  function updateChatScrollPosition() {
-    if (activePanel !== 'chat-panel') return;
-    const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-    chatNearBottom = remaining <= 48;
-  }
-  window.addEventListener('scroll', updateChatScrollPosition, {passive:true});
-  window.addEventListener('resize', updateChatScrollPosition);
 
   function openPanel(id) {
     if (['account-panel', 'projects-panel', 'project-board'].includes(id)) {
@@ -1059,13 +450,19 @@
     if (activePanel === 'knowledge-panel' && id !== activePanel) stopKnowledgePlayer?.();
     panelPositions[activePanel] = window.scrollY;
     for (const panel of panels) panel.hidden = panel.id !== id;
+    for (const tab of document.querySelectorAll('.workbench-nav button')) {
+      if (tab.dataset.panel === id) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
     activePanel = id;
     window.scrollTo(0, panelPositions[id] ?? 0);
-    updateChatScrollPosition();
     if (id === 'knowledge-panel' && !knowledgeSnapshot) loadKnowledge();
     else if (id === 'knowledge-panel' && viewedKnowledgeCard) showArticle(viewedKnowledgeCard);
     if (id === 'product-panel' && !byId('product-items').childElementCount) loadProducts();
-    if (id === 'tariff-panel' && !geo) loadGeo(saved.get('provinceObjectId'), saved.get('cityObjectId'));
+    if (id === 'tariff-panel' && !geo) {
+      const last = remembered(placeKey);
+      loadGeo(saved.get('provinceObjectId') || last?.province, saved.get('cityObjectId') || last?.city);
+    }
   }
   function closeDrawers() {
     for (const drawer of drawers) drawer.hidden = true;
@@ -1078,7 +475,7 @@
   });
   for (const button of document.querySelectorAll('[data-panel]')) button.addEventListener('click', () => {
     const panel = button.dataset.panel;
-    if (['chat-panel', 'projects-panel', 'project-board'].includes(panel)) openPanel(panel);
+    if (panel === 'knowledge-panel') openPanel(panel); // Free articles need no sign-in.
     else withSession(() => openPanel(panel));
   });
   function updateMenu(button, panel, label) {
@@ -1087,70 +484,12 @@
     button.setAttribute('aria-label', label);
     button.title = label;
   }
-  const expiredDrafts=new Map();
-  const draftKey=(owner,project)=>JSON.stringify([owner,project]);
-  function restoreDraft() {
-    if(!currentAccount)return;
-    const key=draftKey(currentAccount.userId,chatProjectKey),draft=expiredDrafts.get(key);
-    if(draft && !byId('question').value)byId('question').value=draft;
-    expiredDrafts.delete(key);
-  }
-  function resetChatScope(preserveDraft=false) {
-    chatGeneration++;
-    recent.length=0;
-    byId('messages').replaceChildren();
-    byId('send').disabled=false;
-    if(!preserveDraft){showChatAccess(null);byId('question').value='';clearVisualChatFile();}
-  }
-  function setProjectMode(active,preserveDraft=false){
-    const id=activeCloudProject?.projectId ?? activeCloudProject?.id;
-    const key=active && typeof id==='string' && id ? id : null;
-    if(chatProjectKey!==key || active!==projectMode || active&&!key){
-      resetChatScope(preserveDraft && !chatProjectKey && !key);
-      chatProjectKey=key;
-      restoreDraft();
-    }
-    projectMode = active;
-    closeDrawers();
-    updateMenu(menus[0], active ? 'projects-panel' : 'account-panel', active ? '项目库' : '用户账户');
-    updateMenu(menus[1], active ? 'project-board' : 'projects-panel', active ? '项目板块' : '项目库');
-    byId('projects-title').textContent = active ? '项目' : '项目库';
-    byId('project-workbench').textContent = active ? '返回首页' : '查看项目工作台';
-    byId('conversation-title').textContent = active ? 'AI智能工作台 · ' + (activeCloudProject?.name || '项目') : 'AI智能工作台';
-    updateChatLayout();
-    openPanel('chat-panel');
-  }
-  byId('project-workbench').addEventListener('click', () => { activeCloudProject = null; renderCloudBoard(); setProjectMode(!projectMode); });
-  for (const title of ['基础信息','计量点信息','模拟假设','推荐容量','仿真分析','财务分析','寻优分析','方案输出']) {
-    const detail = document.createElement('details'), label = document.createElement('summary'), empty = document.createElement('p');
-    label.textContent = title;
-    empty.textContent = '此板块的详细内容请在桌面端查看。';
-    detail.append(label, empty);
-    byId('project-sections').append(detail);
-  }
-  const filesList = document.createElement('ul');
-  filesList.id = 'cloud-files';
-  const fileDetails = document.createElement('details');
-  const fileHeading = document.createElement('summary');
-  fileHeading.textContent = '项目文件';
-  fileDetails.append(fileHeading, filesList);
-  const addCloudFiles = document.createElement('input');
-  addCloudFiles.type = 'file';
-  addCloudFiles.multiple = true;
-  addCloudFiles.setAttribute('aria-label', '添加项目附件');
-  const fileStatus = document.createElement('p');
-  fileStatus.setAttribute('role', 'status');
-  fileDetails.append(addCloudFiles, fileStatus);
-  byId('project-sections').prepend(fileDetails);
-  fileDetails.hidden = true;
+  const filesList = byId('cloud-files');
 
   function renderCloudBoard() {
     filesList.replaceChildren();
-    fileDetails.hidden = !activeCloudProject;
-    byId('open-project-site').hidden = !activeCloudProject;
-    byId('attach-project-files').disabled = !cloudProjectsAvailable || Boolean(activeCloudProject && activeCloudProject.source !== 'H5');
+    byId('board-title').textContent = activeCloudProject?.name || '项目';
     if (!activeCloudProject) return;
-    addCloudFiles.hidden = activeCloudProject.source !== 'H5';
     for (const file of activeCloudProject.attachments) {
       const item = document.createElement('li');
       const link = document.createElement('a');
@@ -1166,134 +505,28 @@
       filesList.append(item);
     }
   }
-  byId('attach-project-files').addEventListener('click', () => withSession(() => {
-    if (activeCloudProject?.source === 'H5') {
-      openPanel('project-board');
-      fileDetails.open = true;
-      addCloudFiles.focus();
-    } else openPanel('projects-panel');
-  }));
-  function projectFilesInput(files) {
-    const invalid = files.find(file => !file.size || file.size > maxProjectFile);
-    if (invalid) throw new Error('「' + invalid.name + '」为空或超过 5 MiB。');
-    if (files.length > 4) throw new Error('一次可添加最多 4 个附件。');
-    return Promise.all(files.map(file => new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve({name:file.name,base64:String(reader.result).split(',',2)[1]});
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    })));
-  }
-  addCloudFiles.addEventListener('change', async () => {
-    const project = activeCloudProject, files = Array.from(addCloudFiles.files);
-    if (!project || !files.length) return;
-    addCloudFiles.disabled = true;
-    fileStatus.textContent = '';
-    try {
-      const attachments = await projectFilesInput(files);
-      await request(cloudPath + '/h5', {method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({projectId:project.projectId,name:project.name,revision:project.revision,attachments,temporaryTransfer:temporaryRelayEnabled})});
-      if (activeCloudProject !== project) return;
-      const next = await request(cloudPath + '/' + project.projectId);
-      if(activeCloudProject!==project||next.projectId!==project.projectId)return;
-      activeCloudProject=next;
-      renderCloudBoard();
-      fileStatus.textContent = '附件已保存。';
-    } catch (error) {
-      fileStatus.textContent = error.message === '409' ? '项目已有新版本，请从项目库重开，再添加文件。'
-        : /5 MiB|最多 4 个/u.test(error.message) ? error.message : '保存附件失败，请重试。';
-    } finally { addCloudFiles.value = ''; addCloudFiles.disabled = false; }
-  });
   async function loadCloudProjects() {
     const ticket = ++projectListTicket;
-    const status = byId('cloud-project-status'), list = byId('cloud-projects'), create = byId('cloud-create');
+    const status = byId('cloud-project-status'), list = byId('cloud-projects');
     try {
       const response = await fetch(cloudPath, {credentials:'same-origin',cache:'no-store'});
       if (response.status === 404) return;
       if (!response.ok) throw new Error(String(response.status));
       const cloud = await response.json();
       if (ticket !== projectListTicket) return;
-      cloudProjectsAvailable = true;
-      temporaryRelayEnabled=cloud.temporaryRelayEnabled===true;
-      byId('attach-project-files').disabled = Boolean(activeCloudProject && activeCloudProject.source !== 'H5');
       const projects = await Promise.all(cloud.uploadedProjectIds.map(id => request(cloudPath + '/' + id)));
       if (ticket !== projectListTicket) return;
       const deadlineText=value=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'short',hour12:false}).format(new Date(value));
       list.replaceChildren(...projects.map(project => {
-        const card=cardButton(project.name || '未命名项目', () => {activeCloudProject=project;renderCloudBoard();setProjectMode(true);});
+        const card=cardButton(project.name || '未命名项目', () => {activeCloudProject=project;renderCloudBoard();openPanel('project-board');});
         const temporary=cloud.temporaryProjects?.find(row=>row.projectId===project.projectId);
         if(temporary){const detail=document.createElement('small');detail.style.display='block';detail.textContent='暂存截止（北京时间）'+deadlineText(temporary.expiresAt);card.append(detail);}
         return card;
       }),...(cloud.temporaryNotices??[]).map(notice=>{const text=document.createElement('p');text.setAttribute('role','status');text.textContent='到期提醒：'+notice.count+'个项目，最早截止'+deadlineText(notice.earliestDeadline)+'（北京时间）。'+notice.saveInstruction;return text;}));
-      status.textContent = (temporaryRelayEnabled?'云端暂存项目 ':'云端项目 ') + cloud.used + ' / ' + cloud.limit + (temporaryRelayEnabled?' · 每个新版本保留 15 天，请及时在桌面端领取并确认保存到本机。':'');
-      create.hidden = cloud.used >= cloud.limit;
-      byId('cloud-import-complete').hidden=!temporaryRelayEnabled||cloud.used>=cloud.limit;
+      status.textContent = '云端项目 ' + cloud.used + ' / ' + cloud.limit + (cloud.temporaryProjects?.length ? '。请在到期前用桌面端下载到自己的电脑。' : '');
     } catch {
       if (ticket === projectListTicket) status.textContent = '云端项目暂时无法读取。';
     }
-  }
-  byId('cloud-import-complete').addEventListener('submit',async event=>{
-    event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),status=byId('cloud-project-status');
-    const file=byId('cloud-complete-file').files[0],owner=currentAccount?.userId;
-    if(button.disabled||!owner||!temporaryRelayEnabled||!file)return;
-    if(!file.size||file.size>128*1024*1024){status.textContent='请选择不超过 128 MiB 的完整项目交接 ZIP。';return;}
-    button.disabled=true;
-    try{
-      const bytes=await file.arrayBuffer();
-      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
-      if(currentAccount?.userId!==owner)return;
-      await request(cloudPath+'/h5',{method:'POST',headers:{'Content-Type':'application/zip','X-Project-SHA256':digest,'X-YHCPower-Temporary-Transfer':'true'},body:bytes});
-      if(currentAccount?.userId!==owner)return;
-      form.reset();await loadCloudProjects();status.textContent='完整项目已暂存。请在桌面端领取、打开并确认保存。';
-    }catch(error){if(currentAccount?.userId===owner)status.textContent=error.message==='409'?'该项目版本已变化或暂存数量已满，原副本继续保留。':'完整项目暂存失败；请确认使用完整项目交接 ZIP，原文件未更改。';}
-    finally{button.disabled=false;}
-  });
-  byId('cloud-create').addEventListener('submit', async event => {
-    event.preventDefault();
-    const form = event.currentTarget, button = form.querySelector('button[type=submit]'), status = byId('cloud-project-status');
-    const name = byId('cloud-name').value.trim(), files = Array.from(byId('cloud-attachments').files);
-    if (!name || button.disabled) return;
-    const invalid = files.find(file => !file.size || file.size > maxProjectFile);
-    if (invalid) { status.textContent = '「' + invalid.name + '」为空或超过 5 MiB。'; return; }
-    if (files.length > 4) { status.textContent = '一次可添加最多 4 个附件。'; return; }
-    pendingProjectId ??= crypto.randomUUID();
-    button.disabled = true;
-    try {
-      const owner=currentAccount?.userId,generation=chatGeneration;
-      const valid=()=>owner&&owner===currentAccount?.userId&&generation===chatGeneration;
-      const visual=newProjectDesign?.owner===owner ? newProjectDesign : null;
-      let id=visual?.projectId;
-      if (!id) {
-        const attachments = await projectFilesInput(files);
-        if(!valid())return;
-        const result = await request(cloudPath + '/h5', {method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({name,attachments,projectId:pendingProjectId,temporaryTransfer:temporaryRelayEnabled})});
-        id=result.projectId;
-      }
-      if (!valid())return;
-      if (visual) {
-        visual.projectId=id;
-        await writeProjectDesign(id,visual.design,null);
-        if (newProjectDesign===visual) newProjectDesign=undefined;
-      }
-      if(!valid())return;
-      const detail=await request(cloudPath + '/' + id);
-      if(!valid()||(detail.projectId??detail.id)!==id)return;
-      activeCloudProject=detail;
-      pendingProjectId = null;
-      form.reset();
-      renderCloudBoard();
-      setProjectMode(true);
-    } catch (error) {
-      status.textContent = error.message === '409' ? '已达到云端项目数量上限。' : '创建云端项目失败，请重试。';
-    } finally { button.disabled = false; }
-  });
-  function updateChatLayout() {
-    const active = projectMode || byId('messages').childElementCount > 0;
-    chatPanel.classList.toggle('chat-active', active);
-    byId('conversation-title').hidden = !active;
-    byId('question').placeholder = active ? (projectMode ? '继续提问，或查找与项目相关的资料…' : '继续对话…') : homeQuestionPrompt;
-    updateChatScrollPosition();
   }
   function showLogin() {
     closeDrawers();
@@ -1312,7 +545,6 @@
   byId('cancel-login').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     pendingAction = undefined;
-    chatLoginRequested=false;
     clearInterval(miniCheckTimer);
     frame.removeAttribute('src');
   });
@@ -1320,10 +552,9 @@
   async function completeLogin() {
     await checkSession();
     if(!currentAccount||!dialog.open)return;
-    const action=pendingAction,chatLogin=chatLoginRequested;
+    const action=pendingAction;
     pendingAction=undefined;
     dialog.close();
-    if(chatLogin){showChatAccess(null);byId('question').focus();return;}
     if(action)await action();
   }
   window.addEventListener('message', event => {
@@ -1368,14 +599,20 @@
   window.addEventListener('focus', resumeMini);
 
   const knowledgeItems = byId('knowledge-items');
-  const category = byId('knowledge-category');
+  let category = '', shownArticles = 0;
+  const articlePage = 20;
+  // A guest also sees what opens after signing in. Articles for members only stay out.
+  const needsSignIn = card => card.canRead === false && card.visibility === 'LOGIN' && !currentAccount;
   function directoryCards(cards) {
     const edition = cards.filter(card => Number.isInteger(card.reader?.order));
-    return (edition.length ? edition : cards).filter(card => card.canRead !== false);
+    return (edition.length ? edition : cards).filter(card => card.canRead !== false || needsSignIn(card))
+      .sort((left, right) => (left.reader?.order ?? 0) - (right.reader?.order ?? 0));
   }
   let knowledgeRequest=0, readingTimer;
   function forgetReading() {
     knowledgeRequest++;
+    knownOutline=null;
+    textMatches={term:'',articles:new Set()};
     clearTimeout(readingTimer);
     stopKnowledgeRotation?.();stopKnowledgePlayer?.();
     viewedKnowledgeCard=null;
@@ -1383,49 +620,86 @@
     for(const id of ['knowledge-nav','knowledge-items','knowledge-detail'])byId(id).replaceChildren();
     byId('knowledge-browse').hidden=false;
     byId('knowledge-detail').hidden=true;
-    category.replaceChildren(new Option('全部分类',''));
+    byId('knowledge-more').hidden=byId('knowledge-guest').hidden=true;
+  }
+  // Who is signed in decides which articles can be read.
+  function rereadKnowledge() {
+    forgetReading();
+    if (!byId('knowledge-panel').hidden) void loadKnowledge();
   }
   function liveDeadline(value) {
     const ms = value*1000 - Date.now();
     return Number.isSafeInteger(value) && ms>0 && ms<=61000 ? ms : 0;
   }
+  // The list without the articles' text. An unchanged list is not sent again when the permission is renewed.
+  let knownOutline=null;
+  async function readOutline(owner) {
+    const known=knownOutline?.owner===owner?knownOutline:null;
+    const response=await fetch('/api/v2/knowledge/outline',{credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:known?{'If-None-Match':known.tag}:{}});
+    if(response.status===401){resetSession();showLogin();}
+    if(response.status!==304&&!response.ok)throw new Error(String(response.status));
+    const text=response.status===304?known.text:await response.text(), tag=response.headers.get('ETag');
+    knownOutline=tag?{owner,tag,text}:null;
+    const until=Number(response.headers.get('X-YHCPower-Valid-Until'));
+    return {...JSON.parse(text),...(until?{validUntilEpochSeconds:until}:{})};
+  }
   async function readKnowledge() {
     const ticket=++knowledgeRequest, owner=currentAccount?.userId;
-    const next=await request(currentAccount ? '/api/v2/knowledge/snapshot' : '/api/v2/knowledge/public-snapshot');
+    const next=await(owner ? readOutline(owner) : request('/api/v2/knowledge/public-snapshot'));
     if(ticket!==knowledgeRequest || currentAccount?.userId!==owner)return null;
-    const lease=liveDeadline(next.validUntilEpochSeconds);
-    if(next.cards.some(card=>card.visibility==='MEMBER'&&card.canRead===true)&&(!owner||!lease)) {
+    // This page leaves out the assistant, so articles on using it are for the desktop app and the website.
+    next.cards=next.cards.filter(card=>!/AI/.test(card.title));
+    // The permission lasts a minute and matters only to articles for members.
+    const members=next.cards.some(card=>card.visibility==='MEMBER'&&card.canRead===true);
+    const lease=members?liveDeadline(next.validUntilEpochSeconds):0;
+    if(members&&(!owner||!lease)) {
       forgetReading();
       return null;
     }
-    if(knowledgeSnapshot?.validUntilEpochSeconds) {
-      // Drop old detail and event handlers before installing the new projection.
-      stopKnowledgePlayer?.();stopKnowledgeRotation?.();viewedKnowledgeCard=null;
-      byId('knowledge-detail').replaceChildren();
-      byId('knowledge-detail').hidden=true;byId('knowledge-browse').hidden=false;
-      knowledgeItems.replaceChildren();
+    // Articles that were read already and did not change are not read again.
+    const read=new Map((knowledgeSnapshot?.cards??[]).filter(card=>card.contents!=='OUTLINE').map(card=>[card.id,card]));
+    next.cards=next.cards.map(card=>card.contents==='OUTLINE'&&read.get(card.id)?.version===card.version&&read.get(card.id).layers.length?read.get(card.id):card);
+    if(viewedKnowledgeCard) {
+      // Keep the page being read, unless the article changed or may no longer be read.
+      const same=next.cards.find(card=>card.id===viewedKnowledgeCard.id&&card.version===viewedKnowledgeCard.version&&card.canRead!==false);
+      if(!same){forgetReading();return readKnowledge();}
+      viewedKnowledgeCard=same;
     }
     clearTimeout(readingTimer);
     knowledgeSnapshot=next;
-    if(lease)readingTimer=setTimeout(()=>{
-      if(knowledgeSnapshot!==next)return;
-      forgetReading();
-      knowledgeItems.textContent='阅读授权已到期，请重新查询。';
-    },lease);
-    const previous = category.value;
-    const visible = directoryCards(knowledgeSnapshot.cards);
-    const headings = knowledgeSnapshot.categories.filter(row => visible.some(card => card.categoryId === row.id));
-    category.replaceChildren(new Option('全部分类', ''), ...headings.map(row => new Option(row.label || row.title || row.name, row.id)));
-    if (previous) category.value = previous;
-    const cards = knowledgeSnapshot.cards.filter(card => card.canRead !== false);
-    byId('knowledge-nav').replaceChildren();
-    for (const heading of headings) {
-      const button = cardButton(heading.label, () => { category.value = heading.id; void loadKnowledge(); });
-      button.setAttribute('aria-pressed', String(category.value === heading.id));
-      byId('knowledge-nav').append(button);
-    }
+    if(lease)readingTimer=setTimeout(()=>renewKnowledge(next),Math.max(Math.min(lease,5000),lease-10000));
+    const visible = directoryCards(next.cards);
+    const headings = next.categories.filter(row => visible.some(card => card.categoryId === row.id));
+    if (!headings.some(row => row.id === category)) category = '';
+    byId('knowledge-nav').replaceChildren(...[{id:'',label:'全部'}, ...headings].map(row => {
+      const button = cardButton(row.label || row.title || row.name, () => {
+        category = row.id;
+        for (const other of button.parentElement.children) other.setAttribute('aria-pressed', String(other === button));
+        button.scrollIntoView({block:'nearest',inline:'center'});
+        renderArticles();
+      });
+      button.setAttribute('aria-pressed', String(category === row.id));
+      return button;
+    }));
+    return next;
     return cards;
   }
+  async function renewKnowledge(current) {
+    let renewed=null;
+    if(!document.hidden&&!byId('knowledge-panel').hidden)try{renewed=await readKnowledge();}catch{}
+    if(renewed&&!viewedKnowledgeCard&&!knowledgeItems.childElementCount)renderArticles();
+    if(renewed||knowledgeSnapshot!==current)return;
+    clearTimeout(readingTimer);
+    readingTimer=setTimeout(()=>{
+      if(knowledgeSnapshot!==current)return;
+      forgetReading();
+      if(!document.hidden&&!byId('knowledge-panel').hidden)void loadKnowledge();
+    },liveDeadline(current.validUntilEpochSeconds));
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&!byId('knowledge-panel').hidden&&!knowledgeSnapshot)void loadKnowledge();
+  });
   function cardButton(label, action) {
     const button = document.createElement('button');
     button.type = 'button'; button.textContent = label;
@@ -1451,7 +725,7 @@
   function libraryDetail(kind, title, trigger) {
     if (kind === 'knowledge') { stopKnowledgeRotation?.(); stopKnowledgePlayer?.(); }
     const browse = byId(kind + '-browse'), detail = byId(kind + '-detail'), position = window.scrollY;
-    const back = cardButton('返回搜索结果', () => {
+    const back = cardButton('‹ 返回列表', () => {
       if (kind === 'knowledge') { stopKnowledgeRotation?.(); stopKnowledgePlayer?.(); viewedKnowledgeCard = null; }
       detail.hidden = true;
       browse.hidden = false;
@@ -1459,7 +733,10 @@
       (trigger || browse.querySelector('input'))?.focus({preventScroll:true});
     });
     back.className = 'back';
-    detail.replaceChildren(back, libraryText('h3', title));
+    const top = document.createElement('div');
+    top.className = 'article-top';
+    top.append(back);
+    detail.replaceChildren(top, libraryText('h3', title));
     browse.hidden = true;
     detail.hidden = false;
     window.scrollTo(0, 0);
@@ -1469,11 +746,38 @@
   function readableKnowledge(value) {
     return value.replace(/\x60([^\x60]+)\x60/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1');
   }
-  function openKnowledgeId(id) {
+  function openKnowledgeId(id, trigger) {
     const target = knowledgeSnapshot?.cards.find(card => card.id === id);
     if (!target) return;
-    if (target.canRead === false) { showLogin(); return; }
-    showArticle(target);
+    if (target.canRead === false) { withSession(() => { saved.set('article', id); return loadKnowledge(); }); return; }
+    void openArticle(target, trigger);
+  }
+  let openingArticle = 0;
+  async function openArticle(card, trigger) {
+    const ticket = ++openingArticle, owner = currentAccount?.userId;
+    if (card.reader?.direct && card.reader.links?.length === 1) {
+      const target = knowledgeSnapshot.cards.find(item => item.id === card.reader.links[0] && item.canRead !== false);
+      if (target && target.id !== card.id && !target.reader?.direct) card = target;
+    }
+    if (card.contents !== 'OUTLINE') return showArticle(card, true, trigger);
+    viewedKnowledgeCard = null;
+    const detail = libraryDetail('knowledge', card.title, trigger);
+    const waiting = libraryText('p', '正在读取…');
+    detail.append(waiting);
+    // The reader may have gone back, opened another article or signed out meanwhile.
+    const current = () => ticket === openingArticle && currentAccount?.userId === owner && detail.contains(waiting) && !detail.hidden;
+    try {
+      const full = (await request('/api/v2/knowledge/articles/' + encodeURIComponent(card.id))).card;
+      if (!current() || !knowledgeSnapshot) return;
+      if (full.version !== card.version) await readKnowledge();
+      if (!current() || !knowledgeSnapshot) return;
+      const listed = knowledgeSnapshot.cards.find(item => item.id === full.id && item.version === full.version && item.canRead !== false);
+      if (!listed) throw new Error('KNOWLEDGE_ARTICLE_CHANGED');
+      knowledgeSnapshot.cards = knowledgeSnapshot.cards.map(item => item === listed ? full : item);
+      showArticle(full, true, trigger);
+    } catch {
+      if (current()) waiting.replaceChildren('暂时无法读取这篇文章。', cardButton('重试', () => openKnowledgeId(card.id, trigger)));
+    }
   }
   function knowledgeText(tag, value) {
     const node = document.createElement(tag);
@@ -1631,14 +935,10 @@
       observer.observe(frame);
     };
   }
-  function showArticle(card, accepted = true, trigger, pinned = false) {
+  function showArticle(card, accepted = true, trigger) {
     if (accepted && (!knowledgeSnapshot?.cards.includes(card) || card.canRead===false ||
         card.visibility==='MEMBER'&&(!currentAccount||!liveDeadline(knowledgeSnapshot.validUntilEpochSeconds)))) accepted=false;
     if (!accepted) viewedKnowledgeCard=null;
-    if (accepted && !pinned && card.reader?.direct && card.reader.links?.length === 1) {
-      const target = knowledgeSnapshot.cards.find(item => item.id === card.reader.links[0] && item.canRead !== false);
-      if (target && target.id !== card.id && !target.reader?.direct) card = target;
-    }
     const detail = libraryDetail('knowledge', accepted ? card.title : '文章暂不可读', trigger);
     if (!accepted) {
       detail.append(libraryText('p', '请返回知识库查阅可用文章。'));
@@ -1646,19 +946,14 @@
     }
     viewedKnowledgeCard = card;
     const meta = knowledgeSnapshot.categories.find(row => row.id === card.categoryId);
-    const heading = document.createElement('header');
-    heading.className = 'knowledge-article-heading';
-    const text = document.createElement('div');
-    if (meta) text.append(libraryText('p', meta.label || meta.title || meta.name, 'catalog-meta'));
-    text.append(detail.querySelector('h3'));
-    if (card.summary) text.append(libraryText('p', card.summary));
+    if (meta) detail.querySelector('h3').before(libraryText('p', meta.label || meta.title || meta.name, 'catalog-meta'));
+    detail.querySelector('h3').className = 'knowledge-detail-title';
+    if (card.summary) detail.append(libraryText('p', card.summary, 'catalog-meta'));
     const choices = visualLinks(card.visualReferences,[{articleId:card.id,version:card.version}]);
     const media = document.createElement('div');
     media.className = 'knowledge-visual-media';
-    heading.append(text,media);
-    detail.append(heading);
+    detail.append(media);
     if (choices.length || !card.reader) void showKnowledgePreview(media,card,choices);
-    else if (!card.reader.links) media.append(libraryText('p', '暂无关联 3D 模型'));
     const intro = document.createElement('div');
     intro.className = 'knowledge-lead';
     const hasOverview = addOverview(intro, card);
@@ -1692,38 +987,82 @@
       }, layer.id, layer === opening && firstChapter >= 0 ? lineAt(firstChapter) : 0));
     }
     if (chapters.length > 1) {
-      const contents = document.createElement('nav');
-      contents.className = 'knowledge-contents'; contents.setAttribute('aria-label', '文章目录');
-      contents.append(...chapters.map(title => cardButton(title.textContent, () => {
-        title.focus({preventScroll:true}); title.scrollIntoView({block:'start'});
+      const contents = document.createElement('details');
+      contents.className = 'knowledge-contents';
+      contents.append(libraryText('summary', '本文共 ' + chapters.length + ' 节，点开选读'), ...chapters.map(title => cardButton(title.textContent, () => {
+        title.focus({preventScroll:true}); title.scrollIntoView({block:'start'}); contents.open = false;
       })));
       detail.append(contents);
     }
     detail.append(body);
+    const series = directoryCards(knowledgeSnapshot.cards).filter(item => item.categoryId === card.categoryId);
+    const next = series[series.findIndex(item => item.id === card.id) + 1];
+    if (next && series.some(item => item.id === card.id)) {
+      const more = document.createElement('div');
+      more.className = 'article-next';
+      more.append(cardButton('下一篇：' + next.title, () => openKnowledgeId(next.id, trigger)));
+      detail.append(more);
+    }
   }
   async function loadKnowledge() {
     try {
+      if (!knowledgeSnapshot) knowledgeItems.textContent = '正在读取…';
       if(!await readKnowledge())return;
-      const term = byId('knowledge-query').value.trim().toLowerCase();
-      const matches = directoryCards(knowledgeSnapshot.cards).filter(card => (!category.value || card.categoryId === category.value) &&
-        (!term || `${card.title} ${card.summary} ${card.layers.map(layer => layer.text).join(' ')}`.toLowerCase().includes(term)));
-      const labels = new Map(knowledgeSnapshot.categories.map(row => [row.id, row.label || row.title || row.name]));
-      knowledgeItems.replaceChildren(...matches.map(card => {
-        const button = libraryCard(card.title, event => showArticle(card, true, event.currentTarget),
-          labels.get(card.categoryId), card.summary);
-        if (/^\/knowledge-v2\/assets\/thumbs\/[a-z0-9-]+-landscape\.jpg$/.test(card.reader?.thumbnail ?? '')) {
-          const image = document.createElement('img');
-          image.src = card.reader.thumbnail; image.alt = ''; image.loading = 'lazy';
-          button.prepend(image);
-        }
-        return button;
-      }));
+      if (!viewedKnowledgeCard) renderArticles();
       const requested = saved.get('article');
       if (requested) { saved.delete('article'); openKnowledgeId(requested); }
-      if (!matches.length) knowledgeItems.textContent = '没有匹配的已发布内容。';
-    } catch { knowledgeItems.textContent = '暂时无法读取知识库。'; }
+    } catch {
+      if (!knowledgeSnapshot) knowledgeItems.replaceChildren(libraryText('p', '暂时无法读取知识库。'), cardButton('重试', loadKnowledge));
+    }
   }
-  byId('knowledge-filter').addEventListener('submit', event => { event.preventDefault(); loadKnowledge(); });
+  // Titles and summaries are here and answer while typing; the server looks through the texts that were not read yet.
+  let textMatches = {term:'', articles:new Set()}, matchTimer;
+  const searchTerm = () => byId('knowledge-query').value.trim().toLowerCase();
+  function searchArticles() {
+    renderArticles();
+    clearTimeout(matchTimer);
+    const term = searchTerm(), owner = currentAccount?.userId;
+    if (!term || term === textMatches.term || !knowledgeSnapshot?.cards.some(card => card.contents === 'OUTLINE')) return;
+    matchTimer = setTimeout(async () => {
+      try {
+        const found = await request('/api/v2/knowledge/matches?q=' + encodeURIComponent(term));
+        if (term !== searchTerm() || currentAccount?.userId !== owner) return;
+        textMatches = {term, articles:new Set(found.articles)};
+        renderArticles();
+      } catch { /* What was found by title and summary stays. */ }
+    }, 250);
+  }
+  function renderArticles(from = 0) {
+    if (!knowledgeSnapshot) return;
+    const term = searchTerm();
+    const text = card => `${card.title} ${card.summary} ${card.layers.map(layer => layer.text).join(' ')}`.toLowerCase();
+    const cards = directoryCards(knowledgeSnapshot.cards);
+    const matches = cards.filter(card => (!category || card.categoryId === category) && (!term || text(card).includes(term) || textMatches.term === term && textMatches.articles.has(card.id)));
+    if (term) matches.sort((left, right) => right.title.toLowerCase().includes(term) - left.title.toLowerCase().includes(term));
+    const labels = new Map(knowledgeSnapshot.categories.map(row => [row.id, row.label || row.title || row.name]));
+    const rows = matches.slice(from, from + articlePage).map(card => {
+      const button = libraryCard(card.title, event => openKnowledgeId(card.id, event.currentTarget),
+        [category ? '' : labels.get(card.categoryId), needsSignIn(card) ? '登录后阅读' : ''].filter(Boolean).join(' · '), card.summary);
+      if (/^\/knowledge-v2\/assets\/thumbs\/[a-z0-9-]+-landscape\.jpg$/.test(card.reader?.thumbnail ?? '')) {
+        const image = document.createElement('img');
+        image.src = card.reader.thumbnail; image.alt = ''; image.loading = 'lazy';
+        button.prepend(image);
+      }
+      return button;
+    });
+    if (from) knowledgeItems.append(...rows);
+    else knowledgeItems.replaceChildren(...rows);
+    shownArticles = from + rows.length;
+    byId('knowledge-more').hidden = shownArticles >= matches.length;
+    byId('knowledge-more').textContent = '查看更多（还有 ' + (matches.length - shownArticles) + ' 篇）';
+    const locked = cards.filter(needsSignIn).length;
+    byId('knowledge-guest').hidden = !locked;
+    byId('knowledge-guest').textContent = '有 ' + locked + ' 篇登录后可以阅读。';
+    if (!matches.length) knowledgeItems.textContent = term ? '没有找到相关文章，换个词试试。' : '这个分类还没有文章。';
+  }
+  byId('knowledge-query').addEventListener('input', event => { if (!event.isComposing) searchArticles(); });
+  byId('knowledge-query').addEventListener('compositionend', searchArticles);
+  byId('knowledge-more').addEventListener('click', () => renderArticles(shownArticles));
 
   const productCategories = {PV_MODULE:'光伏组件',PV_INVERTER:'光伏逆变器',WIND:'风电设备',STORAGE:'储能设备',CHARGING:'充电设备',DIESEL:'柴油发电机',TRANSFORMER:'箱变',MATERIAL:'物料'};
   // User-facing labels and units follow the desktop product details.
@@ -1841,74 +1180,6 @@
   }
   byId('product-category').replaceChildren(new Option('全部类别', ''), ...Object.entries(productCategories).map(([key, label]) => new Option(label, key)));
   let productSearchTicket = 0;
-  const siteCatalog=byId('site-catalog'), catalogResults=byId('site-catalog-results');
-  const siteQuery=byId('site-catalog-search').querySelector('input');
-  let placementTicket=0;
-  function siteCanPlace(session) {
-    return session?.ready && currentSite(session) && siteDialog.open && !session.saving &&
-      !session.exitSave?.editingBlocked && session.editor?.placeProduct && !session.editor.isRendering?.();
-  }
-  byId('site-catalog-open').onclick=()=>{
-    if (!siteCanPlace(siteEditorSession)) {byId('site-design-status').textContent='请先完成当前编辑或恢复待保存草稿。';return;}
-    siteCatalog.showModal();siteQuery.focus();
-  };
-  byId('site-catalog-back').onclick=()=>siteCatalog.close();
-  siteCatalog.onclose=()=>{placementTicket++;siteQuery.value='';catalogResults.replaceChildren();};
-  byId('site-catalog-search').onsubmit=async e=>{
-    e.preventDefault();
-    const session=siteEditorSession, search=siteQuery.value.trim(), countryCode=country.value;
-    const ticket=++placementTicket;
-    const current=()=>siteCatalog.open && ticket===placementTicket && siteCanPlace(session) && country.value===countryCode;
-    if(!search||!current())return;
-    catalogResults.textContent='正在查找…';
-    try {
-      const data=await request(catalog+'/products?'+new URLSearchParams({countryCode,search,limit:'20'}));
-      if(!current())return;
-      catalogResults.replaceChildren();
-      for(const row of data.items) {
-        const model=productVisual(row);
-        if(!model){
-          const item=libraryCard(row.draft.name||row.productId,()=>{},'暂无 3D 模型');
-          item.disabled=true;catalogResults.append(item);continue;
-        }
-        const card=libraryCard(row.draft.name||row.productId,()=>{
-          if(!current())return;
-          const preview=document.createElement('div'),use=document.createElement('button');
-          try {mountProductVisual(preview,model);}catch{catalogResults.textContent='参考外形暂不可用。';return;}
-          use.type='button';use.textContent='用于布置';
-          use.onclick=async()=>{
-            if(!current()||use.disabled)return;
-            use.disabled=true;
-            try {
-              const latest=await request(catalog+'/products/'+encodeURIComponent(row.productId)+'?countryCode='+encodeURIComponent(countryCode));
-              if(!current()||!use.isConnected)return;
-              if(latest.productId!==row.productId||latest.configurationVersion!==row.configurationVersion||
-                 latest.revision!==row.revision||latest.draft.category!==row.draft.category||
-                 JSON.stringify(productVisual(latest))!==JSON.stringify(model)){
-                catalogResults.textContent='产品规格已变化，请重新查找。';return;
-              }
-              const notice=await placeCatalogProduct(session.editor,latest);
-              if(current()){
-                // The canvas owns the changing steps, cancellation and completion messages.
-                const label=model.basis ? (model.basis==='lwh'?'示意模型 · 按长宽高约定':'示意模型 · 尺寸估算')
-                  : (model.approximateDepth?'参考外形 · 纵深约 '+model.sizeMm[2]+' mm':'参考外形');
-                byId('site-design-status').textContent=model.kind==='pv'?notice:model.productId+' · '+label;
-                siteCatalog.close();
-              }
-            } catch {if(current())catalogResults.textContent='未放置，请核对资料或先完成当前编辑。';}
-          };
-          catalogResults.replaceChildren(preview,use);
-        },productIdentity(row.draft),'',
-          model.basis==='rotor'?'叶轮直径 '+model.rotorMm/1000+' m · 示意轮毂高 '+model.hubMm/1000+' m':
-          (model.auxiliary?(model.kind==='charging'?'主机与终端 · 主机 ':'主柜及附加柜 · 主柜 '):'')+
-          visualSize(model)+'（宽 × 高 × 纵深）');
-        if(model.basis)card.append(libraryText('span',model.basis==='lwh'?'示意模型 · 按长宽高约定':'示意模型 · 尺寸估算','catalog-meta'));
-        card.dataset.designId=model.productId;catalogResults.append(card);
-      }
-      if(data.items.length<data.total)catalogResults.append(libraryText('p','只显示首批匹配的产品，请输入更完整的型号。','catalog-meta'));
-      if(!catalogResults.childElementCount)catalogResults.textContent='没有匹配的产品。';
-    } catch { if(current())catalogResults.textContent='产品库暂不可用，原设计已保留。'; }
-  };
   async function loadProducts(offset = 0) {
     const ticket = ++productSearchTicket;
     const list = byId('product-items');
@@ -1974,238 +1245,19 @@
   byId('product-next').addEventListener('click', () => loadProducts(projectProductsOffset));
   byId('product-filter').addEventListener('submit', event => { event.preventDefault(); loadProducts(); });
 
-  function message(text, assistant = false) {
-    const entry = document.createElement('div');
-    entry.className = 'message' + (assistant ? ' answer' : '');
-    entry.textContent = text;
-    byId('messages').append(entry);
-    updateChatLayout();
-    return entry;
-  }
-  async function openCitation(citation) {
-    const generation=chatGeneration;
-    viewedKnowledgeCard=null;
-    openPanel('knowledge-panel');
-    const ticket=knowledgeRequest+1;
-    try {
-      const cards = await readKnowledge();
-      if(!cards||ticket!==knowledgeRequest||generation!==chatGeneration||activePanel!=='knowledge-panel')return;
-      const card = cards.find(item => item.id === citation.articleId);
-      const anchor=articleAnchor(card,citation);
-      const valid=!!anchor && (!citation.sourceSha256 || await articleDigest(card)===citation.sourceSha256);
-      if(ticket!==knowledgeRequest||generation!==chatGeneration||activePanel!=='knowledge-panel')return;
-      showArticle(card, valid, undefined, true);
-      const reader = byId('knowledge-detail');
-      if (valid && viewedKnowledgeCard === card && !focusArticleText(reader, citation, anchor, 'h4', true)) {
-        const notice = libraryText('p', '已打开同版原文，无法唯一定位这段引用。');
-        notice.setAttribute('role', 'status');
-        reader.prepend(notice);
-      }
-    } catch { if(ticket===knowledgeRequest&&generation===chatGeneration)showArticle(null, false); }
-  }
-  function renderKnowledgeAnswer(entry, reply) {
-    const lease=liveDeadline(reply.validUntilEpochSeconds);
-    if(reply.validUntilEpochSeconds!==undefined||reply.citations?.some(item=>item.memberOnly)){
-      const expire=()=>{entry.textContent='阅读授权已到期，请重新查询。';};
-      if(!lease){expire();return;}
-      setTimeout(expire,lease);
-    }
-    const citations = reply.citations ?? [];
-    const sources = new Map(citations.map(citation => [
-      citation.articleId + ':' + citation.version + ':' + citation.excerptId, citation
-    ]));
-    const photo = (reply.knowledgeMedia ?? []).find(item =>
-      sources.has(item.articleId + ':' + item.version + ':' + item.excerptId)
-      && /^\/knowledge-v2\/assets\/thumbs\/[a-z0-9-]+-landscape\.jpg$/.test(item.thumbnail)
-      && /^\/knowledge-v2\/assets\/covers\/[a-z0-9-]+-landscape\.jpg$/.test(item.image)
-    );
-    const visual = photo ? undefined : visualLinks(reply.visualReferences, citations)[0];
-    const card = document.createElement('article');
-    card.className = 'knowledge-answer';
-    const grid = document.createElement('div');
-    grid.className = 'knowledge-answer-grid' + (photo || visual ? ' has-media' : '');
-    const body = document.createElement('section');
-    body.append(libraryText('h3', citations[0].title), renderKnowledge(reply.text, [], () => {}));
-    for (const citation of citations) {
-      const point = document.createElement('details');
-      point.append(libraryText('summary', citation.section), renderKnowledge(citation.text, [], () => {}));
-      for (const source of citation.sources ?? []) {
-        point.append(libraryText('p', [source.title, source.locator].filter(Boolean).join(' · ')));
-      }
-      point.append(cardButton('查看原文 · v' + citation.version, () => openCitation(citation)));
-      body.append(point);
-    }
-    grid.append(body);
-    if (photo || visual) {
-      const media = document.createElement('aside');
-      media.setAttribute('aria-label', '知识库相关媒体');
-      if (photo) addOverview(media, {
-        title: sources.get(photo.articleId + ':' + photo.version + ':' + photo.excerptId).title,
-        reader: photo
-      });
-      if (visual) {
-        media.append(visualThumbnail('查看 3D · ' + visual.label, '/visual-v62/previews/' + visual.assetId + '.webp',
-          () => openVisualReference(visual)));
-      }
-      grid.append(media);
-    }
-    card.append(grid); entry.replaceChildren(card);
-  }
-  async function tariffQuestion(question, entry) {
-    const match = question.match(/(20\d{2})\s*(?:年|[-/])\s*(\d{1,2})(?:月|\b)/u);
-    if (match && Number(match[2]) >= 1 && Number(match[2]) <= 12) {
-      month.value = match[1] + '-' + match[2].padStart(2, '0');
-      await loadGeo();
-      const cityMatch = (geo?.regions || []).filter(region => region.level === 'CITY' &&
-        question.includes(region.displayName.replace(/市$/u, '')));
-      if (cityMatch.length === 1) {
-        province.value = cityMatch[0].parentRegionObjectId;
-        cities(cityMatch[0].regionObjectId);
-        await query();
-      }
-    }
-    if (!result.hidden && classes.value === '' && tariffItems.length) {
-      const choices = [...classes.options].filter(option => option.value && option.text.split(' · ').every(part => question.includes(part)));
-      if (choices.length === 1) { classes.value = choices[0].value; showRates(); }
-    }
-    const selected = !result.hidden && classes.value !== '' ? tariffItems[Number(classes.value)] : null;
-    const rates = selected?.record?.data?.rates;
-    if (rates?.length) entry.textContent = [byId('area').textContent, byId('tariff-month').textContent, tariffClass(selected)].join(' · ') + '\n' +
-      byId('tariff-meta').textContent + '，以下电价为含税价。\n' +
-      rates.map(rate => (tierNames[rate.tierCode] || '未标注') + ' ' + rate.energyPrice + ' 元/kWh').join(' · ');
-    else if (selected) entry.textContent = byId('tariff-meta').textContent;
-    else entry.textContent = match && !result.hidden ? (tariffItems.length ? '请选择电价类别查看对应分档。' : '这个业务月没有符合条件的已发布代理购电价。') : '打开电价库，确认城市和业务月后查看已发布电价。';
-    const button = cardButton('打开电价库', () => openPanel('tariff-panel'));
-    button.className = 'citation';
-    entry.append(document.createElement('br'), button);
-  }
-  const compose = byId('compose');
-  compose.addEventListener('submit', event => {
-    event.preventDefault();
-    if(!(byId('question').value.trim()||visualChatFile))return;
-    if(!currentAccount){showChatAccess('LOGIN');return;}
-    sendQuestion();
-  });
-  async function sendQuestion() {
-    const field = byId('question'), send = byId('send');
-    const question = field.value.trim();
-    const selectedFile=visualChatFile;
-    if ((!question && !selectedFile) || send.disabled) return;
-    if(!currentAccount){showChatAccess('LOGIN');return;}
-    const owner=currentAccount.userId,generation=chatGeneration,project=chatProjectKey;
-    showChatAccess(null);
-    send.disabled = true;
-    field.value = '';
-    message(question || selectedFile.name || '场地底图');
-    const entry = message('正在读取…', true);
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    updateChatScrollPosition();
-    try {
-      const guard=intentBoundary(intentContract,question,'WEB');
-      const desktop='请在桌面端处理建项、改参、测算或基础数据导出。当前工作台没有执行这些操作。';
-      if(guard.exportOnly || guard.goal==='CREATE' || guard.goal==='PROPOSAL'){
-        entry.textContent=desktop+' 本次未传送附件，未扣点。';
-        return;
-      }
-      let discussion=guard.readOnly;
-      if(guard.interpret && !selectedFile && !/效果图|场地设计|三维|3D|电价/iu.test(question)){
-        const decision=await request('/api/v2/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({task:guard.version,message:question,source:'WEB'})});
-        if(generation!==chatGeneration||currentAccount?.userId!==owner)return;
-        const intent=decision.intent;
-        if(intent?.version!==guard.version||intent.source!=='WEB'||intent.action!==null)throw Error('AI_PROVIDER_RESPONSE_INVALID');
-        if(!intent.supported || !guard.allowed.includes(intent.goal)){
-          entry.textContent=desktop;
-          return;
-        }
-        discussion=true;
-      }
-      if(!discussion && (selectedFile || /(?:制作|生成|设计|绘制|帮我做|建模|做成|识图|打开).{0,36}(?:效果图|3D|三维|场地设计|光伏布置)/iu.test(question)
-          || /(?:平面图|底图|厂房图).{0,24}(?:建模|识别成场地)/u.test(question))) {
-        entry.textContent='已打开场地设计。可添加平面参考图、核对尺度，再生成 3D、拓扑和接线。';
-        const project=projectMode ? activeCloudProject : null;
-        entry.append(cardButton('打开场地设计',() => withSession(() => openSiteDesign(project))));
-        await openSiteDesign(project,selectedFile);
-      } else if (!discussion && /电价|峰谷|代理购电/u.test(question) && !/为什么|什么是|解释/u.test(question)) {
-        result.hidden = true;
-        await tariffQuestion(question, entry);
-      } else {
-        const reply = await request('/api/v2/ai/chat', {method:'POST', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({message:question, recent:guard.knowledge||projectMode&&!chatProjectKey?[]:recent.slice(-3)})});
-        if(generation!==chatGeneration||currentAccount?.userId!==owner)return;
-        if(guard.knowledge&&(reply.kind!=='KNOWLEDGE'||!reply.citations?.length)){
-          entry.textContent='当前知识库没有足够依据回答这个问题。';return;
-        }
-        entry.textContent = reply.kind === 'CREATE_PROJECT' ? '请在桌面端建项或测算。你也可以在这里查询电价和行业资料。' : reply.text;
-        if (reply.kind === 'ANSWER') recent.push({question, answer:reply.text});
-        if (reply.kind === 'KNOWLEDGE' && reply.citations?.length) renderKnowledgeAnswer(entry, reply);
-
-      }
-    } catch (error) {
-      const access=conversationAccessCode(error);
-      if(generation!==chatGeneration||currentAccount?.userId!==owner){
-        if(!currentAccount&&retainedDraftOwner===owner&&error.message==='ACCOUNT_SESSION_REQUIRED'){
-          expiredDrafts.set(draftKey(owner,project),question);
-          showChatAccess('LOGIN');
-        }
-        return;
-      }
-      if(access){entry.remove();showChatAccess(access);}
-      else entry.textContent=error.message==='503'?'AI 问答暂不可用，请稍后重试。':'暂时无法完成请求，请重试。';
-      if(!field.value)field.value=question;
-    } finally {
-      if(generation!==chatGeneration||currentAccount?.userId!==owner)return;
-      send.disabled = false;
-      if (activePanel === 'chat-panel' && chatNearBottom) {
-        window.scrollTo(0, document.documentElement.scrollHeight);
-      }
-      updateChatScrollPosition();
-    }
-  }
-
-  async function request(path, options, progress) {
-    const ticket=chatGeneration;
+  async function request(path, options) {
     const response = await fetch(path, {credentials:'same-origin', cache:'no-store', redirect:'error', ...options});
-    if(path==='/api/v2/ai/chat'&&ticket!==chatGeneration)throw Error('AI_STALE_TURN');
-    const chatRequest=path==='/api/v2/ai/chat'||path==='/api/v2/ai/site-recognize'||path==='/api/v2/ai/site-render';
-    const fromConversation=chatRequest||(activePanel==='chat-panel'&&byId('send').disabled);
-    if(response.status===401){
-      resetSession(true);
-      if(fromConversation)throw new Error('ACCOUNT_SESSION_REQUIRED');
-      showLogin();
-    }
-    if (!response.ok) {
-      if(chatRequest){
-        const data = await response.json().catch(() => null);
-        if (/^(?:AI_[A-Z_]+|SOURCE_POINTS_INSUFFICIENT|BILLING_UNAVAILABLE)$/.test(data?.detail)) throw new Error(data.detail);
-      }
-      throw new Error(String(response.status));
-    }
+    if (response.status === 401) { resetSession(); showLogin(); }
+    if (!response.ok) throw new Error(String(response.status));
     if (response.status === 204) return null;
-    const total=Number(response.headers.get('X-YHCPower-Visual-Bytes'));
-    let data;
-    if (progress && total>0 && response.body) {
-      const reader=response.body.getReader(), decoder=new TextDecoder(), chunks=[];
-      let loaded=0;
-      for (;;) {
-        const {done,value}=await reader.read();
-        if (done) break;
-        loaded+=value.byteLength;
-        chunks.push(decoder.decode(value,{stream:true}));
-        progress(loaded,total);
-      }
-      chunks.push(decoder.decode());
-      data=JSON.parse(chunks.join(''));
-    } else data=await response.json();
-    if (response.headers.get('X-YHC-Source-Points-Low') === '1') data.sourcePointsLow = true;
-    return data;
+    return response.json();
   }
   async function checkSession() {
     if (savingName) return;
     const readId = ++sessionReadId;
     const response = await fetch(sessionPath, {credentials:'same-origin', cache:'no-store', redirect:'error'});
     if (readId !== sessionReadId) return;
-    if (response.status === 401) { resetSession(true); return; }
+    if (response.status === 401) { resetSession(); return; }
     if (!response.ok) throw new Error(String(response.status));
     const account = await response.json();
     if (readId === sessionReadId) showAccount(account);
@@ -2227,16 +1279,14 @@
   });
 
   const paymentPath = '/api/v2/account/payment';
-  const paymentHeaders = {'x-yhc-oem-contract':'2','x-yhc-payment-contract':'2','x-yhc-account-funds-contract':'1'};
+  const paymentHeaders = {'x-yhc-oem-contract':'2','x-yhc-payment-contract':'2','x-yhc-account-funds-contract':'1','x-yhc-mini-payment':'1'};
   const paymentDialog = byId('account-payment-dialog'), paymentForm = byId('account-payment-form');
   const paymentSummary = byId('account-payment-summary-status'), paymentStatus = byId('account-payment-status');
   const paymentOffer = byId('account-payment-offer'), paymentAmount = byId('account-payment-amount');
-  const paymentSubmit = byId('account-payment-submit');
-  const paymentQr = byId('account-payment-qr'), paymentCheck = byId('account-payment-check');
   const paymentButtons = [...document.querySelectorAll('[data-account-payment]')];
   const editionLabels = {TEAM:'团队定制版',PERSONAL:'个人OEM 买断版',PERSONAL_MONTHLY:'个人OEM 月付版'};
   const yuan = fen => Number.isSafeInteger(fen) ? '¥' + (fen / 100).toFixed(2) : '—';
-  let paymentView, paymentRead = 0, paymentAttempt;
+  let paymentView, paymentRead = 0, paymentKind, paymentOpened = false;
 
   function accountOffers(kind) {
     const active = new Set(paymentView?.grants.filter(grant => grant.active).map(grant => grant.edition));
@@ -2256,8 +1306,8 @@
     verifyPhone.textContent = verifyPhone.disabled ? '手机号已绑定' : '绑定手机号';
     for (const button of paymentButtons) {
       const kind = button.dataset.accountPayment;
-      button.disabled = kind === 'funds' ? !view?.funds?.rechargeEnabled
-        : !view?.channels?.WECHAT || !accountOffers(kind).length;
+      button.disabled = kind === 'funds' ? !view?.miniPayment || !view.funds?.rechargeEnabled
+        : !view?.miniPayment || !accountOffers(kind).length;
     }
   }
   async function refreshAccountPayment() {
@@ -2268,7 +1318,7 @@
       const view = await request(paymentPath, {headers:paymentHeaders});
       if (read !== paymentRead) return;
       renderAccountPayment(view);
-      paymentSummary.textContent = view.channels?.WECHAT ? '' : '当前环境暂未开通微信支付。';
+      paymentSummary.textContent = view.miniPayment ? '' : '小程序内付款暂未开通。';
       paymentSummary.hidden = !paymentSummary.textContent;
     } catch {
       if (read !== paymentRead) return;
@@ -2278,7 +1328,7 @@
   }
   for (const button of paymentButtons) button.addEventListener('click', () => {
     const kind = button.dataset.accountPayment, recharge = kind === 'funds';
-    paymentAttempt = {kind, orderId:null};
+    paymentKind = kind;
     byId('account-payment-title').textContent = {edition:'开通专属版本',funds:'充值账户资金',points:'购买源力点'}[kind];
     byId('account-payment-amount-label').hidden = !recharge;
     byId('account-payment-offer-label').hidden = recharge;
@@ -2286,65 +1336,43 @@
     paymentAmount.value = '50';
     paymentOffer.replaceChildren(...accountOffers(kind).map(offer => new Option(
       (editionLabels[offer.kind] || offer.points + ' 源力点') + ' · ' + yuan(offer.amountFen), offer.sku)));
-    paymentForm.hidden = false;
-    paymentSubmit.disabled = paymentCheck.disabled = false;
     paymentStatus.textContent = '';
-    paymentQr.hidden = paymentCheck.hidden = true;
-    paymentQr.removeAttribute('src');
     paymentDialog.showModal();
   });
   byId('account-payment-close').addEventListener('click', () => paymentDialog.close());
-  async function readPaymentOrder(attempt, sku) {
-    if (!attempt || attempt.busy) return;
-    attempt.busy = paymentSubmit.disabled = paymentCheck.disabled = true;
-    try {
-      const order = await request(paymentPath + (sku ? '/orders' : '/orders/' + encodeURIComponent(attempt.orderId) + '/check'), {
-        method:'POST', headers:{...paymentHeaders,'Content-Type':'application/json'},
-        ...(sku ? {body:JSON.stringify({sku,channel:'WECHAT'})} : {}),
-      });
-      if (!paymentDialog.open || attempt !== paymentAttempt) return;
-      attempt.orderId = order.id;
-      const waiting = order.state === 'WAITING' && Date.parse(order.expiresAt) > Date.now();
-      if (waiting && order.qrImage) paymentQr.src = order.qrImage;
-      else paymentQr.removeAttribute('src');
-      paymentCheck.hidden = !waiting;
-      paymentQr.hidden = !waiting || !order.qrImage;
-      paymentForm.hidden = waiting || order.state === 'FULFILLED';
-      paymentStatus.textContent = order.state === 'FULFILLED' ? '支付成功。'
-        : waiting ? '待支付 ' + yuan(order.amountFen) + '。扫码后可查询支付结果。' : '订单已关闭或过期，请重新发起。';
-      if (order.state === 'FULFILLED') refreshAccountPayment();
-    } catch {
-      if (paymentDialog.open && attempt === paymentAttempt) paymentStatus.textContent = '暂时无法处理支付，请重试。';
-    } finally {
-      attempt.busy = false;
-      if (attempt === paymentAttempt) paymentSubmit.disabled = paymentCheck.disabled = false;
-    }
-  }
+  // The mini program's own page pays; WeChat does not let an embedded page do it.
   paymentForm.addEventListener('submit', event => {
     event.preventDefault();
-    const sku = paymentAttempt?.kind === 'funds' ? 'CASH-' + Math.round(paymentAmount.valueAsNumber * 100) : paymentOffer.value;
-    if (sku) readPaymentOrder(paymentAttempt, sku);
+    const sku = paymentKind === 'funds' ? 'CASH-' + paymentAmount.valueAsNumber * 100 : paymentOffer.value;
+    const fail = () => { paymentStatus.textContent = '暂时打不开付款页面，请返回后重试。'; };
+    if (!sku) return;
+    if (!window.wx?.miniProgram) return fail();
+    paymentOpened = true;
+    paymentDialog.close();
+    window.wx.miniProgram.navigateTo({url:'/pages/pay/index?sku=' + encodeURIComponent(sku), fail:() => { paymentDialog.showModal(); fail(); }});
   });
-  paymentCheck.addEventListener('click', () => readPaymentOrder(paymentAttempt));
+  const afterPayment = () => {
+    if (document.hidden || !paymentOpened || !currentAccount) return;
+    paymentOpened = false;
+    refreshAccountPayment();
+  };
+  document.addEventListener('visibilitychange', afterPayment);
+  window.addEventListener('focus', afterPayment);
 
   function showAccount(account) {
-    if((retainedDraftOwner&&retainedDraftOwner!==account.userId)||(currentAccount&&currentAccount.userId!==account.userId)){
-      expiredDrafts.clear();resetChatScope();
-      activeCloudProject=null;chatProjectKey=null;projectMode=false;
-      projectListTicket++;byId('cloud-projects').replaceChildren();renderCloudBoard();
+    if (currentAccount && currentAccount.userId !== account.userId) {
+      activeCloudProject = null;
+      projectListTicket++; byId('cloud-projects').replaceChildren(); renderCloudBoard();
     }
-    retainedDraftOwner=null;
-    if(currentAccount?.userId!==account.userId)forgetReading();
-    currentAccount=account;
-    restoreDraft();
-    if(chatAccessCode==='LOGIN')showChatAccess(null);
+    const changed = currentAccount?.userId !== account.userId;
+    currentAccount = account;
+    if (changed) rereadKnowledge();
     byId('account').textContent = account.displayName;
-    byId('greeting').textContent = '嗨，' + account.displayName + '，我们一起探索新能源';
     clearTimeout(expiryTimer);
     const remaining = Date.parse(account.expiresAt) - Date.now();
     if (Number.isFinite(remaining)) {
       expiryTimer = setTimeout(() => {
-        checkSession().catch(() => { resetSession(); byId('chat-status').textContent = '暂时无法核验登录状态。'; });
+        checkSession().catch(() => { resetSession(); });
       }, Math.min(Math.max(1000, remaining + 100), 2147483647));
     }
   }
@@ -2354,45 +1382,25 @@
     byId('edit-account-name').hidden = false;
     byId('account-status').textContent = '';
   }
-  function resetSession(preserveChatDraft=false){
+  function resetSession(){
     const wasSignedIn=Boolean(currentAccount);
-    if(preserveChatDraft&&currentAccount)retainedDraftOwner=currentAccount.userId;
-    if(!preserveChatDraft){retainedDraftOwner=null;expiredDrafts.clear();showChatAccess(null);}
-    if(wasSignedIn){
-      if(preserveChatDraft&&chatProjectKey&&byId('question').value)
-        expiredDrafts.set(draftKey(currentAccount.userId,chatProjectKey),byId('question').value);
-      resetChatScope(preserveChatDraft&&!chatProjectKey);
-    }
     currentAccount=null;
     paymentRead++;
-    paymentAttempt = undefined;
+    paymentOpened = false;
     if (paymentDialog.open) paymentDialog.close();
     renderAccountPayment(undefined);
     paymentSummary.hidden = true;
-    if (siteDialog.open) siteDialog.close();
     if (sceneDialog.open) sceneDialog.close();
-    cachedSiteAssets=undefined;
-    newProjectDesign=undefined;
     sessionReadId++;
     closeNameEditor();
     clearTimeout(expiryTimer);
     byId('account').textContent = '';
-    byId('greeting').textContent = '嗨，我们一起探索新能源';
     if (!wasSignedIn) return;
-    if(!preserveChatDraft){clearVisualChatFile();byId('question').value='';}
     projectListTicket++;
     activeCloudProject = null;
-    pendingProjectId = null;
-    cloudProjectsAvailable = false;
-    byId('attach-project-files').disabled = true;
     renderCloudBoard();
     byId('cloud-projects').replaceChildren();
-    byId('cloud-create').reset();
-    byId('cloud-create').hidden = true;
     byId('cloud-project-status').textContent = '暂无云端项目。';
-    recent.length = 0;
-    byId('messages').replaceChildren();
-    byId('chat-status').textContent = '';
     forgetReading();
     productSearchTicket++;
     for (const kind of ['knowledge','product']) {
@@ -2401,127 +1409,172 @@
     }
     for (const id of ['knowledge-items','knowledge-detail','product-items','product-detail']) byId(id).replaceChildren();
     result.hidden = true;
-    setProjectMode(false,preserveChatDraft);
+    if (!byId('knowledge-panel').hidden) void loadKnowledge();
+    else openPanel('knowledge-panel');
   }
 
+  const placeKey = 'yhcpoweros.tariff.place.v1', classKey = 'yhcpoweros.tariff.class.v1';
+  function remembered(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+  function remember(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+  function say(text, retry, action) {
+    status.textContent = text;
+    again.hidden = !retry;
+    again.textContent = retry || '';
+    again.onclick = action || null;
+  }
   function options(select, entries, label) {
     select.replaceChildren(new Option(label, ''), ...entries.map(item => new Option(item.displayName, item.regionObjectId)));
     select.disabled = entries.length === 0;
   }
   function cities(selected) {
-    options(city, (geo?.regions || []).filter(item => item.level === 'CITY' && item.parentRegionObjectId === province.value), '选择城市');
-    if (selected) city.value = selected;
-    read.disabled = !city.value;
+    const entries = (geo?.regions || []).filter(item => item.level === 'CITY' && item.parentRegionObjectId === province.value);
+    options(city, entries, entries.length > 1 ? '全省（按省会显示）' : '选择城市');
+    if (entries.some(item => item.regionObjectId === selected)) city.value = selected;
+    else if (entries.length === 1) city.value = entries[0].regionObjectId;
   }
   async function loadGeo(selectedProvince, selectedCity) {
     const ticket = ++generation;
-    geo = null;
+    if (!month.value) return;
     result.hidden = true;
-    options(province, [], '选择省份');
-    cities();
-    if (!month.reportValidity()) return;
-    status.textContent = '正在读取已发布行政区…';
+    say('正在读取地区…');
     try {
       const data = await request(catalog + '/geo-grid/options?' + new URLSearchParams({
         countryCode:country.value, businessMonth:month.value
       }));
       if (ticket !== generation) return;
       geo = data;
-      options(province, geo.regions.filter(item => item.level === 'PROVINCE'), '选择省份');
-      if (selectedProvince) province.value = selectedProvince;
+      const entries = geo.regions.filter(item => item.level === 'PROVINCE');
+      options(province, entries, '选择省份');
+      if (entries.some(item => item.regionObjectId === selectedProvince)) province.value = selectedProvince;
       cities(selectedCity);
-      status.textContent = province.disabled ? '该业务月没有已发布行政区。' : '选择省市后查询。';
+      if (!entries.length) return say('这个月还没有数据。', '看上个月', () => moveMonth(-1));
+      if (province.value) return query();
+      say('选择省份，马上看到电价。');
     } catch {
-      if (ticket === generation) status.textContent = '读取行政区失败，请改选业务月后重试。';
+      if (ticket === generation) say('暂时读取不了，请检查网络。', '重试', () => loadGeo(selectedProvince, selectedCity));
     }
+  }
+  function moveMonth(step) {
+    const [year, number] = month.value.split('-').map(Number);
+    if (!year) return;
+    const next = new Date(Date.UTC(year, number - 1 + step, 1));
+    month.value = next.toISOString().slice(0, 7);
+    loadGeo(province.value, city.value);
   }
   function hour(minute) {
     return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
   }
-  function renderPeriods(periods, area, standardDay) {
-    const groups = new Map();
-    for (const period of periods) {
-      if (!groups.has(period.dayTypeCode)) groups.set(period.dayTypeCode, []);
-      groups.get(period.dayTypeCode).push(period);
-    }
-    const list = byId('periods'), meta = byId('period-meta');
-    list.replaceChildren();
-    for (const [day, ranges] of groups) {
-      const group = document.createElement('div'), heading = document.createElement('h4'), times = document.createElement('ul');
-      group.className = 'tariff-day';
-      heading.textContent = standardDay && day === 'ALL_DAYS' ? '标准日' : dayNames[day] || '其他日期';
-      for (const range of ranges.sort((left, right) => left.startMinute - right.startMinute)) {
-        const row = document.createElement('li'), time = document.createElement('span'), tier = document.createElement('span');
-        time.textContent = hour(range.startMinute) + '–' + hour(range.endMinute);
-        tier.textContent = tierNames[range.tierCode] || '未标注';
-        tier.className = 'tariff-time-tier';
-        tier.dataset.tier = range.tierCode;
-        row.append(time, tier);
-        times.append(row);
-      }
-      group.append(heading, times);
-      list.append(group);
-    }
-    list.hidden = meta.hidden = periods.length === 0;
-    byId('period-empty').hidden = periods.length > 0;
-    meta.textContent = '适用价区：' + area + (standardDay ? '。遇到特殊日期请另行核对。' : '');
+  function beijing() {
+    const now = new Date(Date.now() + 8 * 3600000).toISOString();
+    return {month:now.slice(0, 7), minute:Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16))};
+  }
+  function chip(label, pressed, action) {
+    const button = cardButton(label, action);
+    button.setAttribute('aria-pressed', String(pressed));
+    return button;
   }
   function termValue(label, value) {
-    const pair = document.createElement('div'), key = document.createElement('dt'), text = document.createElement('dd');
-    key.textContent = label;
-    text.textContent = value;
-    pair.append(key, text);
+    const pair = document.createElement('div');
+    pair.append(libraryText('dt', label), libraryText('dd', value));
     return pair;
   }
-  function tariffClass(item) {
-    return tariffFields.map(([key]) => item.dimensions?.[key]).filter(Boolean).join(' · ');
-  }
   function areaName(id) {
-    return geo?.priceAreas?.find(item => item.priceAreaObjectId === id)?.displayName || '所选电价区域';
+    return geo?.priceAreas?.find(item => item.priceAreaObjectId === id)?.displayName || '';
   }
-  function showRates() {
-    const chosen = classes.value === '' ? null : tariffItems[Number(classes.value)];
-    const data = chosen?.record?.data, rates = data?.rates || [];
-    const values = byId('rates'), conditions = byId('tariff-conditions');
-    values.hidden = byId('tariff-unit').hidden = rates.length === 0;
-    conditions.hidden = !chosen;
-    byId('tariff-meta').textContent = chosen
-      ? (rates.length ? '适用价区：' + areaName(data.priceAreaObjectId) : '所选类别暂无可显示的分档电价。')
-      : (tariffItems.length ? '选择电价类别后查看峰、平、谷等分档价格。' : '所选月份暂无含税代理购电价格。');
-    conditions.replaceChildren(...tariffFields.flatMap(([key, label]) => {
-      const value = chosen?.dimensions?.[key];
-      return value ? [termValue(label, value)] : [];
-    }));
-    values.replaceChildren(...Object.entries(tierNames).flatMap(([code, label]) => {
-      const rate = rates.find(value => value.tierCode === code);
-      if (!rate) return [];
-      const pair = termValue(label, rate.energyPrice);
-      pair.dataset.tier = code;
-      return [pair];
+  // The nearest published kind of electricity use: the changed answer counts most, then the other ones.
+  function nearestClass(wanted, changed) {
+    const score = item => tariffFields.reduce((sum, [key]) =>
+      sum + (wanted?.[key] && item.dimensions?.[key] === wanted[key] ? (key === changed ? 10 : 1) : 0), 0);
+    return tariffItems.reduce((best, item) => !best || score(item) > score(best) ? item : best, null);
+  }
+  function renderClasses() {
+    classes.replaceChildren(...tariffFields.flatMap(([key, label]) => {
+      const values = [...new Set(tariffItems.map(item => item.dimensions?.[key]).filter(Boolean))];
+      if (values.length < 2) return [];
+      const row = document.createElement('div'), chips = document.createElement('div');
+      row.className = 'class-row';
+      chips.className = 'chip-row';
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', label);
+      chips.append(...values.map(value => chip(value, tariffChoice?.dimensions?.[key] === value, () => {
+        const place = chips.scrollLeft;
+        tariffChoice = nearestClass({...tariffChoice?.dimensions, [key]:value}, key);
+        remember(classKey, tariffChoice.dimensions);
+        renderTariff();
+        const redrawn = [...classes.querySelectorAll('.chip-row')].find(node => node.getAttribute('aria-label') === label);
+        if (redrawn) redrawn.scrollLeft = place;
+      })));
+      row.append(libraryText('span', label), chips);
+      return [row];
     }));
   }
-  async function query(event) {
-    event?.preventDefault();
-    if (!province.value || !city.value || !month.reportValidity()) return;
+  function renderTariff() {
+    renderClasses();
+    const rates = new Map((tariffChoice?.record?.data?.rates || []).map(rate => [rate.tierCode, rate.energyPrice]));
+    const price = code => rates.has(code) ? Number(rates.get(code)).toFixed(4) : '';
+    const days = byId('day-types'), bar = byId('day-bar'), nowLine = byId('now');
+    days.hidden = periodGroups.size < 2;
+    days.replaceChildren(...[...periodGroups.keys()].map(day => chip(dayNames[day] || '其他日期', day === dayType, () => {
+      dayType = day;
+      renderTariff();
+    })));
+    const ranges = periodGroups.get(dayType) || [];
+    byId('day').hidden = !ranges.length;
+    bar.replaceChildren(...ranges.map(range => {
+      const part = document.createElement('span');
+      part.dataset.tier = range.tierCode;
+      part.style.flexGrow = String(range.endMinute - range.startMinute);
+      return part;
+    }));
+    bar.setAttribute('aria-label', ranges.map(range => (tierNames[range.tierCode] || '未标注') + ' ' + hour(range.startMinute) + '–' + hour(range.endMinute)).join('，'));
+    // "Now" is shown only where the periods are not split by kind of day.
+    const now = beijing();
+    const current = month.value === now.month && dayType === 'ALL_DAYS'
+      ? ranges.find(range => range.startMinute <= now.minute && now.minute < range.endMinute) : null;
+    nowLine.hidden = !current;
+    if (current) {
+      const mark = document.createElement('i');
+      mark.style.left = now.minute / 14.4 + '%';
+      bar.append(mark);
+      nowLine.dataset.tier = current.tierCode;
+      nowLine.replaceChildren(libraryText('span', '现在是' + (tierNames[current.tierCode] || '') + '段，到 ' + hour(current.endMinute)),
+        ...(price(current.tierCode) ? [libraryText('strong', price(current.tierCode)), libraryText('span', '元/度')] : []));
+    }
+    byId('tiers').replaceChildren(...Object.entries(tierNames).flatMap(([code, label]) => {
+      const times = ranges.filter(range => range.tierCode === code);
+      if (!times.length && !rates.has(code)) return [];
+      const row = document.createElement('li');
+      row.dataset.tier = code;
+      row.append(libraryText('b', label), libraryText('strong', price(code) || '—'),
+        libraryText('span', times.map(range => hour(range.startMinute) + '–' + hour(range.endMinute)).join('、') || (ranges.length ? '这类日期没有这个时段' : '')));
+      return [row];
+    }));
+    byId('tariff-note').textContent = [
+      rates.size ? '单位：元/度，含税，代理购电价。' : '这个月没有公布代理购电价，只能看时段。',
+      ranges.length ? '' : '这个月没有公布分时时段。',
+      tariffAreas,
+    ].filter(Boolean).join('');
+  }
+  async function query() {
+    if (!province.value || !month.value) return;
     const ticket = ++generation;
-    const input = {countryCode:country.value, businessMonth:month.value, provinceObjectId:province.value, cityObjectId:city.value};
+    const input = {countryCode:country.value, businessMonth:month.value, provinceObjectId:province.value};
+    remember(placeKey, {province:province.value, city:city.value});
     result.hidden = true;
-    status.textContent = '正在查询已发布目录…';
+    say('正在查询…');
     try {
       const scope = {scopeType:'GLOBAL', ownerOemId:null};
-      const geoRequest = {contractVersion:'2.0.0', ...input, countyObjectId:null, priceAreaObjectId:null, scope};
+      const geoRequest = {contractVersion:'2.0.0', ...input, cityObjectId:city.value || null, countyObjectId:null, priceAreaObjectId:null, scope};
       const resolveArea = kind => request(catalog + '/geo-grid/resolve?' + new URLSearchParams({
         catalogType:kind, projection:'business-1'
       }), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(geoRequest)});
       const [resolved, tariffArea] = await Promise.all([resolveArea('tou-plans'), resolveArea('proxy-tariffs')]);
       if (ticket !== generation) return;
       if ([resolved, tariffArea].some(value => value.status === 'AMBIGUOUS')) {
-        status.textContent = '所选业务月有多个适用价区，暂无法确定分时电价。';
-        return;
+        return say('这里当月有多个电价区域，暂时无法确定用哪一个。');
       }
       if ([resolved, tariffArea].every(value => value.status !== 'RESOLVED' || !value.priceAreaObjectId)) {
-        status.textContent = '该城市在所选业务月没有适用的已发布电价区域。';
-        return;
+        return say('这里当月还没有电价数据。', '看上个月', () => moveMonth(-1));
       }
       const lookup = {countryCode:input.countryCode, scopeType:'GLOBAL', projection:'business-1'};
       const [plan, prices] = await Promise.all([
@@ -2536,35 +1589,50 @@
           : null
       ]);
       if (ticket !== generation) return;
+      periodGroups = new Map();
       const periods = plan?.status === 'RESOLVED'
         ? (plan.record?.data?.periods || []).filter(period => period.month === Number(input.businessMonth.slice(-2)))
         : [];
+      for (const period of periods.sort((left, right) => left.startMinute - right.startMinute)) {
+        if (!periodGroups.has(period.dayTypeCode)) periodGroups.set(period.dayTypeCode, []);
+        periodGroups.get(period.dayTypeCode).push(period);
+      }
+      dayType = periodGroups.keys().next().value;
       tariffItems = (prices?.items || []).filter(item =>
         item.status === 'RESOLVED' && item.record?.data?.billingPeriod === input.businessMonth);
-      renderPeriods(periods, areaName(resolved.priceAreaObjectId), plan?.dataScope === 'STANDARD_DAY_BASE');
-      classes.replaceChildren(new Option('选择电价类别', ''),
-        ...tariffItems.map((item, index) => new Option(tariffClass(item), String(index))));
-      classes.disabled = tariffItems.length === 0;
-      if (tariffItems.length === 1) classes.value = '0';
-      showRates();
-      const [year, monthNumber] = input.businessMonth.split('-');
-      byId('tariff-month').textContent = year + ' 年 ' + Number(monthNumber) + ' 月';
-      byId('area').textContent = province.selectedOptions[0].text + ' · ' + city.selectedOptions[0].text;
-      status.textContent = periods.length || tariffItems.length ? '' : '所选月份暂无可展示的电价数据。';
+      // Most business users are supplied at 10 kV, so that is shown until they choose.
+      const usual = tariffItems.map(item => item.dimensions?.voltageLevel).find(value => /^(1\D+)?10(\D|$)/.test(value ?? ''));
+      tariffChoice = nearestClass(remembered(classKey) || {voltageLevel:usual});
+      if (!periods.length && !tariffItems.length) {
+        return say('这里当月还没有电价数据。', '看上个月', () => moveMonth(-1));
+      }
+      const area = areaName(tariffArea.priceAreaObjectId || resolved.priceAreaObjectId);
+      tariffAreas = (area ? '电价区域：' + area + '。' : '')
+        + (plan?.dataScope === 'STANDARD_DAY_BASE' ? '节假日等特殊日期的时段可能不同。' : '');
+      renderTariff();
+      say('');
       result.hidden = false;
-      history.replaceState(null, '', '/workspace?' + new URLSearchParams(input));
+      history.replaceState(null, '', '/workspace?' + new URLSearchParams({...input, ...(city.value ? {cityObjectId:city.value} : {})}));
     } catch (error) {
-      if (ticket === generation) status.textContent = error.message === '403'
-        ? '当前账号无权读取所选目录。' : error.message === '409'
-          ? '暂无法确定所选月份的电价，请改选地区或月份。' : '读取电价失败，请重试。';
+      if (ticket !== generation) return;
+      if (error.message === '403') say('当前账号不能查看电价。');
+      else if (error.message === '409') say('这个月的电价暂时无法确定，请换个月份或城市。');
+      else say('暂时读取不了，请检查网络。', '重试', query);
     }
   }
 
+  byId('filters').addEventListener('submit', event => event.preventDefault());
+  byId('month-before').addEventListener('click', () => moveMonth(-1));
+  byId('month-after').addEventListener('click', () => moveMonth(1));
   month.addEventListener('change', () => loadGeo(province.value, city.value));
-  province.addEventListener('change', () => { generation++; result.hidden = true; cities(); status.textContent = '选择城市后查询。'; });
-  city.addEventListener('change', () => { generation++; result.hidden = true; read.disabled = !city.value; });
-  classes.addEventListener('change', showRates);
-  byId('filters').addEventListener('submit', query);
+  province.addEventListener('change', () => {
+    generation++;
+    result.hidden = true;
+    cities();
+    if (province.value) return query();
+    say('选择省份，马上看到电价。');
+  });
+  city.addEventListener('change', query);
   byId('edit-account-name').addEventListener('click', () => {
     if (!currentAccount) return;
     byId('account-status').textContent = '';
@@ -2602,29 +1670,32 @@
     }
   });
   byId('logout').addEventListener('click', async () => {
-    if(siteDialog.open&&!await closeSiteDesign())return;
-    try { await request(sessionPath, {method:'DELETE'}); byId('question').value = ''; resetSession(); }
+    try { await request(sessionPath, {method:'DELETE'}); resetSession(); }
     catch { byId('account-status').textContent = '暂时无法退出登录，请重试。'; }
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted) location.reload();
   });
   month.value = saved.get('businessMonth') || new Date().toLocaleDateString('sv-SE').slice(0, 7);
-  checkSession().then(async () => {
-    // The project drawer can open before the first session check finishes.
-    if (currentAccount && !byId('projects-panel').hidden) loadCloudProjects();
-    if (saved.get('view') === 'knowledge' || saved.get('article')) { openPanel('knowledge-panel'); return; }
-    if (!currentAccount) return;
-    if (miniEntry && saved.get('return') === '1') {
-      byId('chat-status').append(cardButton('返回原对话', () => {
-        const fail = () => { byId('chat-status').textContent = '请使用微信右上角返回，继续原来的对话。'; };
+  const views = {knowledge:'knowledge-panel', tariff:'tariff-panel', products:'product-panel', account:'account-panel', projects:'projects-panel'};
+  checkSession().then(() => {
+    if (currentAccount && miniEntry && saved.get('return') === '1') {
+      // This page was opened only to sign in; the page that asked is one step back.
+      const back = cardButton('登录成功，返回继续', () => {
+        const fail = () => { back.textContent = '登录成功，请点左上角返回'; };
         if (window.wx?.miniProgram) window.wx.miniProgram.navigateBack({delta:1, fail});
         else fail();
-      }));
+      });
+      byId('returning').replaceChildren(back);
+      byId('returning').hidden = false;
     }
-    await loadGeo(saved.get('provinceObjectId'), saved.get('cityObjectId'));
-    if (province.value && city.value) { openPanel('tariff-panel'); await query(); }
-  }).catch(() => { status.textContent = '暂时无法核验登录状态。'; });
+    const wanted = saved.get('article') ? 'knowledge-panel'
+      : views[saved.get('view')] || (saved.get('provinceObjectId') ? 'tariff-panel' : 'knowledge-panel');
+    // Articles are open to everyone, so they stay underneath a drawer or a sign-in prompt.
+    if (!currentAccount || byId(wanted).matches('.drawer')) openPanel('knowledge-panel');
+    if (wanted !== 'knowledge-panel') withSession(() => openPanel(wanted));
+    else if (currentAccount) openPanel(wanted);
+  }).catch(() => openPanel('knowledge-panel'));
 </script>
 </body>
 </html>

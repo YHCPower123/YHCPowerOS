@@ -13,10 +13,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ..published_answer import PublishedAnswers
 from ..geo_grid import LocationResolutionRequest, PriceAreaResolutionRequestV2
 from .models import (
     CatalogDraftRequest, CatalogRuntimeError, CatalogMonthRangePreviewRequest,
-    CatalogMonthRangeSaveRequest, CatalogMonthRangeConfirmRequest, CatalogGroupConfirmRequest,
+    CatalogMonthRangeSaveRequest, CatalogMonthRangeConfirmRequest, CatalogStopRequest, CatalogGroupConfirmRequest,
     CatalogMonthRangeCreateRequest, CatalogPolicyPublicationContext,
 )
 from .local_delete_auth import LocalCatalogDeleteGate
@@ -103,11 +104,19 @@ def _spot_consumer_response(request: Request, payload):
     return Response(content=content, media_type="application/json", headers=headers)
 
 
+def _encode_price_book(book) -> tuple[bytes, str]:
+    parts = {"contractVersion": "1.0.0", "countryCode": book["countryCode"], "year": book["year"], "bindings": book["bindings"],
+             **{name: [project_response(part, "business-1") for part in book[name]] for name in ("periods", "prices")}}
+    content = gzip.compress(json.dumps(parts, ensure_ascii=False, separators=(",", ":")).encode(), mtime=0)
+    return content, '"' + sha256(content).hexdigest()[:32] + '"'
+
+
 def create_catalog_router(
     service: CatalogService, delete_gate: LocalCatalogDeleteGate | None = None,
     *, access_gate: CatalogAccessGate | None = None,
 ) -> APIRouter:
     gate = access_gate or CatalogAccessGate(None)
+    geo_answers = PublishedAnswers(service, "current_publication_revision", size=128)
 
     async def authorize_consumer(request: Request):
         path = request.url.path
@@ -493,6 +502,21 @@ def create_catalog_router(
     async def delete_month_group(catalog_type: str, payload: CatalogMonthRangeConfirmRequest, actor_id: ActorId):
         return await service.delete_month_range(catalog_type, payload.range, payload.expected_fingerprint, str(actor_id))
 
+    # Stopping is reversible, so MAINTAIN on the exact record is enough, as for proxy tariffs.
+    @router.get("/api/v2/admin/catalog/tou-plans/{release_id}/shared-areas")
+    async def tou_shared_areas(request: Request, release_id: UUID, actor_id: ActorId):
+        return {"priceAreaObjectIds": await service.repository.stopped_with(
+            request.state.authorized_catalog_record["data"]["priceAreaObjectId"])}
+
+    @router.post("/api/v2/admin/catalog/{catalog_type}/{release_id}/stop")
+    async def stop_record(request: Request, catalog_type: Literal["tou-plans", "storage-revenue-references"], release_id: UUID,
+                          payload: CatalogStopRequest, actor_id: ActorId):
+        return await service.set_stopped_month(catalog_type, request.state.authorized_catalog_record, payload.effective_month, str(actor_id))
+
+    @router.post("/api/v2/admin/catalog/{catalog_type}/{release_id}/restore")
+    async def restore_record(request: Request, catalog_type: Literal["tou-plans", "storage-revenue-references"], release_id: UUID, actor_id: ActorId):
+        return await service.set_stopped_month(catalog_type, request.state.authorized_catalog_record, None, str(actor_id))
+
     @router.get("/api/v2/admin/catalog/tou-plans/{release_id}/current-delete/preview", dependencies=[guarded_delete])
     async def preview_tou_current_delete(release_id:UUID,actor_id:ActorId):
         return await service.preview_tou_current_delete(str(release_id))
@@ -593,16 +617,21 @@ def create_catalog_router(
                                     region_scope:Literal["PROVINCES"]|None=Query(None,alias="regionScope"),province_object_id:UUID|None=Query(None,alias="provinceObjectId")):
         if region_scope is not None and province_object_id is not None:
             raise CatalogRuntimeError('SCHEMA_INVALID','regionScope and provinceObjectId cannot be combined.',status_code=422)
-        result = await service.list_published_geo_options(country_code,f'{business_month or "0001-01"}-01T00:00:00Z',business_month=business_month,metadata_only=business_month is None)
+        async def published():
+            return await service.list_published_geo_options(country_code,f'{business_month or "0001-01"}-01T00:00:00Z',business_month=business_month,metadata_only=business_month is None)
         from ..catalog_access import authorize_catalog_access
-        result["countries"] = [item for item in result["countries"] if authorize_catalog_access(request.state.catalog_access_context,
-            {'countryCode':item['countryCode'],'featureCode':'GEO_GRID','operation':'READ','scope':{'scopeType':'GLOBAL','ownerOemId':None}},allow_test=gate.allow_test)['allowed']]
-        result["regions"] = scope_regions(result["regions"],provinces_only=region_scope is not None,
-            province_object_id=None if province_object_id is None else str(province_object_id))
-        return {"contractVersion":"2.0.0",**result}
+        # Which countries a reader may choose differs between readers, so it is part of what the answer is kept under.
+        countries = {item["countryCode"] for item in (await published())["countries"] if authorize_catalog_access(request.state.catalog_access_context,
+            {'countryCode':item['countryCode'],'featureCode':'GEO_GRID','operation':'READ','scope':{'scopeType':'GLOBAL','ownerOemId':None}},allow_test=gate.allow_test)['allowed']}
+        province = None if province_object_id is None else str(province_object_id)
+        async def answer():
+            result = await published()
+            return {"contractVersion":"2.0.0",**result,"countries":[item for item in result["countries"] if item["countryCode"] in countries],
+                    "regions":scope_regions(result["regions"],provinces_only=region_scope is not None,province_object_id=province)}
+        return await geo_answers.respond(request,(country_code,business_month,region_scope,province,frozenset(countries)),answer)
 
     @router.post("/api/v2/catalog/geo-grid/resolve")
-    async def resolve_v2(payload:PriceAreaResolutionRequestV2, include_navigation:bool=Query(False,alias="includeNavigation"), catalog_type:Literal["proxy-tariffs","tou-plans"]=Query("proxy-tariffs",alias="catalogType"),projection:Literal['legacy','business-1']=Query('legacy')):
+    async def resolve_v2(payload:PriceAreaResolutionRequestV2, include_navigation:bool=Query(False,alias="includeNavigation"), catalog_type:Literal["proxy-tariffs","proxy-tariffs-maintenance","tou-plans"]=Query("proxy-tariffs",alias="catalogType"),projection:Literal['legacy','business-1']=Query('legacy')):
         selection=dict(
             include_selection_record=projection=='business-1',
             catalog_type=catalog_type,
@@ -616,9 +645,32 @@ def create_catalog_router(
             owner_oem_id=None if payload.scope.owner_oem_id is None else str(payload.scope.owner_oem_id),
         )
         result = (await service.resolve_price_area_months(payload.business_months, include_navigation=include_navigation, **selection)
-                  if payload.business_months is not None else await (service.resolve_price_area_navigation if include_navigation else service.resolve_price_area)(
-                      **selection, effective_at=f'{payload.business_month}-01T00:00:00Z', business_month=payload.business_month))
+                  if payload.business_months is not None else await service.resolve_price_area_month(
+                      include_navigation=include_navigation, **selection, effective_at=f'{payload.business_month}-01T00:00:00Z', business_month=payload.business_month))
         return {"contractVersion":"2.0.0",**result}
+
+    @router.get("/api/v2/catalog/price-book")
+    async def price_book(request: Request, country_code: str = Query(..., alias="countryCode", pattern=r"^[A-Z]{2}$"),
+                         province_object_id: UUID = Query(..., alias="provinceObjectId"),
+                         city_object_id: UUID | None = Query(None, alias="cityObjectId"),
+                         county_object_id: UUID | None = Query(None, alias="countyObjectId"),
+                         year: int = Query(..., ge=2023, le=9998),
+                         scope_type: Literal["GLOBAL", "OEM"] = Query("GLOBAL", alias="scopeType"),
+                         owner_oem_id: UUID | None = Query(None, alias="ownerOemId")):
+        """The price areas, periods and purchase prices of one place for a year; always sent compressed."""
+        owner = None if owner_oem_id is None else str(owner_oem_id)
+        # The answer carries three kinds of data. The first was already checked for the whole route.
+        for feature in (FEATURES["tou-plans"], FEATURES["proxy-tariffs"]):
+            await gate.require(request, feature, "READ", country_code, scope_type, owner, context=request.state.catalog_access_context)
+        content, tag = await service.price_book(
+            year, _encode_price_book, country_code=country_code, province_object_id=str(province_object_id),
+            city_object_id=None if city_object_id is None else str(city_object_id),
+            county_object_id=None if county_object_id is None else str(county_object_id),
+            scope_type=scope_type, owner_oem_id=owner)
+        headers = {"ETag": tag, "Cache-Control": "private, no-cache"}
+        if tag in [value.strip() for value in request.headers.get("if-none-match", "").split(",")]:
+            return Response(status_code=304, headers=headers)
+        return Response(content, media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
 
     @router.get("/api/v1/catalog/tou-plans",deprecated=True)
     async def tou_list(response:Response,region_release_id:UUID|None=Query(None,alias="regionReleaseId"),grid_area_release_id:UUID|None=Query(None,alias="gridAreaReleaseId"),user_category_code:str|None=Query(None,alias="userCategoryCode",pattern=r"^[A-Z][A-Z0-9_]{1,63}$"),voltage_level_code:str|None=Query(None,alias="voltageLevelCode",pattern=r"^[A-Z][A-Z0-9_]{1,63}$"),user_category:str|None=Query(None,alias="userCategory",min_length=1,max_length=128),voltage_level:str|None=Query(None,alias="voltageLevel",min_length=1,max_length=128)):
@@ -630,7 +682,11 @@ def create_catalog_router(
     async def tou_effective_v2(price_area_object_id:UUID=Query(...,alias="priceAreaObjectId"),simulation_month:str=Query(...,alias="simulationMonth",pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$"),country_code:str=Query(...,alias="countryCode",pattern=r"^[A-Z]{2}$"),scope_type:str=Query("GLOBAL",alias="scopeType",pattern=r"^(GLOBAL|OEM)$"),owner_oem_id:UUID|None=Query(None,alias="ownerOemId"),user_category:str|None=Query(None,alias="userCategory"),user_type:str|None=Query(None,alias="userType"),billing_mode:str|None=Query(None,alias="billingMode"),voltage_level:str|None=Query(None,alias="voltageLevel"),city:str|None=Query(None),projection:str=Query("legacy",pattern=r"^(legacy|business-1)$")):
         return project_response(await service.select_price_area_effective("tou-plans",str(price_area_object_id),simulation_month,country_code=country_code,scope_type=scope_type,owner_oem_id=None if owner_oem_id is None else str(owner_oem_id),user_category=user_category,user_type=user_type,billing_mode=billing_mode,voltage_level=voltage_level,city=city),projection)
     @router.get("/api/v2/catalog/tou-plans/effective-year")
-    async def tou_effective_year_v2(price_area_object_id:UUID=Query(...,alias="priceAreaObjectId"),year:int=Query(...,ge=2023,le=9998),country_code:str=Query(...,alias="countryCode",pattern=r"^[A-Z]{2}$"),scope_type:str=Query("GLOBAL",alias="scopeType",pattern=r"^(GLOBAL|OEM)$"),owner_oem_id:UUID|None=Query(None,alias="ownerOemId"),user_category:str|None=Query(None,alias="userCategory"),user_type:str|None=Query(None,alias="userType"),billing_mode:str|None=Query(None,alias="billingMode"),voltage_level:str|None=Query(None,alias="voltageLevel"),city:str|None=Query(None),projection:str=Query("legacy",pattern=r"^(legacy|business-1)$")):
+    async def tou_effective_year_v2(price_area_object_id:UUID=Query(...,alias="priceAreaObjectId"),year:int=Query(...,ge=2023,le=9998),country_code:str=Query(...,alias="countryCode",pattern=r"^[A-Z]{2}$"),scope_type:str=Query("GLOBAL",alias="scopeType",pattern=r"^(GLOBAL|OEM)$"),owner_oem_id:UUID|None=Query(None,alias="ownerOemId"),user_category:str|None=Query(None,alias="userCategory"),user_type:str|None=Query(None,alias="userType"),billing_mode:str|None=Query(None,alias="billingMode"),voltage_level:str|None=Query(None,alias="voltageLevel"),city:str|None=Query(None),projection:str=Query("legacy",pattern=r"^(legacy|business-1)$"),include_records:bool=Query(False,alias="includeRecords")):
+        if include_records:
+            if any(value is not None for value in (user_category,user_type,billing_mode,voltage_level,city)):
+                raise CatalogRuntimeError("SCHEMA_INVALID","Records are read without dimensions.",status_code=422)
+            return project_response(await service.select_tou_effective_months(str(price_area_object_id),year,country_code=country_code,scope_type=scope_type,owner_oem_id=None if owner_oem_id is None else str(owner_oem_id)),projection)
         return project_response(await service.select_tou_effective_year(str(price_area_object_id),year,country_code=country_code,scope_type=scope_type,owner_oem_id=None if owner_oem_id is None else str(owner_oem_id),user_category=user_category,user_type=user_type,billing_mode=billing_mode,voltage_level=voltage_level,city=city),projection)
     @router.get("/api/v1/catalog/tou-plans/{release_id}")
     async def tou_detail(request: Request, response: Response, release_id: UUID,
@@ -660,6 +716,13 @@ def create_catalog_router(
     @router.get("/api/v2/catalog/proxy-tariffs/effective")
     async def tariff_effective_v2(country_code:str=Query(...,alias="countryCode",pattern=r"^[A-Z]{2}$"),price_area_object_id:UUID=Query(...,alias="priceAreaObjectId"),billing_period:str=Query(...,alias="billingPeriod",pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$"),scope_type:str=Query("GLOBAL",alias="scopeType",pattern=r"^(GLOBAL|OEM)$"),owner_oem_id:UUID|None=Query(None,alias="ownerOemId"),user_category:str|None=Query(None,alias="userCategory"),user_type:str|None=Query(None,alias="userType"),city:str|None=Query(None),grid_zone:str|None=Query(None,alias="gridZone"),voltage_level:str|None=Query(None,alias="voltageLevel"),billing_mode:str|None=Query(None,alias="billingMode"),capacity_band:str|None=Query(None,alias="capacityBand"),price_component:str|None=Query(None,alias="priceComponent"),tax_included:bool|None=Query(None,alias="taxIncluded"),projection:str=Query("legacy",pattern=r"^(legacy|business-1)$")):
         return project_response(await service.select_price_area_effective("proxy-tariffs",str(price_area_object_id),billing_period,country_code=country_code,scope_type=scope_type,owner_oem_id=None if owner_oem_id is None else str(owner_oem_id),user_category=user_category,user_type=user_type,city=city,grid_zone=grid_zone,voltage_level=voltage_level,billing_mode=billing_mode,capacity_band=capacity_band,price_component=price_component,tax_included=tax_included),projection)
+    @router.get("/api/v2/catalog/proxy-tariffs/effective-year")
+    async def tariff_effective_year_v2(country_code:str=Query(...,alias="countryCode",pattern=r"^[A-Z]{2}$"),price_area_object_id:UUID=Query(...,alias="priceAreaObjectId"),year:int=Query(...,ge=2023,le=9998),scope_type:str=Query("GLOBAL",alias="scopeType",pattern=r"^(GLOBAL|OEM)$"),owner_oem_id:UUID|None=Query(None,alias="ownerOemId"),user_category:str|None=Query(None,alias="userCategory"),user_type:str|None=Query(None,alias="userType"),city:str|None=Query(None),grid_zone:str|None=Query(None,alias="gridZone"),voltage_level:str|None=Query(None,alias="voltageLevel"),billing_mode:str|None=Query(None,alias="billingMode"),capacity_band:str|None=Query(None,alias="capacityBand"),price_component:str|None=Query(None,alias="priceComponent"),tax_included:bool|None=Query(None,alias="taxIncluded"),projection:str=Query("legacy",pattern=r"^(legacy|business-1)$")):
+        """The answers of the twelve months of `effective`, for a project that uses the whole year."""
+        months=[]
+        for month in range(1,13):
+            months.append(await service.select_price_area_effective("proxy-tariffs",str(price_area_object_id),f"{year:04d}-{month:02d}",country_code=country_code,scope_type=scope_type,owner_oem_id=None if owner_oem_id is None else str(owner_oem_id),user_category=user_category,user_type=user_type,city=city,grid_zone=grid_zone,voltage_level=voltage_level,billing_mode=billing_mode,capacity_band=capacity_band,price_component=price_component,tax_included=tax_included))
+        return project_response({"countryCode":country_code,"priceAreaObjectId":str(price_area_object_id),"year":year,"months":months},projection)
     @router.get("/api/v2/catalog/proxy-tariffs/current")
     async def tariff_current_v2(
         country_code:str=Query(...,alias="countryCode",pattern=r"^[A-Z]{2}$"),

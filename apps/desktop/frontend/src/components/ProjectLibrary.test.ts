@@ -213,3 +213,18 @@ describe("project library", () => {
     expect(wrapper.get("[data-library-create]").attributes("disabled")).toBeDefined();
   });
 });
+
+it('shows on the web how long a project is kept and leaves proposals to the desktop',async()=>{
+ const view=mount(ProjectLibrary,{props:{web:true,nativeAvailable:true,projects:[{...project(1),projectId:'synthetic-project'}],cloud:{...temporaryState,retentionDays:15}}});
+ try{
+  expect(view.find('[data-temporary-projects-card]').exists()).toBe(false);
+  expect(view.get('[data-web-project-count] strong').text()).toBe('1 / 10');
+  expect(view.get('[data-web-expiry]').text()).toBe('约 15 天后清除');
+  expect(view.text()).not.toMatch(/本机|上传云端/);
+  await view.get('[data-web-expiry-note] button').trigger('click');
+  expect(view.emitted('guide')).toEqual([['长期保存项目']]);
+  await view.get('[data-library-create]').trigger('click');expect(view.emitted('create')).toEqual([['SINGLE_ENTERPRISE']]);
+  await view.setProps({cloud:{...temporaryState,retentionDays:null}});
+  expect(view.find('[data-web-expiry-note]').exists()).toBe(false);
+ }finally{view.unmount();}
+});

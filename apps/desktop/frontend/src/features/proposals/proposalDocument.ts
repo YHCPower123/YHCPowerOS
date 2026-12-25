@@ -1,4 +1,5 @@
 import { proposalClimateSection } from "./proposalClimate";
+import { proposalBranding } from '../../application/desktopBrand';
 import { proposalEquipmentSection } from './proposalEquipment';
 import { proposalBillEnergy } from './proposalBillEnergy';
 import { proposalCompleteYear } from '../../../../../../packages/ui-components/src/proposal-preview/proposalEditorial';
@@ -148,7 +149,7 @@ export function makeProposalDocument(opened:OpenProposal, result:ProposalResult,
   return {title:opened.archive.content.projectName+" · "+"项目方案",
     subtitle:settings.owner||"项目测算与运营概况",
     versionLabel:proposalName(opened.proposal)+" · "+proposalBasisLabel(basis)+" · "+years.length+" 年",
-    ...(company ? { branding: { name: company.name, ...(company.logo ? { logo: company.logo } : {}) } } : {}),
+    ...proposalBranding(company),
     sections,footer:[template.name,company?.name].filter(Boolean).join(" · ")};
 }
 

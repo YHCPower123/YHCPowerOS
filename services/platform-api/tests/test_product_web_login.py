@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -72,7 +73,6 @@ def test_workspace_session_refresh_expiry_and_logout(tmp_path):
     for path in ("/", "/workspace"):
         home = client.get(path, follow_redirects=False)
         assert home.status_code == 200
-        assert "我们一起探索新能源" in home.text
         assert "用户账户" in home.text and "项目库" in home.text
     assert client.get("/workspace/brand.png").headers["content-type"] == "image/png"
     assert client.get(PREFIX + "/session").status_code == 401
@@ -90,11 +90,11 @@ def test_workspace_session_refresh_expiry_and_logout(tmp_path):
     assert any(all(part in v for part in ("__Host-yhcpower-web=", "Secure", "HttpOnly", "SameSite=strict"))
                and "Domain=" not in v for v in poll.headers.get_list("set-cookie"))
     for _ in range(2):
-        assert "已发布分时电价" in client.get("/workspace").text
+        assert "分时电价" in client.get("/workspace").text
         assert client.get(PREFIX + "/session").json() == USER
 
     workspace = client.get("/workspace").text
-    assert all(label in workspace for label in ("AI智能工作台", "用户账户", "项目库", "电价库", "知识库", "产品库"))
+    assert all(label in workspace for label in ("用户账户", "项目库", "电价查询", "知识库", "产品库"))
     assert client.get("/api/v2/ai/status").status_code == 200
     assert client.post("/api/v2/ai/chat", headers={**origin, "x-yhc-consumption-session": TOKEN},
                        json={"message": "介绍储能"}).status_code == 403
@@ -437,13 +437,13 @@ def test_staging_enables_mini_phone_without_enabling_account_funds(tmp_path, mon
     assert recorded == [(UUID(USER["userId"]), phone)]
 
 
-def test_workspace_bundles_shared_access_policy_without_relaxing_security(tmp_path):
+def test_workspace_has_no_assistant_and_keeps_its_security_policy(tmp_path):
     client, _, _ = client_for(tmp_path)
     response = client.get("/workspace")
     assert response.status_code == 200
-    assert "__AI_CONVERSATION_ACCESS__" not in response.text
-    assert "function conversationAccessCode" in response.text
-    assert 'id="ai-access-card" hidden' in response.text
+    assert "__PRODUCT_VISUAL__" not in response.text and "function productVisual" in response.text
+    # The mini program shows this page, and WeChat requires a filing for AI features.
+    assert not re.search(r"/api/v2/ai/|web-login/voice|人工智能|\bAI\b(?!/)", response.text)
     assert "登录后继续" in response.text
     assert "低于 1,000 点" not in response.text
     policy = response.headers["content-security-policy"]
@@ -464,3 +464,28 @@ def test_knowledge_pictures_and_lessons_reach_the_browser_edition():
         assert not allowed("/knowledge-v2/" + name, host="other.invalid")
     for name in ("../secret.txt", "release-map.json", "assets/thumbs/a.png", "runtime/runtime.js.map"):
         assert not allowed("/knowledge-v2/" + name)
+
+
+def test_a_leftover_web_session_never_answers_for_the_admin_on_the_same_address():
+    web = WebLogin(None, None, WEB)
+
+    def request(path, *headers):
+        return Request({"type": "http", "method": "GET", "path": path, "query_string": b"", "headers": [
+            (b"host", b"localhost:18445"), (b"cookie", f"__Host-yhcpower-web={TOKEN}".encode()), *headers]})
+
+    admin = (b"x-yhcpower-client-id", b"platform-admin")
+    catalog, payment = "/api/v2/catalog/geo-grid/options", "/api/v2/account/payments"
+    assert web.is_catalog_request(request(catalog)) and web.is_payment_request(request(payment))
+    assert not web.is_catalog_request(request(catalog, admin))
+    assert not web.is_payment_request(request(payment, admin))
+
+
+def test_sign_in_limit_counts_each_person_behind_the_gateway(tmp_path, monkeypatch):
+    monkeypatch.setenv("YHCPOWER_TRUSTED_PROXY", "1")
+    client, *_ = client_for(tmp_path)
+
+    def start(address):
+        return client.post(PREFIX + "/start", headers={"Origin": WEB, "X-Forwarded-For": address}).status_code
+
+    assert [start("203.0.113.1") for _ in range(21)] == [200] * 20 + [429]
+    assert start("203.0.113.2") == 200

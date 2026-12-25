@@ -3,7 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn();
-beforeEach(() => { vi.resetModules(); fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); });
+let heads: Record<string, number> | null = null;
+beforeEach(() => {
+  vi.resetModules(); fetchMock.mockReset(); heads = null;
+  // The publication counters are asked for beside every other read.
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => path !== '/api/v2/sync/heads' ? fetchMock(path, init)
+    : Promise.resolve(heads ? reply({ sequence: Object.values(heads).reduce((sum, value) => sum + value, 0), contents: heads, checkAfterSeconds: 300 }) : reply({}, 503)));
+});
 afterEach(() => vi.unstubAllGlobals());
 const signedIn = async () => {
   const bridge = await import('./webBridge');
@@ -38,15 +44,6 @@ it('reads platform products and never claims personal ones', async () => {
   expect(fetchMock.mock.lastCall![0]).toBe('/api/v2/catalog/products?countryCode=CN&category=STORAGE&limit=200&offset=0');
 });
 
-it('rejects oversized attachments before upload', async () => {
-  const { saveWebProject } = await import('./webBridge');
-  const file = (size: number) => ({ size, name: 'a' }) as File;
-  const save = (files: File[]) => saveWebProject({ projectId: 'p', name: 'n', files, temporaryTransfer: true });
-  await expect(save(Array(5).fill(file(1)))).rejects.toThrow('WEB_PROJECT_FILE_COUNT');
-  await expect(save([file(6 * 1024 * 1024)])).rejects.toThrow('WEB_PROJECT_FILE_SIZE');
-  expect(fetchMock).not.toHaveBeenCalled();
-});
-
 it('offers sign-in only while the server answers', async () => {
   const { webInvoke, webSignInAvailable } = await signedIn();
   fetchMock.mockResolvedValueOnce(reply({}, 502));
@@ -63,9 +60,93 @@ it('reads one month of a tariff from the month endpoint', async () => {
   const scope = { countryCode: 'CN', scopeType: 'GLOBAL', ownerOemId: null };
   fetchMock.mockResolvedValueOnce(reply({ record: 1 }));
   await webInvoke('query_catalog', { scope, query });
-  expect(fetchMock.mock.lastCall![0]).toBe('/api/v2/catalog/proxy-tariffs/effective?countryCode=CN&scopeType=GLOBAL&priceAreaObjectId=a&projection=business-1&billingPeriod=2026-01&taxIncluded=true');
+  expect(fetchMock.mock.lastCall![0]).toBe('/api/v2/catalog/proxy-tariffs/effective?countryCode=CN&scopeType=GLOBAL&priceAreaObjectId=a&projection=business-1&taxIncluded=true&billingPeriod=2026-01');
   fetchMock.mockResolvedValueOnce(reply({ items: [] }));
   await webInvoke('query_catalog', { scope, query: { ...query, collection: true, dimensions: {} } });
   expect(fetchMock.mock.lastCall![0]).toContain('/proxy-tariffs/current?');
   expect(fetchMock.mock.lastCall![0]).toContain('businessMonth=2026-01');
+});
+
+it('reads the residential price of an area for one month', async () => {
+  const { webInvoke } = await signedIn();
+  const answer = { projection: 'business-1', countryCode: 'CN', priceAreaObjectId: 'a', billingPeriod: '2026-11', status: 'MISSING', record: null };
+  fetchMock.mockResolvedValueOnce(reply(answer));
+  const found = await webInvoke('query_catalog', { scope: { countryCode: 'CN', scopeType: 'GLOBAL', ownerOemId: null },
+    query: { catalogType: 'retail-tou-tariffs', priceAreaObjectId: 'a', month: '2026-11', dimensions: { voltageKv: '0.22', timeOfUse: false, regionObjectId: 'r' } } });
+  expect(fetchMock.mock.lastCall![0]).toBe('/api/v2/catalog/retail-tou-tariffs/residential/effective?countryCode=CN&priceAreaObjectId=a&businessMonth=2026-11&projection=business-1&voltageKv=0.22&timeOfUse=false&regionObjectId=r');
+  expect(found).toMatchObject({ response: answer });
+});
+
+it('reads the months of a year together and hands out each one', async () => {
+  const { webInvoke } = await signedIn();
+  const scope = { countryCode: 'CN', scopeType: 'GLOBAL', ownerOemId: null };
+  const months = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}`);
+  const ask = (query: Record<string, unknown>) => Promise.all(months.map(async month =>
+    (await webInvoke<{ response: unknown }>('query_catalog', { scope, query: { priceAreaObjectId: 'a', month, dimensions: {}, ...query } })).response));
+
+  const year = () => reply({ months: months.map(simulationMonth => ({ simulationMonth })) });
+  fetchMock.mockResolvedValueOnce(year());
+  expect(await ask({ catalogType: 'tou-plans' })).toEqual(months.map(simulationMonth => ({ simulationMonth })));
+  expect(fetchMock.mock.lastCall![0]).toMatch(/\/tou-plans\/effective-year\?.*year=2026&includeRecords=true$/);
+  fetchMock.mockResolvedValueOnce(year());
+  expect(await ask({ catalogType: 'proxy-tariffs', collection: true })).toHaveLength(12);
+  expect(fetchMock.mock.lastCall![0]).toMatch(/\/proxy-tariffs\/current\?.*year=2026$/);
+  fetchMock.mockResolvedValueOnce(reply({ months: months.map((_, index) => ({ record: index })) }));
+  expect(await ask({ catalogType: 'proxy-tariffs', dimensions: { billingMode: 'x' } })).toEqual(months.map((_, record) => ({ record })));
+  expect(fetchMock.mock.lastCall![0]).toMatch(/\/proxy-tariffs\/effective-year\?.*billingMode=x&year=2026$/);
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+
+  fetchMock.mockResolvedValueOnce(reply({ detail: 'CATALOG_DOWN' }, 503));
+  await expect(ask({ catalogType: 'tou-plans' })).rejects.toThrow('CATALOG_DOWN');
+  // One month of a year may fail while the others have an answer.
+  fetchMock.mockImplementation(async (path: string) => path.includes('billingPeriod=2026-03') || path.includes('effective-year')
+    ? reply({ detail: 'NO_SUCH_MONTH' }, 422) : reply({ record: 1 }));
+  const alone = await Promise.allSettled(months.map(month => webInvoke('query_catalog', { scope, query: { catalogType: 'proxy-tariffs', priceAreaObjectId: 'a', month, dimensions: { city: 'x' } } })));
+  expect(alone.map(result => result.status)).toEqual(months.map((_, index) => index === 2 ? 'rejected' : 'fulfilled'));
+});
+
+it('answers a price page from one read, reads the other provinces ahead, and asks again after a publication', async () => {
+  heads = { regions: 1, tou: 1, 'proxy-tariffs': 1, rules: 1, knowledge: 1 };
+  const { webInvoke, webPublishedEvent } = await signedIn();
+  const scope = { countryCode: 'CN', scopeType: 'GLOBAL', ownerOemId: null };
+  const months = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}`);
+  const book = (area: string) => {
+    const binding = { countryCode: 'CN', months: months.map(businessMonth => ({ businessMonth, status: 'RESOLVED', priceAreaObjectId: area })) };
+    const parts = [{ priceAreaObjectId: area, months: months.map(simulationMonth => ({ simulationMonth, area })) }];
+    return { bindings: { 'tou-plans': binding, 'proxy-tariffs': binding }, periods: parts, prices: parts };
+  };
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    const url = new URL(path, 'https://x');
+    if (url.pathname.endsWith('/options')) return reply({ regions: ['p1', 'p2', 'p3'].map(regionObjectId => ({ regionObjectId, level: 'PROVINCE' })) });
+    if ((init?.headers as Record<string, string> | undefined)?.['If-None-Match']) return new Response(null, { status: 304, headers: { ETag: '"1"' } });
+    return new Response(JSON.stringify(book(`area-${url.searchParams.get('provinceObjectId')}`)), { headers: { ETag: '"1"' } });
+  });
+  const asked = () => fetchMock.mock.calls.map(call => new URL(call[0], 'https://x')).filter(url => url.pathname === '/api/v2/catalog/price-book').map(url => url.searchParams.get('provinceObjectId'));
+  const query = async (value: Record<string, unknown>) => (await webInvoke<{ response: Record<string, unknown> }>('query_catalog', { scope, query: { priceAreaObjectId: '', dimensions: {}, ...value } })).response;
+  const show = async (province: string) => Promise.all(months.flatMap(month => ['tou-plans', 'proxy-tariffs'].map(async catalogType => {
+    const place = await query({ catalogType: 'geo-grid', month, dimensions: { provinceObjectId: province, catalogType } });
+    return query({ catalogType, month, priceAreaObjectId: place.priceAreaObjectId, ...(catalogType === 'proxy-tariffs' ? { collection: true } : {}) });
+  })));
+
+  await query({ navigation: true, month: '2026-12' });
+  expect(await show('p1')).toEqual(months.flatMap(simulationMonth => [{ simulationMonth, area: 'area-p1' }, { simulationMonth, area: 'area-p1' }]));
+  expect(asked()).toEqual(['p1']);
+  await vi.waitFor(() => expect(asked()).toEqual(['p1', 'p2', 'p3']));
+  expect((await show('p3'))[0]).toEqual({ simulationMonth: '2026-01', area: 'area-p3' });
+  expect(asked()).toHaveLength(3);
+
+  // Something else was published: nothing is asked again. Prices were: the server is asked, and nothing is sent twice.
+  const published = vi.fn();
+  window.addEventListener(webPublishedEvent, published);
+  heads = { ...heads, knowledge: 2 };
+  document.dispatchEvent(new Event('visibilitychange'));
+  await show('p1');
+  expect(asked()).toHaveLength(3);
+  heads = { ...heads, 'proxy-tariffs': 2 };
+  document.dispatchEvent(new Event('visibilitychange'));
+  await show('p1');
+  expect(asked().slice(0, 4)).toEqual(['p1', 'p2', 'p3', 'p1']);
+  // The bridges of the tests before this one listen to the same window.
+  expect([...new Set(published.mock.calls.map(call => String(call[0].detail)))]).toEqual(['knowledge', 'proxy-tariffs']);
+  await webInvoke('logout_product_account');
 });

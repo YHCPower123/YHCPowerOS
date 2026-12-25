@@ -27,9 +27,12 @@ stream.verify(s,t+900)
 means=[round(sum(x['rows'][i][0]for x in s['samples'])/900,6) for i in range(4)]
 print('avg',means,'pin',s['frames'][0]['kw'])
 assert all(abs(v-s['frames'][0]['kw'][i])<.001 for i,v in enumerate(means))
-for c in ('--production','--staging'):
- print(agent.destination([c]))
-assert agent.destination([])[2]==False
+# The desktop computes the same document itself. No request leaves the PC.
+sample=agent.Sample(Path(sandbox.name).resolve())
+doc=sample.live('')
+assert doc==campus.window(doc['now'])
+page=sample.page(campus.FOUR,t,t+900)
+assert page['sites'][0]==s
 for q in ['plant-'+32*'a'+'=1',campus.ZS+'=0,'+campus.ZS+'=1','thing','-1']:
  try:campus.window(now,q)
  except ValueError:continue

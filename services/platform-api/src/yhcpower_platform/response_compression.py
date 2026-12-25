@@ -11,7 +11,7 @@ from starlette.middleware.gzip import GZipMiddleware
 COMPRESSED_PATHS = (
     '/api/v2/knowledge/snapshot', '/api/v2/knowledge/public-snapshot', '/api/v2/knowledge/home',
     '/api/v2/catalog/geo-grid/options', '/api/v2/catalog/geo-grid/resolve',
-    '/api/v2/catalog/tou-plans/effective-year',
+    '/api/v2/catalog/tou-plans/effective-year', '/api/v2/catalog/proxy-tariffs/current',
     '/api/v2/catalog/weather-resources/options', '/api/v2/catalog/weather-resources/navigation',
     '/api/v2/catalog/weather-resources/series', '/api/v2/catalog/weather-resources/distribution',
     '/api/v2/catalog/products', '/api/v2/catalog/product-scenes',

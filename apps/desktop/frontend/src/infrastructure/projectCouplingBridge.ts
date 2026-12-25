@@ -7,6 +7,8 @@ import {validProjectOpeningFirstView} from '../application/projectCouplingContra
 import {createFormalSimulationPort} from './formalSimulationBridge';
 import {invokeDesktopCommand} from './desktopBridge';
 import {beginDesktopTiming} from '../application/desktopPerformance';
+import {calculationRecords} from '../application/couplingWorkflow';
+import {isWebEdition} from '../application/webEdition';
 type Invoke=(command:string,args?:Record<string,unknown>)=>Promise<unknown>;
 const hash=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -93,7 +95,7 @@ export function createProjectCouplingPort(invoke:Invoke=invokeDesktopCommand,met
   if(!exact(value,'inputOwnerId sequence sourceFingerprint projectId draftRevision savedAt token inputFingerprint')||value.inputOwnerId!==inputOwnerId||value.sequence!==sequence||!hash(value.sourceFingerprint)||value.projectId!==projectId||value.draftRevision!==expectedRevision+1||typeof value.savedAt!=='string'||!isUuid(value.token)||!hash(value.inputFingerprint))return invalid();
   return {...value,projectVersionId:null,archiveSha256:null} as unknown as ProjectInputReceipt;
  }
- return {
+ const port:ProjectCouplingPort={
   adoptOpenedInput(projectId,revision,opened,delta){if(openedInputToken!==opened.token)throw Error('PROJECT_INPUT_SOURCE_CHANGED');openedInputToken=null;return mutate('adopt-opened',projectId,revision,{openedToken:opened.token,sourceFingerprint:opened.sourceFingerprint,delta});},
   prepareInput(projectId,revision,content){return mutate('prepare',projectId,revision,{content:projectContent(content)});},
   editInput(projectId,revision,owner,delta){if(owner.inputOwnerId!==activeInput)throw Error('PROJECT_INPUT_SOURCE_CHANGED');return mutate('edit',projectId,revision,{sourceFingerprint:owner.sourceFingerprint,delta});},
@@ -175,6 +177,14 @@ export function createProjectCouplingPort(invoke:Invoke=invokeDesktopCommand,met
    if(!exact(value,'projectId removedAt')||value.projectId!==projectId||typeof value.removedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(value.removedAt)||!Number.isFinite(Date.parse(value.removedAt)))return invalid();
    return value as unknown as ProjectRemovalReceipt;
   },
+ };
+ if(!isWebEdition())return port;
+ // A browser keeps its projects itself: every save carries the whole input, and the results come from this page.
+ let captured:Promise<unknown>=Promise.resolve();
+ return {open:port.open,begin:port.begin,readSavedReceipt:port.readSavedReceipt!,remove:port.remove!,
+  async cancel(){await invoke('cancel_formal_calculation',{requestId:null});},
+  captureRun({token},run){captured=invoke('keep_project_run_records',{token,records:calculationRecords(run)});void captured.catch(()=>{});},
+  async save(...input){if(input[3])await captured;return port.save(...input);},
  };
 }
 export function createProjectFormalPort(token:()=>string|null,invoke:Invoke=invokeDesktopCommand):FormalSimulationPort{

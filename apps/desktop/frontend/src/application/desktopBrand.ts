@@ -1,7 +1,18 @@
-import { inject, type InjectionKey, type Ref } from 'vue';
+import { inject, shallowRef, type InjectionKey, type Ref } from 'vue';
 
 export interface DesktopBrand {name:string;logoUrl:string|null}
 export const defaultDesktopBrandName = '源和储';
+/** The OEM brand that the desktop shows now; null means 源和储. Set by App.vue. */
+export const shownDesktopBrand = shallowRef<DesktopBrand|null>(null);
+export const productName = () => shownDesktopBrand.value?.name.trim() || defaultDesktopBrandName;
+/** Puts the shown brand in a text about the product. The mini program and the company keep their own names. */
+export const withProductName = (text:string) => text.replace(/源和储(?!小程序|公众号|新能源科技)/gu, () => productName());
+/** Issuer of a proposal: the chosen company, else the shown OEM brand, else none (源和储). */
+export function proposalBranding(company?:{name:string;logo?:string|null|undefined}|null) {
+ const shown=shownDesktopBrand.value;
+ const issuer=company??(shown?{name:productName(),logo:shown.logoUrl}:null);
+ return issuer?{branding:{name:issuer.name,...(issuer.logo?{logo:issuer.logo}:{})}}:{};
+}
 export const conversationNamesKey:InjectionKey<Readonly<Ref<{user:string;assistant:string}>>>=Symbol('conversationNames');
 export function useConversationNames(){
  return inject(conversationNamesKey,null);

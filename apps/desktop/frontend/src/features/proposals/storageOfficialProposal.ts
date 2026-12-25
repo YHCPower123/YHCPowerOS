@@ -1,3 +1,4 @@
+import { proposalBranding } from '../../application/desktopBrand';
 import { gridCapacityWording } from '../../application/gridCapacity';
 import { proposalProjectFacts, proposalPhysicalRequest as pinnedPhysicalRequest } from './proposalProjectFacts';
 import {proposalBillingCards} from './proposalBilling';
@@ -481,7 +482,7 @@ export function makeStorageSnapshotV1(
   ] };
   const workbookFinance = pvStorage ? [proposalFinanceSheet(finance?.tables ?? [], basis)] : cashSheets;
   return { projectName: archive.content.projectName, coverFacts,basis, values, sections, sheets: [params, ...operations, ...workbookFinance],
-    ...(investor ? { branding: { name: investor.name, ...(investor.logo ? { logo: investor.logo } : {}) } } : {}) };
+    ...proposalBranding(investor) };
 }
 
 

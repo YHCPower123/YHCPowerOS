@@ -5,6 +5,7 @@ import re
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 
+from ..published_answer import PublishedAnswers
 from .models import ChangePublication, Expected, Identifier, KnowledgeError, SaveArticle, SaveCategory, SaveFeatured
 from .wechat_sync import SaveWechatSettings
 from .reading import reader_scope
@@ -22,13 +23,34 @@ def create_knowledge_router(service, access_gate, wechat):
         except KnowledgeError as error:
             raise HTTPException(error.status, detail=error.code) from None
 
+    async def prepared(request, key, compute, headers=None):
+        try:
+            return await answers.respond(request, key, compute, headers)
+        except KnowledgeError as error:
+            raise HTTPException(error.status, detail=error.code) from None
+
+    async def reader(request):
+        """What this signed-in reader may read. The right to member articles lasts a minute and is said beside the answer."""
+        subject = await access_gate.require_platform_subject(request)
+        deadline = None
+        if subject.get("provenanceRef") == "web-user-session":
+            _, deadline = await reader_scope(service, request, subject)
+        headers = {"Cache-Control": "no-store", **({"X-YHCPower-Valid-Until": str(deadline)} if deadline else {})}
+        try:
+            return await service.reading(member=bool(deadline)), bool(deadline), headers
+        except KnowledgeError as error:
+            raise HTTPException(error.status, detail=error.code) from None
+
     async def administrator(request):
         context = await access_gate.require_platform_administrator(request)
         return context["subject"]["user"]["userId"]
 
+    # The names of the 3D scenes come from the model library, which has its own publications.
+    answers = PublishedAnswers(service, "publication_mark", size=8)
+
     @router.get("/api/v2/knowledge/public-snapshot")
-    async def public_snapshot(response: Response):
-        return await call(response, service.snapshot, False)
+    async def public_snapshot(request: Request):
+        return await prepared(request, "public", lambda: service.snapshot(False))
 
     @router.get("/api/v2/knowledge/home")
     async def home(response: Response):
@@ -81,7 +103,34 @@ def create_knowledge_router(service, access_gate, wechat):
                 response.headers["Cache-Control"] = "private, no-store"
                 projection = await service.snapshot(True, member=True)
                 return {**projection, "retrieval": [], "validUntilEpochSeconds": deadline}
-        return await call(response, service.snapshot)
+        return await prepared(request, "signed-in", service.snapshot, {"Cache-Control": "no-store"})
+
+    @router.get("/api/v2/knowledge/outline")
+    async def library_outline(request: Request):
+        """The list of articles without their text."""
+        _, member, headers = await reader(request)
+
+        async def compute():
+            return (await service.reading(member=member))["outline"]
+        return await prepared(request, ("outline", member), compute, headers)
+
+    @router.get("/api/v2/knowledge/articles/{identifier}")
+    async def article(identifier: Identifier, request: Request, response: Response):
+        reading, _, headers = await reader(request)
+        response.headers.update(headers)
+        card = reading["articles"].get(identifier)
+        if card is None:
+            raise HTTPException(404, detail="KNOWLEDGE_ARTICLE_NOT_FOUND")
+        return {"schemaVersion": 1, "revision": reading["revision"], "card": card}
+
+    @router.get("/api/v2/knowledge/matches")
+    async def matches(request: Request, response: Response, q: str = Query(min_length=1, max_length=160)):
+        """The articles whose text contains these words; the list itself is searched by the page."""
+        reading, _, headers = await reader(request)
+        response.headers.update(headers)
+        word = q.strip().lower()
+        return {"schemaVersion": 1, "revision": reading["revision"],
+                "articles": [identifier for identifier, text in reading["words"].items() if word and word in text]}
 
     @router.get("/api/v2/knowledge/search")
     async def search(request: Request, response: Response, q: str = Query(min_length=2, max_length=160)):

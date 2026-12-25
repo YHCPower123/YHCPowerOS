@@ -4,6 +4,7 @@
     "pages/workspace/index",
     "pages/alarm/index",
     "pages/messages/index",
+    "pages/pay/index",
     "pages/notification/index"
   ],
   "window": {

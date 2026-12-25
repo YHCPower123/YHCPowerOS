@@ -114,7 +114,8 @@ export interface KnowledgeVisualReference {
 
 export type KnowledgeCard = KnowledgePublication &
   Pick<KnowledgeDraft, "kind" | "summary" | "coverImage" | "layers" | "sources" | "externalSource" | "reader"> &
-  { publishedAt: string; visibility?: KnowledgeVisibility; canRead?: boolean; visualReferences?: KnowledgeVisualReference[] };
+  { publishedAt: string; visibility?: KnowledgeVisibility; canRead?: boolean; visualReferences?: KnowledgeVisualReference[];
+    /** The article itself is not here yet; it is read when somebody opens it. */ contents?: "OUTLINE" };
 export type KnowledgeRetrieval = KnowledgePublication & Pick<KnowledgeDraft, "aliases" | "excerpts">;
 
 export interface KnowledgeSnapshot {

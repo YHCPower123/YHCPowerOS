@@ -21,7 +21,7 @@ test('test home shows native login without requesting profile, phone, subscripti
   assert.equal(home.data.url,'');
   const view=fs.readFileSync(path.join(src,app.pages[0]+'.wxml'),'utf8');
   assert.match(view,/小程序注册 \/ 登录/);
-  assert.match(view,/浏览产品与电价/);
+  assert.match(view,/信息查询/);
   assert.doesNotMatch(view,/\b(?:open-type="getPhoneNumber"|type="nickname")/);
   assert.equal((view.match(/<account-field\b/g)||[]).length,3);
   assert.equal((view.match(/bind:verify="verifyPhone"/g)||[]).length,2);

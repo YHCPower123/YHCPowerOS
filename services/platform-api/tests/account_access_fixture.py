@@ -13,7 +13,7 @@ async def add_account_access(db):
     async def applied(version):
         return await db.fetchval("SELECT EXISTS(SELECT 1 FROM public.schema_migration WHERE version=$1)", version)
     for version in ("000135_temporary_project_relay", "000137_calculation_rules", "000147_account_access", "000149_temporary_project_purge",
-                    "000150_cloud_project_packs"):
+                    "000150_cloud_project_packs", "000159_web_projects"):
         if await applied(version):
             continue
         if version.startswith("000147"):

@@ -350,6 +350,12 @@ class SettingsFile:
             return new
 
 
+def provider_failure(status: int, code: str, reason: object) -> HTTPException:
+    """The page only shows a short sentence, so the cause goes to the log. Never the question, the answer or the key."""
+    logging.getLogger("uvicorn.error").warning("ai_provider failed code=%s reason=%s", code, reason)
+    return HTTPException(status, code)
+
+
 def _complete(url: str, key: str, payload: dict, include_sources: bool = False) -> str | dict:
     request = OutboundRequest(url, data=json.dumps(payload, ensure_ascii=False).encode(),
                               headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
@@ -379,11 +385,11 @@ def _complete(url: str, key: str, payload: dict, include_sources: bool = False) 
             receipt["providerHttpStatus"] = error.code
         error.close()
         code = {401: "AI_PROVIDER_CREDENTIAL", 403: "AI_PROVIDER_CREDENTIAL", 429: "AI_PROVIDER_LIMIT"}
-        raise HTTPException(502, code.get(error.code, "AI_PROVIDER_REJECTED")) from None
-    except (TimeoutError, URLError):
-        raise HTTPException(504, "AI_PROVIDER_UNAVAILABLE") from None
-    except (OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
-        raise HTTPException(502, "AI_PROVIDER_RESPONSE_INVALID") from None
+        raise provider_failure(502, code.get(error.code, "AI_PROVIDER_REJECTED"), f"http-{error.code} model={payload.get('model')}") from None
+    except (TimeoutError, URLError) as error:
+        raise provider_failure(504, "AI_PROVIDER_UNAVAILABLE", type(getattr(error, "reason", error)).__name__) from None
+    except (OSError, ValueError, KeyError, IndexError, TypeError, RecursionError) as error:
+        raise provider_failure(502, "AI_PROVIDER_RESPONSE_INVALID", type(error).__name__) from None
 
 
 async def complete(url: str, key: str, payload: dict) -> str:
@@ -405,7 +411,7 @@ async def invoke(config: Stored, provider: Provider, model: str, messages: list,
         url = f"https://{host}/compatible-mode/v1/chat/completions"
         mode = {"enable_thinking": False}
     if not key:
-        raise HTTPException(503, "AI_PROVIDER_NOT_CONFIGURED")
+        raise provider_failure(503, "AI_PROVIDER_NOT_CONFIGURED", provider)
     return await complete(url, key, {"model": model, "messages": messages, "max_tokens": max_tokens, **mode})
 
 
@@ -432,11 +438,10 @@ def validated(raw, schema):
             raw = raw.split("\n", 1)[1][:-3].strip()
         return schema.model_validate_json(raw)
     except ValidationError as error:
-        if schema is Answer:
-            logging.getLogger("uvicorn.error").warning(
-                "chat_output invalid_schema types=%s",
-                sorted({item["type"] for item in error.errors(include_input=False, include_context=False)}),
-            )
+        logging.getLogger("uvicorn.error").warning(
+            "chat_output invalid_schema schema=%s types=%s", schema.__name__,
+            sorted({item["type"] for item in error.errors(include_input=False, include_context=False)}),
+        )
         raise HTTPException(502, "AI_PROVIDER_RESPONSE_INVALID") from None
     except IndexError:
         raise HTTPException(502, "AI_PROVIDER_RESPONSE_INVALID") from None

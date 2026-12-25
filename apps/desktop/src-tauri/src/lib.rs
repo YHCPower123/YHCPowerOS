@@ -97,6 +97,7 @@ fn energy_lab_low_space(window: tauri::WebviewWindow) -> Result<bool, String> {
 }
 
 mod protected_data;
+mod http_body;
 mod knowledge_bundle;
 mod knowledge_bundle_contract;
 mod knowledge_basic_media;
@@ -263,6 +264,10 @@ mod portable;
 mod oem_portable;
 #[cfg(windows)]
 mod oem_runtime;
+#[cfg(windows)]
+mod oem_package;
+#[cfg(windows)]
+mod oem_source;
 #[cfg(test)] mod portable_tests;
 mod load_configurations;
 
@@ -2052,7 +2057,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             scene_library::sync_personal_scene_configurations,scene_library::list_scene_conflicts,scene_library::resolve_scene_conflict,
             product_account::product_account_status, product_account::energy_workspace, product_account::account_models_3d, product_account::product_account_profile, product_account::product_account_payment,
             product_account::open_product_alipay_checkout,
-            product_account::product_oem_brand, product_account::generate_product_oem_package,
+            product_account::product_oem_brand, product_account::generate_product_oem_package, product_account::cancel_product_oem_package,
             product_account::deploy_product_oem_brand, product_account::refresh_product_desktop_brand,
             product_account::select_product_oem_package_directory, product_account::open_product_oem_package_directory,
             product_account::login_product_account, product_account::local_wechat_demo,
@@ -2098,8 +2103,10 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             product_account::delete_personal_product,product_account::list_unbound_products,
             product_account::join_product_account,product_account::list_product_conflicts,
             product_account::resolve_product_conflict,
+            software_update::read_update_notice, software_update::open_desktop_download_page,
             software_update::read_software_update_state, software_update::check_software_updates,
-            portable::read_desktop_brand,
+            #[cfg(windows)]
+            oem_source::read_desktop_brand,
             software_update::download_software_update, software_update::install_software_update,
             read_wechat_support, open_wechat_support,
             tariff_original::open_tariff_original,
@@ -2248,19 +2255,36 @@ fn run_normal() {
                             || (url.scheme() == "tauri" && url.host_str() == Some("localhost"))
                     })
                     .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
-                if let Some((title, icon)) = std::env::current_exe().ok().and_then(|exe| {
+                #[cfg(windows)]
+                let start_view = oem_runtime::start_view(app.handle(), &db);
+                #[cfg(windows)]
+                let start_brand = oem_runtime::window_identity(&start_view, &window.title);
+                #[cfg(windows)]
+                {
+                    builder = desktop_frame::hide_until_drawn(builder, &start_view);
+                }
+                #[cfg(not(windows))]
+                let start_brand = None;
+                if let Some((title, icon)) = start_brand.or_else(|| std::env::current_exe().ok().and_then(|exe| {
                     portable::desktop_window_brand(&exe, &window.title).ok().flatten()
-                }) {
+                })) {
                     builder = builder.title(title);
                     if let Some(icon) = icon {
                         builder = builder.icon(icon)?;
                     }
                 }
-                builder.build()?;
+                let window = builder.build()?;
+                #[cfg(windows)]
+                desktop_frame::show_in_time(window);
+                #[cfg(not(windows))]
+                let _ = window;
             }
             #[cfg(windows)]
+            oem_runtime::start_expiry_checks(app.handle());
+            #[cfg(windows)]
+            oem_source::start_checks(app.handle());
+            #[cfg(windows)]
             if let Some(root) = green_root {
-                oem_runtime::start_expiry_checks(app.handle());
                 portable::report_boot(&root, option_env!("YHC_SOFTWARE_RELEASE_VERSION").unwrap_or_default())
                     .map_err(std::io::Error::other)?;
                 if let Ok(desktop) = app.path().desktop_dir() {
@@ -2273,8 +2297,16 @@ fn run_normal() {
             }
             Ok(())
         })
-        .run(context)
-        .expect("failed to start YHCPowerOS Desktop");
+        .build(context)
+        .expect("failed to start YHCPowerOS Desktop")
+        .run(|_, event| {
+            #[cfg(windows)]
+            if matches!(event, tauri::RunEvent::Exit) {
+                oem_package::stop();
+            }
+            #[cfg(not(windows))]
+            let _ = event;
+        });
 }
 
 #[cfg(all(test, feature = "acceptance-debug", debug_assertions))]

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import DataImportView from './DataImportView.vue';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -30,6 +31,7 @@ async function uploaded(owner: boolean, seen: string[], preview: object = batch)
   const wrapper = mount(DataImportView);
   await flushPromises();
   expect(wrapper.get('[data-upload]').attributes('disabled')).toBeDefined();      // a month comes first
+  expect(wrapper.get('[data-upload-hint]').text()).toContain('先在第一步填好月份');
   await wrapper.get('[data-parameter="month"]').setValue('2026-09');
   const input = wrapper.get('[data-upload]');
   Object.defineProperty(input.element, 'files', { value: [new File(['x'], '九月.xlsx')] });
@@ -85,4 +87,11 @@ it('offers the newest year for a table that goes by year', async () => {
   expect((wrapper.get('[data-parameter="year"]').element as HTMLInputElement).value).toBe('2024');
   expect(wrapper.get('[data-download-filled]').attributes('disabled')).toBeUndefined();
   wrapper.unmount();
+});
+
+it('starts with the data of the page it was opened from', async () => {
+  vi.stubGlobal('fetch', async (input: string) => Response.json(String(input).endsWith('/kinds') ? { items: [{ key: 'mechanism', title: '机制电价', page: 'grid-prices', parameters: [] }, kind] } : { items: [] }));
+  const wrapper = mount(DataImportView, { global: { provide: { importForPage: ref('proxy-tariffs') } } });
+  await flushPromises();
+  expect((wrapper.get('[data-kind]').element as HTMLSelectElement).value).toBe('proxy-tariffs');
 });

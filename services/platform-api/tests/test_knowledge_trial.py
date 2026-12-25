@@ -111,7 +111,7 @@ def test_lease_and_export_stay_with_the_same_approved_actor():
         who = SimpleNamespace(actor=uuid4(), monthly=True, deadline=120)
         authority = SimpleNamespace(current=AsyncMock(return_value=who))
         commerce = SimpleNamespace(billing=object(), member_access_until=AsyncMock(return_value=150),
-                                   knowledge_member=AsyncMock(return_value=True),
+                                   oem_member=AsyncMock(return_value=True),
                                    file_export=AsyncMock(return_value={"status": "FREE", "points": 0}))
         rights = TrialKnowledgeRights(authority, commerce)
         assert await rights.member_access_until(who.actor) == 120
@@ -125,8 +125,8 @@ def test_lease_and_export_stay_with_the_same_approved_actor():
         commerce.file_export.assert_awaited_once_with(who.actor, receipt, "reserve")
         authority.current.side_effect = HTTPException(403)
         with pytest.raises(HTTPException):
-            await rights.knowledge_member(who.actor)
-        commerce.knowledge_member.assert_not_awaited()
+            await rights.oem_member(who.actor)
+        commerce.oem_member.assert_not_awaited()
     asyncio.run(run())
 
 

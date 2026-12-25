@@ -25,6 +25,11 @@ it('does not bridge a missed quarter, a missed record, a stopped source or a sta
  s.state='removed'
  expect(status(r,r.healthy,s)).not.toBe('接收中')
 })
+it('shows a resting reader as waiting for the page, not as a broken connection',()=>{
+ const r={...response(),status:'idle',pulse:0}
+ expect(status(r,r.healthy+3600,r.sites[0])).toBe('打开园区后更新')
+ expect(status({...r,enabled:false,status:'off'},r.healthy,r.sites[0])).toBe('已停止接收')
+})
 it('never imports files or addresses, sends only typed local operations',async()=>{
  invoke.mockResolvedValue(response())
  const w=mount(PlantMeterBoard,{props:{setupMode:true}})

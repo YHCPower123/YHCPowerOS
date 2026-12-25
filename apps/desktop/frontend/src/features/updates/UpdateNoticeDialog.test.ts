@@ -1,0 +1,81 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
+import UpdateNoticeDialog from './UpdateNoticeDialog.vue';
+import { isNewerVersion } from '../../application/updateNotice';
+import type { SoftwareStatus } from '../../application/softwareUpdateWorkflow';
+import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
+
+vi.mock('../../infrastructure/desktopBridge', () => ({ invokeDesktopCommand: vi.fn() }));
+const invoke = vi.mocked(invokeDesktopCommand);
+const answer = (version: string) => ({ currentVersion: '0.1.92', notice: { version, notes: '启动更快', sizeBytes: 330 * 1024 * 1024 } });
+const idle = () => reactive({ candidate: null, status: 'unchecked' as SoftwareStatus, lastError: '',
+  progress: null as { downloadedBytes: number; totalBytes: number } | null });
+const open = (software = idle(), updateInside = vi.fn(async () => false)) =>
+  mount(UpdateNoticeDialog, { props: { productName: '绿能云', software, updateInside } });
+
+afterEach(() => { invoke.mockReset(); vi.useRealTimers(); });
+
+it('compares versions by number', () => {
+  expect(isNewerVersion('0.1.100', '0.1.92')).toBe(true);
+  expect(isNewerVersion('0.1.92', '0.1.92')).toBe(false);
+  expect(isNewerVersion('0.1.91', '0.1.92')).toBe(false);
+  expect(isNewerVersion('new', '0.1.92')).toBe(false);
+});
+
+it.each([['0.1.92'], ['0.1.87']])('stays away when %s is published and lets other notices through', async version => {
+  invoke.mockResolvedValue(answer(version));
+  const view = open();
+  await flushPromises();
+  expect(view.find('[data-update-notice]').exists()).toBe(false);
+  expect(view.emitted('settled')).toHaveLength(1);
+  view.unmount();
+});
+
+it('shows the product name in use and opens the download page when the update is not offered inside', async () => {
+  invoke.mockImplementation(async name => name === 'read_update_notice' ? answer('0.1.93') : undefined);
+  const view = open();
+  await flushPromises();
+  expect(view.get('h3').text()).toBe('绿能云 0.1.93 可以更新了');
+  expect(view.text()).toContain('启动更快');
+  expect(view.emitted('settled')).toBeUndefined();
+  await view.get('[data-update-now]').trigger('click');
+  await flushPromises();
+  expect(invoke).toHaveBeenLastCalledWith('open_desktop_download_page', {});
+  expect(view.get('[role=status]').text()).toContain('下载页已在浏览器打开');
+  await view.get('[data-update-later]').trigger('click');
+  expect(view.find('[data-update-notice]').exists()).toBe(false);
+  expect(view.emitted('settled')).toHaveLength(1);
+  view.unmount();
+});
+
+it('downloads inside, then restarts; a failure offers a retry and the download page', async () => {
+  invoke.mockImplementation(async name => name === 'read_update_notice' ? answer('0.1.93') : undefined);
+  const software = idle();
+  const inside = vi.fn(async () => { software.status = 'downloading'; software.progress = { downloadedBytes: 45, totalBytes: 100 }; return true; });
+  const view = open(software, inside);
+  await flushPromises();
+  await view.get('[data-update-now]').trigger('click');
+  await flushPromises();
+  expect(inside).toHaveBeenCalledExactlyOnceWith('0.1.93');
+  expect(view.get('[role=status]').text()).toBe('正在下载 45%');
+  Object.assign(software, { status: 'failed', lastError: '下载未完成', progress: null });
+  await flushPromises();
+  expect(view.get('[data-update-now]').text()).toBe('重试');
+  expect(view.find('[data-update-page]').exists()).toBe(true);
+  Object.assign(software, { status: 'downloaded', lastError: '' });
+  await flushPromises();
+  await view.get('[data-update-restart]').trigger('click');
+  expect(view.emitted('install')).toHaveLength(1);
+  expect(invoke).not.toHaveBeenCalledWith('open_desktop_download_page', {});
+  view.unmount();
+});
+
+it('does not hold back other notices when the network is slow', async () => {
+  vi.useFakeTimers();
+  invoke.mockReturnValue(new Promise(() => {}));
+  const view = open();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(view.emitted('settled')).toHaveLength(1);
+  view.unmount();
+});

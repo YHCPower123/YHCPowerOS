@@ -15,7 +15,7 @@ from uuid import UUID
 from fastapi import HTTPException, Request
 
 FEATURES = {'proxy-tariff-rules': 'PROXY_TARIFF', 'geo-grid': 'GEO_GRID', 'tou-plans': 'TOU_PERIOD',
-            'proxy-tariffs': 'PROXY_TARIFF', 'retail-tou-tariffs': 'RETAIL_TOU_TARIFF',
+            'price-book': 'GEO_GRID', 'proxy-tariffs': 'PROXY_TARIFF', 'retail-tou-tariffs': 'RETAIL_TOU_TARIFF',
             'realtime-tariffs': 'REALTIME_TARIFF', 'model-references': 'TOU_PERIOD', 'mechanism-prices': 'TOU_PERIOD', 'province-carbon-references': 'TOU_PERIOD', 'esg-market-references': 'TOU_PERIOD', 'storage-revenue-references': 'TOU_PERIOD'}
 WEATHER_FEATURE_CODE = 'WEATHER_RESOURCE'
 LOAD_FEATURE_CODE = 'LOAD_POLICY'
@@ -143,12 +143,15 @@ class CatalogAccessGate:
         return context
 
     async def require(self, request: Request, feature: str, operation: str, country: str,
-                      scope_type: str = 'GLOBAL', owner_oem_id: str | None = None) -> dict[str, Any]:
+                      scope_type: str = 'GLOBAL', owner_oem_id: str | None = None, *,
+                      context: dict[str, Any] | None = None) -> dict[str, Any]:
+        """`context` is what an earlier check of this same request returned; the person is then not looked up again."""
         if self.provider is None:
             raise HTTPException(503, detail='CATALOG_AUTH_NOT_CONFIGURED')
-        context = self.provider(request)
-        if inspect.isawaitable(context):
-            context = await context
+        if context is None:
+            context = self.provider(request)
+            if inspect.isawaitable(context):
+                context = await context
         if self.constraint is not None:
             self.constraint(request, feature, operation, country, scope_type, owner_oem_id)
         result = authorize_catalog_access(context, {'featureCode': feature, 'operation': operation,

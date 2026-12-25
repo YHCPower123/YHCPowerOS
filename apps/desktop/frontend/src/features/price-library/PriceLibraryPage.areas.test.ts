@@ -106,3 +106,18 @@ it('retains a legal coarse city when reverse area selection changes its descenda
   expect(w.get('[aria-label="代理购电价矩阵"]').text()).toContain('0.2');
   w.unmount();
 });
+
+it('shows the prices of the provincial capital until a city is chosen',async()=>{
+  const local=catalog(),d1=local['geo-grid'].records.find(r=>r.release.objectId==='d1')!;
+  local['geo-grid'].records.push({...structuredClone(d1),release:{...d1.release,objectId:'d2',releaseId:'d2-r'},
+    data:{...d1.data,regionCode:'d2',displayName:'d2',parentRegionReleaseId:'c2-r'}});
+  const w=mount(PriceLibraryPage,{props:{catalog:{...local,regionSeats:{p:'d2'}},catalogStatus:'READY',countryCode:'CN',regionObjectId:'p',priceRegions:[{id:'p',label:'测试省'}]}});
+  await flushPromises();
+  const matrix=()=>w.get('[aria-label="代理购电价矩阵"]').text();
+  expect(w.get('[data-actual-price-area="b"]').attributes('aria-pressed')).toBe('true');
+  expect(matrix()).toContain('0.2');expect(matrix()).not.toContain('0.1');
+  expect(w.text()).not.toContain('请选择市或区县');
+  await w.get('[aria-label="选择城市"]').setValue('c1');
+  expect(matrix()).toContain('0.1');expect(matrix()).not.toContain('0.2');
+  w.unmount();
+});

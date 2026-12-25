@@ -48,6 +48,12 @@ it('keeps coarse selections ambiguous when a timeless descendant has a different
  const area=structuredClone(rows.find(r=>r.release.categoryCode==='PRICE_AREA')!);area.release.objectId='other-area';area.release.releaseId='other-area-release';rows.push(area);
  const price=structuredClone(c['proxy-tariffs'].records[0]!);price.release.objectId='other-price';price.release.releaseId='other-price-release';price.data.priceAreaObjectId='other-area';c['proxy-tariffs'].records.push(price);
  expect(resolveGeo({...q,regionObjectId:p.release.objectId},c).status).toBe('AMBIGUOUS');
+ // The region rule names the county of the government seat: its area stands for the whole province.
+ const seated={...c,regionSeats:{[p.release.objectId]:'county'}},province={...q,regionObjectId:p.release.objectId};
+ expect(resolveGeo(province,seated)).toMatchObject({status:'RESOLVED',value:{data:{priceAreaObjectId:'other-area'}}});
+ expect(resolveGeo({...province,priceAreaObjectId:'other-area'},seated).status).toBe('RESOLVED');
+ expect(resolveGeo({...province,exactRegion:true},seated).status).toBe('AMBIGUOUS');
+ expect(resolveGeo(province,indexPriceLibrary(seated as never)(p.release.objectId)).status).toBe('RESOLVED');
 });
 it.each(['PROVINCE_DEFAULT','COMBINATION'])('erases the old %s record but permits an explicit new release after the boundary',coverage=>{
  const c=hierarchyCatalog();const b=c['geo-grid'].records.find(r=>r.release.categoryCode==='REGION_PRICE_AREA_BINDING')!;

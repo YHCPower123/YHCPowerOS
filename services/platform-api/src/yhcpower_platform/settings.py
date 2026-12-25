@@ -62,6 +62,7 @@ class Settings(BaseModel):
     platform_admin_origin: str | None = None
     platform_admin_wechat_file: Path | None = None
     wechat_login_credentials_dir: Path | None = None
+    voice_asr_credential_file: Path | None = None
     wechat_app_id: str | None = None
     wechat_app_secret: SecretStr | None = None
     database_connect_timeout_seconds: float = Field(default=2.0, gt=0)
@@ -120,6 +121,8 @@ class Settings(BaseModel):
             raise ValueError('WeChat login origin must be an HTTPS hostname without a path or port')
         if self.wechat_login_credentials_dir is not None and not self.wechat_login_credentials_dir.is_absolute():
             raise ValueError('WeChat login credential directory must be absolute')
+        if self.voice_asr_credential_file is not None and not self.voice_asr_credential_file.is_absolute():
+            raise ValueError('The voice credential file must be absolute')
         if self.platform_admin_origin is not None or self.platform_admin_wechat_file is not None:
             origin = re.fullmatch(rf"http://admin-{self.environment}\.yhcpower\.localhost:([1-9][0-9]{{3,4}})",
                                   self.platform_admin_origin or "")
@@ -180,6 +183,8 @@ class Settings(BaseModel):
             platform_admin_wechat_file=(Path(values['YHCPOWER_PLATFORM_ADMIN_WECHAT_FILE'])
                                         if values.get('YHCPOWER_PLATFORM_ADMIN_WECHAT_FILE') else None),
             wechat_login_credentials_dir=values.get('YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR'),
+            voice_asr_credential_file=(Path(values['YHCPOWER_VOICE_ASR_CREDENTIAL_FILE'])
+                                       if values.get('YHCPOWER_VOICE_ASR_CREDENTIAL_FILE') else None),
             wechat_app_id=wechat_app_id,
             wechat_app_secret=SecretStr(wechat_app_secret) if wechat_app_secret else None,
             database_connect_timeout_seconds=timeout,

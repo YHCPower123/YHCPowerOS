@@ -399,8 +399,10 @@ def select_automatic_residential(records, business_month, *, time_of_use=False, 
     def explicit(record):
         b=next((b for b in bindings if b['countryCode']==record['data']['countryCode'] and b['objectId']==record['release']['objectId']),None)
         return b and any(contains(id,region_object_id) for id in b['regionObjectIds']) and not any(contains(id,region_object_id) for id in b['excludedRegionObjectIds'])
+    bound={b['objectId'] for b in bindings if b['countryCode']==records[0]['data']['countryCode']}
     own=[r for r in records if explicit(r)] if region_object_id else []
-    scoped=own or records
+    # A city with its own price uses that one; every other place uses the price of the whole area.
+    scoped=own or [r for r in records if r['release']['objectId'] not in bound] or records
     def mode_seasons(record):
         return [s for s in record['data']['seasons'] if any(any(f['status']!='NOT_APPLICABLE' for f in t['prices'].values()) if time_of_use else t['allDayPrice']['status']!='NOT_APPLICABLE' for t in s['tiers'])]
     mode=[r for r in scoped if mode_seasons(r)]

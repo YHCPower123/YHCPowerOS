@@ -66,6 +66,8 @@ export interface ProjectCouplingPort {
  begin(projectId:string,expectedRevision:number,content:DraftContentV4):Promise<ProjectRunBinding>;
  save(projectId:string,expectedRevision:number,content:DraftContentV4,calculation:ProjectCalculationSave|null):Promise<ProjectCouplingReceipt>;
  cancel():Promise<void>;
+ /** Hands over the finished run where no other part of the host has seen its results. */
+ captureRun?(binding:ProjectRunBinding,run:CouplingRun):void;
  remove?(projectId:string,expectedRevision:number):Promise<ProjectRemovalReceipt>;
 }
 export class ProjectCouplingWorkflow {
@@ -215,6 +217,7 @@ export class ProjectCouplingWorkflow {
  complete(binding:ProjectRunBinding,run:CouplingRun):boolean{
   const flight=this.flight;
   if(!this.alive||!flight||flight.binding.token!==binding.token||flight.binding.inputFingerprint!==binding.inputFingerprint||flight.revision!==this.draft.revision||flight.content!==this.identity(this.currentContent()))return false;
+  this.port.captureRun?.(binding,run);
   this.calculation={value:{...binding,selection:selectProjectRun(run)},content:flight.content,revision:flight.revision};
   return true;
  }

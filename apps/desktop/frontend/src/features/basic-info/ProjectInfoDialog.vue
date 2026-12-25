@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readAgencyPrice } from "../../application/billAgencyPrice";
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { resolveGeo, resolveTou, resolveProxyTariff, resolveRetailTouTariff, resolveScopedCatalog,resolveScopedGeo, inBusinessMonth } from "../../application/catalogResolver";
 import {CatalogQueryWorkflow,navigationHierarchy,type CatalogQueryPort,type CatalogQuery,type GeoNavigationView,type GeoNavigationRegion,type ScopedCatalogCollection} from '../../application/catalogQueryWorkflow';
@@ -330,7 +331,7 @@ function exact(value: unknown): string {
 }
 function feedback(result: CatalogResolution, label: string): string {
   if(result.status !== 'RESOLVED') {
-    const reasons:Record<string,string>={RESIDENTIAL_TOU_NOT_AVAILABLE:'所选地区没有居民分时资料，不能用不分时价格替代。',RESIDENTIAL_BASELINE_NOT_AVAILABLE:'所选地区没有不分时的基准电价。',RESIDENTIAL_REGION_REQUIRED:'暂时无法确定适用的居民电价，请核对市和区县。',RESIDENTIAL_APPLICABILITY_UNRESOLVED:'所选地区有多种居民电价，暂时无法确定适用哪一种。',RESIDENTIAL_DATE_REQUIRED:'居民电价按具体日期执行，只选月份还不能确定。',RESIDENTIAL_SEASON_REQUIRED:'还不能确定居民电价适用的季节。',RESIDENTIAL_SEASON_NOT_COVERED:'所选月份暂无居民电价。'};
+    const reasons:Record<string,string>={RESIDENTIAL_TOU_NOT_AVAILABLE:'所选地区没有居民峰谷电价，请按不分时电价选用。',RESIDENTIAL_BASELINE_NOT_AVAILABLE:'所选地区没有不分时的居民电价。',RESIDENTIAL_REGION_REQUIRED:'暂时无法确定适用的居民电价，请核对市和区县。',RESIDENTIAL_APPLICABILITY_UNRESOLVED:'所选地区有多种居民电价，暂时无法确定适用哪一种。',RESIDENTIAL_DATE_REQUIRED:'居民电价按具体日期执行，只选月份还不能确定。',RESIDENTIAL_SEASON_REQUIRED:'还不能确定居民电价适用的季节。',RESIDENTIAL_SEASON_NOT_COVERED:'所选月份暂无居民电价。'};
     if(reasons[result.reason])return reasons[result.reason]!;
   }
   if (result.status === "MISSING") return `${label}暂无符合所选地区与月份的数据，请调整条件。`;
@@ -442,7 +443,7 @@ function keydown(event: KeyboardEvent) {
           <div class="project-catalog-month"><label>模拟年月<input type="month" :value="month" :disabled="props.draftBusy" @input="changeMonth(($event.target as HTMLInputElement).value)" /></label></div>
           <p v-if="geoNeedsConfirmation" class="project-info-error" role="status">地区或月份已变化，请重新确认地区和电价。</p>
           <TariffScopeFields :model-value="tariffFields" :options="tariffOptions" :industrial-fields="!isResidential && countryCode === 'CN'" :category-disabled="props.draftBusy" :disabled="!choiceReady || props.draftBusy || !priceAreaId" @change="changeTariffField" />
-          <fieldset v-if="isResidential" :disabled="!(retailReady || queryReady) || props.draftBusy || !priceAreaId"><legend>居民电价适用条件</legend><label><input v-model="residentialTimeOfUse" data-residential-tou type="checkbox" />本项目明确采用居民分时</label><p>默认采用不分时的基准电价；采用居民分时后，按地区和业务月份匹配对应季节。</p><label>实际电压（kV）<input v-model="residentialKv" data-residential-voltage inputmode="decimal" placeholder="小于 1 kV" /></label><button type="button" data-action="select-residential" :disabled="(!residentRecords.length && !queryReady) || !residentialKv" @click="selectResidential">选用居民电价</button><p v-if="!residentRecords.length && !queryReady">所选地区和月份暂无居民电价。</p></fieldset>
+          <fieldset v-if="isResidential" :disabled="!(retailReady || queryReady) || props.draftBusy || !priceAreaId"><legend>选用居民电价</legend><label><input v-model="residentialTimeOfUse" data-residential-tou type="checkbox" />这户已开通峰谷电价</label><label>实际电压（kV）<input v-model="residentialKv" data-residential-voltage inputmode="decimal" placeholder="小于 1 kV" /></label><button type="button" data-action="select-residential" :disabled="(!residentRecords.length && !queryReady) || !residentialKv" @click="selectResidential">选用居民电价</button><p v-if="!residentRecords.length && !queryReady">所选地区和月份暂无居民电价。</p></fieldset>
           <p v-if="isResidential && residentialError" role="alert">{{ residentialError }}</p>
           <p v-if="isResidential && props.selections.retailSelection?.residential" role="status">以下为项目已保存的居民电价。需要更换时，请重新选择。</p>
           <ResidentialTariffPanel v-if="isResidential && props.selections.retailSelection?.residential" :record="props.selections.retailSelection.residential.record" :month="props.selections.retailSelection.selectionContext?.month ?? ''" :overrides="props.selections.residentialOverrides" editable :disabled="props.draftBusy" @edit-overrides="emit('edit-residential-overrides',$event)" />
@@ -457,7 +458,7 @@ function keydown(event: KeyboardEvent) {
           <section v-if="!isResidential && countryCode === 'CN' && props.selections.tariffSelection" class="tariff-value-panel" aria-label="已选代理购电价详情">
             <p v-if="props.selections.tariffSelection.data.billingPeriod !== month" class="project-info-error" role="status">当前选择属于 {{ exact(props.selections.tariffSelection.data.billingPeriod) }}；切换到 {{ month }} 后请重新确认本月代理购电价，原来的选择仍保留。</p>
             <p>适用年月：{{ exact(props.selections.tariffSelection.data.billingPeriod) }}</p>
-            <div class="tariff-value-grid"><p>代理购电价：<strong>{{ exact(props.selections.tariffSelection.data.agencyPurchasePriceCnyPerKwh) }}</strong> {{ exact(props.selections.tariffSelection.data.energyUnit) }}</p><p>容量电价：<strong>{{ exact(props.selections.tariffSelection.data.capacityPriceCnyPerKvaMonth) }}</strong> CNY/kVA·月</p><p>需量电价：<strong>{{ exact(props.selections.tariffSelection.data.demandPriceCnyPerKwMonth) }}</strong> CNY/kW·月</p><p>待核对的电价：<strong>{{ exact(props.selections.tariffSelection.data.pendingAgencyPriceText) }}</strong></p></div>
+            <div class="tariff-value-grid"><p>代理购电价：<strong>{{ exact(readAgencyPrice(props.selections.tariffSelection.data)) }}</strong> {{ exact(props.selections.tariffSelection.data.energyUnit) }}</p><p>容量电价：<strong>{{ exact(props.selections.tariffSelection.data.capacityPriceCnyPerKvaMonth) }}</strong> CNY/kVA·月</p><p>需量电价：<strong>{{ exact(props.selections.tariffSelection.data.demandPriceCnyPerKwMonth) }}</strong> CNY/kW·月</p><p>待核对的电价：<strong>{{ exact(props.selections.tariffSelection.data.pendingAgencyPriceText) }}</strong></p></div>
             <div v-if="Array.isArray(props.selections.tariffSelection.data.rates)" class="tou-table-region" role="region" tabindex="0" aria-label="已选代理购电价时段价格，可横向滚动"><table class="tou-period-table"><caption>代理购电价时段价格</caption><thead><tr><th scope="col">时段</th><th scope="col">价格</th></tr></thead><tbody><tr v-for="(rate, index) in props.selections.tariffSelection.data.rates" :key="index"><td>{{ exact(rate.tierCode) }}</td><td>{{ exact(rate.energyPrice) }}</td></tr></tbody></table></div>
           </section>
           <p v-if="!isResidential && countryCode === 'VN'" class="catalog-choice-source" role="status">零售分时电价：{{ props.selections.retailSelection?.schemaVersion === '1.0.0' ? '已选择' : '尚未选择。' }}</p>

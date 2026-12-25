@@ -2,6 +2,7 @@ import {flushPromises,mount} from '@vue/test-utils';
 import {expect,it} from 'vitest';
 import EnergyBillDialog from '../features/coupling/EnergyBillDialog.vue';
 import {agencyContext,deriveAgencyBill,type AgencyPriceBasis} from './billAgencyConversion';
+import {readAgencyPrice} from './billAgencyPrice';
 import {emptyBill,projectBillPrices} from './couplingProjection';
 import {CouplingSession} from './couplingSession';
 import {readCouplingValuation} from './couplingAdapters';
@@ -120,4 +121,13 @@ it('prices every other month with its own transmission, line-loss and system fee
  // Both months take 0.4 × (0.5 ÷ 0.4) = 0.5; only transmission floats in this province.
  expect(result.months[3]!.bandPrices.slice(1,4)).toEqual(['0.95','0.65','0.35']);
  expect(result.months[2]!.bandPrices.slice(1,4)).toEqual(['1.15','0.8','0.45']);
+});
+
+it('reads the purchase price from the field first, then from the component, and keeps a cleared field empty',()=>{
+ const components=[{componentCode:'AGENCY_PURCHASE_PRICE',energyPrice:'0.3556'}];
+ expect(readAgencyPrice({components})).toBe('0.3556');
+ expect(readAgencyPrice({agencyPurchasePriceCnyPerKwh:null,components})).toBe('0.3556');
+ expect(readAgencyPrice({agencyPurchasePriceCnyPerKwh:'0.4',components})).toBe('0.4');
+ expect(readAgencyPrice({agencyPurchasePriceCnyPerKwh:'',components})).toBeNull();
+ expect(readAgencyPrice({components:[]})).toBeNull();
 });

@@ -12,40 +12,31 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
-use tempfile::{NamedTempFile, tempdir_in};
+use tempfile::NamedTempFile;
 use uuid::Uuid;
 
 use crate::loopback_credential_store::{CredentialVault, WindowsVault};
 use crate::{
     oem_portable::{self, BrandDraft, ShortcutOutcome},
+    oem_source,
     portable,
     product_account::AccountAccess,
 };
 
-const PREFIX: &str = "/api/v2/account/oem";
-const LOCAL: &str = "OEM_LOCAL_FILE_FAILED";
-const INVALID: &str = "OEM_BRAND_SIGNATURE_INVALID";
-const NO_INSTALLER: &str = "OEM_INSTALLER_UNAVAILABLE";
-const STARTER: &str = "双击绿色安装.exe";
-const PROGRAM: &str = "程序压缩包.zip";
-const README: &str = "安装前阅读.txt";
-const RELEASE_README: &[u8] = include_bytes!("../../../../scripts/release/安装前阅读.txt");
+pub(crate) const PREFIX: &str = "/api/v2/account/oem";
+pub(crate) const LOCAL: &str = "OEM_LOCAL_FILE_FAILED";
+pub(crate) const INVALID: &str = "OEM_BRAND_SIGNATURE_INVALID";
 const MAX_ENVELOPE: u64 = 8 * 1024 * 1024;
-const MAX_DESKTOP: u64 = 256 * 1024 * 1024;
-const MAX_PROGRAM: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_OFFLINE_SECONDS: u64 = 24 * 60 * 60;
 static MUTATION: Mutex<()> = Mutex::new(());
 static WINDOW_BRAND: Mutex<Option<(String, Option<String>)>> = Mutex::new(None);
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Envelope {
+pub(crate) struct Envelope {
     descriptor: String,
     signature: String,
     logo: String,
-    installer_signature: Option<String>,
-    program_sha256: Option<String>,
-    version: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -63,18 +54,6 @@ struct RuntimeBrand {
     valid_until: Option<u64>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct InstallerBrand {
-    schema_version: u32,
-    organization_id: Uuid,
-    environment: String,
-    display_name: String,
-    logo_sha256: String,
-    installer_sha256: String,
-    installer_signature_sha256: String,
-}
-
 struct Cache {
     envelope: Envelope,
     receipt: LocalReceipt,
@@ -88,7 +67,7 @@ struct LocalReceipt {
     tick_at_receipt: u64,
 }
 
-fn verify_envelope(envelope: &Envelope) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
+pub(crate) fn verify_envelope(envelope: &Envelope) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
     let key = option_env!("YHC_OEM_PUBLIC_KEY_DER").ok_or("OEM_BRAND_SIGNING_UNAVAILABLE")?;
     if envelope.descriptor.len() > 12 * 1024
         || envelope.signature.len() > 1024
@@ -108,11 +87,11 @@ fn verify_envelope(envelope: &Envelope) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), S
     Ok((descriptor, signature, decode(&envelope.logo)?))
 }
 
-fn sha(bytes: &[u8]) -> String {
+pub(crate) fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn environment() -> Result<&'static str, String> {
+pub(crate) fn environment() -> Result<&'static str, String> {
     option_env!("YHC_PRODUCT_ENVIRONMENT").ok_or_else(|| "SOFTWARE_CHANNEL_REFUSED".into())
 }
 
@@ -138,7 +117,9 @@ impl Cache {
         Self { envelope, receipt }
     }
 
-    fn active(&self, owner: &str) -> Result<RuntimeBrand, String> {
+    /// A brand that the server signed for this account. Saved copies are also bound to this
+    /// installation by `read_cache`. Says nothing about whether the benefit still runs.
+    fn known(&self, owner: &str) -> Result<RuntimeBrand, String> {
         let (descriptor, _, logo) = verify_envelope(&self.envelope)?;
         let signed: RuntimeBrand = serde_json::from_slice(&descriptor).map_err(|_| INVALID)?;
         if signed.schema_version != 1
@@ -151,6 +132,12 @@ impl Cache {
         {
             return Err(INVALID.into());
         }
+        Ok(signed)
+    }
+
+    /// `known`, and the benefit runs now.
+    fn active(&self, owner: &str) -> Result<RuntimeBrand, String> {
+        let signed = self.known(owner)?;
         match (signed.edition.as_str(), signed.valid_until) {
             ("PERSONAL" | "TEAM", None) => (),
             ("PERSONAL_MONTHLY", Some(valid_until)) => {
@@ -263,7 +250,7 @@ impl Installation {
     }
 }
 
-fn lease(
+pub(crate) fn lease(
     app: &AppHandle,
     expected: u64,
 ) -> Result<(Arc<AccountAccess>, String, reqwest::Client), String> {
@@ -295,7 +282,7 @@ pub(crate) fn read_brand(app: &AppHandle, epoch: u64, organization: Uuid) -> Res
     })
 }
 
-fn save_brand(
+pub(crate) fn save_brand(
     access: &AccountAccess,
     client: &reqwest::Client,
     organization: Uuid,
@@ -314,14 +301,44 @@ fn save_brand(
     Ok(())
 }
 
+fn account_view(signed: &RuntimeBrand, envelope: &Envelope) -> Value {
+    json!({"name": signed.display_name, "logoUrl": format!("data:image/png;base64,{}", envelope.logo)})
+}
+
+fn view_icon(view: &Value) -> Option<tauri::image::Image<'static>> {
+    let encoded = view["logoUrl"].as_str()?.strip_prefix("data:image/png;base64,")?;
+    tauri::image::Image::from_bytes(&STANDARD.decode(encoded).ok()?).ok()
+}
+
+/// What the first window shows from its first moment, without asking the server: the last brand
+/// confirmed for the account of this computer, else that of the package, else null (源和储).
+pub(crate) fn start_view(app: &AppHandle, db: &rusqlite::Connection) -> Value {
+    let account = || {
+        option_env!("YHC_OEM_PUBLIC_KEY_DER")?;
+        crate::green_software_update::root().ok()?;
+        let access = app.state::<Arc<AccountAccess>>();
+        let owner = access.with_brand_owner(db, access.epoch().ok()?, |owner| Ok(owner.to_owned())).ok()?;
+        let cache = Installation::get(app).ok()?.read_cache()?;
+        let signed = cache.known(&owner).ok()?;
+        Some(account_view(&signed, &cache.envelope))
+    };
+    account().unwrap_or_else(|| oem_source::view(app))
+}
+
+/// Title and icon that go with a view; none for 源和储.
+pub(crate) fn window_identity(view: &Value, title: &str) -> Option<(String, Option<tauri::image::Image<'static>>)> {
+    let product = title.strip_prefix("源和储 · ").unwrap_or(title);
+    Some((format!("{} · {product}", view["name"].as_str()?), view_icon(view)))
+}
+
 fn apply_window(
     app: &AppHandle,
     brand: Option<(&RuntimeBrand, &Envelope)>,
 ) -> Result<Value, String> {
     let view = if let Some((signed, envelope)) = brand {
-        json!({"name": signed.display_name, "logoUrl": format!("data:image/png;base64,{}", envelope.logo)})
+        account_view(signed, envelope)
     } else {
-        portable::read_desktop_brand().unwrap_or(Value::Null)
+        oem_source::view(app)
     };
     if let Some(window) = app.get_webview_window("main") {
         let fallback_title = if environment().as_deref() == Ok("staging") {
@@ -341,12 +358,7 @@ fn apply_window(
         let mut applied = WINDOW_BRAND.lock().map_err(|_| LOCAL)?;
         if applied.as_ref() != Some(&identity) {
             window.set_title(&identity.0).map_err(|_| LOCAL)?;
-            let icon = view["logoUrl"]
-                .as_str()
-                .and_then(|data| data.strip_prefix("data:image/png;base64,"))
-                .and_then(|encoded| STANDARD.decode(encoded).ok())
-                .and_then(|logo| tauri::image::Image::from_bytes(&logo).ok())
-                .or_else(|| app.default_window_icon().cloned());
+            let icon = view_icon(&view).or_else(|| app.default_window_icon().cloned());
             if let Some(icon) = icon {
                 window.set_icon(icon).map_err(|_| LOCAL)?;
             }
@@ -383,13 +395,13 @@ pub(crate) fn refresh(
     if option_env!("YHC_OEM_PUBLIC_KEY_DER").is_none()
         || crate::green_software_update::root().is_err()
     {
-        return portable::read_desktop_brand();
+        return Ok(oem_source::view(app));
     }
     let _guard = MUTATION.lock().map_err(|_| LOCAL)?;
     let access = app.state::<Arc<AccountAccess>>();
     let install = Installation::get(app)?;
     let db = crate::working_draft::open_initialized_database(database)?;
-    let owner = access.with_owner(&db, epoch, |owner| Ok(owner.to_owned()))?;
+    let owner = access.with_brand_owner(&db, epoch, |owner| Ok(owner.to_owned()))?;
     let remote = if online {
         match access.lease() {
             Ok((current_epoch, current_owner, client))
@@ -411,10 +423,12 @@ pub(crate) fn refresh(
     } else {
         None
     };
-    access.with_owner(&db, epoch, |current_owner| {
+    access.with_brand_owner(&db, epoch, |current_owner| {
         if current_owner != owner {
             return Err("ACCOUNT_STALE_OPERATION".into());
         }
+        // Only an answer of the server ends a brand. Without one the last known brand stays,
+        // as for a package brand; it is a name and a logo and grants the account nothing.
         let cached = match remote {
             Some(Some(cache)) if cache.active(&owner).is_ok() => {
                 let _ = install.save_cache(&cache);
@@ -428,15 +442,15 @@ pub(crate) fn refresh(
         };
         if let Some((cache, signed)) = cached
             .as_ref()
-            .and_then(|cache| cache.active(&owner).ok().map(|signed| (cache, signed)))
+            .and_then(|cache| cache.known(&owner).ok().map(|signed| (cache, signed)))
         {
             return apply_window(app, Some((&signed, &cache.envelope)));
         }
         if owner == "LOCAL" {
             let _ = install.clear_cache();
         }
-        // Installation-source shortcut artwork is permanent. Account expiry,
-        // logout and account switches only change the running application's brand.
+        // Without an account brand the package's own brand is shown while its benefit is
+        // active. The shortcut of the package follows that benefit in `oem_source`.
         apply_window(app, None)
     })
 }
@@ -517,185 +531,6 @@ pub(crate) fn deploy(
     })
 }
 
-fn fetch_asset(
-    client: &reqwest::Client,
-    organization: Uuid,
-    asset: &str,
-    target: &Path,
-    max: u64,
-) -> Result<(), String> {
-    let profile = crate::loopback_access::Profile::compiled()?;
-    if !profile.is_product_https() {
-        return Err("SOFTWARE_CHANNEL_REFUSED".into());
-    }
-    let url = format!("{}{PREFIX}/{organization}/{asset}", profile.origin);
-    tauri::async_runtime::block_on(async {
-        let mut response = client
-            .get(url)
-            .timeout(Duration::from_secs(900))
-            .send()
-            .await
-            .map_err(|_| "ACCOUNT_NETWORK_FAILED")?;
-        let expected = response
-            .content_length()
-            .filter(|size| (512..=max).contains(size))
-            .ok_or(NO_INSTALLER)?;
-        if !response.status().is_success() {
-            return Err(NO_INSTALLER.into());
-        }
-        let mut file = File::create(target).map_err(|_| LOCAL)?;
-        let mut size = 0u64;
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|_| "ACCOUNT_NETWORK_FAILED")?
-        {
-            size = size.saturating_add(chunk.len() as u64);
-            if size > expected {
-                return Err(NO_INSTALLER.into());
-            }
-            file.write_all(&chunk).map_err(|_| LOCAL)?;
-        }
-        if size != expected {
-            return Err(NO_INSTALLER.into());
-        }
-        file.sync_all().map_err(|_| LOCAL.into())
-    })
-}
-
-fn check_program(path: &Path, directory: &Path, installed: &Path) -> Result<(), String> {
-    let mut archive =
-        zip::ZipArchive::new(File::open(path).map_err(|_| LOCAL)?).map_err(|_| INVALID)?;
-    if archive
-        .file_names()
-        .any(|name| name.to_ascii_lowercase().starts_with(".oem/"))
-    {
-        return Err(INVALID.into());
-    }
-    let mut executable = NamedTempFile::new_in(directory).map_err(|_| LOCAL)?;
-    let mut member = archive.by_name("YHCPowerOS.exe").map_err(|_| INVALID)?;
-    let size = member.size();
-    if !(512..=MAX_DESKTOP).contains(&size)
-        || std::io::copy(&mut (&mut member).take(size + 1), &mut executable).map_err(|_| INVALID)?
-            != size
-    {
-        return Err(INVALID.into());
-    }
-    drop(member);
-    if portable::hash_file(executable.path())? != portable::hash_file(installed)? {
-        return Err("SOFTWARE_RESOURCE_REVISION_MISMATCH".into());
-    }
-    let mut signature = String::new();
-    archive
-        .by_name("YHCPowerOS.exe.minisig")
-        .map_err(|_| INVALID)?
-        .take(4097)
-        .read_to_string(&mut signature)
-        .map_err(|_| INVALID)?;
-    if signature.len() > 4096 {
-        return Err(INVALID.into());
-    }
-    let key = option_env!("YHC_SOFTWARE_UPDATER_PUBKEY").ok_or("SOFTWARE_CHANNEL_REFUSED")?;
-    portable::verify_signature(executable.path(), key, &STANDARD.encode(signature))?;
-    Ok(())
-}
-
-pub(crate) fn package(
-    app: &AppHandle,
-    epoch: u64,
-    organization: Uuid,
-    brand: Value,
-    destination: &Path,
-) -> Result<Value, String> {
-    let root = crate::green_software_update::root()?;
-    if !destination.is_absolute() || !destination.is_dir() {
-        return Err(LOCAL.into());
-    }
-    portable::no_link_chain(destination)?;
-    let (access, owner, client) = lease(app, epoch)?;
-    save_brand(&access, &client, organization, brand)?;
-    let response = access.request(
-        &client,
-        Method::GET,
-        &format!("{PREFIX}/{organization}/package"),
-        None,
-        &[],
-    )?;
-    let envelope: Envelope = serde_json::from_value(response).map_err(|_| INVALID)?;
-    let version = option_env!("YHC_SOFTWARE_RELEASE_VERSION").ok_or(NO_INSTALLER)?;
-    if envelope.version.as_deref() != Some(version) {
-        return Err("OEM_INSTALLER_VERSION_MISMATCH".into());
-    }
-    let (descriptor, signature, logo) = verify_envelope(&envelope)?;
-    let signed: InstallerBrand = serde_json::from_slice(&descriptor).map_err(|_| INVALID)?;
-    let installer_signature = envelope
-        .installer_signature
-        .as_ref()
-        .filter(|value| value.len() <= 5500)
-        .ok_or(INVALID)?;
-    let installer_signature = STANDARD.decode(installer_signature).map_err(|_| INVALID)?;
-    if signed.schema_version != 1
-        || signed.environment != environment()?
-        || signed.organization_id != organization
-        || signed.display_name.trim().is_empty()
-        || signed.logo_sha256 != sha(&logo)
-        || signed.installer_signature_sha256 != sha(&installer_signature)
-    {
-        return Err(INVALID.into());
-    }
-
-    let stage = tempdir_in(destination).map_err(|_| LOCAL)?;
-    let installer = stage.path().join(STARTER);
-    let program = stage.path().join(PROGRAM);
-    fetch_asset(&client, organization, "installer", &installer, MAX_DESKTOP)?;
-    fetch_asset(&client, organization, "program", &program, MAX_PROGRAM)?;
-    if portable::hash_file(&installer)? != signed.installer_sha256
-        || envelope.program_sha256.as_deref() != Some(portable::hash_file(&program)?.as_str())
-    {
-        return Err(INVALID.into());
-    }
-    check_program(&program, stage.path(), &root.join("YHCPowerOS.exe"))?;
-    let mut zip = zip::ZipWriter::new_append(
-        fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&program)
-            .map_err(|_| LOCAL)?,
-    )
-    .map_err(|_| INVALID)?;
-    let options =
-        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    for (name, contents) in [
-        (".oem/oem-brand.json", descriptor),
-        (".oem/oem-brand.sig", signature),
-        (".oem/oem-logo.png", logo),
-        (".oem/installer.minisig", installer_signature),
-    ] {
-        zip.start_file(name, options).map_err(|_| LOCAL)?;
-        zip.write_all(&contents).map_err(|_| LOCAL)?;
-    }
-    zip.finish()
-        .map_err(|_| LOCAL)?
-        .sync_all()
-        .map_err(|_| LOCAL)?;
-    fs::write(stage.path().join(README), RELEASE_README).map_err(|_| LOCAL)?;
-    access.request(
-        &client,
-        Method::GET,
-        &format!("{PREFIX}/{organization}/brand"),
-        None,
-        &[],
-    )?;
-    let output = destination.join(format!(
-        "OEM-绿色安装-{version}-{}",
-        Uuid::new_v4().simple()
-    ));
-    access.with_lease(epoch, &owner, || {
-        fs::rename(stage.path(), &output).map_err(|_| LOCAL)?;
-        Ok(json!({"path": output}))
-    })
-}
-
 pub(crate) async fn select_directory(window: WebviewWindow) -> Result<Option<PathBuf>, String> {
     use std::{ffi::OsString, os::windows::ffi::OsStringExt};
     use windows::{
@@ -757,29 +592,6 @@ pub(crate) async fn select_directory(window: WebviewWindow) -> Result<Option<Pat
         })
         .map_err(|_| LOCAL)?;
     receive.recv().await.ok_or(LOCAL.to_owned())?
-}
-
-pub(crate) fn open_directory(path: &Path) -> Result<(), String> {
-    if !path.is_absolute()
-        || !path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with("OEM-绿色安装-"))
-    {
-        return Err(LOCAL.into());
-    }
-    portable::no_link_chain(path)?;
-    for file in [STARTER, PROGRAM, README] {
-        let candidate = path.join(file);
-        if !portable::no_link(&candidate)?.is_file() {
-            return Err(LOCAL.into());
-        }
-    }
-    std::process::Command::new("explorer.exe")
-        .arg(path)
-        .spawn()
-        .map_err(|_| LOCAL)?;
-    Ok(())
 }
 
 #[cfg(test)]

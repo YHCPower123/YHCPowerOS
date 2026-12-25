@@ -226,11 +226,12 @@ function validatePriceAreaNavigation(body: Record<string, unknown>, countryCode:
     ||new Set(n.priceAreas.map((a:any)=>a.objectId)).size!==n.priceAreas.length)
     throw new CatalogApiError('INVALID_RESPONSE','实际价区导航与当前国家、地区或月份不一致。',[]);
 }
-export type GeoCatalogType = 'proxy-tariffs' | 'tou-plans';
+/** Maintenance also finds months whose prices are still incomplete or stopped; users never calculate with those. */
+export type GeoCatalogType = 'proxy-tariffs' | 'proxy-tariffs-maintenance' | 'tou-plans';
 function geoResolvePath(includeNavigation: boolean, catalogType: GeoCatalogType): string {
   const query = new URLSearchParams();
   if (includeNavigation) query.set('includeNavigation', 'true');
-  if (catalogType === 'tou-plans') query.set('catalogType', catalogType);
+  if (catalogType !== 'proxy-tariffs') query.set('catalogType', catalogType);
   return '/api/v2/catalog/geo-grid/resolve' + (query.size ? '?' + query : '');
 }
 export async function resolvePublishedPriceArea(selection: PriceAreaAdministrativeSelection, billingMonth: string, countryCode: string, requestedAreaId: string | null = null, fetcher: Fetcher = catalogFetch, signal?: AbortSignal, includeNavigation = false, catalogType: GeoCatalogType = 'proxy-tariffs'): Promise<PriceAreaResolution> {
@@ -302,23 +303,6 @@ export type TouCurrentDeletePreview = Readonly<{
   references: Readonly<Record<string, number>>; blocked: boolean; fingerprint: string;
 }>;
 const touCurrentDeleteBase = "/api/v2/admin/catalog/tou-plans";
-export type TouMonthlyStopPreview = Readonly<{
-  targetReleaseId: string; sourcePriceAreaObjectId: string;
-  affectedTargetPriceAreaObjectIds: readonly string[];
-  effectiveMonth: string; targetValidFrom: string; targetValidTo: string | null;
-  blocked: boolean; fingerprint: string;
-}>;
-export async function previewTouMonthlyStop(releaseId: string, effectiveMonth: string, actorId: string, unlockSecret: string, fetcher: Fetcher = catalogFetch): Promise<TouMonthlyStopPreview> {
-  const query = new URLSearchParams({ effectiveMonth });
-  const body = await decode(await acceptanceTransport(fetcher)(`${touCurrentDeleteBase}/${encodeURIComponent(releaseId)}/monthly-stop/preview?${query}`, {
-    headers: localDeleteHeaders(actorId, unlockSecret),
-  }));
-  if (!isRecord(body) || body.targetReleaseId !== releaseId || body.effectiveMonth !== effectiveMonth ||
-    !/^[0-9a-f]{32}$/.test(String(body.fingerprint)) || typeof body.blocked !== "boolean" ||
-    typeof body.sourcePriceAreaObjectId !== "string" || !Array.isArray(body.affectedTargetPriceAreaObjectIds))
-    throw new CatalogApiError("INVALID_RESPONSE", "内容刚刚有变化，请刷新后重试。", []);
-  return body as TouMonthlyStopPreview;
-}
 export async function stopTouMonthly(releaseId: string, effectiveMonth: string, expectedFingerprint: string, actorId: string, unlockSecret: string, fetcher: Fetcher = catalogFetch): Promise<Readonly<{ status: "STOPPED"; targetReleaseId: string; effectiveMonth: string }>> {
   const body = await decode(await acceptanceTransport(fetcher)(`${touCurrentDeleteBase}/${encodeURIComponent(releaseId)}/monthly-stop`, {
     method: "POST", headers: localDeleteHeaders(actorId, unlockSecret), body: JSON.stringify({ effectiveMonth, expectedFingerprint }),
@@ -326,6 +310,25 @@ export async function stopTouMonthly(releaseId: string, effectiveMonth: string, 
   if (!isRecord(body) || body.status !== "STOPPED" || body.targetReleaseId !== releaseId || body.effectiveMonth !== effectiveMonth)
     throw new CatalogApiError("INVALID_RESPONSE", "内容刚刚有变化，请刷新后重试。", []);
   return body as Readonly<{ status: "STOPPED"; targetReleaseId: string; effectiveMonth: string }>;
+}
+export type StoppableCatalogType = "tou-plans" | "storage-revenue-references";
+async function changeStop(type: StoppableCatalogType, releaseId: string, month: string | null, actorId: string, fetcher: Fetcher): Promise<void> {
+  const body = await decode(await acceptanceTransport(fetcher)(`/api/v2/admin/catalog/${type}/${encodeURIComponent(releaseId)}/${month ? "stop" : "restore"}`, {
+    method: "POST", headers: actorHeaders(actorId), ...(month ? { body: JSON.stringify({ effectiveMonth: month }) } : {}) }));
+  if (!isRecord(body) || body.targetReleaseId !== releaseId || body.stoppedFromMonth !== month)
+    throw new CatalogApiError("INVALID_RESPONSE", "内容刚刚有变化，请刷新后重试。", []);
+}
+export const stopCatalogRecord = (type: StoppableCatalogType, releaseId: string, month: string, actorId: string, fetcher: Fetcher = catalogFetch) => changeStop(type, releaseId, month, actorId, fetcher);
+export const restoreCatalogRecord = (type: StoppableCatalogType, releaseId: string, actorId: string, fetcher: Fetcher = catalogFetch) => changeStop(type, releaseId, null, actorId, fetcher);
+export async function fetchTouSharedAreas(releaseId: string, actorId: string, fetcher: Fetcher = catalogFetch): Promise<readonly string[]> {
+  const body = await decode(await acceptanceTransport(fetcher)(`${touCurrentDeleteBase}/${encodeURIComponent(releaseId)}/shared-areas`, { headers: actorHeaders(actorId) }));
+  if (!isRecord(body) || !Array.isArray(body.priceAreaObjectIds)) throw new CatalogApiError("INVALID_RESPONSE", "共用区域没有读到，请刷新后重试。", []);
+  return body.priceAreaObjectIds as readonly string[];
+}
+export function stopErrorText(cause: unknown, fallback: string): string {
+  const code = cause instanceof CatalogApiError ? cause.code : "";
+  return code === "CATALOG_STOP_INVALID_MONTH" ? "停用月份要在这条数据的有效时间内，请重新选择。"
+    : code === "VERSION_CONFLICT" ? "内容刚刚有变化，请刷新后重试。" : fallback;
 }
 export async function previewTouCurrentDelete(releaseId: string, actorId: string, unlockSecret: string, fetcher: Fetcher = catalogFetch): Promise<TouCurrentDeletePreview> {
   const body = await decode(await acceptanceTransport(fetcher)(`${touCurrentDeleteBase}/${encodeURIComponent(releaseId)}/current-delete/preview`, { headers: localDeleteHeaders(actorId, unlockSecret) }));
@@ -443,7 +446,7 @@ export async function getCatalogValidation(type: MaintainableCatalogType, releas
 export type CatalogPolicyPublicationContext={countryCode:string;operation:'NEW'|'CORRECTION';expectedSource:CatalogRecord|null};
 export async function catalogAction(type: MaintainableCatalogType, releaseId: string, action: "copy" | "publish" | "inactivate", actorId: string, fetcher: Fetcher = catalogFetch, policyContext?:CatalogPolicyPublicationContext): Promise<CatalogRecord> {
   if(policyContext&&(type!=='tou-plans'||action!=='publish'))throw new CatalogApiError('SCHEMA_INVALID','政策上下文只能用于分时政策发布。',[]);
-  return await decode(await acceptanceTransport(fetcher)(`/api/v1/admin/catalog/${type}/${releaseId}/${action}`, { method: "POST", headers: {...actorHeaders(actorId),...(policyContext?{'Content-Type':'application/json'}:{})},...(policyContext?{body:JSON.stringify(policyContext)}:{}) })) as CatalogRecord;
+  return await decode(await acceptanceTransport(fetcher)(`/api/v1/admin/catalog/${type}/${releaseId}/${action}`, { method: "POST", headers: actorHeaders(actorId),...(policyContext?{body:JSON.stringify(policyContext)}:{}) })) as CatalogRecord;
 }
 export async function previewProvincePriceAreaBaseline(actorId: string, fetcher: Fetcher = catalogFetch): Promise<ProvincePriceAreaBaselinePreview> {
   const body = await decode(await acceptanceTransport(fetcher)("/api/v2/admin/catalog/geo-grid/province-price-area-baseline/preview", { headers: actorHeaders(actorId) }));

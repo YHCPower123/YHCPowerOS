@@ -61,6 +61,7 @@ async function run(task: () => Promise<void>, fallback: string) {
   busy.value = true; resetMessages();
   try { await task(); } catch (cause) { error.value = tariffErrorText(cause, fallback); } finally { busy.value = false; }
 }
+const withoutTimePrices = computed(() => ["SHARP", "PEAK", "FLAT", "VALLEY", "DEEP_VALLEY"].every(code => !form.value[code]?.trim()));
 async function review() {
   const actorId = props.actorId;
   if (!actorId || !props.countryCode || busy.value) return;
@@ -131,6 +132,7 @@ function discard() { form.value = { ...original.value }; emit("close"); }
           <table data-tariff-changes><thead><tr><th scope="col">项目</th><th scope="col">原值</th><th scope="col">新值</th></tr></thead>
             <tbody><tr v-for="change in prepared.changes" :key="change.code"><th scope="row">{{ change.label }}</th><td>{{ change.before }}</td><td class="new-value">{{ change.after }}</td></tr></tbody></table>
           <p class="drawer-note">只影响 {{ month }} 的这一条电价。已保存在项目里的电价不会变。发布后旧值会被新值替换，请先确认旧值已不需要。</p>
+          <p v-if="withoutTimePrices" class="drawer-note" data-tariff-incomplete>这条电价还没有尖、峰、平、谷价，暂时不能用于测算。发布后可以在列表里点“修改”补齐。</p>
         </section>
 
         <form v-else-if="mode === 'EDIT' || mode === 'CREATE'" class="edit-panel" @submit.prevent="review">

@@ -1,3 +1,4 @@
+import { proposalBranding } from '../../application/desktopBrand';
 import { proposalEquipmentSection } from './proposalEquipment';
 import { financialSummary } from "../../application/financialSummary";
 import { mergeMeterFinance, historicalMeterCashMetrics, frozenMeterMetrics, type MeterTotalMetrics,
@@ -124,7 +125,7 @@ export function makeMeterProposalDocument(opened:MeterProposalOpen, data:MeterPr
   ];
   appendProposalIssuer(sections,false,company,contact);
   return { title:projectName+" · 计量点合计方案",subtitle:owner||"项目测算与运营概况",
-    ...(company ? { branding: { name: company.name, ...(company.logo ? { logo: company.logo } : {}) } } : {}),
+    ...proposalBranding(company),
     versionLabel:proposalName(summary)+" · "+proposalBasisLabel(basis)+" · "+data.operatingYears+" 年",
     sections,footer:template.name+" v"+template.version+" · "+opened.snapshots.length+" 个计量点的已保存结果"+
       (opened.summary.display[0]?.totalMetrics ? " · 合计财务测算 "+opened.summary.display[0].totalMetrics.kernelSha256.slice(0,12) : "") };

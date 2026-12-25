@@ -187,6 +187,11 @@ impl AccountAccess {
   result
  }
  pub(crate) fn epoch(&self)->Result<u64,String>{Ok(self.state.lock().map_err(|_|"ACCOUNT_STATE_FAILED")?.epoch)}
+ /// Whether the benefit behind an OEM package is active. Asked without an account.
+ #[cfg(windows)]
+ pub(crate) fn oem_package_status(&self,organization:uuid::Uuid)->Result<Value,String>{
+  self.request(&client(None)?,reqwest::Method::GET,&format!("/api/v2/account/oem/{organization}/status"),None,&[])
+ }
  #[cfg(test)]fn test_at(origin:&str)->Self{let mut access=Self::new();access.test_origin=Some(origin.to_owned());access}
  pub(crate) fn request(&self,client:&reqwest::Client,method:reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->Result<Value,String>{
   self.request_dated(client,method,path,body,query).map(|(value,_)|value)
@@ -434,6 +439,19 @@ impl AccountAccess {
   let owner=user.as_ref().and_then(|u|u["userId"].as_str()).unwrap_or("LOCAL");
   let answer=trace.step("owner_action",||action(owner));trace.finish(answer.is_ok());answer
  }
+ /// The account whose brand this computer shows. Between a start and the restored session, and
+ /// without a network, that is the account of the saved sign-in. Only for the name and logo.
+ #[cfg(any(windows,test))]
+ pub(crate) fn with_brand_owner<T>(&self,db:&Connection,epoch:u64,action:impl FnOnce(&str)->Result<T,String>)->Result<T,String>{
+  let state=self.live_state()?;
+  if state.epoch!=epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
+  let id=|user:&Value|user["userId"].as_str().map(str::to_owned);
+  let owner=match state.session.as_ref(){
+   Some(session)=>id(&session.user),
+   None=>match self.remembered_wechat()?{Some(saved)=>Some(saved.user_id),None=>cached_user(db)?.as_ref().and_then(id)},
+  };
+  action(owner.as_deref().unwrap_or("LOCAL"))
+ }
  // Only current-reference reads use this two-phase guard. Existing writes retain with_owner.
  pub(crate) fn read_reference<T>(&self,db:&Connection,epoch:u64,request:impl FnOnce()->Result<T,String>)->Result<T,String>{
   let owner=self.with_owner(db,epoch,|owner|Ok(owner.to_owned()))?;
@@ -582,10 +600,20 @@ fn is_local_wechat_fixture(user:&Value)->bool {
 }
 fn token_valid(s:&str)->bool{s.len()==43&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')}
 fn client_for_reply(reply:&Value)->Result<reqwest::Client,String>{user_valid(&reply["user"])?;let token=reply["token"].as_str().filter(|s|token_valid(s)).ok_or("ACCOUNT_RESPONSE_INVALID")?;client(Some(token))}
+/// The clients of the visitor and of the account that is signed in now; reads one after another share a connection.
 fn client(token:Option<&str>)->Result<reqwest::Client,String>{
+ static KEPT:Mutex<[Option<(Option<String>,reqwest::Client)>;2]>=Mutex::new([None,None]);
+ let mut kept=KEPT.lock().map_err(|_|"ACCOUNT_STATE_FAILED")?;
+ let place=&mut kept[usize::from(token.is_some())];
+ if let Some((_,client))=place.as_ref().filter(|(known,_)|known.as_deref()==token){return Ok(client.clone());}
+ let client=new_client(token)?;
+ *place=Some((token.map(str::to_owned),client.clone()));
+ Ok(client)
+}
+fn new_client(token:Option<&str>)->Result<reqwest::Client,String>{
  let product=crate::loopback_access::Profile::compiled().ok().filter(|profile|profile.is_product_https());
  if let (Some(profile),Some(token))=(product,token){return profile.product_client(token);}
- let mut headers=reqwest::header::HeaderMap::new();if let Some(token)=token{let mut authorization=reqwest::header::HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;authorization.set_sensitive(true);headers.insert(reqwest::header::AUTHORIZATION,authorization);}reqwest::Client::builder().https_only(product.is_some()).default_headers(headers).no_proxy().redirect(reqwest::redirect::Policy::none()).resolve("localhost",std::net::SocketAddr::from(([127,0,0,1],18302))).timeout(std::time::Duration::from_secs(15)).build().map_err(|_|"ACCOUNT_NETWORK_FAILED".into())}
+ let mut headers=reqwest::header::HeaderMap::new();if let Some(token)=token{let mut authorization=reqwest::header::HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;authorization.set_sensitive(true);headers.insert(reqwest::header::AUTHORIZATION,authorization);}reqwest::Client::builder().https_only(product.is_some()&&option_env!("YHC_DESKTOP_TRIAL_ORIGIN").is_none()).default_headers(headers).no_proxy().redirect(reqwest::redirect::Policy::none()).resolve("localhost",std::net::SocketAddr::from(([127,0,0,1],18302))).timeout(std::time::Duration::from_secs(15)).build().map_err(|_|"ACCOUNT_NETWORK_FAILED".into())}
 const ENERGY_WORKSPACE:&str="/api/v2/account/energy-workspace";
 fn energy_workspace_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
  path==ENERGY_WORKSPACE&&query.is_empty()&&match body {
@@ -632,6 +660,18 @@ fn scene_endpoint_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,
   return query.is_empty()&&body.and_then(Value::as_object).is_some_and(|object|object.len()==2&&object.contains_key("draft")&&object.get("expectedRevision").is_some_and(|r|r.is_null()||r.as_i64().is_some_and(|n|n>0)));
  }
  false
+}
+/// The brand requests of the account page. The package request carries the installer to be checked.
+fn oem_endpoint_allowed(method:&reqwest::Method,path:&str,has_body:bool)->bool{
+ let Some(route)=path.strip_prefix("/api/v2/account/oem/") else{return false};
+ if route=="current-brand"{return method==reqwest::Method::GET&&!has_body;}
+ let Some((id,action))=route.split_once('/') else{return false};
+ uuid::Uuid::parse_str(id).is_ok()&&match action{
+  "brand"=>method==reqwest::Method::GET&&!has_body||method==reqwest::Method::PUT&&has_body,
+  "package"=>method==reqwest::Method::POST&&has_body,
+  "package-access"|"status"=>method==reqwest::Method::GET&&!has_body,
+  _=>false,
+ }
 }
 fn request_at_origin(origin:&str,client:&reqwest::Client,method:reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->Result<(Value,Option<u64>),String>{
  let product=crate::loopback_access::Profile::compiled().is_ok_and(|profile|profile.is_product_https());
@@ -703,22 +743,14 @@ fn request_at_origin(origin:&str,client:&reqwest::Client,method:reqwest::Method,
      .and_then(|tail|tail.split_once('/')).is_some_and(|(id,action)|
         uuid::Uuid::parse_str(id).is_ok()&&(action=="check"||((product||local_checkout)&&action=="open"))),
  };
- let oem=product&&query.is_empty()&&path.strip_prefix("/api/v2/account/oem/").is_some_and(|route|{
-  if route=="current-brand"{return method==reqwest::Method::GET&&body.is_none();}
-  let Some((id,action))=route.split_once('/') else{return false};
-  uuid::Uuid::parse_str(id).is_ok()&&match action{
-   "brand"=>method==reqwest::Method::GET&&body.is_none()||method==reqwest::Method::PUT&&body.is_some(),
-   "package-access"|"package"=>method==reqwest::Method::GET&&body.is_none(),
-   _=>false,
-  }
- });
+ let oem=product&&query.is_empty()&&oem_endpoint_allowed(&method,path,body.is_some());
  let energy=energy_workspace_allowed(&method,path,body,query);
  let models=models_3d_allowed(&method,path,body,query);
  if !models&&!energy&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
  let mut url=reqwest::Url::parse(&format!("{origin}{path}")).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;if !query.is_empty(){url.query_pairs_mut().extend_pairs(query.iter().map(|(k,v)|(*k,v.as_str())));}
  let max_bytes=if models{9*1024*1024}else if knowledge_member{5*1024*1024}else if oem||["/api/v2/products/private","/api/v2/product-scenes/private"].contains(&path){8388608}else{1048576};
  let observe_date=product && url.scheme()=="https" && method==reqwest::Method::GET && path=="/api/v2/account/session";
- tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||option_env!("YHC_OEM_PUBLIC_KEY_DER").is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=builder.send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let mut bytes=Vec::new();while let Some(chunk)=response.chunk().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?{if bytes.len().saturating_add(chunk.len())>max_bytes{return Err("ACCOUNT_RESPONSE_INVALID".into());}bytes.extend_from_slice(&chunk);}let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
+ tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||option_env!("YHC_OEM_PUBLIC_KEY_DER").is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
  let date=if observe_date {session_response_date(response.headers())}else{None};
  Ok((value,date))})
 }
@@ -804,6 +836,13 @@ fn alipay_checkout_url(value: &Value, environment: &str, order_id: uuid::Uuid) -
 }
 
 #[cfg(test)]
+#[test]fn package_requests_reach_the_server_only_with_the_installer(){
+  use reqwest::Method as M;let id="/api/v2/account/oem/f2fe90c9-89b6-499c-a317-32b5585ba21c";let package=format!("{id}/package");
+  assert!(oem_endpoint_allowed(&M::POST,&package,true));
+  for (method,body) in [(M::GET,false),(M::POST,false),(M::PUT,true)]{assert!(!oem_endpoint_allowed(&method,&package,body));}
+  assert!(oem_endpoint_allowed(&M::GET,&format!("{id}/status"),false)&&oem_endpoint_allowed(&M::PUT,&format!("{id}/brand"),true));
+  for path in ["/api/v2/account/oem/x/package","/api/v2/account/oem/current-brand",&format!("{id}/program")]{assert!(!oem_endpoint_allowed(&M::POST,path,true));}
+ }
 #[test]
 fn alipay_checkout_accepts_only_the_matching_order_and_environment() {
  let identity = uuid::Uuid::from_u128(1);
@@ -853,9 +892,15 @@ pub async fn product_oem_brand(app:tauri::AppHandle,account_epoch:u64,organizati
 #[tauri::command]
 pub async fn generate_product_oem_package(app:tauri::AppHandle,account_epoch:u64,organization_id:uuid::Uuid,brand:Value,destination:std::path::PathBuf)->Result<Value,String>{
  #[cfg(windows)]
- return command(app,move|app,_|crate::oem_runtime::package(&app,account_epoch,organization_id,brand,&destination)).await;
+ return command(app,move|app,_|crate::oem_package::package(&app,account_epoch,organization_id,brand,&destination)).await;
  #[cfg(not(windows))]
  {let _=(app,account_epoch,organization_id,brand,destination);Err("OEM_PACKAGE_WINDOWS_REQUIRED".into())}
+}
+
+#[tauri::command]
+pub fn cancel_product_oem_package(){
+ #[cfg(windows)]
+ crate::oem_package::cancel();
 }
 
 #[tauri::command]
@@ -871,7 +916,7 @@ pub async fn refresh_product_desktop_brand(app:tauri::AppHandle,account_epoch:u6
  #[cfg(windows)]
  return command(app,move|app,path|crate::oem_runtime::refresh(&app,&path,account_epoch,online)).await;
  #[cfg(not(windows))]
- {let _=(app,account_epoch,online);crate::portable::read_desktop_brand()}
+ {let _=(app,account_epoch,online);crate::portable::read_packaged_brand()}
 }
 
 #[tauri::command]
@@ -885,7 +930,7 @@ pub async fn select_product_oem_package_directory(window:tauri::WebviewWindow)->
 #[tauri::command]
 pub fn open_product_oem_package_directory(path:std::path::PathBuf)->Result<(),String>{
  #[cfg(windows)]
- return crate::oem_runtime::open_directory(&path);
+ return crate::oem_package::open_directory(&path);
  #[cfg(not(windows))]
  {let _=path;Err("OEM_PACKAGE_WINDOWS_REQUIRED".into())}
 }
@@ -1189,6 +1234,18 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
   let user=json!({"userId":"12345678-0000-4000-8000-000000000068","loginName":"wx-demo-aaaaaaaaaaaaaaaaaaaa","displayName":"旧版合成记录"});let service=http_fixture(vec![("GET /api/v2/account/session ",user.clone())]);
   let account=AccountAccess::test_at(&service.origin);let legacy=json!({"token":"a".repeat(43),"user_id":user["userId"],"expires_at":now+604800});account.wechat_vault.write(wechat_vault_key().unwrap(),&serde_json::to_vec(&legacy).unwrap()).unwrap();
   assert_eq!(account.restore_wechat(&path).unwrap()["connected"],true);assert_eq!(account.status(&db).unwrap()["user"]["userId"],user["userId"]);assert_eq!(account.live_state().unwrap().session.as_ref().unwrap().expires_at,Some(now+604800));
+ }
+ #[test]fn the_saved_sign_in_names_the_brand_owner_until_signing_out(){
+  if !crate::loopback_access::Profile::compiled().is_ok_and(|p|p.environment=="local"){return;}
+  let directory=tempfile::tempdir().unwrap();let db=crate::working_draft::open_database(&directory.path().join("owner.sqlite3")).unwrap();
+  let now=crate::weather_authorization::now().unwrap();let id="12345678-0000-4000-8000-000000000068";
+  let user=json!({"userId":id,"loginName":"wx-demo-aaaaaaaaaaaaaaaaaaaa","displayName":"合成用户"});let service=http_fixture(vec![]);
+  let owner=|access:&AccountAccess|access.with_brand_owner(&db,access.epoch().unwrap(),|owner|Ok(owner.to_owned())).unwrap();
+  let first=AccountAccess::test_at(&service.origin);assert_eq!(owner(&first),"LOCAL");
+  first.accept_session(&db,&json!({"user":user,"token":"a".repeat(43)}),0,Some(now+28800),Some(true)).unwrap();assert_eq!(owner(&first),id);
+  let mut reopened=AccountAccess::test_at(&service.origin);reopened.wechat_vault=first.wechat_vault.clone();
+  assert_eq!(reopened.with_owner(&db,0,|owner|Ok(owner.to_owned())).unwrap(),"LOCAL");assert_eq!(owner(&reopened),id);
+  let _=reopened.logout(&db);assert_eq!(owner(&reopened),"LOCAL");
  }
  #[test]fn restore_rejects_revoked_and_foreign_owner_sessions(){
   if !crate::loopback_access::Profile::compiled().is_ok_and(|p|p.environment=="local"){return;}

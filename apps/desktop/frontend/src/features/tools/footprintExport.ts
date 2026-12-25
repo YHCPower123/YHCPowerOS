@@ -1,4 +1,5 @@
 import {AlignmentType,BorderStyle,Document,Footer,HeadingLevel,ImageRun,Packer,PageNumber,Paragraph,Table,TableCell,TableLayoutType,TableRow,TextRun,WidthType} from 'docx';
+import {productName} from '../../application/desktopBrand';
 import {type FootprintReport,numberText as n} from './footprintReport';
 import {footprintPdf,contributionGraph,subhead,summaryRows,reportHeadings,stageTitle,methodology,quantityText,emissionUnit} from './footprintPages';
 
@@ -23,7 +24,7 @@ function table(labels:string[],rows:string[][]){
 async function editable(r:FootprintReport){
  const content:(Paragraph|Table)[]=[];
  const header=(title:string,first=false)=>{
-  content.push(line('源和储     /     能碳管理                                        生产分析     ·     本机样本',19,teal,true,140,!first),
+  content.push(line(productName()+'     /     能碳管理                                        生产分析     ·     本机样本',19,teal,true,140,!first),
     line(title,36,navy,true,120),line(r.company+'   /   '+r.product,24,navy,true,45),
     line(subhead(r),19,muted,false,170));
  };
@@ -39,7 +40,7 @@ async function editable(r:FootprintReport){
   content.push(line(stageTitle(r,i),25,teal,true,65),line(s.method,20,muted,false,100),table(s.columns,s.rows),line(' ',6,navy,false,30));
  }
  content.push(line('核算边界与数据质量',25,teal,true),line(r.scope+'。'+methodology(r)),line(r.note),line(r.quality||'五个环节均按所选时段末道合格产量归属。未跨过断采点或工艺配置切换点。',20,muted));
- const doc=new Document({title:'产品全生命周期碳足迹分析报告',creator:'源和储',styles:{default:{document:{run:{font,size:21,color:navy}}}},
+ const doc=new Document({title:'产品全生命周期碳足迹分析报告',creator:productName(),styles:{default:{document:{run:{font,size:21,color:navy}}}},
   sections:[{properties:{page:{size:{width:11906,height:16838},margin:{left:893,right:893,top:940,bottom:990,footer:490,header:490}}},
     footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[
      new TextRun({font,color:muted,size:17,children:['产品碳足迹     /     估算分析     ·     未经核证                         ',PageNumber.CURRENT,'  /  ',PageNumber.TOTAL_PAGES]})]})]})},

@@ -164,7 +164,18 @@ pub(crate) fn read(project_database: &Path, origin: &str) -> Result<Option<Value
     Ok(Some(snapshot))
 }
 
+/// The saved copy together with the tag that the server gave it.
+pub(crate) fn read_tagged(project_database: &Path, origin: &str) -> Option<(Value, String)> {
+    let db = Connection::open_with_flags(cache_path(project_database), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let tag = db.query_row("SELECT tag FROM knowledge_snapshot_tag WHERE origin=?1", [origin], |row| row.get(0)).ok()?;
+    Some((read(project_database, origin).ok()??, tag))
+}
+
 pub(crate) fn save(project_database: &Path, origin: &str, snapshot: &Value) -> Result<(), String> {
+    save_tagged(project_database, origin, snapshot, None)
+}
+
+pub(crate) fn save_tagged(project_database: &Path, origin: &str, snapshot: &Value, tag: Option<&str>) -> Result<(), String> {
     let revision = revision(snapshot)?;
     let encoded = serde_json::to_string(snapshot).map_err(|_| INVALID)?;
     if encoded.len() > LIMIT {
@@ -174,7 +185,8 @@ pub(crate) fn save(project_database: &Path, origin: &str, snapshot: &Value) -> R
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(|_| STORAGE)?;
     tx.execute_batch("CREATE TABLE IF NOT EXISTS knowledge_snapshot(
         origin TEXT PRIMARY KEY, revision INTEGER NOT NULL, snapshot TEXT NOT NULL
-    ) STRICT;").map_err(|_| STORAGE)?;
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS knowledge_snapshot_tag(origin TEXT PRIMARY KEY, tag TEXT NOT NULL) STRICT;").map_err(|_| STORAGE)?;
     let changes = tx.execute(
         "INSERT INTO knowledge_snapshot(origin,revision,snapshot) VALUES(?1,?2,?3)
          ON CONFLICT(origin) DO UPDATE SET revision=excluded.revision,snapshot=excluded.snapshot
@@ -185,6 +197,10 @@ pub(crate) fn save(project_database: &Path, origin: &str, snapshot: &Value) -> R
     if changes != 1 {
         return Err("KNOWLEDGE_SNAPSHOT_CHANGED".into());
     }
+    match tag {
+        Some(tag) => tx.execute("INSERT OR REPLACE INTO knowledge_snapshot_tag(origin,tag) VALUES(?1,?2)", [origin, tag]),
+        None => tx.execute("DELETE FROM knowledge_snapshot_tag WHERE origin=?1", [origin]),
+    }.map_err(|_| STORAGE)?;
     tx.commit().map_err(|_| STORAGE.into())
 }
 

@@ -1,20 +1,20 @@
-"""Account brand settings and signed installer sidecars using an active OEM entitlement."""
+"""Account brand settings and signed brand descriptions for packages, using an active OEM entitlement."""
 from base64 import b64decode, b64encode
 from binascii import Error as Base64Error
 from datetime import datetime, timedelta, timezone
-from functools import cached_property
-from hashlib import file_digest, sha256
+from hashlib import blake2b, sha256
 import json
 from pathlib import Path
 from uuid import UUID
 import zlib
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import Base64Bytes, BaseModel, ConfigDict, Field, field_validator
 
+from ..request_guard import request_address
 from .account_service import AccountError
 from .product_commerce import MONTHLY
 from .wechat_native_pay import _read_config_file
@@ -22,8 +22,7 @@ from .wechat_native_pay import _read_config_file
 
 PREFIX = "/api/v2/account/oem"
 MAX_LOGO = 4 * 1024 * 1024
-MAX_INSTALLER = 1024 * 1024 * 1024
-MAX_PROGRAM = 2 * MAX_INSTALLER
+MAX_INSTALLER = 2 * 1024 * 1024
 PNG = b"\x89PNG\r\n\x1a\n"
 ACCOUNT_BRAND = """
     SELECT brand.organization_id, brand.display_name, brand.logo
@@ -48,6 +47,12 @@ class BrandInput(BaseModel):
         ):
             raise ValueError("Invalid brand name")
         return name
+
+
+class PackageInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    installer: Base64Bytes = Field(min_length=512, max_length=MAX_INSTALLER)
+    installerSignature: Base64Bytes = Field(min_length=1, max_length=4096)
 
 
 def decode_logo(value):
@@ -108,53 +113,60 @@ class BrandSigner:
         }, brand["logo"])
 
 
-class Installer(BrandSigner):
-    def __init__(self, environment, key_path, installer_path, signature_path, *, program_path=None, version=None):
+class ProgramKey:
+    """The public half of the key that signs our programs (minisign text, prehashed signatures)."""
+
+    def __init__(self, path):
+        raw = self.second_line(_read_config_file(Path(path), private=False), 42)
+        if raw[:2] != b"Ed":
+            raise ValueError("Invalid program key")
+        self.identity, self.key = raw[2:10], ed25519.Ed25519PublicKey.from_public_bytes(raw[10:])
+
+    @staticmethod
+    def second_line(text, size):
+        lines = text.decode("utf-8").splitlines()
+        raw = b64decode(lines[1], validate=True) if len(lines) > 1 else b""
+        if len(raw) != size:
+            raise ValueError("Invalid program key or signature")
+        return raw
+
+    def signed(self, file, signature):
+        try:
+            raw = self.second_line(signature, 74)
+            if raw[:2] != b"ED" or raw[2:10] != self.identity:
+                return False
+            self.key.verify(raw[10:], blake2b(file).digest())
+        except (ValueError, InvalidSignature):
+            return False
+        return True
+
+
+class PackageSigner(BrandSigner):
+    """Signs the brand description of a package. The package itself is made on the user's computer from the
+    installed program; only its small installer is sent here, and only an installer signed by us is accepted."""
+
+    def __init__(self, environment, key_path, program_key_path):
         super().__init__(environment, key_path)
-        self.path = Path(installer_path)
-        if self.path.is_symlink() or not self.path.is_file() or not 512 <= self.path.stat().st_size <= MAX_INSTALLER:
-            raise ValueError("Invalid installer path")
-        self.signature = _read_config_file(Path(signature_path), private=False)
-        if not 1 <= len(self.signature) <= 4096:
-            raise ValueError("Invalid installer signature")
-        self.program = Path(program_path) if program_path else None
-        self.version = version
-        if self.program is not None and (
-            not version or len(version.split(".")) != 3 or not all(part.isascii() and part.isdigit() for part in version.split("."))
-            or self.program.is_symlink() or not self.program.is_file() or not 512 <= self.program.stat().st_size <= MAX_PROGRAM
-        ):
-            raise ValueError("Invalid standard program archive")
+        self.program_key = ProgramKey(program_key_path)
 
-    @cached_property
-    def digest(self):
-        with self.path.open("rb") as file:
-            return file_digest(file, "sha256").hexdigest()
-
-    @cached_property
-    def program_digest(self):
-        with self.program.open("rb") as file:
-            return file_digest(file, "sha256").hexdigest()
-
-    def envelope(self, organization, brand):
+    def envelope(self, organization, brand, installer, signature):
+        if not self.program_key.signed(installer, signature):
+            raise HTTPException(409, "OEM_INSTALLER_REFUSED")
         logo = brand["logo"]
-        envelope = self.sign({
+        return self.sign({
             "schemaVersion": 1, "organizationId": str(organization), "environment": self.environment,
             "displayName": brand["display_name"], "logoSha256": sha256(logo).hexdigest(),
-            "installerSha256": self.digest, "installerSignatureSha256": sha256(self.signature).hexdigest(),
+            "installerSha256": sha256(installer).hexdigest(), "installerSignatureSha256": sha256(signature).hexdigest(),
         }, logo)
-        envelope["installerSignature"] = b64encode(self.signature).decode("ascii")
-        if self.program is not None:
-            envelope.update(programSha256=self.program_digest, version=self.version)
-        return envelope
 
 
-def create_oem_brand_router(billing, accounts, installer, signer=None):
+def create_oem_brand_router(billing, accounts, packages, signer=None):
     from asyncio import to_thread
 
     router = APIRouter()
     headers = {"Cache-Control": "no-store"}
 
-    signer = signer or installer
+    signer = signer or packages
 
     async def owner_id(request):
         try:
@@ -181,7 +193,7 @@ def create_oem_brand_router(billing, accounts, installer, signer=None):
 
     def view(brand):
         return {
-            "installerAvailable": installer is not None,
+            "installerAvailable": packages is not None,
             "displayName": brand["display_name"] if brand else None,
             "logoBase64": b64encode(brand["logo"]).decode("ascii") if brand else None,
         }
@@ -212,6 +224,22 @@ def create_oem_brand_router(billing, accounts, installer, signer=None):
         if brand is None or (brand["monthly_expires_at"] and brand["monthly_expires_at"] <= issued):
             return None
         return await to_thread(signer.runtime_envelope, owner, brand, issued)
+
+    @router.get(PREFIX + "/{organization_id}/status")
+    async def package_status(request: Request, response: Response, organization_id: UUID):
+        """Software installed from an OEM package asks this without an account. It answers nothing else, and an
+        unknown organization looks like an expired one. A benefit bought later by the same user counts too."""
+        try:
+            # One question at each start and one every half hour; an office shares one address.
+            accounts.throttle("oem-status:" + request_address(request), limit=60)
+        except AccountError as error:
+            raise HTTPException(error.status, error.code) from None
+        response.headers.update(headers)
+        async with billing.connect() as connection:
+            return {"active": bool(await connection.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM public.product_oem_entitlement packaged "
+                "JOIN public.product_oem_active_entitlement active USING (administrator_id) "
+                "WHERE packaged.organization_id=$1)", organization_id))}
 
     @router.get(PREFIX + "/{organization_id}/package-access")
     async def package_access(request: Request, response: Response, organization_id: UUID):
@@ -245,29 +273,21 @@ def create_oem_brand_router(billing, accounts, installer, signer=None):
         response.headers.update(headers)
         return view(brand)
 
-    @router.get(PREFIX + "/{organization_id}/package")
-    async def package(request: Request, response: Response, organization_id: UUID):
-        owner, edition = await administrator(request, organization_id)
-        if installer is None or (edition == MONTHLY and installer.program is None):
+    @router.post(PREFIX + "/{organization_id}/package")
+    async def package(request: Request, response: Response, organization_id: UUID, body: PackageInput):
+        owner, _ = await administrator(request, organization_id)
+        if packages is None:
             raise HTTPException(503, "OEM_INSTALLER_UNAVAILABLE")
         brand = await read(owner)
         if brand is None:
             raise HTTPException(409, "OEM_BRAND_REQUIRED")
         response.headers.update(headers)
-        return await to_thread(installer.envelope, organization_id, brand)
+        return await to_thread(packages.envelope, organization_id, brand, body.installer, body.installerSignature)
 
-    @router.get(PREFIX + "/{organization_id}/installer")
-    async def download(request: Request, organization_id: UUID):
+    @router.get(PREFIX + "/{organization_id}/package")
+    async def retired_package(request: Request, organization_id: UUID):
+        # Up to 0.1.91 the program was downloaded from here. Those versions show this code as a short message.
         await administrator(request, organization_id)
-        if installer is None:
-            raise HTTPException(503, "OEM_INSTALLER_UNAVAILABLE")
-        return FileResponse(installer.path, filename="YHCPowerOS-Setup.exe", headers=headers)
-
-    @router.get(PREFIX + "/{organization_id}/program")
-    async def program(request: Request, organization_id: UUID):
-        await administrator(request, organization_id)
-        if installer is None or installer.program is None:
-            raise HTTPException(503, "OEM_INSTALLER_UNAVAILABLE")
-        return FileResponse(installer.program, filename="program.zip", headers=headers)
+        raise HTTPException(503, "OEM_INSTALLER_UNAVAILABLE")
 
     return router

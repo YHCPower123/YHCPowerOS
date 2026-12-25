@@ -31,7 +31,7 @@ BOTH = ("desktop", "web")
 MODULES: tuple[Module, ...] = (
     Module("ai-chat", "AI 对话", "工作台", BOTH),
     Module("library", "项目库", "工作台", ("web",)),
-    Module("project", "项目测算", "工作台", display_on_web=True),
+    Module("project", "项目测算", "工作台", ("web",)),
     Module("price-library", "电价库", "资料库"),
     Module("knowledge", "知识库", "资料库"),
     Module("products", "产品库", "资料库"),
@@ -134,7 +134,7 @@ class AccountAccessRule(Strict):
 
 
 def default_rule() -> dict:
-    """What the clients did before this rule existed; migrations 000147 and 000150 publish it."""
+    """What the clients did before this rule existed; migrations 000147, 000150 and 000159 publish it."""
     def rule(key, name, *levels):
         return {"key": key, "name": name, "levels": dict(zip(TIERS, levels))}
     return {

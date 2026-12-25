@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { catalogAction, confirmProvincePriceAreaBaseline, countryForFormalPriceArea, createCatalogDraft, deleteGeoBindingCurrentExact, deleteTouCurrentExact, fetchPublishedGeoOptions, fetchPublishedTariffYear, fetchRetailTouEffective, fetchTouEffectiveYear, getAdminCatalog, getCatalogValidation, listAdminCatalog, previewGeoBindingCurrentDelete, previewProvincePriceAreaBaseline, previewTouCurrentDelete, previewTouMonthlyStop, resolvePublishedPriceArea, stopTouMonthly, updateCatalogDraft } from "./catalog";
+import { catalogAction, confirmProvincePriceAreaBaseline, countryForFormalPriceArea, createCatalogDraft, deleteGeoBindingCurrentExact, deleteTouCurrentExact, fetchPublishedGeoOptions, fetchPublishedTariffYear, fetchRetailTouEffective, fetchTouEffectiveYear, getAdminCatalog, getCatalogValidation, listAdminCatalog, previewGeoBindingCurrentDelete, previewProvincePriceAreaBaseline, previewTouCurrentDelete, resolvePublishedPriceArea, restoreCatalogRecord, stopCatalogRecord, updateCatalogDraft } from "./catalog";
 
 const actor = "00000000-0000-4000-8000-000000000009";
 afterEach(() => vi.unstubAllGlobals());
@@ -132,6 +132,14 @@ describe("catalog API client", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ expectedFingerprint: preview.fingerprint });
   });
 
+  it("publishes a TOU policy with one JSON content type, so the server can read the body", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    await catalogAction("tou-plans", "00000000-0000-4000-8000-000000000731", "publish", actor, fetchMock, { countryCode: "CN", operation: "CORRECTION" } as never);
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(new Headers(init.headers).get("content-type")).toBe("application/json");
+    expect(JSON.parse(init.body)).toEqual({ countryCode: "CN", operation: "CORRECTION" });
+  });
+
   it("fails closed when a TOU delete preview omits its impact range", async () => {
     const release = "00000000-0000-4000-8000-000000000731";
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ targetReleaseId: release, fingerprint: "a".repeat(32), blocked: false, affectedTargetPriceAreaObjectIds: [] }), { status: 200 }));
@@ -146,20 +154,16 @@ describe("catalog API client", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(preview), { status: 200 }));
     await expect(previewTouCurrentDelete(release, actor, "local-secret", fetchMock)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
   });
-  it("previews the precise monthly stop impact and sends its fingerprint for confirmation", async () => {
+  it("stops from a month and restores without a delete password", async () => {
     const release = "00000000-0000-4000-8000-000000000731";
-    const preview = { targetReleaseId: release, effectiveMonth: "2026-07",
-      sourcePriceAreaObjectId: "00000000-0000-4000-8000-000000000732",
-      affectedTargetPriceAreaObjectIds: ["00000000-0000-4000-8000-000000000733"],
-      targetValidFrom: "2026-01-01T00:00:00Z", targetValidTo: null,
-      blocked: false, fingerprint: "c".repeat(32) };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(preview), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ status: "STOPPED", targetReleaseId: release, effectiveMonth: "2026-07" }), { status: 200 }));
-    expect((await previewTouMonthlyStop(release, "2026-07", actor, "local-secret", fetchMock)).affectedTargetPriceAreaObjectIds).toHaveLength(1);
-    expect(fetchMock.mock.calls[0]?.[0]).toContain("/monthly-stop/preview?effectiveMonth=2026-07");
-    await stopTouMonthly(release, "2026-07", preview.fingerprint, actor, "local-secret", fetchMock);
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ effectiveMonth: "2026-07", expectedFingerprint: preview.fingerprint });
+    const answer = (month: string | null) => new Response(JSON.stringify({ targetReleaseId: release, stoppedFromMonth: month }), { status: 200 });
+    const fetchMock = vi.fn().mockResolvedValueOnce(answer("2026-07")).mockResolvedValueOnce(answer(null)).mockResolvedValueOnce(answer("2026-08"));
+    await stopCatalogRecord("tou-plans", release, "2026-07", actor, fetchMock);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`/api/v2/admin/catalog/tou-plans/${release}/stop`);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ effectiveMonth: "2026-07" });
+    await restoreCatalogRecord("storage-revenue-references", release, actor, fetchMock);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(`/api/v2/admin/catalog/storage-revenue-references/${release}/restore`);
+    await expect(stopCatalogRecord("tou-plans", release, "2026-07", actor, fetchMock)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
   });
   it("uses the guarded exact GEO binding delete contract and rejects incomplete previews", async () => {
     const release = "00000000-0000-4000-8000-000000000741";

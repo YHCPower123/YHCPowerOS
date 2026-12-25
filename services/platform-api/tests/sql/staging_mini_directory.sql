@@ -1,4 +1,4 @@
--- Dedicated temporary test database with 000136 and the staging-only reader.
+-- Dedicated temporary test database with 000136.
 -- No platform or service-account identity is attached to this new member.
 BEGIN;
 DO $test$
@@ -19,16 +19,16 @@ BEGIN
     member := public.product_mini_entry('mini-poll',scan||jsonb_build_object(
         'tokenHash', first_digest, 'remember',false))->'user'->>'userId';
     ASSERT member IS NOT NULL;
-    receipt := public.staging_wechat_desktop_session(first_digest,NULL);
+    receipt := NULLIF(public.product_mini_entry('mini-session',jsonb_build_object('proof',first_digest,'next',NULL)),'{}'::jsonb);
     ASSERT receipt->>'userId'=member,'directory rejected confirmed mini desktop';
     ASSERT (receipt->>'expiresAtEpochSeconds')::bigint-(receipt->>'issuedAtEpochSeconds')::bigint=28800;
-    ASSERT public.staging_wechat_desktop_session(first_digest,rotated) IS NULL,'unsigned remember request';
-    ASSERT public.staging_wechat_desktop_session(rotated,NULL) IS NULL;
+    ASSERT NULLIF(public.product_mini_entry('mini-session',jsonb_build_object('proof',first_digest,'next',rotated)),'{}'::jsonb) IS NULL,'unsigned remember request';
+    ASSERT NULLIF(public.product_mini_entry('mini-session',jsonb_build_object('proof',rotated,'next',NULL)),'{}'::jsonb) IS NULL;
     PERFORM public.product_mini_entry('mini-web',who||jsonb_build_object('tokenHash',browser_digest));
-    ASSERT public.staging_wechat_desktop_session(browser_digest,NULL) IS NULL;
+    ASSERT NULLIF(public.product_mini_entry('mini-session',jsonb_build_object('proof',browser_digest,'next',NULL)),'{}'::jsonb) IS NULL;
     UPDATE public.product_user_session SET expires_at=now()-interval '1 second',
         local_wechat_issued_at=now()-interval '9 hours' WHERE token_hash=first_digest;
-    ASSERT public.staging_wechat_desktop_session(first_digest,NULL) IS NULL;
+    ASSERT NULLIF(public.product_mini_entry('mini-session',jsonb_build_object('proof',first_digest,'next',NULL)),'{}'::jsonb) IS NULL;
     RAISE NOTICE 'OK 8h, no renewal without consent, no cross-client or expired session';
 END;
 $test$;

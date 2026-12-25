@@ -5,6 +5,8 @@ export type AdminRole = 'DATA' | 'RULES' | 'PRODUCTS' | 'CONTENT' | 'OPERATIONS'
 /** `role`: who besides the owner may open the page; null is everybody, OWNER nobody else. `tools`: the desktop tools that use it. */
 export type MenuPage = Readonly<{ key: string; title: string; help: readonly string[]; role: AdminRole | 'OWNER' | null; icon: ModuleIcon; text: string;
   section?: string; tools?: readonly ModuleIcon[] }>;
+/** Pages whose data the 表格导入 page also takes; each of them leads there. The server names the page of every kind. */
+export const importedPages: ReadonlySet<string> = new Set(['proxy-tariffs', 'grid-prices', 'carbon', 'weather']);
 export type MenuGroup = Readonly<{ key: string; title: string; icon: ModuleIcon; pages: readonly MenuPage[] }>;
 
 export const roleTitles: Readonly<Record<AdminRole, string>> = { DATA: '基础数据', RULES: '测算规则与参数', PRODUCTS: '产品与场景', CONTENT: '方案与知识', OPERATIONS: '用户与运营' };
@@ -25,11 +27,11 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'tou', role: 'DATA', icon: 'clock', text: '各地每月的尖、峰、平、谷时段', section: '电价', tools: ['price'],
       title: '分时时段', help: ['每个电价区域各月份的尖、峰、平、谷、深谷时段。', '政策变化时，新增一段从某月开始生效的时段，旧时段保留给以前的月份。'] },
     { key: 'proxy-tariffs', role: 'DATA', icon: 'price', text: '每月公布的代理购电价和各项费用', section: '电价', tools: ['price'],
-      title: '代理购电价', help: ['各省每月公布的代理购电价，包括输配电价、线损、系统运行费、基金附加和基本电费。', '每月电网公布新价格后，在这里新增当月数据。', '选择“居民用电”可以查看和修改居民阶梯电价。'] },
+      title: '代理购电价', help: ['各省每月公布的代理购电价，包括输配电价、线损、系统运行费、基金附加和基本电费。', '每月电网公布新价格后，在这里新增当月数据。一次更新很多地区时，点右上角的“表格导入”。'] },
     { key: 'spot', role: 'DATA', icon: 'load', text: '各省逐小时电价和每日曲线', section: '电价', tools: ['price'],
       title: '实时电价', help: ['各省逐小时电价，用于计算置信出力和现货收益。', '可以上传表格补充或更换某个月份。标注“模拟”的月份不是真实成交价。'] },
     { key: 'residential', role: 'DATA', icon: 'account', text: '居民阶梯电价和峰谷电价', section: '电价', tools: ['price'],
-      title: '居民电价', help: ['各省居民阶梯电价和峰谷电价，户用项目测算时使用。', '少数城市单独公布电价，其余城市用所在省的数据。'] },
+      title: '居民电价', help: ['每个地区一条居民电价，桌面端、网页端和户用项目测算用的都是这一份。', '少数城市单独公布电价，单独列一条，其余城市用所在电价区域的价格。用户只选到省时，用省会的价格。', '价格调整时点“修改”，把开始月份改成新价格执行的月份，以前的月份保留原价。需要一次改很多地区时，先下载表格，改好再上传，核对后发布。', '没有收集到的峰谷电价选“暂未收录”，测算会按不分时电价进行。'] },
     { key: 'grid-prices', role: 'DATA', icon: 'billing', text: '机制电价、上网参考价和全国碳价', section: '电价', tools: ['esg'],
       title: '机制电价与上网电价', help: ['各省机制电价，以及没有机制电价时使用的上网交易参考价和全国碳价。', '先选省份再查看机制电价。城市没有单独数据时，使用所在省的数据。', '测算使用所选月份以前最近一次发布的价格。'] },
     { key: 'weather', role: 'DATA', icon: 'climate', text: '太阳辐射、风速、气温，光伏参考值和修正系数', section: '资源与批量维护', tools: ['climate'],
@@ -101,8 +103,10 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '3D场景', help: ['知识库文章和 AI 回答里可以打开的 3D 场景。可以改名、调整先后，或者先不给用户看。', draftFirst] },
   ] },
   { key: 'accounts', title: '账号管理', icon: 'account', pages: [
-    { key: 'accounts', role: 'OPERATIONS', icon: 'account', text: '查看和开通账号，处理提现和退款',
-      title: '用户账号', help: ['查看和开通用户账号，处理推广提现和退款核对。'] },
+    { key: 'accounts', role: 'OPERATIONS', icon: 'account', text: '注册用户的权益、余额和订单，处理提现和退款',
+      title: '用户账号', help: ['“用户列表”里可以按版本权益、账号状态、注册时间筛选，也可以按名称、账号或手机号后四位查找。点“查看”能看到这位用户的订单、源力点、消费和推荐记录。',
+        '用户在小程序里自己注册。只有没有微信的使用者，才需要点“开通账号”。',
+        '“提现申请”：先给用户打款，再登记回单编号。退回后，金额回到用户的推广收益。', '“退款核对”：先在支付渠道退款，再到这里核对，用户的账户会自动更新。'] },
     { key: 'account-access', role: 'OPERATIONS', icon: 'settings', text: '各类用户能用哪些模块，云端项目的数量和保存时间',
       title: '用户权限与云端项目', help: ['先定几条共用规则，再给每个模块选一条，桌面端和网页端分开选。改一条规则，用到它的模块一起变。',
         '“可以使用”：能打开也能操作。“只能查看”：能打开页面，操作时提示登录、开通 OEM 或下载桌面端。“不显示”：入口也看不到。',
@@ -118,8 +122,9 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '知识库', help: ['给用户阅读的知识文章，也是 AI 回答问题的依据。', '可以分别决定一篇文章是否给用户看、是否给 AI 使用。'] },
   ] },
   { key: 'messages', title: '消息管理', icon: 'message', pages: [
-    { key: 'notices', role: 'OPERATIONS', icon: 'notice', text: '用户端首页信息、登录公告和联系方式',
-      title: '首页与公告', help: ['用户端首页信息、登录公告和平台联系方式。'] },
+    { key: 'notices', role: 'OPERATIONS', icon: 'notice', text: '用户端首页信息、下载页、更新公告、服务号自动回复、登录公告和联系方式',
+      title: '首页与公告', help: ['用户端首页信息、网站下载页、更新公告、服务号自动回复、登录公告和平台联系方式。',
+        '更新公告跟着下载页的版本号走：换了新版本，旧版软件启动时自动弹出新公告，用户点“立即更新”开始更新。', '登录公告由您自己写，用户每次登录后弹出，适合活动和通知，不用再写版本更新。'] },
     { key: 'user-messages', role: 'OPERATIONS', icon: 'message', text: '到账、项目到期、文章和告警怎么发给用户',
       title: '用户消息', help: ['注册用户会收到四类消息：账户到账、云端临时项目到期、文章和平台通知、能碳告警。每位用户在小程序里自己选择用小程序还是公众号接收，默认是小程序。',
         '所有消息都会留在小程序的“消息”里。要弹出微信通知，需要先在微信公众平台申请模板，再在这里选择。小程序通知每次都要用户同意，用户同意一次，微信只允许发一条。',

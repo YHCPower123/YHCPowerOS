@@ -42,10 +42,10 @@ class AccountService:
         self.dummy_hash = hash_password("dummy-not-a-user-password")
         self.attempts = OrderedDict()
 
-    def throttle(self, key):
+    def throttle(self, key, limit=20):
         now = time.monotonic()
         values = [stamp for stamp in self.attempts.pop(key,[]) if now-stamp<60]
-        if len(values)>=20:
+        if len(values)>=limit:
             self.attempts[key]=values
             raise AccountError("ACCOUNT_LOGIN_THROTTLED",429)
         self.attempts[key]=[*values,now]
@@ -63,12 +63,13 @@ class AccountService:
             query = AccountListQuery.model_validate(filters)
         except ValidationError:
             raise AccountError("ACCOUNT_INPUT_INVALID", 422) from None
-        result = await self.repository.public_accounts(query.model_dump())
+        result = await self.repository.public_accounts(query.model_dump(mode="json"))
         # Explicit public projection. Session expiry is not an account expiry;
         # brand is display classification only, not an OEM entitlement.
         return {"items": [{"userId": row["userId"], "loginName": row["loginName"],
                             "displayName": row["displayName"], "status": row["status"],
-                            "brand": "源和储", "expiresAt": None}
+                            "brand": "源和储", "expiresAt": None,
+                            "registeredAt": row.get("registeredAt"), "phone": row.get("phone")}
                            for row in result["items"]], "total": result["total"]}
 
     async def activate(self, name, token, password):

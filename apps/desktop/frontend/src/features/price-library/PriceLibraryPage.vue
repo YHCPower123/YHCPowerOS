@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick,onMounted, onUnmounted, ref,shallowRef, watch } from "vue";
-import {startU40PriceTiming,loadInstalledPriceLibraryCatalog,type InstalledPriceLibraryCatalog} from '../../application/catalogTypes';
+import { computed, nextTick,onMounted, onUnmounted, ref,shallowRef,toRaw, watch } from "vue";
+import {startU40PriceTiming} from '../../application/catalogTypes';
+import {keptInstalledPrices,readInstalledPrices,readYearAhead,type InstalledPrices} from '../../application/installedPrices';
 import type {CatalogDistributionClient} from '../../infrastructure/catalogDistributionClient';
 import type { VerifiedLocalCatalog,GeoSelectionCatalog,CatalogContentScope,RetailSelectionCatalog } from "../../application/catalogTypes";
 import { catalogRegionCountries } from "../../application/catalogRegionCountries";
@@ -9,7 +10,9 @@ import TariffOriginal from '../../components/TariffOriginal.vue';
 import {inBusinessMonth,resolveGeo,resolveTou,resolveScopedCatalog,resolveRetailTouTariff} from "../../application/catalogResolver";
 import {CatalogQueryWorkflow,navigationHierarchy,type GeoNavigationView,type CatalogQueryPort,type ScopedCatalogView,type ScopedCatalogCollection,type GeoQueryEntry} from '../../application/catalogQueryWorkflow';
 import type {PriceLibraryResult} from '../../application/priceLibraryProjection';
-import {residentialBrowseRegionRecords} from "../../application/residentialTariff";
+import {readResidentialPriceChoices} from "../../application/modelEconomicWorkflow";
+import {residentialForRegion} from "../../application/residentialTariff";
+import { readAgencyPrice } from "../../application/billAgencyPrice";
 import ResidentialTariffPanel from "../billing/ResidentialTariffPanel.vue";
 import { isWebEdition } from '../../application/webEdition';
 import SpotPriceLibrary from '../spot-price/SpotPriceLibrary.vue';
@@ -22,12 +25,12 @@ const props = defineProps<{ catalog: VerifiedLocalCatalog | null; catalogBrowser
   priceRegions?: readonly Readonly<{ id: string; label: string }>[]; personalPort?: PersonalPriceLibraryPort | null;spotPort?:SpotPricePort|null;spotRegionContext?:SpotRegionContext|null;
   installedClient?:CatalogDistributionClient|null;geoCatalog?:GeoSelectionCatalog|null;geoNavigation?:GeoNavigationView|null;retailCatalog?:RetailSelectionCatalog|null;queryPort?:CatalogQueryPort|null;queryScope?:CatalogContentScope|null;queryYears?:readonly number[];
   initialSelection?:{month?:string;city?:string;county?:string;cityId?:string;countyId?:string;kind?:'TOU'|'PROXY'|'BOTH'|'SPOT';dimensions?:Record<string,string|boolean|null>;nodeId?:string;releaseId?:string}|null }>();
-const scopedInstalled=shallowRef<InstalledPriceLibraryCatalog|null>(null);
+const scopedInstalled=shallowRef<InstalledPrices|null>(null);
 function matchesInitialTariff(data:Record<string,unknown>,releaseId?:string){
  const selection=props.initialSelection;
  return (!selection?.releaseId||selection.kind==='SPOT'||releaseId===selection.releaseId)&&Object.entries(selection?.dimensions??{}).every(([key,value])=>(data[key]??null)===value);
 }
-const catalogInput=computed(()=>{const source=props.catalog??scopedInstalled.value;
+const catalogInput=computed(()=>{const source=props.catalog??scopedInstalled.value?.catalog??null;
  if(!source||!props.initialSelection?.dimensions)return source;
  return {...source,'proxy-tariffs':{...source['proxy-tariffs'],records:source['proxy-tariffs'].records.filter(r=>matchesInitialTariff(r.data,r.release.releaseId))}};
 });
@@ -217,7 +220,7 @@ function voltageLabel(value: string): string {
 const priceBrowser = computed(() => catalogInput.value
   ? props.catalogBrowser!==undefined&&!props.installedClient&&!props.initialSelection?.dimensions
     ? props.catalogBrowser?.catalog===catalogInput.value?props.catalogBrowser.browser:null
-    : createPriceLibraryBrowser(catalogInput.value)
+    : scopedInstalled.value?.catalog===catalogInput.value?scopedInstalled.value.browser:createPriceLibraryBrowser(catalogInput.value)
   : null);
 const actualPriceAreas = computed(() => props.regionObjectId && props.countryCode && year.value !== null
   ? priceBrowser.value?.areas(props.regionObjectId,selectedRegionId.value,year.value,month.value,props.countryCode) ?? [] : []);
@@ -228,8 +231,16 @@ watch(actualPriceAreas,areas=>{
   const compatible=areas.filter(a=>a.compatible);
   const options=compatible.length?compatible:areas;
   if(manualPriceAreaId.value&&!options.some(a=>a.objectId===manualPriceAreaId.value))manualPriceAreaId.value="";
-  if(!options.some(a=>a.objectId===selectedPriceAreaId.value)) selectedPriceAreaId.value=options[0]?.objectId??"";
+  if(options.some(a=>a.objectId===selectedPriceAreaId.value))return;
+  const usual=!cityId.value&&options.length>1&&props.countryCode?priceBrowser.value?.defaultArea(selectedRegionId.value,[...new Set(options.flatMap(a=>Object.keys(a.regionsByMonth)))],props.countryCode):undefined;
+  selectedPriceAreaId.value=options.find(a=>a.objectId===usual)?.objectId??options[0]?.objectId??"";
 },{immediate:true,flush:"sync"});
+// Read online, the answer names the city whose area stands for a province.
+const seatCity = computed(() => {
+  if(cityId.value||priceBrowser.value)return undefined;
+  const regions=new Set(monthlyReads.value.flatMap(read=>[read.geo,read.touGeo]).map(entry=>entry?.response.record?.data.regionObjectId));
+  return cityRows.value.find(city=>regions.has(city.id))?.label;
+});
 function selectPriceArea(objectId:string){
   const area=actualPriceAreas.value.find(a=>a.objectId===objectId);
   if(!area||!priceBrowser.value||!props.countryCode)return;
@@ -348,16 +359,21 @@ watch(()=>[catalogInput.value,priceBrowser.value,props.geoCatalog,props.geoNavig
   queryEpoch++;queryWorkflow.value?.reset();monthlyReads.value=[];queryBusy.value=false;queryMessage.value='';void readMissingMonths();
 },{flush:'post',immediate:true});
 watch([userCategory,userType,billingMode,voltageLevel],()=>{queryEpoch++;queryWorkflow.value?.reset();queryBusy.value=false;void readMissingMonths();},{flush:'post'});
+const idle=()=>new Promise<void>(done=>{if(typeof requestIdleCallback==='function')requestIdleCallback(()=>done(),{timeout:1000});else setTimeout(done,16);});
 watch(()=>[props.installedClient,props.geoCatalog,props.countryCode,props.regionObjectId,year.value,month.value],async()=>{
- const ticket=++rangeEpoch,client=props.installedClient,geo=props.geoCatalog,region=props.regionObjectId,selectedYear=year.value,selectedMonth=month.value;
- scopedInstalled.value=null;rangeMessage.value='';rangeBusy.value=false;
- if(!client||!geo||!region||selectedYear===null)return;
+ const ticket=++rangeEpoch,client=props.installedClient?toRaw(props.installedClient):null,geo=props.geoCatalog,countryCode=props.countryCode;
+ const place=client&&geo&&props.regionObjectId&&year.value!==null?{geo,countryCode:countryCode??'',region:props.regionObjectId,year:year.value,month:month.value}:null;
+ const kept=client&&place?keptInstalledPrices(client,place):undefined;
+ scopedInstalled.value=kept??null;rangeMessage.value='';rangeBusy.value=false;
+ if(!client||!place||kept)return;
  rangeBusy.value=true;
  try{
-  const read=await loadInstalledPriceLibraryCatalog(client,geo,region,selectedYear,selectedMonth);
+  const read=await readInstalledPrices(client,place);
   if(ticket===rangeEpoch)scopedInstalled.value=read;
  }catch{if(ticket===rangeEpoch)rangeMessage.value='电价读取失败，请稍后重试。';}
  finally{if(ticket===rangeEpoch)rangeBusy.value=false;}
+ // What is on screen stays; the next place or month is answered from the whole year.
+ if(ticket===rangeEpoch&&!rangeMessage.value)void nextTick().then(idle).then(()=>ticket===rangeEpoch?readYearAhead(client,place,idle):undefined);
 },{immediate:true,flush:'post'});
 onUnmounted(()=>{rangeEpoch++;queryEpoch++;queryWorkflow.value?.reset();});
 // Defaults may only come from real candidates in the resolved month/area scope.
@@ -381,22 +397,25 @@ watch([categories,userTypes,billingModes,voltages], ([cs,us,bs,vs]) => {
   }
 }, {immediate:true});
 
-const residentRecords = computed(() => retailInput.value ? residentialBrowseRegionRecords({
+// The web edition keeps no price records; it asks for the one that applies to the chosen place.
+const residentOnline = shallowRef<ReturnType<typeof residentialForRegion>['current']>(null), residentReading = ref(false);
+let residentEpoch=0;
+watch(()=>[retailInput.value?.['retail-tou-tariffs'],props.queryPort,JSON.stringify(props.queryScope),props.countryCode,props.regionObjectId,cityId.value,countyId.value,residentMonth.value],async()=>{
+ const ticket=++residentEpoch,scope=props.queryScope;residentOnline.value=null;residentReading.value=false;
+ if(retailInput.value?.['retail-tou-tariffs']||props.installedClient||!props.queryPort||!scope||scope.countryCode!==props.countryCode||!props.regionObjectId)return;
+ residentReading.value=true;
+ try{
+  const read=await readResidentialPriceChoices(new CatalogQueryWorkflow(props.queryPort),scope,{provinceObjectId:props.regionObjectId,cityObjectId:cityId.value||null,countyObjectId:countyId.value||null},residentMonth.value,'0.22');
+  if(ticket===residentEpoch)residentOnline.value=read.records[0]??null;
+ }catch{/* The page says that there is no price for this place. */}
+ finally{if(ticket===residentEpoch)residentReading.value=false;}
+},{immediate:true,flush:'post'});
+const residentPrices = computed(() => residentOnline.value ? {current:residentOnline.value,others:[]} : retailInput.value ? residentialForRegion({
  countryCode:props.countryCode ?? "",
  regionObjectId:residentRegionId.value,
  ...(residentAreaId.value ? {priceAreaObjectId:residentAreaId.value} : {}),
  month:residentMonth.value,
-},retailInput.value) : []);
-const residentEntries = computed(() => {
- const groups = new Map<string, typeof residentRecords.value>();
- for (const record of residentRecords.value) {
-  const id = String(record.data.priceAreaObjectId);
-  groups.set(id, [...(groups.get(id) ?? []), record]);
- }
- return [...groups].map(([priceAreaObjectId, records]) => ({priceAreaObjectId, records,
-  label: retailInput.value?.['geo-grid'].records.find(row => row.release.categoryCode === 'PRICE_AREA'
-   && row.release.objectId === priceAreaObjectId)?.data.displayName ?? '所选实际电价区域'}));
-});
+},retailInput.value) : {current:null,others:[]});
 const monthNumbers = Array.from({ length: 12 }, (_, index) => index + 1);
 const hours = Array.from({ length: 24 }, (_, index) => index);
 const dayTypes = computed(() => [...new Set(result.value?.tou.flatMap((row) => row.intervals.map((part) => part.dayTypeCode)) ?? [])]);
@@ -559,6 +578,7 @@ async function copyCurrent() {
   } catch { personalMessage.value = "保存到我的电价库失败，请重试。"; }
   finally { personalBusy.value = false; }
 }
+function editedPrice(data: Record<string, unknown>, key: string) { return data[key] ?? (key === "agencyPurchasePriceCnyPerKwh" ? readAgencyPrice(data) : null) ?? ""; }
 function editPrice(index: number, key: string, value: string) { if (editingRecords.value[index]) editingRecords.value[index]!.data[key] = value; }
 function editRate(index: number, tier: string, value: string) {
   const data = editingRecords.value[index]?.data;
@@ -651,7 +671,7 @@ async function confirmDelete() {
               <table class="price-matrix price-tariff-table"><caption>我的代理购电价</caption>
                 <thead><tr><th scope="col">月份</th><th scope="col">代理购电价</th><th v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" scope="col" :data-tier="tier">{{ tierLabels[tier] }}</th><th v-for="component in tariffComponents" :key="component.code" scope="col">{{ component.label }}</th><th scope="col">容量价</th><th scope="col">需量价</th></tr></thead>
                 <tbody><template v-for="number in monthNumbers" :key="number">
-                  <tr v-for="(record, index) in personalTariffRows(number)" :key="`${record.sourceRelease.releaseId}-${index}`"><th scope="row">{{ index === 0 ? `${number}月` : '' }}</th><td data-price-column="agency">{{ priceText(record.data.agencyPurchasePriceCnyPerKwh) }}</td><td v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :data-tier="tier">{{ priceRate(record.data, tier) }}</td><td v-for="component in tariffComponents" :key="component.code">{{ priceComponent(record.data, component.code) }}</td><td>{{ priceText(record.data.capacityPriceCnyPerKvaMonth) }}</td><td>{{ priceText(record.data.demandPriceCnyPerKwMonth) }}</td></tr>
+                  <tr v-for="(record, index) in personalTariffRows(number)" :key="`${record.sourceRelease.releaseId}-${index}`"><th scope="row">{{ index === 0 ? `${number}月` : '' }}</th><td data-price-column="agency">{{ priceText(readAgencyPrice(record.data)) }}</td><td v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :data-tier="tier">{{ priceRate(record.data, tier) }}</td><td v-for="component in tariffComponents" :key="component.code">{{ priceComponent(record.data, component.code) }}</td><td>{{ priceText(record.data.capacityPriceCnyPerKvaMonth) }}</td><td>{{ priceText(record.data.demandPriceCnyPerKwMonth) }}</td></tr>
                   <tr v-if="!personalTariffRows(number).length"><th scope="row">{{ number }}月</th><td data-price-column="agency">-</td><td v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :data-tier="tier">-</td><td v-for="component in tariffComponents" :key="component.code">-</td><td>-</td><td>-</td></tr>
                 </template></tbody>
               </table>
@@ -671,7 +691,7 @@ async function confirmDelete() {
           </section>
           <section v-for="(record, index) in editingRecords" :key="`${record.catalogType}-${record.month}-${record.sourceRelease.releaseId}`" class="personal-price-record"><h3>{{ record.month }} · {{ record.catalogType === 'tou-plans' ? '分时时段' : '代理购电价' }}</h3>
             <template v-if="record.catalogType === 'tou-plans'"><div v-for="(period, periodIndex) in record.data.periods ?? []" :key="periodIndex" class="personal-period-row"><span>{{ dayLabels[period.dayTypeCode] ?? period.dayTypeCode }}</span><label>开始分钟<input type="number" min="0" max="1439" :value="period.startMinute" @input="editPeriod(index, Number(periodIndex), 'startMinute', ($event.target as HTMLInputElement).value)" /></label><label>结束分钟<input type="number" min="1" max="1440" :value="period.endMinute" @input="editPeriod(index, Number(periodIndex), 'endMinute', ($event.target as HTMLInputElement).value)" /></label><label>时段<select :value="period.tierCode" @change="editPeriod(index, Number(periodIndex), 'tierCode', ($event.target as HTMLSelectElement).value)"><option v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :value="tier">{{ tierLabels[tier] }}</option></select></label><button v-if="record.data.periods.length > 1" type="button" @click="removePeriod(index, Number(periodIndex))">移除此时段</button></div></template>
-            <template v-else><div class="personal-price-fields"><label v-for="field in [{ key: 'userCategory', label: '用电分类' },{ key: 'userType', label: '用户类型' },{ key: 'voltageLevel', label: '电压等级' },{ key: 'billingMode', label: '计价方式' }]" :key="field.key">{{ field.label }}<input :value="record.data[field.key] ?? ''" @input="editPrice(index, field.key, ($event.target as HTMLInputElement).value)" /></label><label v-for="field in [{ key: 'agencyPurchasePriceCnyPerKwh', label: '代理购电价' },{ key: 'demandPriceCnyPerKwMonth', label: '需量价' },{ key: 'capacityPriceCnyPerKvaMonth', label: '容量价' }]" :key="field.key">{{ field.label }}<input :data-edit-price="field.key" :value="record.data[field.key] ?? ''" @input="editPrice(index, field.key, ($event.target as HTMLInputElement).value)" /><small v-if="record.data[field.key] === null">原资料未提供</small></label><label v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier">{{ tierLabels[tier] }}价<input :value="rate(record.data, tier) === '缺失' ? '' : rate(record.data, tier)" @input="editRate(index, tier, ($event.target as HTMLInputElement).value)" /></label></div></template><button v-if="editingRecords.length > 1" type="button" :data-remove-record="record.month" class="personal-remove-record" @click="removeRecord(index)">移除此月／分类记录</button>
+            <template v-else><div class="personal-price-fields"><label v-for="field in [{ key: 'userCategory', label: '用电分类' },{ key: 'userType', label: '用户类型' },{ key: 'voltageLevel', label: '电压等级' },{ key: 'billingMode', label: '计价方式' }]" :key="field.key">{{ field.label }}<input :value="record.data[field.key] ?? ''" @input="editPrice(index, field.key, ($event.target as HTMLInputElement).value)" /></label><label v-for="field in [{ key: 'agencyPurchasePriceCnyPerKwh', label: '代理购电价' },{ key: 'demandPriceCnyPerKwMonth', label: '需量价' },{ key: 'capacityPriceCnyPerKvaMonth', label: '容量价' }]" :key="field.key">{{ field.label }}<input :data-edit-price="field.key" :value="editedPrice(record.data, field.key)" @input="editPrice(index, field.key, ($event.target as HTMLInputElement).value)" /><small v-if="record.data[field.key] === null && !editedPrice(record.data, field.key)">原资料未提供</small></label><label v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier">{{ tierLabels[tier] }}价<input :value="rate(record.data, tier) === '缺失' ? '' : rate(record.data, tier)" @input="editRate(index, tier, ($event.target as HTMLInputElement).value)" /></label></div></template><button v-if="editingRecords.length > 1" type="button" :data-remove-record="record.month" class="personal-remove-record" @click="removeRecord(index)">移除此月／分类记录</button>
           </section><div class="personal-price-actions"><button type="button" data-action="save-personal" :disabled="personalBusy || !editingRecords.length" @click="saveCopy">保存个人修改</button><button type="button" data-action="delete-personal" :disabled="personalBusy" @click="deleteConfirmation = true">删除整份副本</button></div><div v-if="deleteConfirmation" class="personal-delete-confirm" role="alertdialog" aria-label="确认删除个人电价副本"><p>确认删除「{{ selectedCopy.displayName }}」？涉及 {{ selectedCopy.records.map((row) => row.month).join('、') }}。删除后新项目不能再选用，已保存的项目不受影响。</p><button type="button" @click="deleteConfirmation = false">取消</button><button type="button" data-action="confirm-delete-personal" :disabled="personalBusy" @click="confirmDelete">确认删除</button></div></div>
       </div>
     </section>
@@ -680,7 +700,7 @@ async function confirmDelete() {
       <h2>适用区域与分类筛选</h2>
       <div class="price-filter-row"><span>适用区域</span><div class="price-location-selectors"><select aria-label="适用行政区域" :value="props.regionObjectId" :disabled="!locationReady" @change="emit('select-region', ($event.target as HTMLSelectElement).value)"><option value="">请选择地区</option><option v-for="row in regionRows" :key="row.id" :value="row.id">{{ row.label }}</option></select><select aria-label="选择城市" v-model="cityId" @change="selectResidentLocation" :disabled="!locationReady || !props.regionObjectId || !cityRows.length"><option value="">全部市</option><option v-for="row in cityRows" :key="row.id" :value="row.id">{{ row.label }}</option></select><select aria-label="选择区县" v-model="countyId" @change="selectResidentLocation" :disabled="!locationReady || !props.regionObjectId || !countyRows.length"><option value="">全部区县</option><option v-for="row in countyRows" :key="row.id" :value="row.id">{{ redundantCounty && row.id===countyId ? '全市范围' : row.label }}</option></select></div></div>
       <div class="price-filter-row" data-actual-price-area-row><span>实际电价区域</span><div class="price-chip-list" role="group" aria-label="实际电价区域">
-        <span v-if="!actualPriceAreas.length" role="status">{{ !props.regionObjectId ? '请选择适用区域' : '当前查询范围没有适用的实际电价区域' }}</span>
+        <span v-if="!actualPriceAreas.length" role="status">{{ !props.regionObjectId ? '请选择适用区域' : seatCity ? `没有选城市，显示的是省会${seatCity}的电价` : priceBrowser ? '当前查询范围没有适用的实际电价区域' : '按所选地区显示' }}</span>
         <button v-for="area in actualPriceAreas" :key="area.objectId" type="button" :data-actual-price-area="area.objectId" :aria-pressed="selectedPriceAreaId === area.objectId" @click="selectPriceArea(area.objectId)">{{ area.label }}</button>
       </div></div>
       <div class="price-filter-row"><span>查询年度</span><div class="price-chip-list"><button v-for="value in years" :key="value" type="button" :data-year="value" :aria-pressed="year === value" @click="year = value; month = null">{{ value }}</button></div></div>
@@ -706,7 +726,7 @@ async function confirmDelete() {
         <table class="price-matrix price-tariff-table"><caption>代理购电价 · 12个月</caption>
           <thead><tr><th scope="col">月份</th><th scope="col">代理购电价</th><th v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" scope="col" :data-tier="tier">{{ tierLabels[tier] }}</th><th v-for="component in tariffComponents" :key="component.code" scope="col">{{ component.label }}</th><th scope="col">容量价</th><th scope="col">需量价</th></tr></thead>
           <tbody><template v-for="number in monthNumbers" :key="number">
-            <tr v-for="(row, index) in monthRows(number)" :key="row.value.releaseId"><th scope="row">{{ index === 0 ? `${number}月` : '' }}</th><td data-price-column="agency">{{ priceText(row.value.data.agencyPurchasePriceCnyPerKwh) }}</td><td v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :data-tier="tier">{{ priceRate(row.value.data, tier) }}</td><td v-for="component in tariffComponents" :key="component.code">{{ priceComponent(row.value.data, component.code) }}</td><td>{{ priceText(row.value.data.capacityPriceCnyPerKvaMonth) }}</td><td>{{ priceText(row.value.data.demandPriceCnyPerKwMonth) }}</td></tr>
+            <tr v-for="(row, index) in monthRows(number)" :key="row.value.releaseId"><th scope="row">{{ index === 0 ? `${number}月` : '' }}</th><td data-price-column="agency">{{ priceText(readAgencyPrice(row.value.data)) }}</td><td v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :data-tier="tier">{{ priceRate(row.value.data, tier) }}</td><td v-for="component in tariffComponents" :key="component.code">{{ priceComponent(row.value.data, component.code) }}</td><td>{{ priceText(row.value.data.capacityPriceCnyPerKvaMonth) }}</td><td>{{ priceText(row.value.data.demandPriceCnyPerKwMonth) }}</td></tr>
             <tr v-if="!monthRows(number).length"><th scope="row">{{ number }}月</th><td data-price-column="agency">-</td><td v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" :data-tier="tier">-</td><td v-for="component in tariffComponents" :key="component.code">-</td><td>-</td><td>-</td></tr>
           </template></tbody>
         </table>
@@ -724,9 +744,11 @@ async function confirmDelete() {
       </div>
       <section v-if="specialDayNotes.length" class="price-special-day-info" aria-label="周末节假日时段说明"><h3>特殊日期分时时段</h3><p v-for="(note, index) in specialDayNotes" :key="`${note.month}-${note.dayTypeCode}-${index}`">{{ Number(note.month.slice(5)) }}月 · {{ dayLabels[note.dayTypeCode] ?? note.dayTypeCode }} · {{ timeLabel(note.part.startMinute) }}–{{ timeLabel(note.part.endMinute) }} {{ tierLabels[note.part.tierCode] ?? note.part.tierCode }}</p></section>
       <section class="price-library-filter" aria-label="居民电价查询"><h2>居民电价</h2>
-        <article v-for="entry in residentEntries" :key="entry.priceAreaObjectId" :data-residential-entry="entry.priceAreaObjectId">
-          <ResidentialTariffPanel v-for="record in entry.records" :key="record.release.releaseId" :record="record" :month="residentMonth" variant="library" :group-label="residentEntries.length>1||entry.records.length>1 ? [residentEntries.length>1?entry.label:'',record.data.displayName].filter(Boolean).join(' · ') : undefined" />
-        </article><p v-if="!residentRecords.length">所选地区、实际电价区域暂无当前有效居民电价。</p>
+        <ResidentialTariffPanel v-if="residentPrices.current" :record="residentPrices.current" :month="residentMonth" />
+        <p v-else role="status">{{ residentReading ? '正在读取居民电价…' : '所选地区暂无居民电价。' }}</p>
+        <details v-if="residentPrices.others.length" data-residential-others><summary>这个地区还有 {{ residentPrices.others.length }} 处的居民电价不同，展开查看</summary>
+          <ResidentialTariffPanel v-for="record in residentPrices.others" :key="record.release.releaseId" :record="record" :month="residentMonth" />
+        </details>
       </section>
       <footer class="price-data-footer"><button type="button" data-action="copy-personal" data-desktop-only="我的电价库" class="save-as-action" aria-label="点击另存为我的电价库" :disabled="!copyAvailable && !webEdition" :title="!props.personalPort ? '暂不可保存' : result?.ambiguous.length ? '请先缩小筛选条件' : '点击另存为我的电价库'" @click="copyCurrent">另存为..</button></footer>
     </section>

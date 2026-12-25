@@ -82,7 +82,7 @@ function groupMatches(record:CatalogRecord,q:Pick<ResidentialQuery,'countryCode'
 function candidates(q:Pick<ResidentialQuery,'countryCode'|'priceAreaObjectId'|'month'|'regionObjectId'>,c:RetailSelectionCatalog){
  if(!/^[A-Z]{2}$/.test(q.countryCode)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(q.month)||!q.priceAreaObjectId
   ||(c.contentScope&&(c.contentScope.countryCode!==q.countryCode||c.contentScope.scopeType!=='GLOBAL'||!c.contentScope.featureCodes.includes('RETAIL_TOU_TARIFF'))))return [];
- return (c['retail-tou-tariffs']?.records??[]).filter(r=>r.release.schemaVersion==='2.0.0'&&validateResidentialRecord(r)&&groupMatches(r,q,c)&&r.data.countryCode===q.countryCode&&r.data.priceAreaObjectId===q.priceAreaObjectId&&r.data.effectiveFromMonth<=q.month&&(r.data.effectiveToMonthExclusive===null||q.month<r.data.effectiveToMonthExclusive));
+ return (c['retail-tou-tariffs']?.records??[]).filter(r=>r.release.schemaVersion==='2.0.0'&&r.data.countryCode===q.countryCode&&r.data.priceAreaObjectId===q.priceAreaObjectId&&r.data.effectiveFromMonth<=q.month&&(r.data.effectiveToMonthExclusive===null||q.month<r.data.effectiveToMonthExclusive)&&validateResidentialRecord(r)&&groupMatches(r,q,c));
 }
 /** Browsing preserves every exact group; adopting a project value remains explicit. */
 export function residentialBrowseRecords(q:Pick<ResidentialQuery,'countryCode'|'priceAreaObjectId'|'month'|'regionObjectId'>,c:RetailSelectionCatalog):CatalogRecord[]{return candidates(q,c);}
@@ -160,13 +160,36 @@ export function residentialBrowseRegionRecords(
   .flatMap(r=>forArea(r.data.priceAreaObjectId))
   .map(r=>[r.release.releaseId,r])).values()];
 }
+/** 11、12、1、2、3 reads 11–3 月. */
+export function residentialMonths(months:readonly number[]):string{
+ if(months.length===12)return '全年';
+ const runs:number[][]=[];
+ for(const month of [...months].sort((a,b)=>a-b)){const last=runs.at(-1);if(last?.at(-1)===month-1)last.push(month);else runs.push([month]);}
+ if(runs.length>1&&runs[0]![0]===1&&runs.at(-1)!.at(-1)===12)runs[0]=[...runs.pop()!,...runs[0]!];
+ return runs.map(run=>run.length>1?`${run[0]}–${run.at(-1)}`:run[0]).join('、')+' 月';
+}
+/** One place, one price: the one that applies there, and the other prices inside a chosen province or city. */
+export function residentialForRegion(q:Pick<ResidentialQuery,'countryCode'|'month'|'regionObjectId'> & {priceAreaObjectId?:string},c:RetailSelectionCatalog):{current:CatalogRecord|null;others:CatalogRecord[]}{
+ if(!q.regionObjectId)return {current:null,others:[]};
+ const regions=c['geo-grid'].records.filter(r=>r.release.categoryCode==='ADMIN_REGION'),ids=new Map(regions.map(r=>[r.release.releaseId,r.release.objectId]));
+ const byId=new Map(regions.map(r=>[r.release.objectId,r])),within=new Set<string>();
+ const place=c.regionSeats?.[q.regionObjectId]??q.regionObjectId;
+ for(let id:string|undefined=place;id&&!within.has(id);id=ids.get(byId.get(id)?.data.parentRegionReleaseId))within.add(id);
+ const binding=(r:CatalogRecord)=>c['geo-grid'].residentialGroupBindings?.find(b=>b.objectId===r.release.objectId);
+ const all=residentialBrowseRegionRecords(q,c),near=place===q.regionObjectId?all:residentialBrowseRegionRecords({...q,regionObjectId:place},c);
+ const rows=near.length?near:all;
+ const current=rows.find(r=>binding(r)?.regionObjectIds.some(id=>within.has(id)))??rows.find(r=>!binding(r))??rows[0]??null;
+ if(!current||!['PROVINCE','CITY'].includes(byId.get(q.regionObjectId)?.data.level))return {current,others:[]};
+ const face=(r:CatalogRecord)=>JSON.stringify([r.data.displayName,r.data.seasons]),seen=new Set([face(current)]);
+ return {current,others:all.filter(r=>!seen.has(face(r))&&seen.add(face(r)))};
+}
 export function residentialSchemes(q:Pick<ResidentialQuery,'countryCode'|'priceAreaObjectId'|'month'|'regionObjectId'>,c:RetailSelectionCatalog){return [...new Map(candidates(q,c).map(r=>[r.data.schemeCode,{schemeCode:String(r.data.schemeCode),displayName:String(r.data.displayName)}])).values()];}
 function residentialModeSeasons(record:CatalogRecord,timeOfUse:boolean):any[] {
  return record.data.seasons.filter((season:any)=>season.tiers.some((tier:any)=>timeOfUse
   ?Object.values(tier.prices).some((fact:any)=>fact.status!=='NOT_APPLICABLE')
   :tier.allDayPrice.status!=='NOT_APPLICABLE'));
 }
-function residentialMonthApplies(season:any,month:number):boolean {
+export function residentialMonthApplies(season:any,month:number):boolean {
  const a=season.applicability;
  return a.kind==='ALL_YEAR'||(a.kind==='MONTHS'&&a.months.includes(month));
 }
@@ -179,9 +202,13 @@ function automaticResidentialRecords(q:ResidentialQuery,c:RetailSelectionCatalog
  const parents=new Map(geo.map(r=>[r.release.objectId,ids.get(r.data.parentRegionReleaseId)]));
  const contains=(parent:string,child:string)=>{const seen=new Set<string>();let id:string|undefined=child;while(id&&!seen.has(id)){if(id===parent)return true;seen.add(id);id=parents.get(id);}return false;};
  const bindings=c['geo-grid'].residentialGroupBindings??[];
- const explicit=q.regionObjectId?raw.filter(r=>{const b=bindings.find(b=>b.countryCode===q.countryCode&&b.objectId===r.release.objectId);return b&&b.regionObjectIds.some(id=>contains(id,q.regionObjectId!))&&!b.excludedRegionObjectIds.some(id=>contains(id,q.regionObjectId!));}):[];
- // Approved parent-area adoption remains available without an independent child rule.
- const scoped=explicit.length?explicit:raw;
+ const bindingOf=(r:CatalogRecord)=>bindings.find(b=>b.countryCode===q.countryCode&&b.objectId===r.release.objectId);
+ // A whole province or city uses the price of the county that its government sits in.
+ const region=q.regionObjectId&&(c.regionSeats?.[q.regionObjectId]??q.regionObjectId);
+ const explicit=region?raw.filter(r=>{const b=bindingOf(r);return b&&b.regionObjectIds.some(id=>contains(id,region))&&!b.excludedRegionObjectIds.some(id=>contains(id,region));}):[];
+ // A city with its own price uses that one; every other place uses the price of the whole area.
+ const shared=raw.filter(r=>!bindingOf(r));
+ const scoped=explicit.length?explicit:shared.length?shared:raw;
  const tou=q.timeOfUse===true;
  const mode=scoped.filter(r=>residentialModeSeasons(r,tou).length);
  if(!mode.length)return {rows:[],reason:tou?'RESIDENTIAL_TOU_NOT_AVAILABLE':'RESIDENTIAL_BASELINE_NOT_AVAILABLE'};

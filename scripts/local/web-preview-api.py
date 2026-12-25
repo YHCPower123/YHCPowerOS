@@ -12,6 +12,7 @@
 import asyncio
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from uuid import UUID
@@ -24,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'services/platform-
 # 参考小时数按桌面端同一套辐射算法计算。
 sys.path.insert(1, str(Path(__file__).resolve().parents[2] / 'apps/desktop/load-engine'))
 from dev_catalog import ACTOR, SAMPLES, load_catalog, local_database  # noqa: E402
+from local_climate import LocalClimate  # noqa: E402
 from yhcpower_platform.acceptance.policy import COUNTRIES  # noqa: E402
 from yhcpower_platform.admin_staff.policy import Person  # noqa: E402
 from yhcpower_platform.admin_staff.repository import PostgresStaffRepository  # noqa: E402
@@ -31,7 +33,6 @@ from yhcpower_platform.catalog_access import (FEATURES, LOAD_FEATURE_CODE, PRODU
                                               WEATHER_FEATURE_CODE)
 from yhcpower_platform.main import create_app  # noqa: E402
 from yhcpower_platform.settings import Settings  # noqa: E402
-from yhcpower_platform.weather_resource.artifacts import WeatherArtifactStore  # noqa: E402
 
 
 class LocalAdmin:
@@ -106,7 +107,9 @@ def main():
         raise SystemExit('只能用于本机开发环境')
     if owner:
         asyncio.run(load_catalog(owner, folder))
-    climate = WeatherArtifactStore(folder / 'weather/annual')
+        subprocess.Popen([sys.executable, '-B', str(Path(__file__).with_name('local_climate.py')), str(folder)],
+                         env={**os.environ, 'YHC_PREVIEW_OWNER_DATABASE_URL': owner})
+    climate = LocalClimate(folder)
     admin = LocalAdmin(admin_port, PostgresStaffRepository(settings.database_url.get_secret_value()))
     admin_app = create_app(settings=settings.model_copy(update={'product_web_origin': None}), catalog_access_provider=admin,
                            weather_artifact_store=climate)

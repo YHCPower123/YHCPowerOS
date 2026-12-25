@@ -61,6 +61,24 @@ fn root()->Result<PathBuf,String>{portable::current_root()?.ok_or_else(||"SOFTWA
 fn runtime_id(root:&std::path::Path)->Result<String,String>{Ok(portable::read_manifest(&root.join("runtime/manifest.json"))?.1)}
 fn public_key()->Result<&'static str,String>{option_env!("YHC_SOFTWARE_UPDATER_PUBKEY").filter(|s|!s.is_empty()).ok_or_else(||"SOFTWARE_CHANNEL_NOT_CONFIGURED".into())}
 
+/// Needs no sign-in: the notice is shown right after the start.
+#[tauri::command]
+pub(crate) async fn read_update_notice(app: tauri::AppHandle) -> Result<Value, String> {
+    let access = app.try_state::<Arc<crate::loopback_access::LoopbackAccess>>()
+        .ok_or("SOFTWARE_CHANNEL_REFUSED")?.inner().clone();
+    let mut answer = access.read_update_notice().await?;
+    Ok(json!({"currentVersion": version(&app), "notice": answer["notice"].take()}))
+}
+/// The address is fixed by the build, never given by the page.
+#[tauri::command]
+pub(crate) fn open_desktop_download_page() -> Result<(), String> {
+    let profile = crate::loopback_access::Profile::compiled()?;
+    if !cfg!(windows) || !profile.is_product_https() {
+        return Err("SOFTWARE_CHANNEL_REFUSED".into());
+    }
+    std::process::Command::new("explorer.exe").arg(format!("{}/download", profile.origin))
+        .spawn().map(|_| ()).map_err(|_| "SOFTWARE_BROWSER_OPEN_FAILED".into())
+}
 #[tauri::command]
 pub(crate) fn read_software_update_state(app:tauri::AppHandle,session_epoch:u64)->Result<Value,String>{require_epoch(&app,session_epoch)?;serde_json::to_value(read_state(&app)?).map_err(|_|"SOFTWARE_STATE_INVALID".into())}
 #[tauri::command]

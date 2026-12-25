@@ -158,3 +158,15 @@ it('constrains the sidebar in a small window without losing the wider preference
     await resize(initial)
   }
 })
+it.each([[true],[false]])('shows the hidden window after its own title bar is drawn, also without one (%s)',async works=>{
+  const seen:string[]=[]
+  api.send.mockImplementation((command:string,args:{action?:string}={})=>{
+    if(command!=='desktop_frame')return Promise.resolve(null)
+    if(args.action==='install'&&!works)return Promise.reject(Error('FRAME_UNAVAILABLE'))
+    if(args.action==='show')seen.push(document.querySelector('[data-native-frame="true"]')?'own bar':'system bar')
+    return Promise.resolve(description('staging'))
+  })
+  const w=mount(AppShell,{props:{screen:'start',mode:'ai'},attachTo:document.body})
+  await vi.waitFor(()=>expect(seen).toEqual([works?'own bar':'system bar']))
+  w.unmount()
+})

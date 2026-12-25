@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,inject,onMounted,ref,shallowRef,watch} from 'vue';
 import {energyKey,type Frame} from './energyLab';
+import {productName} from '../../application/desktopBrand';
 import {atTime,numberText as n,reportName,type FootprintReport} from './footprintReport';
 import {archiveCatalog,archiveTotals,type ArchivedPlant,type ArchiveStatus} from './energyHistory';
 import {historicalReport,periodOf,type Mode} from './historyTotals';
@@ -86,7 +87,7 @@ async function save(kind:'pdf'|'docx'){
 <template>
  <dialog ref="dialog" class="report" data-report aria-label="产品全生命周期碳足迹分析报告"
   @keydown.esc.stop @cancel="busy&&$event.preventDefault()" @close="emit('close')">
-  <header><div><small>源和储　/　能碳管理　/　本地采集</small><h2>产品全生命周期碳足迹分析报告</h2></div>
+  <header><div><small>{{ productName() }}　/　能碳管理　/　本地采集</small><h2>产品全生命周期碳足迹分析报告</h2></div>
    <button type="button" :disabled="busy" @click="close">返回大屏</button></header>
   <fieldset :disabled="busy||updating">
    <label>企业<select v-model="company" data-report-company @change="choosePlant">

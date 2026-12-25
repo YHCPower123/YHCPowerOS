@@ -142,7 +142,7 @@ try {
         $manifestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $manifest).Hash.ToLowerInvariant()
         [IO.File]::WriteAllLines($release, @($version, $manifestHash), $utf8)
         $compilerArgs += "/resource:$release,YHCPowerOS.PortableRelease", "/resource:$icon,YHCPowerOS.OfficialIcon"
-        $source += (Join-Path $PSScriptRoot 'StandardPortableDesktop.cs'), (Join-Path $PSScriptRoot 'StandardPortablePayload.cs')
+        $source += (Join-Path $PSScriptRoot 'StandardPortableDesktop.cs'), (Join-Path $PSScriptRoot 'StandardPortablePayload.cs'), (Join-Path $PSScriptRoot 'InstalledCopy.cs')
         $metadata = Join-Path $work 'PortableAssemblyInfo.cs'
         $fileVersion = ($version -split '[-+]')[0]
         [IO.File]::WriteAllText($metadata, @"
@@ -161,7 +161,7 @@ using System.Reflection;
     $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     $compilerArgs += '/nologo', '/codepage:65001', '/target:winexe', '/optimize+',
         '/reference:System.IO.Compression.dll', '/reference:System.Windows.Forms.dll',
-        '/reference:System.Drawing.dll', '/reference:System.Web.Extensions.dll',
+        '/reference:System.Drawing.dll', '/reference:System.Web.Extensions.dll', '/reference:System.Security.dll', '/reference:System.Management.dll',
         "/win32icon:$icon", "/out:$extractor"
     & $csc @compilerArgs @source
     if ($LASTEXITCODE -ne 0) {

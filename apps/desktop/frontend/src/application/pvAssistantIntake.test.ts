@@ -7,6 +7,12 @@ import type { CouplingCommon } from './couplingTypes';
 import type { ProjectAiCapacityGroup } from './projectAi';
 
 describe('standalone PV chat intake', () => {
+ it('reads a stated project without asking the AI, but not a question about one', () => {
+  expect(readPvProjectIntake('惠州市，年用电118万，做光伏储能项目')).toMatchObject({ models: ['PV', 'STORAGE'], energy: { period: 'ANNUAL', kwh: '1180000' }, locationText: '惠州市，年用电118万，做光伏储能项目' });
+  expect(readPvProjectIntake('年用电118万度，要建一个工商业光储项目')).toMatchObject({ models: ['PV', 'STORAGE'] });
+  for (const text of ['惠州市，年用电118万度，做光伏储能项目要注意什么', '年用电118万度，怎么做光伏储能项目', '年用电118万度，不做光伏', '惠州市，做光伏储能项目'])
+   expect(readPvProjectIntake(text), text).toBeNull();
+ });
  it('recognizes the user example and preserves the monthly assumption', () => {
   const text = '每月15万用电量的企业，能装多大光伏';
   expect(isPvAssessmentRequest(text)).toBe(true);

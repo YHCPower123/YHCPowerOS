@@ -118,7 +118,10 @@ function valuationScopeKey(parts:unknown[]):string{
 export function readCouplingValuation(input:CouplingWorkspaceInput,prepared:CouplingWorkspacePreparation,sources:CouplingPreparedSources,phase:'HISTORY'|'SIMULATION'|'BILL_TARIFF'|'CHART_SPOT'='SIMULATION',onTariffFacts?:(facts:Record<string,SceneTariffMonthFacts|null>)=>void):Promise<CouplingValuationPrepared|null>{
  // An old no-node chart snapshot must not turn into an implicit node choice.
  if(!input.bill.projectSpot&&!input.bill.spotNodeId&&(phase==='CHART_SPOT'||phase!=='BILL_TARIFF'&&input.common.projectType==='UTILITY_SCALE'))return Promise.resolve(null);
- const voltage=input.bill.tariffScope.voltageLevel||input.models.map(m=>input.modelInputs[m]?.householdVoltageV).find(v=>typeof v==='string')||null;
+ // A home pays the residential price, which exists only below 1 kV. The voltage class of the
+ // bill belongs to agency prices for business users and never decides what a home pays.
+ const homeVoltage=()=>input.models.map(m=>input.modelInputs[m]?.householdVoltageV).find((v):v is string=>typeof v==='string'&&v!=='')??'220';
+ const voltage=input.common.projectType==='RESIDENTIAL'?homeVoltage():input.bill.tariffScope.voltageLevel||null;
  const key=JSON.stringify([phase,input.common.countryCode,input.common.projectType,input.common.businessMonth,input.common.provinceObjectId,input.common.cityObjectId,input.common.countyObjectId,input.bill.tariffScope,input.bill.spotNodeId,input.bill.months.map(m=>[m.month,projectBillPrices(m,input.bill.touPlan)]),voltage,...(input.bill.months.some(m=>m.origins?.bandPrices.some(v=>v!==null)&&m.bandPrices.every(v=>v===null))?['PROJECT_TABLE']:[]),...(input.bill.agencyConversion?[input.bill.agencyConversion.ruleJson]:[]),...(input.bill.touPlan?[input.bill.touPlan]:[]),...(input.bill.projectSpot?[input.bill.projectSpot]:[])]);
  const recognizedBillMonths=input.bill.months.filter(row=>row.reportedTotalKwh!==undefined).map(row=>[row.month,row.origins?.bandPrices??null]);
  const valuationKey=recognizedBillMonths.length?JSON.stringify([...JSON.parse(key),{recognizedBillMonths}]):key;
@@ -184,8 +187,8 @@ export function readCouplingValuation(input:CouplingWorkspaceInput,prepared:Coup
   })().catch(()=>null):Promise.resolve(null);
 
   if(phase!=='BILL_TARIFF'&&phase!=='CHART_SPOT'&&c.projectType==='RESIDENTIAL'&&!input.bill.spotNodeId){
-   if(!r.catalog||!voltage)return null;
-   const kv=String(voltage).includes('.')?String(voltage):Exact.of(String(voltage)).div('1000').text();
+   if(!r.catalog)return null;
+   const kv=Exact.of(homeVoltage()).div('1000').text();
    const choices=await readResidentialPriceChoices(r.catalog,scope,location,c.businessMonth,kv),residential=residentialPricesFromChoices(choices)[1]!.residential!;
    if(!residential.record)return null;
    const months=new Map([...new Set(axis.map(t=>t.slice(0,7)))].map(m=>[m,residentialMonthlySaving(m,'0','0',residential).tiers[0]?.unitPriceCnyPerKwh??null]));

@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictInt, field_validator
 
@@ -42,5 +43,8 @@ class AccountListQuery(BaseModel):
     status: Literal["PENDING_ACTIVATION", "ACTIVE"] | None = None
     brand: str | None = Field(default=None, max_length=120)
     search: str | None = Field(default=None, max_length=120)
+    tier: Literal["REGISTERED", "OEM", "TEAM_OEM"] | None = None
+    registeredFrom: date | None = None
+    registeredTo: date | None = None
     limit: StrictInt = Field(default=50, ge=1, le=200)
     offset: StrictInt = Field(default=0, ge=0, le=9223372036854775807)

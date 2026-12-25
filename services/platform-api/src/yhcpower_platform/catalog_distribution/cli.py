@@ -15,6 +15,12 @@ from .snapshot import read_formal_snapshot, restrict_snapshot
 from .projection import PROJECTIONS
 
 
+# What every desktop asks for (`Profile::scope` and `available_scopes` in the desktop's loopback_access.rs).
+# On a new server nobody has built these packages yet; without them each update check fails.
+DESKTOP_FEATURES = ("GEO_GRID", "PROXY_TARIFF", "RETAIL_TOU_TARIFF", "TOU_PERIOD")
+DESKTOP_COUNTRIES = ("CN", "VN")
+
+
 async def _revision(database_url: str) -> int:
     connection = await asyncpg.connect(database_url)
     try:
@@ -117,11 +123,19 @@ async def reconcile_once(database_url: str, artifact_dir: Path) -> bool:
     return changed
 
 
+def register_desktop_scopes(artifact_dir: Path) -> None:
+    store = ArtifactStore(artifact_dir).for_projection("business-1")
+    for country in DESKTOP_COUNTRIES:
+        store.register_scope({"countryCode": country, "scopeType": "GLOBAL", "ownerOemId": None,
+                              "featureCodes": list(DESKTOP_FEATURES)})
+
+
 async def auto_build_loop(database_url: str, artifact_dir: Path, stop: asyncio.Event,
                           *, interval_seconds: float = 5.0) -> None:
     """Reconcile committed changes in dev/staging; failures remain visible and retryable."""
     while not stop.is_set():
         try:
+            await asyncio.to_thread(register_desktop_scopes, artifact_dir)
             await reconcile_once(database_url, artifact_dir)
         except asyncio.CancelledError:
             raise

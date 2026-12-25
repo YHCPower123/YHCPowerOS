@@ -48,6 +48,8 @@ def test_migration_publishes_the_same_rule_the_server_describes():
     first = json.loads(text.split("$rule$")[1])
     # 000150 raises the team limit and adds what more projects cost; the database test below compares the result.
     first["tiers"]["TEAM_OEM"]["projects"] = 300
+    # 000159 opens projects on the web after sign-in.
+    first["modules"]["project"]["web"] = "signed-in"
     assert first | {"addOn": default_rule()["addOn"]} == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, first) == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, default_rule()) == default_rule()
@@ -313,7 +315,7 @@ def test_free_projects_end_and_oem_projects_stay(owned_database):
         content["tiers"]["REGISTERED"] = {"projects": 20, "keepDays": None}
         publish = ("WITH added AS (INSERT INTO public.calculation_rule_release(country_code,rule_key,published_revision,content) "
                    "VALUES('CN','ACCOUNT_ACCESS',$1,$2::jsonb) RETURNING 1) SELECT * FROM added")
-        for revision, days in ((3, None), (4, 30)):
+        for revision, days in ((4, None), (5, 30)):
             content["tiers"]["REGISTERED"]["keepDays"] = days
             await admin(publish, revision, json.dumps(content))
             await admin("UPDATE public.calculation_rule_state SET published_revision=$1,revision=revision+2 WHERE rule_key='ACCOUNT_ACCESS'", revision)

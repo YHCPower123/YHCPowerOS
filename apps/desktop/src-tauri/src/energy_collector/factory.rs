@@ -3,6 +3,49 @@ use super::*;
 const AGENT:&[u8]=concat!(include_str!("../../../../../scripts/energy-lab/plant_stream.py"),"\n",include_str!("../../../../../scripts/energy-lab/factory_receiver.py")).as_bytes();
 const TABLES:&str=include_str!("../../../../../scripts/energy-lab/factory_receiver.sql");
 
+// The example sites are computed on this PC by the same modules the server runs.
+// Their curves are a pinned build input (build.rs), never part of the source.
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+const SAMPLE:&[(&str,&[u8])]=&[
+    ("__init__.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/__init__.py")),
+    ("model.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/model.py")),
+    ("facility.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/facility.py")),
+    ("receiver.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/receiver.py")),
+    ("public_campus.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/public_campus.py")),
+    ("public-4.dat.gz",include_bytes!(concat!(env!("OUT_DIR"),"/energy-sample-public-4.dat.gz"))),
+    ("reference.gz",include_bytes!(concat!(env!("OUT_DIR"),"/energy-sample-reference.gz"))),
+];
+
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+fn stage_sample(folder:&Path)->Result<()>{
+    if SAMPLE.iter().any(|(_,bytes)|bytes.is_empty()){return Err("example data not included in this build".into())}
+    let mut dir=folder.to_path_buf();
+    for part in ["plant-sample","energy_fleet"]{
+        dir.push(part);check(&dir)?;
+        fs::create_dir_all(&dir)?;
+    }
+    for (name,bytes) in SAMPLE{
+        let path=dir.join(name);
+        check(&path)?;
+        if fs::read(&path).ok().as_deref()==Some(*bytes){continue}
+        let mut next=tempfile::NamedTempFile::new_in(&dir)?;
+        std::io::Write::write_all(&mut next,bytes)?;
+        next.persist(&path)?;
+    }
+    Ok(())
+}
+
+// Tells the reader that a page is open. One small write every half minute.
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+pub(super) fn watched(lab:&Lab)->Result<()>{
+    let path=lab.folder.join("plant-viewer");
+    check(&path)?;
+    let recent=fs::metadata(&path).and_then(|m|m.modified()).ok()
+        .and_then(|t|SystemTime::now().duration_since(t).ok()).is_some_and(|age|age.as_secs()<30);
+    if !recent&&lab.folder.is_dir(){fs::write(&path,b"1")?}
+    Ok(())
+}
+
 fn connect(lab:&Lab,write:bool)->Result<Option<Connection>>{
     check(&lab.folder)?;
     for name in ["plant.sqlite3","plant.sqlite3-wal","plant.sqlite3-shm","plant-reader.dpapi","plant-reader.lock"]{
@@ -112,12 +155,16 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
     };
     // Reconnect a previously enabled receiver after Windows or the process
     // exited. Do not start a stopped reader, including concurrent user stops.
-    let resume=op=="plant_status" && arg["readOnly"]!=true && db.query_row("SELECT enabled=1 AND pulse<unixepoch()-75 AND status<>'expired' FROM plant_control",[],|r|r.get::<_,bool>(0))?;
+    // A reader left running by an earlier version of the app is replaced too.
+    let script=lab.folder.join(format!("plant-reader-{:x}.py",Sha256::digest(AGENT)));
+    let outdated=!script.exists();
+    let resume=op=="plant_status" && arg["readOnly"]!=true && db.query_row("SELECT enabled=1 AND (pulse<unixepoch()-75 OR ?) AND status<>'expired' FROM plant_control",[outdated],|r|r.get::<_,bool>(0))?;
     if resume {db=connect(lab,true)?.ok_or("reader missing")?;}
     if op=="plant_policy"{set_periods(&mut db,arg)?;} else if op=="plant_start" || resume {
         if !lab.python.is_file(){return Err("runtime unavailable".into())}
-        let script=lab.folder.join(format!("plant-reader-{:x}.py",Sha256::digest(AGENT)));
         check(&script)?;
+        #[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+        stage_sample(&lab.folder)?;
         if !script.exists(){
             use std::io::Write;
             let mut out=fs::OpenOptions::new().write(true).create_new(true).open(&script)?;
@@ -126,7 +173,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
         if fs::read(&script)?.as_slice()!=AGENT{return Err("unexpected receiver".into())}
         let tx=db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let n=tx.execute("UPDATE plant_control SET generation=generation+1,enabled=1,status='connecting',pulse=unixepoch()
-            WHERE (enabled=0 AND ?=0) OR (enabled=1 AND pulse<unixepoch()-75)",[resume as i64])?;
+            WHERE (enabled=0 AND ?=0) OR (enabled=1 AND (pulse<unixepoch()-75 OR ?))",params![resume as i64,outdated])?;
         if n==1 {
             let generation:i64=tx.query_row("SELECT generation FROM plant_control",[],|r|r.get(0))?;
             let mut child=Command::new(&lab.python);
@@ -137,9 +184,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
                 if format!("{:x}",Sha256::digest(fs::read(&lab.python)?))!="435e222945e1a110559fb71b5ebff8c3d698689b5e5eee0371815c1141d72738"{
                     return Err("runtime changed".into())
                 }
-                child.arg(match option_env!("YHC_PRODUCT_ENVIRONMENT"){
-                    Some("production")=>"--production",Some("staging")=>"--staging",_=>return Err("channel".into())
-                });
+                child.arg("--sample");
             }
             child.current_dir(&lab.folder).creation_flags(0x08000000).spawn()?;
         }

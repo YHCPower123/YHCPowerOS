@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from ..acceptance.policy import COOKIE, COUNTRIES, FEATURES, stamp
 from ..catalog_access import LOAD_FEATURE_CODE, PRODUCT_FEATURE_CODE, WEATHER_FEATURE_CODE
+from ..request_guard import request_address
 from .account_service import AccountError
 from .wechat_demo import DemoError
 
@@ -103,7 +104,7 @@ class ProductWechatAccess:
             await body(request)
             if accounts is not None:
                 try:
-                    accounts.throttle("wechat-product:" + (request.client.host if request.client else "unknown"))
+                    accounts.throttle("wechat-product:" + request_address(request))
                 except AccountError as error:
                     raise HTTPException(error.status, error.code) from None
             response.headers["Cache-Control"] = "no-store"

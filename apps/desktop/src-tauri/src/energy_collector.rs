@@ -665,6 +665,10 @@ pub fn demo(resources:&Path,op:String,arg:Value)->Result<Value>{
     }
     // First use only. Respect deliberate stops in subsequent sessions.
     let init=op=="plant_status" && arg["readOnly"]!=true && arg["dashboard"]==true && !lab.folder.join("plant.sqlite3").exists();
+    if op=="plant_status" && arg["readOnly"]!=true || op=="plant_start"{
+        check(&lab.folder)?;fs::create_dir_all(&lab.folder)?;
+        factory::watched(&lab)?;
+    }
     if init{factory::handle(&lab,"plant_start",&Value::Null)?;}
     factory::handle(&lab,&op,&arg)
 }

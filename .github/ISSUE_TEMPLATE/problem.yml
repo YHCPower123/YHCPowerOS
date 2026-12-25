@@ -10,4 +10,4 @@ body:
   - type: input
     attributes:
       label: 版本和使用方式
-      placeholder: 例如 0.1.89，桌面端
+      placeholder: 例如 0.1.93，桌面端

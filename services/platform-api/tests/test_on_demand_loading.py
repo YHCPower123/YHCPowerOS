@@ -95,3 +95,71 @@ def test_only_listed_catalog_reads_are_compressed_and_only_on_request():
     assert small.headers['content-encoding'] == 'gzip' and small.content == body
     assert 'content-encoding' not in client.get(listed, headers={'accept-encoding': 'identity'}).headers
     assert 'content-encoding' not in client.get(other, headers={'accept-encoding': 'gzip'}).headers
+
+
+def test_simultaneous_requests_share_one_read_and_one_may_leave():
+    async def scenario():
+        source, ready = Source(), asyncio.Event()
+
+        async def slow():
+            source.reads += 1
+            await ready.wait()
+            return source.reads
+        cache = RevisionCache(source.current)
+        waiting = [asyncio.create_task(cache.get('CN', slow)) for _ in range(5)]
+        await asyncio.sleep(0.01)
+        waiting[0].cancel()
+        await asyncio.sleep(0)
+        ready.set()
+        assert await asyncio.gather(*waiting[1:]) == [1, 1, 1, 1]
+        assert source.reads == 1
+    asyncio.run(scenario())
+
+
+def test_failed_read_reaches_everyone_and_is_tried_again():
+    async def scenario():
+        source = Source()
+
+        async def broken():
+            source.reads += 1
+            raise ValueError('down')
+        cache = RevisionCache(source.current)
+        results = await asyncio.gather(*(cache.get('CN', broken) for _ in range(3)), return_exceptions=True)
+        assert [str(error) for error in results] == ['down'] * 3 and source.reads == 1
+        assert await cache.get('CN', source.read) == 0
+    asyncio.run(scenario())
+
+
+def test_a_province_with_several_price_areas_uses_the_one_of_its_government_seat():
+    from test_country_catalog import record, seeded_service, uid
+
+    async def run():
+        service = await seeded_service()
+        repo = service.repository
+        await repo.save('geo-grid', record('PRICE_AREA', 13, 113, dict(priceAreaCode='SYNTHETIC_SEAT', displayName='合成省会价区')))
+        for number, code, level, parent in ((30, 'CN_C_4401', 'CITY', 102), (31, 'CN_D_440104000000', 'COUNTY', 130)):
+            await repo.save('geo-grid', record('ADMIN_REGION', number, 100 + number, dict(
+                regionCode=code, displayName=code, level=level, parentRegionReleaseId=uid(parent), active=True)))
+        await repo.save('geo-grid', record('REGION_PRICE_AREA_BINDING', 40, 140, dict(regionObjectId=uid(30),
+            gridAreaObjectId=None, priceAreaObjectId=uid(13), coverageType='COMBINATION', isDefault=False), schema_version='2.0.0'))
+        asked = dict(country_code='CN', province_object_id=uid(2), city_object_id=None, county_object_id=None,
+                     grid_area_object_id=None, catalog_type='tou-plans')
+
+        async def month(**more):
+            return await service.resolve_price_area_month(**{**asked, **more}, business_month='2026-08',
+                                                          effective_at='2026-08-01T00:00:00Z')
+        assert (await month())['status'] == 'AMBIGUOUS_MATCH'
+
+        async def seats(_country):
+            return {uid(2): uid(31)}
+        service.region_seats = seats
+        found = await month()
+        assert (found['status'], found['priceAreaObjectId']) == ('RESOLVED', uid(13))
+        assert found['provinceReleaseId'] and found['cityReleaseId'] is found['countyReleaseId'] is None
+        year = await service.resolve_price_area_months(['2026-07', '2026-08'], **asked)
+        assert [row['priceAreaObjectId'] for row in year['months']] == [uid(13)] * 2
+        assert [row['businessMonth'] for row in year['months']] == ['2026-07', '2026-08']
+        # The admin maintains exact areas, so it is still asked to choose.
+        assert await service._seat_selection({**asked, 'catalog_type': 'proxy-tariffs-maintenance'}) is None
+        assert (await month(include_navigation=True))['status'] == 'AMBIGUOUS_MATCH'
+    asyncio.run(run())

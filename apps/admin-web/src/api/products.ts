@@ -23,7 +23,7 @@ export interface SceneReferenceList{items:SceneFullReference[];total:number;revi
 export interface ProductAdminRow extends ProductRecord{currentStatus:'PUBLISHED'|'STOPPED'|null;currentRevision:number|null}
 export interface ProductList{items:ProductAdminRow[];total:number}
 export interface DeletePreview{productId:string;revision:number;sceneIds:string[];previewDigest:string}
-export interface AccountPublicRow{userId:string;loginName:string;displayName:string;status:'PENDING_ACTIVATION'|'ACTIVE';brand:'源和储';expiresAt:null}
+export interface AccountPublicRow{userId:string;loginName:string;displayName:string;status:'PENDING_ACTIVATION'|'ACTIVE';brand:'源和储';expiresAt:null;registeredAt?:string|null;phone?:string|null}
 export interface AccountPublicList{items:AccountPublicRow[];total:number}
 export function newDraft(category:ProductCategory):ProductDraft{return{name:'',category,subcategory:'',brand:'',model:'',description:'',parameters:{kind:category},dimensions:{},weight:{},price:{currency:'CNY',unitPrice:null,totalPrice:null,basisQuantity:null,basisUnit:null,taxNote:'',scopeNote:''}};}
 // Admin-specific view definitions. No Desktop UI imports, computed defaults,

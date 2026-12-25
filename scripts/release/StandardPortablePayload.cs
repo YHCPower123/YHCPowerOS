@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -21,6 +22,10 @@ internal sealed class StandardPortablePayload : IDisposable
     internal readonly string Version;
     internal readonly OemDesktopPackage Brand;
     internal readonly bool InvalidBrand;
+    // The installed program needs these two to make a package for its user (oem_package.rs).
+    private const string KitFolder = "installation-kit";
+    private readonly string installer;
+    private readonly byte[] installerSignature;
     private readonly FileStream stream;
     private readonly ZipArchive archive;
     private readonly Dictionary<string, ReleaseFile> files;
@@ -38,6 +43,7 @@ internal sealed class StandardPortablePayload : IDisposable
 
         }
 
+        installer = installerPath;
         stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(installerPath), PackageFile));
         try
         {
@@ -85,8 +91,16 @@ internal sealed class StandardPortablePayload : IDisposable
                 if (file.Entry == null)
                     throw InvalidPackage();
 
+            ZipArchiveEntry signatureEntry;
+            if (brandEntries.TryGetValue(OemDesktopPackage.InstallerSignatureEntry, out signatureEntry))
+            {
+                try { installerSignature = OemDesktopPackage.ReadInstallerSignature(signatureEntry); }
+                catch (InvalidDataException) { }
+            }
+
+            // Every package carries the installer's signature; the other three files make a brand.
             InvalidBrand = duplicateBrand;
-            if (!InvalidBrand && brandEntries.Count != 0)
+            if (!InvalidBrand && brandEntries.Count != (signatureEntry == null ? 0 : 1))
             {
                 try { Brand = OemDesktopPackage.ReadDisplayEntries(installerPath, brandEntries); }
                 catch (IOException) { InvalidBrand = true; }
@@ -132,7 +146,8 @@ internal sealed class StandardPortablePayload : IDisposable
     {
         string[] parts = name.Split('/');
         if (string.Equals(parts[0], ".oem", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(parts[0], "installation-source", StringComparison.OrdinalIgnoreCase))
+            string.Equals(parts[0], "installation-source", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(parts[0], KitFolder, StringComparison.OrdinalIgnoreCase))
             return false;
         foreach (string part in parts)
         {
@@ -164,17 +179,24 @@ internal sealed class StandardPortablePayload : IDisposable
             : @"\\?\" + path;
     }
 
-    internal void Install(string destination, Action<int> report, CancellationToken cancellation)
+    // With an installed copy, its folder gets the new program. Until the very last step the old one
+    // is complete and works; that step replaces the whole folder at once.
+    internal void Install(string destination, InstalledCopy previous, Action<int> report, CancellationToken cancellation)
     {
         string target = WindowsFilePath(DestinationPath(destination));
-        if (Directory.Exists(target) || File.Exists(target))
-            throw new IOException("请选择一个尚未使用的安装目录。");
+        if (previous == null && (Directory.Exists(target) || File.Exists(target)))
+            throw new IOException("请选择一个还没有使用的位置。");
+        if (previous != null && !File.Exists(Path.Combine(target, PortableDesktop.AppFileName)))
+            throw new IOException("原来的软件已经不在这个位置。请关闭安装程序，再重新打开。");
+        if (previous != null)
+            previous.WaitUntilClosed(cancellation);
 
         string parent = Path.GetDirectoryName(target);
         for (string current = parent; current != null; current = Path.GetDirectoryName(current))
             if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("安装路径包含重定向目录。请选择其他位置。");
+                throw new IOException("这个位置不能使用。请选择其他位置。");
         Directory.CreateDirectory(parent);
+        RemoveLeftovers(parent);
         string staging = Path.Combine(parent, ".yhcpower-extract-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
@@ -215,20 +237,92 @@ internal sealed class StandardPortablePayload : IDisposable
                         }
                     }
                     validated.FlushFinalBlock();
+                    if (previous != null)
+                        output.Flush(true);
                     if (written != expected.Length || Hex(sha.Hash) != expected.Hash)
                         throw InvalidPackage();
                 }
             }
             File.WriteAllBytes(Path.Combine(staging, ManifestFile), manifest);
+            if (installerSignature != null)
+            {
+                string kit = Path.Combine(staging, KitFolder);
+                Directory.CreateDirectory(kit);
+                File.Copy(installer, Path.Combine(kit, "installer.exe"));
+                File.WriteAllBytes(Path.Combine(kit, "installer.exe.minisig"), installerSignature);
+            }
             if (Brand != null)
-                Brand.WriteShortcutIcon(staging);
+                Brand.WriteInstallationSource(staging, Path.Combine(DestinationPath(destination), PortableDesktop.AppFileName));
+            if (previous != null)
+            {
+                previous.CopyOtherFiles(target, staging, cancellation);
+                previous.WaitUntilClosed(cancellation);
+            }
             cancellation.ThrowIfCancellationRequested();
-            Directory.Move(staging, target);
+            MoveIntoPlace(staging, target, previous != null, cancellation);
         }
         finally
         {
             if (Directory.Exists(staging))
-                Directory.Delete(staging, true);
+                DeleteFolder(staging);
+        }
+        RemoveLeftovers(parent);
+    }
+
+    private const string RetiredPrefix = ".yhcpower-remove-";
+
+    // Replaced program folders. What cannot be deleted now is deleted by the next installation.
+    private static void RemoveLeftovers(string parent)
+    {
+        try
+        {
+            foreach (string folder in Directory.GetDirectories(parent, RetiredPrefix + "*"))
+            {
+                Guid id;
+                if (!InstalledCopy.IsLink(folder) && Guid.TryParseExact(Path.GetFileName(folder).Substring(RetiredPrefix.Length), "N", out id))
+                    DeleteFolder(folder);
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+            if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(folder, true);
+    }
+
+    // Virus scanners open new programs for a moment, and Windows then refuses to move their folder.
+    private static void MoveIntoPlace(string staging, string target, bool replace, CancellationToken cancellation)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (replace)
+                    InstalledCopy.Swap(target, Path.Combine(Path.GetDirectoryName(target), RetiredPrefix + Guid.NewGuid().ToString("N")), staging);
+                else
+                    Directory.Move(staging, target);
+                return;
+            }
+            catch (Win32Exception error)
+            {
+                // Access denied and sharing violations: something still uses a file.
+                if (error.NativeErrorCode != 5 && error.NativeErrorCode != 32 && error.NativeErrorCode != 33)
+                    throw new IOException("这个位置不能直接升级，原来的软件没有改动。请安装到其他位置。");
+                if (attempt == 20)
+                    throw new StillRunningException("原来的软件还有文件正在使用，没有改动。请关闭正在使用它的程序，再继续。");
+            }
+            catch (Exception error)
+            {
+                if (!(error is IOException || error is UnauthorizedAccessException) || attempt == 20 || Directory.Exists(target))
+                    throw;
+            }
+            if (cancellation.WaitHandle.WaitOne(250))
+                throw new OperationCanceledException();
         }
     }
 

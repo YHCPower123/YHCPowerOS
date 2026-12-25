@@ -78,6 +78,10 @@ class CatalogGroupConfirmRequest(RuntimeModel):
     expected_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class CatalogStopRequest(RuntimeModel):
+    effective_month: str = Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")
+
+
 class CatalogMonthRangeConfirmRequest(CatalogGroupConfirmRequest):
     range: CatalogMonthRangeRequest
 

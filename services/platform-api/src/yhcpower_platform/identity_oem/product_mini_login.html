@@ -20,10 +20,12 @@
   const login = document.getElementById('login');
   const bind = document.getElementById('bind');
   const raw = location.hash.slice(1);
+  // What to open after signing in: the page that asked, or one part of the workspace.
+  const [, view] = /\.(tariff|products|knowledge|account|projects)$/.exec(raw) || [];
   const returning = raw.endsWith('.return') || sessionStorage.getItem('mini-return') === '1';
   const miniOnly = __MINI_PRODUCT_ENABLED__;
   if(miniOnly) sessionStorage.removeItem('mini-link');
-  const ticket = raw.replace(/\.return$/, '') || (!miniOnly && sessionStorage.getItem('mini-link'));
+  const ticket = raw.replace(/\.[a-z]+$/, '') || (!miniOnly && sessionStorage.getItem('mini-link'));
   const linking = !location.hash && Boolean(ticket);
   history.replaceState(null, '', '/mini-login');
   if (returning) sessionStorage.setItem('mini-return', '1');
@@ -39,7 +41,7 @@
         sessionStorage.removeItem('mini-link');
         sessionStorage.removeItem('mini-return');
         sessionStorage.setItem('mini-entry', '1');
-        return location.replace('/workspace?entry=mini' + (returning ? '&return=1' : ''));
+        return location.replace('/workspace?entry=mini' + (returning ? '&return=1' : view ? '&view=' + view : ''));
       }
       if (result.state === 'register-required') {
         registering = true;

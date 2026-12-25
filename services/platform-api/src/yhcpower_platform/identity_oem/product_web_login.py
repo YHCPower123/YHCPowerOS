@@ -10,11 +10,13 @@ from pathlib import Path
 from time import monotonic, time
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..request_guard import request_address
 from .account_models import RenameAccountRequest
 from .account_service import AccountError, token_hash
+from .platform_admin_access import CLIENT as ADMIN_CLIENT
 from .staging_wechat_login import MINI_APP
 from .wechat_demo import DemoError
 from .wechat_identity import WechatIdentityError, WechatIdentity
@@ -30,11 +32,17 @@ HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Con
 CATALOG = {
     ("GET", "/api/v2/catalog/geo-grid/options"),
     ("POST", "/api/v2/catalog/geo-grid/resolve"),
+    ("GET", "/api/v2/catalog/price-book"),
     ("GET", "/api/v2/catalog/tou-plans/effective"),
+    ("GET", "/api/v2/catalog/tou-plans/effective-year"),
+    ("GET", "/api/v2/catalog/proxy-tariffs/effective-year"),
     ("GET", "/api/v2/catalog/proxy-tariffs/current"),
     ("GET", "/api/v2/catalog/proxy-tariffs/effective"),
+    ("GET", "/api/v2/catalog/retail-tou-tariffs/residential/effective"),
     ("GET", "/api/v2/catalog/products"),
     ("GET", "/api/v2/knowledge/snapshot"),
+    ("GET", "/api/v2/knowledge/outline"),
+    ("GET", "/api/v2/knowledge/matches"),
     ("GET", "/api/v2/knowledge/search"),
     ("GET", "/api/v2/ai/status"),
     ("GET", "/api/v2/ai/site-visual-status"),
@@ -42,10 +50,11 @@ CATALOG = {
     ("POST", "/api/v2/ai/site-recognize"),
     ("POST", "/api/v2/ai/site-render"),
 }
-CLIENT_FILE = re.compile(r"/(?:assets|brand)/[^/\\\x00-\x1f]{1,160}|/visual-v62/[^\\\x00-\x1f]{1,240}"
+CLIENT_FILE = re.compile(r"/(?:assets|brand)/[^/\\\x00-\x1f]{1,160}|/(?:visual-v62|models3d)/[^\\\x00-\x1f]{1,240}"
                          r"|/model/[0-9a-f]{16}/[A-Za-z0-9_.-]{1,80}")
 # Pictures and lessons of the knowledge library; the route itself decides who may read which file.
 KNOWLEDGE_FILE = re.compile(r"/knowledge-v2/(?:assets/(?:thumbs|covers)/[a-z0-9-]+-landscape\.jpg|demos/[0-9]{2}-[a-z0-9-]+\.html|runtime/runtime\.(?:js|css))")
+KNOWLEDGE_ARTICLE = re.compile(r"/api/v2/knowledge/articles/[A-Za-z0-9][A-Za-z0-9-]{0,63}")
 # The model library: what is published, its files, the interiors for members, and the user's own models.
 MODELS_3D = re.compile(r"/api/v2/models-3d(?:/(?:files|interior)/[0-9a-f]{32})?")
 OWN_MODELS_3D = re.compile(r"/api/v2/account/models-3d(?:/[0-9a-f-]{36}(?:/file)?)?")
@@ -66,6 +75,8 @@ WEB_ROUTES = {
     ("GET", "/api/v2/sync/heads"), ("GET", "/api/v2/knowledge/home"),
     ("GET", "/api/v2/account/access"),
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),
+    ("GET", "/about"), ("GET", "/download"), ("GET", "/download/verify"), ("GET", PREFIX + "/download"),
+    ("GET", PREFIX + "/voice"), ("POST", PREFIX + "/voice"),
     ("GET", "/mini-login"), ("POST", PREFIX + "/mini/start"), ("POST", PREFIX + "/mini/session"), ("POST", PREFIX + "/mini/verify-phone"),
 }
 
@@ -111,13 +122,20 @@ class WebLogin:
         self.mini_exchange = mini_exchange
         self.mini_phone_exchange = mini_phone_exchange
 
+    @staticmethod
+    def from_admin(request):
+        """The admin shares this address, so its requests carry the web cookie too. They are the administrator's alone."""
+        return ADMIN_CLIENT in request.headers.getlist("x-yhcpower-client-id")
+
     def is_catalog_request(self, request):
         return (request.headers.getlist("host") == [self.host]
+                and not self.from_admin(request)
                 and self.consumer_route(request)
                 and (self.simulate or SESSION in request.cookies))
 
     def is_payment_request(self, request):
         return (request.headers.getlist("host") == [self.host]
+                and not self.from_admin(request)
                 and SESSION in request.cookies
                 and request.headers.get("authorization") is None)
 
@@ -132,7 +150,7 @@ class WebLogin:
     def consumer_route(request):
         return ((request.method, request.url.path) in CATALOG
                 or request.method == "GET" and (PRODUCT_DETAIL.fullmatch(request.url.path) or KNOWLEDGE_FILE.fullmatch(request.url.path)
-                                                or SIMULATION_READ.fullmatch(request.url.path)))
+                                                or KNOWLEDGE_ARTICLE.fullmatch(request.url.path) or SIMULATION_READ.fullmatch(request.url.path)))
 
     def local_request_allowed(self, request):
         if request.headers.getlist("host") != [self.host]:
@@ -141,8 +159,9 @@ class WebLogin:
         return (pair in WEB_ROUTES or self.consumer_route(request) or self.payment_route(request)
                 or (self.client_dir is not None and request.method == "GET" and CLIENT_FILE.fullmatch(request.url.path))
                 or (request.method == "GET" and
-                    re.fullmatch(r"/api/v2/projects/cloud(?:/[0-9a-f-]{36}(?:/files/[0-9a-f]{64})?)?", request.url.path))
+                    re.fullmatch(r"/api/v2/projects/cloud(?:/[0-9a-f-]{36}(?:/draft|/summary|/files/[0-9a-f]{64})?)?", request.url.path))
                 or pair == ("POST", "/api/v2/projects/cloud/h5")
+                or request.method == "DELETE" and re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}", request.url.path)
                 or (request.method in ("GET", "PUT") and
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
                 or request.method == "GET" and MODELS_3D.fullmatch(request.url.path)
@@ -202,7 +221,7 @@ class WebLogin:
                 "subject": {"user": {"contractVersion": "1.0.0", "userId": user["userId"]}},
                 "platformAdministrator": False, "edition": {"defaultCountry": "CN"},
                 "grants": [{"grantRef": "web-user-session", "countryCodes": ["CN"],
-                            "featureCodes": ["GEO_GRID", "TOU_PERIOD", "PROXY_TARIFF", "PRODUCT_CATALOG",
+                            "featureCodes": ["GEO_GRID", "TOU_PERIOD", "PROXY_TARIFF", "RETAIL_TOU_TARIFF", "PRODUCT_CATALOG",
                                              "WEATHER_RESOURCE", "LOAD_POLICY", "REALTIME_TARIFF"],
                             "operations": ["READ"], "scope": {"scopeType": "GLOBAL", "ownerOemId": None}}]}
 
@@ -218,13 +237,8 @@ class WebLogin:
             nonce = secrets.token_urlsafe(18)
             source = Path(__file__).with_name(name).read_text(encoding="utf-8")
             if workspace:
-                policy = Path(__file__).with_name("ai_conversation_access.js").read_text(encoding="utf-8")
-                folder = Path(__file__).parent
-                contract = folder.joinpath("intent_contract.json").read_text(encoding="utf-8")
-                policy += "\nconst intentContract=" + contract + ";\n" + folder.joinpath("intent_contract.js").read_text(encoding="utf-8")
-                policy += "\n" + folder.joinpath("knowledge_identity.js").read_text(encoding="utf-8")
-                policy += "\n" + folder.joinpath("product_visual.js").read_text(encoding="utf-8")
-                source = source.replace("__AI_CONVERSATION_ACCESS__", policy.replace("export function ", "function ").replace("export async function ", "async function "))
+                visual = Path(__file__).with_name("product_visual.js").read_text(encoding="utf-8")
+                source = source.replace("__PRODUCT_VISUAL__", visual.replace("export function ", "function ").replace("export async function ", "async function "))
             ancestors = "'self'" if embedded else "'none'"
             frames = "frame-src 'self'; " if workspace else ""
             source=source.replace("__MINI_PRODUCT_ENABLED__", "true" if self.mini_product else "false")
@@ -264,7 +278,7 @@ class WebLogin:
             if not self.mini_product or self.mini_exchange is None:
                 raise HTTPException(404, "MINI_LOGIN_UNAVAILABLE", headers=HEADERS)
             try:
-                accounts.throttle("mini-entry:"+(request.client.host if request.client else "unknown"))
+                accounts.throttle("mini-entry:"+request_address(request))
                 who=await asyncio.to_thread(self.mini_exchange,code)
             except AccountError as error:
                 raise HTTPException(error.status,error.code,headers=HEADERS) from None
@@ -297,7 +311,7 @@ class WebLogin:
             if self.mini_exchange is None:
                 raise HTTPException(503, "MINI_LOGIN_UNAVAILABLE", headers=HEADERS)
             try:
-                accounts.throttle("mini-web:" + (request.client.host if request.client else "unknown"))
+                accounts.throttle("mini-web:" + request_address(request))
                 identity = await asyncio.to_thread(self.mini_exchange, body.code)
             except AccountError as error:
                 raise HTTPException(error.status, error.code, headers=HEADERS) from None
@@ -325,7 +339,7 @@ class WebLogin:
             if self.mini_exchange is None or self.mini_phone_exchange is None:
                 raise HTTPException(503, "MINI_PHONE_UNAVAILABLE", headers=HEADERS)
             try:
-                accounts.throttle("mini-phone:" + (request.client.host if request.client else "unknown"))
+                accounts.throttle("mini-phone:" + request_address(request))
                 identity = await asyncio.to_thread(self.mini_exchange, body.code)
                 if self.mini_product:
                     identity=self.mini_member(identity)
@@ -390,15 +404,19 @@ class WebLogin:
         @router.get("/workspace")
         async def workspace(request: Request):
             check(request)
-            # The mini program embeds /workspace and keeps its own page and release cycle.
-            if self.client_dir is not None and request.url.path == "/" and request.query_params.get("entry") != "mini":
-                return client_page()
+            # The mini program embeds /workspace, a page for looking things up. It has no AI and no voice input:
+            # WeChat requires a filing for those that the platform does not have yet.
+            mini = request.query_params.get("entry") == "mini" or "miniprogram" in request.headers.get("user-agent", "").lower()
+            if self.client_dir is not None and not mini:
+                # /workspace is the website's address from before it had its own page.
+                return client_page() if request.url.path == "/" else RedirectResponse("/", 302, headers=HEADERS)
             return html("product_web_workspace.html", workspace=True)
 
         if self.client_dir is not None:
             @router.get("/assets/{name}", include_in_schema=False)
             @router.get("/brand/{name}", include_in_schema=False)
             @router.get("/visual-v62/{name:path}", include_in_schema=False)
+            @router.get("/models3d/{name:path}", include_in_schema=False)
             # The calculation model, one folder per version, for signed-in users.
             # The browser runs it; nothing is calculated here.
             @router.get("/model/{name:path}", include_in_schema=False)
@@ -425,7 +443,7 @@ class WebLogin:
         async def start(request: Request, response: Response):
             check(request, write=True)
             try:
-                accounts.throttle("wechat-web:" + (request.client.host if request.client else "unknown"))
+                accounts.throttle("wechat-web:" + request_address(request))
             except AccountError as error:
                 raise HTTPException(error.status, error.code, headers=HEADERS) from None
             await cancel(request)

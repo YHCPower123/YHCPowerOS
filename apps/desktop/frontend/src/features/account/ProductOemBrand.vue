@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { listen } from '@tauri-apps/api/event';
 import type { ProductOemEdition, ProductOemGrant } from '../../application/productAccount';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 
@@ -13,6 +14,14 @@ const ready = ref(false);
 const error = ref('');
 const busy = ref<Action | null>(null);
 const output = ref('');
+const progress = ref<{ step: string; percent: number } | null>(null);
+const cancelling = ref(false);
+const cancelled = ref(false);
+const retry = ref(false);
+const busyText = computed(() => busy.value === 'deploy' ? '正在部署专属品牌…'
+  : cancelling.value ? '正在取消…'
+  : !progress.value ? '请选择保存位置…'
+  : progress.value.step === 'PACKING' ? `正在打包 ${progress.value.percent}%` : '正在核对权益…');
 const deployed = ref(false);
 const shortcuts = ref<string[]>([]);
 const shortcutPath = ref('');
@@ -31,6 +40,7 @@ watch(() => [organizationId.value, props.epoch] as const, async ([id, epoch]) =>
   shortcuts.value = [];
   shortcutPath.value = '';
   busy.value = null;
+  cancelled.value = retry.value = false;
   name.value = logo.value = error.value = output.value = '';
   if (!id) return;
   try {
@@ -77,13 +87,21 @@ async function apply(action: Action) {
   busy.value = action;
   deployed.value = false;
   error.value = output.value = '';
+  progress.value = null;
+  cancelling.value = cancelled.value = retry.value = false;
   const current = context;
+  let stopListening = () => {};
   const args = { accountEpoch: props.epoch, organizationId: organizationId.value,
     brand: { displayName, logoBase64: logo.value } satisfies Brand };
   try {
     if (action === 'package') {
       const destination = await invokeDesktopCommand<string | null>('select_product_oem_package_directory');
       if (!destination || current !== context) return;
+      progress.value = { step: 'CHECKING', percent: 0 };
+      // Without the events the package is still made; only the percentage stays out.
+      stopListening = await listen<{ step: string; percent: number }>('product-oem-package', ({ payload }) => {
+        if (current === context) progress.value = payload;
+      }).catch(() => () => {});
       const result = await invokeDesktopCommand<{ path: string }>('generate_product_oem_package', { ...args, destination });
       if (current === context) output.value = result.path;
     } else {
@@ -99,22 +117,36 @@ async function apply(action: Action) {
       }
     }
   } catch (cause) {
-    if (current === context) {
+    if (current === context && cause === 'OEM_PACKAGE_CANCELLED') {
+      cancelled.value = true;
+    } else if (current === context) {
+      retry.value = action === 'package';
       error.value = cause === 'OEM_LOGO_INVALID' ? '请选择不超过 1024×1024 像素的有效 PNG Logo。'
         : cause === 'OEM_BRAND_NAME_INVALID' ? '请填写 1 至 80 个字符的品牌名称。'
-        : cause === 'OEM_INSTALLER_VERSION_MISMATCH' ? '安装文件与当前软件不匹配，请更新软件后重试。'
-        : cause === 'OEM_INSTALLER_UNAVAILABLE' ? '安装文件还没有准备好，请稍后重试。'
-        : cause === 'OEM_BRAND_SIGNATURE_INVALID' ? '安装文件不完整，请重新下载。'
+        : cause === 'OEM_ORGANIZATION_NOT_FOUND' ? 'OEM 权益已到期或不可用，请续费后重试。'
+        : cause === 'ACCOUNT_NETWORK_FAILED' ? '网络没有连上，请检查网络后重试。'
+        : cause === 'OEM_DISK_FULL' ? '磁盘空间不够，请清理或换一个保存位置后重试。'
+        : cause === 'OEM_PACKAGE_KIT_MISSING' || cause === 'OEM_INSTALLER_REFUSED' ? '这个软件需要更新，请用最新的安装包重新安装，再生成专属安装包。'
+        : cause === 'OEM_PROGRAM_FILES_CHANGED' ? '软件文件有缺少或改动，请重新安装软件，再生成专属安装包。'
+        : cause === 'OEM_PACKAGE_RUNNING' ? '上一个专属安装包还没有结束，请稍后重试。'
+        : cause === 'OEM_INSTALLER_UNAVAILABLE' ? '专属安装包暂时没有开放，请稍后重试。'
+        : cause === 'OEM_BRAND_SIGNATURE_INVALID' ? '品牌资料没有通过检查，请更新软件后重试。'
         : action === 'deploy' ? '暂时无法部署专属品牌，请检查 OEM 权限后重试。'
-        : '暂时无法生成安装文件夹，请检查 OEM 权限及所选位置后重试。';
+        : '暂时无法生成安装包，请换一个保存位置后重试。';
       if (action === 'deploy') {
         shortcuts.value = [];
         shortcutPath.value = '';
       }
     }
   } finally {
+    stopListening();
     if (current === context) busy.value = null;
   }
+}
+
+async function cancelPackage() {
+  cancelling.value = true;
+  await invokeDesktopCommand('cancel_product_oem_package').catch(() => { cancelling.value = false; });
 }
 
 async function openOutput() {
@@ -124,7 +156,7 @@ async function openOutput() {
     error.value = '';
     await invokeDesktopCommand('open_product_oem_package_directory', { path: output.value });
   } catch {
-    if (current === context) error.value = '暂时无法打开安装文件夹，请检查文件夹位置。';
+    if (current === context) error.value = '暂时无法打开，请检查安装包是否还在原来的位置。';
   }
 }
 </script>
@@ -143,7 +175,7 @@ async function openOutput() {
       <div class="brand-generation">
         <div>
           <h3>专属版本生成</h3>
-          <p>当前品牌可修改并重复生成安装包。部署会更新本机快捷方式。</p>
+          <p>安装包使用您的名称和 Logo，发给对方，解压后双击「双击绿色安装」即可安装。部署只更新本机快捷方式。</p>
         </div>
         <div class="brand-actions">
           <button type="submit" :disabled="Boolean(busy || !name.trim() || !logo || (shortcuts.length && !shortcutPath))">部署专属品牌</button>
@@ -158,11 +190,19 @@ async function openOutput() {
       </div>
     </form>
     <p v-else-if="!error">正在读取品牌设置…</p>
-    <p v-if="busy" role="status">{{ busy === 'deploy' ? '正在部署专属品牌…' : '正在准备专属安装包…' }}</p>
+    <div v-if="busy" class="working">
+      <p role="status">{{ busyText }}</p>
+      <template v-if="busy === 'package' && progress">
+        <progress max="100" :value="progress.percent" aria-label="打包进度" />
+        <button type="button" :disabled="cancelling" @click="cancelPackage">取消</button>
+      </template>
+    </div>
     <p v-if="error" role="alert">{{ error }}</p>
+    <button v-if="retry" type="button" @click="apply('package')">重试</button>
+    <p v-if="cancelled" role="status">已取消，没有留下文件。</p>
     <p v-if="deployed" role="status">专属品牌已部署。</p>
-    <p v-if="output" class="output" role="status">已生成专属安装包 {{ output }}</p>
-    <button v-if="output" type="button" @click="openOutput">打开安装文件夹</button>
+    <p v-if="output" class="output" role="status">已完成，专属安装包保存在 {{ output }}</p>
+    <button v-if="output" type="button" @click="openOutput">打开所在文件夹</button>
   </section>
 </template>
 
@@ -181,5 +221,8 @@ input,select,button{font:inherit;padding:8px;border:1px solid var(--approved-lin
 button{color:var(--approved-blue);cursor:pointer}
 button:disabled{opacity:.55;cursor:default}
 img{display:block;max-width:144px;max-height:96px;object-fit:contain}
+.working{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.working p{min-width:9em}
+progress{flex:1;min-width:160px;accent-color:var(--approved-blue)}
 .output{overflow-wrap:anywhere}
 </style>

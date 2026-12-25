@@ -1,3 +1,4 @@
+import { proposalBranding, shownDesktopBrand } from '../application/desktopBrand';
 import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import AppShell from './AppShell.vue';
@@ -108,6 +109,31 @@ it('renders the welcome, themed highlights and three configured cards as text', 
   expect(view.get('.approved-home-theme').find('img').exists()).toBe(false);
   expect(view.findAll('.approved-quick-grid article b').map(item => item.text())).toEqual(['甲', '乙', '丙']);
   view.unmount();
+});
+
+it('shows the OEM brand name in the home text and keeps other names', async () => {
+  const view = mount(StartWorkspace, { props: { objective: '', draftAvailable: true, draftBusy: false } });
+  shownDesktopBrand.value = { name: '样品能源', logoUrl: null };
+  await view.vm.$nextTick();
+  expect(view.get('.approved-home-theme').text()).toMatch(/^样品能源，让 AI 更懂新能源/);
+  await view.setProps({ homeInfo: { theme: '源和储，扫码打开源和储小程序', cards: [
+    { title: '源和储方案', description: '用源和储出方案' }, { title: '乙', description: '乙' }, { title: '丙', description: '丙' },
+  ] } });
+  expect(view.get('.approved-home-theme').text()).toBe('样品能源，扫码打开源和储小程序');
+  expect(view.get('.approved-quick-grid article').text()).toBe('样品能源方案用样品能源出方案');
+  shownDesktopBrand.value = null;
+  await view.vm.$nextTick();
+  expect(view.get('.approved-home-theme').text()).toBe('源和储，扫码打开源和储小程序');
+  view.unmount();
+});
+
+it('names the shown brand as issuer only when no company is chosen', () => {
+  const logo = 'data:image/png;base64,iVBORw0KGgo=';
+  expect(proposalBranding()).toEqual({});
+  shownDesktopBrand.value = { name: '样品能源', logoUrl: logo };
+  expect(proposalBranding()).toEqual({ branding: { name: '样品能源', logo } });
+  expect(proposalBranding({ name: '甲公司', logo: null })).toEqual({ branding: { name: '甲公司' } });
+  shownDesktopBrand.value = null;
 });
 
 it('updates the welcome logo when the desktop brand is loaded', async () => {

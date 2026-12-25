@@ -15,6 +15,7 @@ from ..admin_staff.policy import Person
 from ..admin_staff.repository import StaffError
 from ..admin_staff.routes import admit
 from ..catalog_access import FEATURES, LOAD_FEATURE_CODE, PRODUCT_FEATURE_CODE, WEATHER_FEATURE_CODE
+from ..request_guard import request_address
 from .account_service import AccountError, token_hash
 from .wechat_demo import DemoError
 
@@ -175,7 +176,7 @@ class PlatformAdminAccess:
         async def start(request: Request, response: Response):
             key = self.scan_key(request)
             try:
-                self.accounts.throttle("platform-admin:" + (request.client.host if request.client else "unknown"))
+                self.accounts.throttle("platform-admin:" + request_address(request))
             except AccountError as error:
                 raise HTTPException(error.status, error.code) from None
             await self.cancel_scan(key)

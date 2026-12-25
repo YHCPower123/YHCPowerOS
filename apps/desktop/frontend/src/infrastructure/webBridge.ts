@@ -6,6 +6,11 @@ import type { ProductAccountStatus } from '../application/productAccount';
 import type { CloudProjectState } from './projectFiles';
 import type { WebModel } from '../web-model/webModel';
 import { createWebCatalog } from './webCatalog';
+import { createMonthReads, readYears } from './webMonths';
+import { browserAnswers, createPublishedReads } from './publishedReads';
+import { createWebPrices, type Place } from './webPrices';
+import { createWebConversations } from './webConversationStore';
+import { browserTables, createWebProjectStore, type CloudDraft, type CloudSummary } from './webProjectStore';
 
 type Args = Record<string, unknown>;
 type SessionUser = { userId: string; displayName: string; expiresAt?: string };
@@ -14,20 +19,26 @@ const sessionPath = '/api/v2/account/web-login/session';
 const cloudPath = '/api/v2/projects/cloud';
 const paymentPath = '/api/v2/account/payment';
 export const webSessionEvent = 'yhcpower:web-session';
-export const webProjectFileLimit = { count: 4, bytes: 5 * 1024 * 1024 };
+/** Something that this page may show was published; the event carries the names of the contents. */
+export const webPublishedEvent = 'yhcpower:web-published';
 
 let epoch = 0;
 let user: SessionUser | null = null;
 let signInAvailable = true;
+const knowledgeContents = ['knowledge', 'models-3d'];
 let publicKnowledge: unknown = null;
-let knowledge: { cards?: { id: string; version: number; reader?: Record<string, unknown> }[] } | null = null;
+let knowledge: { cards?: { id: string; version: number; visibility?: string; reader?: Record<string, unknown> }[] } | null = null;
 
 const status = (): ProductAccountStatus => ({
   epoch, connected: user !== null,
   user: user && { userId: user.userId, loginName: '', displayName: user.displayName, ...(user.expiresAt ? { expiresAt: user.expiresAt } : {}) },
 });
 function setUser(next: SessionUser | null) {
-  if (next?.userId !== user?.userId) { epoch++; knowledge = null; catalog.clear(); }
+  if (next?.userId !== user?.userId) {
+    epoch++; knowledge = null; catalog.clear(); conversations.clear();
+    // Whoever signs out leaves nothing behind; a page that starts keeps what this person read before.
+    if (user) void published.clear();
+  }
   user = next;
 }
 export function webSignInAvailable() { return signInAvailable; }
@@ -39,18 +50,59 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     setUser(null);
     window.dispatchEvent(new Event(webSessionEvent));
   }
-  if (owner !== epoch && response.ok) throw Error('ACCOUNT_STALE_OPERATION');
-  if (response.ok) return response;
+  const good = response.ok || response.status === 304;
+  if (owner !== epoch && good) throw Error('ACCOUNT_STALE_OPERATION');
+  if (good) return response;
   const detail = (await response.json().catch(() => null) as { detail?: unknown } | null)?.detail;
   if (response.status === 401) throw Error('ACCOUNT_SESSION_REQUIRED');
   throw Error(typeof detail === 'string' && /^[A-Z][A-Z0-9_]{2,80}$/.test(detail) ? detail : `WEB_HTTP_${response.status}`);
 }
 const read = async <T>(path: string, init?: RequestInit) => await (await send(path, init)).json() as T;
-const catalog = createWebCatalog(send);
+const published = createPublishedReads({
+  heads: () => read('/api/v2/sync/heads', { credentials: 'omit', cache: 'no-cache' }),
+  send: (path, tag) => send(path, tag ? { headers: { 'If-None-Match': tag } } : {}),
+  store: browserAnswers(),
+  owner: () => user?.userId ?? '',
+});
+published.onPublished(contents => window.dispatchEvent(new CustomEvent(webPublishedEvent, { detail: contents })));
+const catalog = createWebCatalog({ text: published.text, bytes: async path => (await send(path)).arrayBuffer() });
+const prices = createWebPrices(published);
 const json = (method: string, body: unknown, headers: Record<string, string> = {}): RequestInit =>
   ({ method, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-async function readSession() {
+const projectPath = (id: string) => `${cloudPath}/${encodeURIComponent(id)}`;
+const savePackage = (body: Args) => read<{ revision?: string }>(`${cloudPath}/h5`, json('POST', body));
+const projects = createWebProjectStore({
+  tables: browserTables(),
+  owner: () => user?.userId ?? null,
+  cloud: {
+    state: () => read<CloudProjectState>(cloudPath),
+    head: id => read<{ revision: string }>(projectPath(id)),
+    summary: id => read<CloudSummary>(`${projectPath(id)}/summary`),
+    draft: id => read<CloudDraft>(`${projectPath(id)}/draft`),
+    save: body => savePackage({ ...body, attachments: [] }),
+    remove: id => send(projectPath(id), { method: 'DELETE' }),
+    addFiles: savePackage,
+    file: async (id, sha256) => (await send(`${projectPath(id)}/files/${sha256}`)).arrayBuffer(),
+  },
+});
+/** True when the last list of projects could not show every one of them. */
+export const webProjectsIncomplete = () => projects.incomplete;
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  // Whoever comes back from the admin sees what was published there.
+  if (document.visibilityState === 'visible' && user) void published.check();
+  if (document.visibilityState === 'hidden' && user) void projects.flush().catch(() => {});
+});
+
+const askWebAi = <T>(body: Args) => read<T>('/api/v2/ai/chat', json('POST', body));
+const conversations = createWebConversations(askWebAi);
+
+let countersAsked = false, sessionRead: Promise<ProductAccountStatus> | null = null;
+/** Several parts of a page ask at the same moment who is signed in; one question answers them all. */
+const readSession = () => sessionRead ??= askSession().finally(() => { sessionRead = null; });
+async function askSession() {
+  // Asked together with the session, so that the first read need not wait.
+  if (!countersAsked) { countersAsked = true; void published.check(); }
   try {
     const next = await read<SessionUser>(sessionPath);
     signInAvailable = true;
@@ -67,28 +119,70 @@ async function readSession() {
 // A browser holds no installed package. The query contract still wants an
 // identity, so every live server read carries this fixed marker.
 const liveRead = { packageId: '0'.repeat(64), formalRevision: 1 };
+const monthReads = createMonthReads();
+const catalogRead = async (path: string) => JSON.parse(await published.text(path)) as unknown;
+
+let provinces: { countryCode: string; ids: string[] } = { countryCode: '', ids: [] }, readAhead = 0;
+/** Someone who looks at one province often looks at the next one: read them while nothing else happens. */
+function readOtherProvinces(place: Place, year: string) {
+  const turn = ++readAhead, owner = epoch;
+  if (provinces.countryCode !== place.countryCode || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const places = provinces.ids.filter(id => id !== place.provinceObjectId).map(provinceObjectId => ({ ...place, provinceObjectId }));
+  setTimeout(() => void prices.ahead(places, year, () => turn === readAhead && owner === epoch && document.visibilityState === 'visible'), 300);
+}
+
 async function queryCatalog({ scope, query, localOnly }: Args) {
   if (localOnly) throw Error('CATALOG_LOCAL_RESULT_UNAVAILABLE');
   const from = scope as { countryCode: string; scopeType: string; ownerOemId: string | null };
   const ask = query as { catalogType: string; priceAreaObjectId: string; month?: string; navigation?: boolean; collection?: boolean; latestValidMonth?: boolean; dimensions?: Record<string, string | boolean> };
-  const dimensions = ask.dimensions ?? {};
+  const dimensions = ask.dimensions ?? {}, month = ask.month ?? '';
   let response: unknown;
   if (ask.navigation) {
-    response = await read(`/api/v2/catalog/geo-grid/options?${new URLSearchParams({ countryCode: from.countryCode, businessMonth: ask.month ?? '' })}`);
+    response = await catalogRead(`/api/v2/catalog/geo-grid/options?${new URLSearchParams({ countryCode: from.countryCode, businessMonth: month })}`);
+    provinces = { countryCode: from.countryCode, ids: ((response as { regions?: { level: string; regionObjectId: string }[] }).regions ?? [])
+      .filter(region => region.level === 'PROVINCE').map(region => region.regionObjectId) };
   } else if (ask.catalogType === 'geo-grid') {
-    const type = String(dimensions.catalogType ?? 'tou-plans');
-    response = await read(`/api/v2/catalog/geo-grid/resolve?${new URLSearchParams({ catalogType: type, includeNavigation: 'false', projection: 'business-1' })}`,
-      json('POST', { contractVersion: '2.0.0', countryCode: from.countryCode, businessMonth: ask.month,
-        scope: { scopeType: from.scopeType, ownerOemId: from.ownerOemId }, provinceObjectId: dimensions.provinceObjectId,
-        cityObjectId: dimensions.cityObjectId ?? null, countyObjectId: dimensions.countyObjectId ?? null, gridAreaObjectId: null, priceAreaObjectId: null }));
+    const type = String(dimensions.catalogType ?? 'tou-plans') as 'tou-plans' | 'proxy-tariffs';
+    readAhead++; // What was asked for now goes first.
+    const place: Place = { countryCode: from.countryCode, scopeType: from.scopeType, ownerOemId: from.ownerOemId,
+      provinceObjectId: String(dimensions.provinceObjectId), cityObjectId: dimensions.cityObjectId ? String(dimensions.cityObjectId) : null, countyObjectId: dimensions.countyObjectId ? String(dimensions.countyObjectId) : null };
+    response = await prices.area(place, type, month);
+    if (response === undefined) {
+      const path = `/api/v2/catalog/geo-grid/resolve?${new URLSearchParams({ catalogType: type, includeNavigation: 'false', projection: 'business-1' })}`;
+      response = await read(path, json('POST', { contractVersion: '2.0.0', countryCode: from.countryCode,
+        scope: { scopeType: from.scopeType, ownerOemId: from.ownerOemId }, provinceObjectId: place.provinceObjectId,
+        cityObjectId: place.cityObjectId, countyObjectId: place.countyObjectId, gridAreaObjectId: null, priceAreaObjectId: null, businessMonth: month }));
+    } else if (!place.cityObjectId && !place.countyObjectId) readOtherProvinces(place, month.slice(0, 4));
   } else if (ask.catalogType === 'tou-plans' || ask.catalogType === 'proxy-tariffs') {
-    const [endpoint, month] = ask.catalogType === 'tou-plans' ? ['tou-plans/effective', 'simulationMonth']
+    const [endpoint, monthKey] = ask.catalogType === 'tou-plans' ? ['tou-plans/effective', 'simulationMonth']
       : ask.collection ? ['proxy-tariffs/current', 'businessMonth'] : ['proxy-tariffs/effective', 'billingPeriod'];
     const params = new URLSearchParams({ countryCode: from.countryCode, scopeType: from.scopeType, priceAreaObjectId: ask.priceAreaObjectId, projection: 'business-1' });
     if (ask.latestValidMonth) params.set('latestValidMonth', 'true');
-    else params.set(month, ask.month ?? '');
     for (const [key, value] of Object.entries(dimensions)) params.set(key, String(value));
-    response = await read(`/api/v2/catalog/${endpoint}?${params}`);
+    const path = (name: string, more: Record<string, string> = {}) => `/api/v2/catalog/${name}?${new URLSearchParams([...params, ...Object.entries(more)])}`;
+    const everything = !Object.keys(dimensions).length, tou = ask.catalogType === 'tou-plans' && everything;
+    if (ask.latestValidMonth) response = await catalogRead(path(endpoint));
+    else {
+      if (tou || ask.collection && everything) response = await prices.records(from, ask.catalogType, ask.priceAreaObjectId, month);
+      if (response !== undefined) { /* The answer of the place already had it. */ }
+      else if (!tou && !ask.collection) response = await monthReads(path(endpoint), month, {
+        one: wanted => catalogRead(path(endpoint, { [monthKey]: wanted })),
+        // A year with a month that has an error of its own is asked for month by month.
+        many: months => readYears(months, monthKey, async year => {
+          const answer = await catalogRead(path(`${endpoint}-year`, { year })) as { months: Record<string, unknown>[] };
+          return { months: answer.months.map((item, index) => ({ item, [monthKey]: `${year}-${String(index + 1).padStart(2, '0')}` })) };
+        }).then(found => Object.fromEntries(Object.entries(found).map(([wanted, row]) => [wanted, row.item])), () => ({})),
+      });
+      else response = await monthReads(path(endpoint), month, {
+        one: wanted => catalogRead(path(endpoint, { [monthKey]: wanted })),
+        many: months => readYears(months, 'simulationMonth', year => catalogRead(tou
+          ? path('tou-plans/effective-year', { year, includeRecords: 'true' }) : path(endpoint, { year })) as Promise<{ months: Record<string, unknown>[] }>),
+      });
+    }
+  } else if (ask.catalogType === 'retail-tou-tariffs') {
+    response = await catalogRead(`/api/v2/catalog/retail-tou-tariffs/residential/effective?${new URLSearchParams({
+      countryCode: from.countryCode, priceAreaObjectId: ask.priceAreaObjectId, businessMonth: month, projection: 'business-1',
+      ...Object.fromEntries(Object.entries(dimensions).map(([key, value]) => [key, String(value)])) })}`);
   } else throw Error('WEB_DESKTOP_ONLY');
   return { ...liveRead, sourceScope: scope, response };
 }
@@ -126,7 +220,9 @@ const commands: Record<string, (args: Args) => unknown> = {
     return status();
   },
   async logout_product_account() {
+    await projects.leave().catch(() => {});
     await send(sessionPath, { method: 'DELETE' });
+    sessionRead = null; // An answer from before signing out is of no use to anyone who asks now.
     setUser(null);
     return status();
   },
@@ -135,16 +231,28 @@ const commands: Record<string, (args: Args) => unknown> = {
   list_product_conflicts: () => ({ items: [] }),
   product_account_payment: payment,
   ...catalog.commands,
+  ...projects.commands,
+  ...conversations.commands,
   query_catalog: queryCatalog,
   async read_public_platform_knowledge({ refresh }) {
-    if (refresh) publicKnowledge = await read('/api/v2/knowledge/public-snapshot', { credentials: 'omit' });
+    if (refresh) publicKnowledge = JSON.parse(await published.text('/api/v2/knowledge/public-snapshot', { contents: knowledgeContents, refresh: true }));
     return publicKnowledge;
   },
   read_knowledge_home: () => read('/api/v2/knowledge/home', { credentials: 'omit' }),
   async read_platform_knowledge({ refresh }) {
     if (!user) { if (refresh) throw Error('KNOWLEDGE_AUTHORIZATION_REQUIRED'); return null; }
-    if (refresh) knowledge = await read('/api/v2/knowledge/snapshot');
+    // The list without the articles; each article is read when it is opened. Who may read what is asked every time.
+    if (refresh) knowledge = JSON.parse(await published.text('/api/v2/knowledge/outline', { contents: knowledgeContents, refresh: true }));
     return knowledge;
+  },
+  async read_knowledge_article({ id }) {
+    const path = `/api/v2/knowledge/articles/${encodeURIComponent(String(id))}`;
+    const listed = knowledge?.cards?.find(card => card.id === id);
+    // The right to a member article ends some day, so its text is not kept in the browser.
+    if (listed?.visibility === 'MEMBER') return (await read<{ card: unknown }>(path)).card;
+    const card = async (refresh: boolean) => (JSON.parse(await published.text(path, { contents: knowledgeContents, refresh })) as { card: { version: number } }).card;
+    const kept = await card(false);
+    return kept.version === listed?.version ? kept : card(true);
   },
   read_knowledge_image: knowledgeImage,
   read_models_3d: () => read('/api/v2/models-3d', { credentials: 'omit' }),
@@ -178,26 +286,4 @@ export async function webInvoke<T>(command: string, args: Args = {}): Promise<T>
   if (!run) throw Error('WEB_DESKTOP_ONLY');
   if (typeof args.accountEpoch === 'number' && args.accountEpoch !== epoch) throw Error('ACCOUNT_STALE_OPERATION');
   return await run(args) as T;
-}
-
-export const askWebAi = <T>(body: Args) => read<T>('/api/v2/ai/chat', json('POST', body));
-
-export interface WebProject {
-  projectId: string; name: string; revision: string; source?: string;
-  attachments: { name: string; sha256: string; bytes: number }[];
-}
-export const readWebProject = (id: string) => read<WebProject>(`${cloudPath}/${id}`);
-export const webProjectFileUrl = (id: string, sha256: string) => `${cloudPath}/${id}/files/${sha256}`;
-
-export async function saveWebProject(input: { projectId: string; name: string; revision?: string; files: readonly File[]; temporaryTransfer: boolean }) {
-  const { files, ...body } = input;
-  if (files.length > webProjectFileLimit.count) throw Error('WEB_PROJECT_FILE_COUNT');
-  if (files.some(file => !file.size || file.size > webProjectFileLimit.bytes)) throw Error('WEB_PROJECT_FILE_SIZE');
-  const attachments = await Promise.all(files.map(file => new Promise<{ name: string; base64: string }>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve({ name: file.name, base64: String(reader.result).split(',', 2)[1] ?? '' });
-    reader.onerror = () => reject(Error('WEB_PROJECT_FILE_READ'));
-    reader.readAsDataURL(file);
-  })));
-  return read<{ projectId: string }>(`${cloudPath}/h5`, json('POST', { ...body, attachments }));
 }

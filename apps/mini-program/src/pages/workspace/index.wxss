@@ -20,9 +20,9 @@
 .cta text{padding-left:12rpx;font-size:34rpx;line-height:1}
 .section{font-size:33rpx;font-weight:650;margin:30rpx 0 18rpx}
 .tile,.topics,.identity,.menu,.sheet,.guide{border-radius:30rpx;background:white;box-shadow:0 6rpx 24rpx rgba(16,57,53,.035)}
-.tile{text-align:left;width:48.45%;box-sizing:border-box;padding:24rpx 26rpx}
+.tile{text-align:left;width:31.8%;box-sizing:border-box;padding:24rpx 20rpx}
 .tile image,.topics image{display:block;width:62rpx;height:62rpx}
-.tile view{font-size:32rpx;font-weight:600;margin:18rpx 0 6rpx;line-height:1.45}
+.tile view{font-size:30rpx;font-weight:600;margin:18rpx 0 6rpx;line-height:1.45}
 .tile text,.name text,.menu view text,.caption{font-size:24rpx;color:#5e7375;font-weight:400;line-height:1.5}
 .topics{padding:18rpx 0}
 .topics button{text-align:center;flex:1;padding:14rpx 0;font-weight:500;font-size:27rpx}

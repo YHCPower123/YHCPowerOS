@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { markRaw, nextTick } from "vue";
 import formalFixture from "../../../../../../services/platform-api/tests/catalog_distribution_v1_formal.fixture.json";
 import type { VerifiedLocalCatalog } from "../../application/catalogTypes";
 import { CatalogDistributionClient } from "../../infrastructure/catalogDistributionClient";
@@ -196,6 +197,16 @@ describe("formal electricity price page", () => {
     expect(wrapper.find('[aria-label="实际电价区域"]').exists()).toBe(true);
     expect(wrapper.find('[aria-label="电价库筛选"]').text()).toContain("实际电价区域");
     expect(wrapper.get('[data-action="copy-personal"]').attributes("aria-label")).toBe("点击另存为我的电价库");
+  });
+
+  it("shows the purchase price of a row entered in the admin, which is kept as a component", async () => {
+    const local = catalog();
+    for (const { data } of local["proxy-tariffs"].records) {
+      delete data.agencyPurchasePriceCnyPerKwh;
+      data.components = [{ componentCode: "AGENCY_PURCHASE_PRICE", energyPrice: "0.3556" }];
+    }
+    const wrapper = mount(PriceLibraryPage, { props: { catalog: local, catalogStatus: "READY", countryCode: "CN", regionObjectId: region } });
+    expect(wrapper.findAll('[data-price-column="agency"]').map(cell => cell.text())).toContain("0.3556");
   });
 
   it("starts with the requested Chinese classification and keeps alternate catalog choices available", async () => {
@@ -676,4 +687,69 @@ it("loads prices from the installed package as soon as the first sync provides b
   } finally {
     wrapper.unmount();
   }
+});
+
+describe("installed prices of a whole year", () => {
+  async function installed(fail = () => false) {
+    const local = catalog();
+    local["proxy-tariffs"].records[0]!.data.billingMode = "两部制";
+    local["proxy-tariffs"].records[0]!.data.voltageLevel = "1-10千伏";
+    const generation = { packageId: local.packageId, formalRevision: local.formalRevision, queryYears: [2026, 2025] };
+    const read = vi.fn();
+    const client = markRaw(new CatalogDistributionClient({
+      syncGlobal: async () => ({ ...generation }), activeIdentity: async () => null, readActive: async () => null,
+      readSelection: async (type, _scope, selection) => {
+        read(type);
+        if (fail()) throw Error("READ_FAILED");
+        return { kind: "INSTALLED_SELECTION", packageId: local.packageId, formalRevision: local.formalRevision, selection, content: local[type] };
+      },
+    }));
+    await client.syncGlobalPackage("http://localhost:18302");
+    const props = { catalog: null, installedClient: client, geoCatalog: markRaw(local), queryYears: [2026, 2025],
+      countryCode: "CN", catalogStatus: "READY", regionObjectId: region };
+    return { client, read, props };
+  }
+  const table = (wrapper: ReturnType<typeof mount>) => wrapper.find('[aria-label="代理购电价矩阵"]');
+  const ahead = () => new Promise(done => setTimeout(done, 120));
+
+  it("shows a place in the same step once the year has been read", async () => {
+    const { read, props } = await installed();
+    const wrapper = mount(PriceLibraryPage, { props: { ...props, regionObjectId: "" } });
+    await flushPromises();
+    expect(read).not.toHaveBeenCalled();
+    await wrapper.setProps({ regionObjectId: region });
+    await flushPromises(); await ahead();
+    const asked = read.mock.calls.length;
+    await wrapper.setProps({ regionObjectId: "another-place" });
+    await wrapper.setProps({ regionObjectId: region });
+    await nextTick();
+    expect(table(wrapper).text()).toContain("0.030100");
+    expect(wrapper.text()).not.toContain("正在读取电价");
+    expect(read).toHaveBeenCalledTimes(asked);
+    wrapper.unmount();
+  });
+
+  it("reads again after an update or a new sign-in, even when the package is the same", async () => {
+    const { client, read, props } = await installed();
+    const first = mount(PriceLibraryPage, { props });
+    await flushPromises(); await ahead();
+    first.unmount();
+    const asked = read.mock.calls.length;
+    await client.syncGlobalPackage("http://localhost:18302");
+    const second = mount(PriceLibraryPage, { props });
+    await flushPromises();
+    expect(read.mock.calls.length).toBeGreaterThan(asked);
+    expect(table(second).text()).toContain("0.030100");
+    second.unmount();
+  });
+
+  it("keeps the prices on screen when reading ahead fails", async () => {
+    let failing = false;
+    const { props } = await installed(() => failing);
+    const wrapper = mount(PriceLibraryPage, { props });
+    await flushPromises(); failing = true; await ahead();
+    expect(table(wrapper).text()).toContain("0.030100");
+    expect(wrapper.text()).not.toContain("电价读取失败");
+    wrapper.unmount();
+  });
 });

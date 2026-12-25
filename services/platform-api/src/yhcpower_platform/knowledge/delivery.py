@@ -28,7 +28,7 @@ class KnowledgeDelivery:
 
     async def source(self, owner, identifier, *, member=None):
         if member is None:
-            member = await self.commerce.knowledge_member(owner)
+            member = await self.commerce.oem_member(owner)
         publication = await self.knowledge.repository.publication()
         row = next((row for row in publication["articles"] if row["id"] == identifier and row["desktop"]), None)
         if row is None:

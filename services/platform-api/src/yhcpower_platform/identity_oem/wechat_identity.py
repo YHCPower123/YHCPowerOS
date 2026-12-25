@@ -69,7 +69,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def _request(path: str, *, query: dict[str, str] | None = None,
-             body: dict[str, object] | None = None, timeout: int = 12) -> dict[str, object]:
+             body: dict[str, object] | str | None = None, timeout: int = 12) -> dict[str, object]:
     url = f"{_API_ORIGIN}{path}"
     if query:
         url += "?" + urlencode(query)
@@ -78,7 +78,7 @@ def _request(path: str, *, query: dict[str, str] | None = None,
     if body is not None:
         headers["Content-Type"] = "application/json"
         # WeChat can render Unicode escapes in custom messages literally.
-        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        data = (body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)).encode("utf-8")
     request = Request(url, headers=headers, data=data)
     try:
         with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
@@ -249,6 +249,10 @@ class WechatIdentityClient:
         return "https://open.weixin.qq.com/connect/oauth2/authorize?" + query + "#wechat_redirect"
 
     def mini_program_identity(self, code: str) -> WechatIdentity:
+        return self.mini_program_session(code)[0]
+
+    def mini_program_session(self, code: str) -> tuple[WechatIdentity, str]:
+        """The signed-in person and their session key, which signs a payment and must stay on the server."""
         app_id, secret = self._credential("mini-program")
         session = _request("/sns/jscode2session", query={
             "appid": app_id,
@@ -256,9 +260,17 @@ class WechatIdentityClient:
             "js_code": code,
             "grant_type": "authorization_code",
         })
-        _required_text(session, "session_key")
-        return WechatIdentity(app_id, _required_text(session, "openid"), _union_id(session))
+        key = _required_text(session, "session_key")
+        return WechatIdentity(app_id, _required_text(session, "openid"), _union_id(session)), key
 
+    def mini_program_payment(self, path: str, body: str, signature: str) -> dict[str, object]:
+        """Virtual payment request. The signature covers the exact text of the body."""
+        app_id, secret = self._credential("mini-program")
+        token = _request("/cgi-bin/stable_token", body={
+            "appid": app_id, "secret": secret, "grant_type": "client_credential", "force_refresh": False,
+        }, timeout=5)
+        return _request(path, query={"access_token": _required_text(token, "access_token"), "pay_sig": signature},
+                        body=body, timeout=8)
 
     def mini_program_phone(self, code: str) -> str:
         app_id, secret = self._credential("mini-program")

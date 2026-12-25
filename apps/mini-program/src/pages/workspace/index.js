@@ -1,4 +1,6 @@
 const endpoint = '/api/v2/account/web-login/mini/start';
+// Parts of the web workspace that open inside the mini program. Articles need no sign-in.
+const webViews=['tariff','products','knowledge','account'];
 
 // The native account and inbox share a page. A notification opens
 // the standalone inbox, using the same view, handlers and server checks.
@@ -12,6 +14,8 @@ Page({
   ...actions,...projects.actions,
   data: { ...projects.defaults,...inboxData, inboxOpen:false, modules:carbon.menus, moduleKey:'', selection:null, model:null,cloud:false,syncing:false,syncState:'',canToggle:false,
           navigation:[{key:'home',name:'首页'},{key:'messages',name:'消息'},{key:'profile',name:'用户管理'}],
+          tools:[{view:'tariff',icon:'bolt',name:'电价查询',text:'分时电价与时段'},{view:'products',icon:'box',name:'产品库',text:'设备型号与参数'},
+                 {view:'knowledge',icon:'book',name:'知识库',text:'行业知识与指南'}],
           topics:kinds,
           tab:'home', guide:false, settings:false, phoneOpen:false, today:'', scanState: 'home', admin:false, released:false, invited:false, nickname:'', profile:false, url: '', busy: false, message: '', verifying: false, verified: false, linkRequired: false },
 
@@ -53,8 +57,13 @@ Page({
       this.setData({ verifying: true });
       return;
     }
-    if (app.miniEntryEnabled && options && (options.browse==='1'||options.browse==='knowledge')) {
-      this.setData({url:getApp().origin+'/workspace?entry=mini'+(options.browse==='knowledge'?'&view=knowledge':'')});
+    if (app.miniEntryEnabled && options && webViews.includes(options.browse)) {
+      this.setData({scanState:''});
+      if(options.browse==='knowledge'&&options.member!=='1')this.openArticles();
+      else{
+        this.webView=options.browse;
+        this.signIn();
+      }
       return;
     }
     if (app.miniEntryEnabled && options && ['projects','work'].includes(options.open)){
@@ -135,6 +144,7 @@ Page({
       this.lookupId++;
       if(this.data.cloud&&this.data.moduleKey&&!this.liveMode)this.goHome();
       this.setData({busy:false,message:passive?'暂时无法识别账号，仍可浏览公开内容。':'暂时无法核实账号，请稍后再试。'});
+      this.followTap();
     };
     wx.login({timeout:7000,fail,success:({code})=>{
       if(!code||ticket!==this.lookupId)return fail();
@@ -146,7 +156,8 @@ Page({
           if(!registering&&data.state==='register'){
             this.endEnergyLookup();
             this.guest=true;
-            return this.setData({busy:false,scanState:passive?'home':'new'});
+            this.setData({busy:false,scanState:passive?'home':'new'});
+            return passive?this.followTap():undefined;
           }
           if(data.state!==(registering?'registered':'known'))return fail();
           this.guest=false;
@@ -154,7 +165,9 @@ Page({
           this.invite=null;
           this.setData({busy:false,invited:false,message:known?'你已注册过源和储，推荐只对首次注册有效。':'',scanState:'account',nickname:data.nickname||nickname,guide:registering});
           if(this.data.moduleKey&&!this.liveMode&&getApp().trial)stream.open(this,this.data.moduleKey,carbon.show);
+          if(this.returnToWorkspace)return this.signIn();
           if(!registering&&this.data.tab==='messages')this.toMessages();
+          this.followTap();
         }});
     }});
   },
@@ -224,15 +237,29 @@ Page({
     this.setData({expanded:this.data.expanded===i?-1:i});
   },
   togglePhone(){this.setData({phoneOpen:!this.data.phoneOpen,message:''})},
-  browse(){this.navigate('browse=1')},
-  readLibrary(){this.navigate('browse=knowledge')},
+  openWeb(e){
+    const view=e.currentTarget.dataset.view;
+    if(!webViews.includes(view))return;
+    // The account is still being recognised: remember the tap instead of ignoring it.
+    if(this.data.busy){this.tapped=view;return}
+    const known=this.data.scanState==='account';
+    if(view!=='knowledge'&&!known)return this.openAccount();
+    this.navigate('browse='+view+(view==='knowledge'&&known?'&member=1':''));
+  },
+  followTap(){
+    const view=this.tapped;
+    this.tapped='';
+    if(view&&!this.hidden&&!this.closed&&this.data.tab==='home')this.openWeb({currentTarget:{dataset:{view}}});
+  },
+  // Free articles, without an account.
+  openArticles(){this.setData({busy:false,url:getApp().origin+'/workspace?entry=mini&view=knowledge'})},
   navigate(query){
     wx.navigateTo({url:'/pages/workspace/index?'+query,fail:()=>this.setData({message:'暂时打不开，请返回后重试。'})});
   },
   enterWorkspace(){
     if(!['account','confirmed'].includes(this.data.scanState))return this.openAccount();
     // The released version opens the signed-in web workspace; the native project list is on trial.
-    if(this.data.released)return this.signIn();
+    if(this.data.released){this.webView='projects';return this.signIn()}
     this.navigate('open=projects');
   },
   privacy(){
@@ -304,7 +331,8 @@ Page({
   signIn() {
     if (this.data.busy) return;
     this.setData({ url: '', busy: true, message: '' });
-    const fail = () => this.setData({ busy: false, message: '微信登录未完成。请重新登录。' });
+    const fail = () => this.webView === 'knowledge' ? this.openArticles()
+      : this.setData({ busy: false, message: '微信登录未完成。请重新登录。' });
     wx.login({
       success: ({ code }) => {
         if (!code) return fail();
@@ -317,7 +345,7 @@ Page({
             const url = data && data.url;
             if (statusCode !== 200 || typeof url !== 'string' || !url.startsWith(getApp().origin + '/mini-login#') ||
                 !/^[A-Za-z0-9_-]{43}$/.test(url.slice((getApp().origin + '/mini-login#').length))) return fail();
-            this.setData({ url: this.returnToWorkspace ? url + '.return' : url, busy: false });
+            this.setData({ url: this.returnToWorkspace ? url + '.return' : this.webView ? url + '.' + this.webView : url, busy: false });
           },
           fail,
         });
@@ -374,6 +402,6 @@ Page({
   },
 
   webError() {
-    this.setData({ url: '', message: '工作台暂时打不开。请重试。' });
+    this.setData({ url: '', message: '页面暂时打不开，请返回后重试。' });
   },
 });

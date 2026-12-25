@@ -1,135 +1,100 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
 import { catalogFetch } from '../../lib/acceptanceSession';
+import { fen, minute } from '../../lib/displayText';
+import FilterRow from '../filters/FilterRow.vue';
 
 type Status = 'SUBMITTED' | 'PAID' | 'REJECTED';
-type Item = { id: string; userId: string; amountFen: number; createdAt: string; state: Status; note?: string; receipt?: string };
+type Item = { id: string; userId: string; displayName: string; loginName: string; amountFen: number; createdAt: string; state: Status; note?: string | null; receipt?: string | null };
+const emit = defineEmits<{ busy: [busy: boolean]; find: [login: string] }>();
 const endpoint = '/api/v2/admin/product-accounts/withdrawals';
-const stateLabels = { SUBMITTED: '待处理', PAID: '已打款', REJECTED: '已退回' };
-const items = ref<Item[]>([]);
-const selected = ref<Item|null>(null);
-const decision = ref<'PAID'|'REJECTED'>('PAID');
-const receipt = ref('');
-const note = ref('');
-const busy = ref(false);
-const message = ref('');
-const refundOrder = ref('');
-const refundNumber = ref('');
-const refundBusy = ref(false);
-const refundMessage = ref('');
-const money = (fen: number) => (fen / 100).toLocaleString('zh-CN', {style: 'currency', currency: 'CNY'});
+const states: Record<Status, string> = { SUBMITTED: '待处理', PAID: '已打款', REJECTED: '已退回' };
+const items = shallowRef<readonly Item[]>([]), loaded = ref(false), busy = ref(false), message = ref('');
+const state = ref<Status | ''>('SUBMITTED');
+const options = computed(() => [{ value: '', label: '全部' }, ...Object.entries(states).map(([value, label]) => (
+  { value, label: `${label} ${items.value.filter(row => row.state === value).length}` }))]);
+const shown = computed(() => items.value.filter(row => !state.value || row.state === state.value));
+const dialog = ref<HTMLDialogElement | null>(null), selected = ref<Item | null>(null), failure = ref('');
+const decision = ref<'PAID' | 'REJECTED'>('PAID'), receipt = ref(''), note = ref('');
 
 async function load() {
   if (busy.value) return;
-  busy.value = true;
-  message.value = '';
+  busy.value = true; message.value = '';
   try {
     const response = await catalogFetch(endpoint, { cache: 'no-store' });
-    if (response.status === 503) message.value = '当前环境尚未启用推广提现。';
+    if (response.status === 503) message.value = '这里还没有启用推广提现。';
     else if (!response.ok) throw Error();
-    else items.value = (await response.json()).items;
-  } catch {
-    message.value = '暂时无法读取提现申请。';
-  } finally {
-    busy.value = false;
-  }
+    else { items.value = (await response.json()).items; loaded.value = true; }
+  } catch { message.value = '暂时无法读取提现申请，请重试。'; }
+  finally { busy.value = false; }
 }
-
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open) void load();
+async function review(row: Item) {
+  selected.value = row; decision.value = 'PAID'; receipt.value = ''; note.value = ''; failure.value = '';
+  await nextTick();
+  dialog.value?.showModal();
 }
-
-function review(row: Item) {
-  selected.value = row;
-  decision.value = 'PAID';
-  receipt.value = '';
-  note.value = '';
-}
-
 async function save() {
-  if (!selected.value || busy.value || !note.value || (decision.value === 'PAID' && !receipt.value)) return;
-  busy.value = true;
-  message.value = '';
+  if (!selected.value || busy.value) return;
+  busy.value = true; failure.value = ''; emit('busy', true);
   try {
     const response = await catalogFetch(`${endpoint}/${selected.value.id}`, {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({state: decision.value, note: note.value, receipt: decision.value === 'PAID' ? receipt.value : null}),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: decision.value, note: note.value, receipt: decision.value === 'PAID' ? receipt.value : null }),
     });
     if (!response.ok) throw Error();
-    selected.value = null;
-  } catch {
-    message.value = '暂时无法登记，请核对申请状态和回单编号。';
-  } finally {
-    busy.value = false;
-  }
-  if (!selected.value) await load();
+    dialog.value?.close();
+  } catch { failure.value = '没有保存成功，请核对申请状态和回单编号后重试。'; }
+  finally { busy.value = false; emit('busy', false); }
+  if (!failure.value) await load();
 }
-async function reconcileRefund() {
-  if (refundBusy.value) return;
-  refundBusy.value = true;
-  refundMessage.value = '';
-  try {
-    const response = await catalogFetch('/api/v2/admin/product-accounts/refunds/reconcile', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({orderId: refundOrder.value, refundNumber: refundNumber.value}),
-    });
-    const result = await response.json();
-    if (response.ok) refundMessage.value = `已核对原渠道退款 ${money(result.amountFen)}，账户资金与推广收益已更新。`;
-    else if (result.detail === 'PAYMENT_REFUND_NOT_CONFIRMED') refundMessage.value = '原渠道尚未确认退款成功，请稍后重试。';
-    else if (response.status === 503) refundMessage.value = '当前渠道或环境尚未启用退款核对。';
-    else refundMessage.value = '核对失败，请检查原订单号和商户退款单号。';
-  } catch {
-    refundMessage.value = '暂时无法查询原支付渠道，请重试。';
-  } finally {
-    refundBusy.value = false;
-  }
-}
+onMounted(load);
 </script>
 
 <template>
-  <details class="withdrawal-queue" @toggle="open">
-    <summary>推广提现申请</summary>
-    <div class="queue-actions"><button type="button" class="secondary" :disabled="busy" @click="load">刷新</button></div>
-    <p v-if="message" role="status">{{message}}</p>
-    <p v-else-if="!items.length">{{busy ? '正在读取…' : '暂无申请。'}}</p>
-    <ul v-else>
-      <li v-for="row in items" :key="row.id">
-        <div><strong>{{money(row.amountFen)}} · {{stateLabels[row.state]}}</strong>
-          <small>{{row.userId}} · {{new Date(row.createdAt).toLocaleString('zh-CN')}}</small>
-          <small v-if="row.receipt">回单 {{row.receipt}}</small>
-        </div>
-        <button v-if="row.state === 'SUBMITTED'" type="button" :disabled="busy" @click="review(row)">处理</button>
-      </li>
-    </ul>
-    <form v-if="selected" @submit.prevent="save">
-      <h3>处理 {{money(selected.amountFen)}} 的提现申请</h3>
-      <p>打款完成后登记回单。退回会释放冻结的推广收益。</p>
-      <label>处理结果<select v-model="decision" :disabled="busy"><option value="PAID">已打款</option><option value="REJECTED">退回</option></select></label>
-      <label v-if="decision === 'PAID'">打款回单编号<input v-model.trim="receipt" maxlength="100" pattern="[A-Za-z0-9_\-]+" required :disabled="busy"></label>
-      <label>处理备注<input v-model.trim="note" maxlength="160" required :disabled="busy"></label>
-      <button type="submit" :disabled="busy || !note || (decision === 'PAID' && !receipt)">保存处理结果</button>
-      <button type="button" class="secondary" :disabled="busy" @click="selected=null">取消</button>
+  <div class="filter-card"><FilterRow label="处理状态" :options="options" :model-value="state" @update:model-value="state = $event as Status | ''" /></div>
+  <section class="card" data-withdrawals>
+    <div class="toolbar-line"><h3>提现申请</h3><button type="button" class="quiet" :disabled="busy" @click="load">刷新</button></div>
+    <p v-if="message" class="notice error" role="alert">{{ message }}</p>
+    <div v-if="shown.length" class="table-scroll" tabindex="0"><table>
+      <thead><tr><th>申请时间</th><th>用户</th><th class="number">金额</th><th>状态</th><th>回单和备注</th><th>操作</th></tr></thead>
+      <tbody><tr v-for="row in shown" :key="row.id">
+        <td>{{ minute(row.createdAt) }}</td>
+        <td><button type="button" @click="emit('find', row.loginName)">{{ row.displayName }}</button></td>
+        <td class="number">{{ fen(row.amountFen) }}</td>
+        <td><span class="state" :data-state="row.state">{{ states[row.state] }}</span></td>
+        <td>{{ [row.receipt && `回单 ${row.receipt}`, row.note].filter(Boolean).join('，') || '—' }}</td>
+        <td><button v-if="row.state === 'SUBMITTED'" type="button" :data-review="row.id" :disabled="busy" @click="review(row)">处理</button><template v-else>—</template></td>
+      </tr></tbody>
+    </table></div>
+    <p v-else-if="busy && !loaded" class="muted" role="status">正在读取…</p>
+    <p v-else-if="loaded" class="muted">{{ state === 'SUBMITTED' ? '没有待处理的提现申请。' : '没有符合条件的提现申请。' }}</p>
+  </section>
+
+  <dialog v-if="selected" ref="dialog" class="card" aria-labelledby="withdrawal-title" @close="selected = null">
+    <form @submit.prevent="save">
+      <h3 id="withdrawal-title">处理 {{ selected.displayName }} 的提现申请，{{ fen(selected.amountFen) }}</h3>
+      <label class="check"><input v-model="decision" type="radio" value="PAID" :disabled="busy">已经打款，登记回单</label>
+      <label class="check"><input v-model="decision" type="radio" value="REJECTED" :disabled="busy">退回申请，金额回到用户的推广收益</label>
+      <label v-if="decision === 'PAID'">打款回单编号<input v-model.trim="receipt" name="receipt" maxlength="100" pattern="[A-Za-z0-9_\-]+" required :disabled="busy"></label>
+      <label>备注<input v-model.trim="note" name="note" maxlength="160" required :disabled="busy"></label>
+      <p v-if="failure" class="notice error" role="alert">{{ failure }}</p>
+      <div class="actions"><button :disabled="busy || !note || (decision === 'PAID' && !receipt)">{{ busy ? '正在保存…' : '保存' }}</button>
+        <button type="button" class="quiet" :disabled="busy" @click="dialog?.close()">取消</button></div>
     </form>
-  </details>
-  <details class="withdrawal-queue">
-    <summary>原渠道退款核对</summary>
-    <form class="refund-form" @submit.prevent="reconcileRefund">
-      <p>在原支付渠道处理退款后，填写原订单号及商户退款单号核对。</p>
-      <label>原订单号<input v-model.trim="refundOrder" maxlength="36" required :disabled="refundBusy"></label>
-      <label>商户退款单号<input v-model.trim="refundNumber" maxlength="64" required :disabled="refundBusy"></label>
-      <button type="submit" :disabled="refundBusy || !refundOrder || !refundNumber">查询退款并更新账户</button>
-      <p v-if="refundMessage" role="status">{{refundMessage}}</p>
-    </form>
-  </details>
+  </dialog>
 </template>
 
 <style scoped>
-.withdrawal-queue{margin-block:1rem;padding:1rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control)}
-summary{cursor:pointer;font-weight:650}
-.queue-actions{margin-top:.75rem}
-ul{list-style:none;padding:0}
-li{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 0;border-bottom:1px solid var(--yhc-control-line)}
-small{display:block;color:var(--yhc-text-muted);overflow-wrap:anywhere}
-form,label{display:grid;gap:.4rem}
-form{max-width:34rem;gap:.65rem}
+.filter-card { margin: 0; }
+.toolbar-line { align-items: center; }
+.toolbar-line h3 { flex: 1; margin: 0; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+.state[data-state=SUBMITTED] { color: var(--yhc-warning); font-weight: 700; }
+.state[data-state=PAID] { color: var(--yhc-success); }
+.state[data-state=REJECTED] { color: var(--yhc-text-muted); }
+dialog.card { width: min(30rem, calc(100% - 2rem)); margin: auto; }
+dialog::backdrop { background: rgb(10 31 52 / 45%); }
+dialog form { display: grid; gap: 1rem; }
+dialog h3 { margin: 0; }
+dialog label { display: grid; gap: .4rem; font-size: .9rem; }
 </style>

@@ -237,6 +237,21 @@ class ImportService:
         await self.store.save(batch)
         return self.view(batch)
 
+    async def install(self, key: str, given: dict[str, str], raw: bytes, file_name: str, person) -> dict | None:
+        """A sheet that comes with a site update: published once, never again, so later edits in the admin stay."""
+        parameters, digest = self.parameters(self.kind(key), given), sha256(raw).hexdigest()
+        for earlier in await self.store.list(key, 10000):
+            if earlier["fileSha256"] == digest and earlier["parameters"] == parameters and earlier["publishedAt"] and not earlier["revertOf"]:
+                return None
+        view = await self.preview(key, given, raw, file_name, person)
+        if not view["counts"]["errors"] and not view["counts"]["added"] and not view["counts"]["changed"]:
+            # Nothing to write, but remembered all the same.
+            batch = await self._batch(view["batchId"], PREVIEW)
+            batch.update(status=PUBLISHED, publishedBy=person.user_id, publishedByName=person.name, publishedAt=now())
+            await self.store.save(batch)
+            return self.view(batch)
+        return await self.publish(view["batchId"], person)
+
     async def revert(self, batch_id: str, person) -> dict:
         """A new upload that puts the changed rows back; the owner reviews and publishes it like any other."""
         batch = await self._batch(batch_id, PUBLISHED)

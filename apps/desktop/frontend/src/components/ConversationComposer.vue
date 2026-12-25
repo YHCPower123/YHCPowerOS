@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { requestsSiteDesign } from "../application/homeConversation";
 import { isBillArchive, isBillDocument } from "../application/billZipIntake";
+import { isWebEdition } from "../application/webEdition";
+import { startVoice, voiceAvailable, voiceSupported, VOICE_SECONDS, type VoiceRecording } from "../infrastructure/voiceInput";
 import { MAX_PROJECT_FILE_BYTES, MAX_PROJECT_FILE_MIB } from "../infrastructure/projectFiles";
 
 const props = defineProps<{ attachmentOwner?:string|null; attachmentReset?:number; objective: string; draftAvailable: boolean; draftBusy: boolean; conversationBusy?: boolean; allowDraftWhileBusy?:boolean; aiAvailable?: boolean; billArchives?: boolean; billOnly?: boolean; siteDesign?: boolean; compact?:boolean; materialLabel?:string; label: string; placeholder: string }>();
@@ -110,9 +112,44 @@ function removeAttachment(id: number) {
   attachmentMessage.value = "";
 }
 
+// Voice input belongs to the browser edition, where the server passes the recording on for recognition.
+const voice = ref<"off" | "ready" | "starting" | "recording" | "sending">("off");
+const voiceMessage = ref("");
+let recording: VoiceRecording | null = null, voiceTurn = 0;
+if (isWebEdition() && !props.billOnly && voiceSupported()) void voiceAvailable().then(yes => { if (yes && alive) voice.value = "ready"; });
+function endVoice(message = "") { voiceTurn++; recording?.cancel(); recording = null; voice.value = "ready"; voiceMessage.value = message; }
+async function toggleVoice() {
+  if (voice.value === "recording") { recording?.stop(); return; }
+  if (voice.value !== "ready") return;
+  const turn = ++voiceTurn;
+  voice.value = "starting";
+  voiceMessage.value = "请允许浏览器使用麦克风。";
+  try {
+    const started = await startVoice(seconds => { if (turn === voiceTurn) voiceMessage.value = `正在听，说完后再点一次麦克风（${seconds} / ${VOICE_SECONDS} 秒）`; });
+    if (turn !== voiceTurn) { started.cancel(); return; }
+    recording = started;
+    voice.value = "recording";
+    await started.finished;
+    if (turn !== voiceTurn) return;
+    voice.value = "sending";
+    voiceMessage.value = "正在转成文字…";
+    const text = await started.text();
+    if (turn !== voiceTurn) return;
+    if (text) {
+      const draft = props.objective;
+      emit("update:objective", ((draft && !/\s$/u.test(draft) ? `${draft} ` : draft) + text).slice(0, 2000));
+    }
+    endVoice(text ? "" : "没有听清，请再说一次。");
+  } catch (error) {
+    if (turn === voiceTurn) endVoice(error instanceof Error ? error.message : "没有识别成功，请重新录音。");
+  }
+}
+
 let alive=true;
 onBeforeUnmount(() => {
   alive=false;
+  voiceTurn++;
+  recording?.cancel();
   for (const item of attachments.value) if (item.thumbnail) URL.revokeObjectURL(item.thumbnail);
 });
 
@@ -171,13 +208,16 @@ function handleKey(event: KeyboardEvent) {
     <textarea v-show="pendingAttachment===null" :aria-label="props.label" :rows="compact?2:4" maxlength="2000" :value="props.objective" :disabled="busy&&!props.allowDraftWhileBusy"
       @input="emit('update:objective', ($event.target as HTMLTextAreaElement).value)" :placeholder="props.placeholder"
       enterkeyhint="send" @keydown="handleKey" @paste="pasteFiles" />
+    <p v-if="voiceMessage" class="attachment-notice voice-notice" role="status">{{ voiceMessage }}
+      <button v-if="voice!=='ready'" type="button" @click="endVoice()">取消</button></p>
     <p v-if="attachmentMessage" class="attachment-notice" role="status">{{ attachmentMessage }}</p>
     <p v-else-if="siteRequest && !siteImage" class="attachment-notice" role="status">场地底图请添加一张 PNG 或 JPEG 图片。</p>
     <div class="approved-composer-actions">
       <input ref="filePicker" type="file" multiple :accept="billOnly ? billAcceptedFiles : acceptedFiles + (billArchives ? ',.zip' : '')" hidden @change="selectFiles" />
       <button type="button" data-material-picker :disabled="busy" @click="filePicker?.click()">{{materialLabel??'＋ 添加资料'}}</button>
       <div class="approved-composer-submit">
-        <button v-if="!billOnly" type="button" class="voice-action" aria-label="语音输入" disabled>
+        <button v-if="!billOnly" type="button" class="voice-action" :class="{recording:voice==='recording'}" :aria-label="voice==='recording'?'结束录音':'语音输入'"
+          :title="voice==='off'?undefined:'语音输入，由腾讯云转成文字'" :disabled="busy||voice==='off'||voice==='starting'||voice==='sending'" @click="toggleVoice">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="3" width="6" height="12" rx="3" />
             <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6" />
@@ -251,5 +291,7 @@ function handleKey(event: KeyboardEvent) {
   cursor: pointer;
 }
 .composer-attachments button:hover { background: #dcecf8; }
+.approved-composer-submit .voice-action.recording { color: #a12d42; border-color: #d9a0aa; background: #fff1f3; }
+.voice-notice button { margin-inline-start: 8px; padding: 0 8px; border: 0; color: var(--approved-blue); background: none; font: inherit; text-decoration: underline; cursor: pointer; }
 .attachment-notice { margin: 0 0 7px; color: var(--approved-muted); font-size: var(--desktop-font-small); }
 </style>

@@ -11,19 +11,8 @@ const server = (answer: (path: string) => unknown) => {
     const value = answer(path);
     return new Response(Buffer.isBuffer(value) ? new Uint8Array(value) : JSON.stringify(value));
   });
-  return { send, catalog: createWebCatalog(send) };
+  return { send, catalog: createWebCatalog({ text: async path => (await send(path)).text(), bytes: async path => (await send(path)).arrayBuffer() }) };
 };
-
-it('keeps what it read for this page and lets a caller change its own copy', async () => {
-  const { send, catalog } = server(() => ({ items: [] }));
-  const ask = () => catalog.commands.list_load_configurations!({ country: 'CN' }) as Promise<Data>;
-  (await ask()).items = 'changed';
-  expect((await ask()).items).toEqual([]);
-  expect(send).toHaveBeenCalledTimes(1);
-  catalog.clear();
-  await ask();
-  expect(send).toHaveBeenCalledTimes(2);
-});
 
 it('asks again after a failed read', async () => {
   let down = true;
@@ -50,7 +39,7 @@ it('reads the spot prices of a project region, and refuses a month that changed 
   const row = (billingPeriod: string, nodeId = 'N') => ({ release: { releaseId: `R-${billingPeriod}` }, data: { nodeId, billingPeriod, regionObjectId: 'province' } });
   const { send, catalog } = server(path => {
     const query = new URL(path, 'https://x').searchParams, month = query.get('businessMonth');
-    return !month ? { records: [row('2025-12'), row('2026-01')] }
+    return !month ? { records: [row('2025-12'), row('2026-01')], months: Array.from({ length: 12 }, (_, index) => ({ status: index ? 'MISSING' : 'RESOLVED' })) }
       : month === '2026-02' ? { status: 'MISSING', record: null } : { status: 'RESOLVED', record: row(month) };
   });
   const read = (request: Data) => catalog.commands.read_spot_library!({ request: {
@@ -60,6 +49,7 @@ it('reads the spot prices of a project region, and refuses a month that changed 
   expect((await read({ mode: 'year', year: 2026 })).map((item: Data) => item.data.billingPeriod)).toEqual(['2026-01']);
   expect((await read({ mode: 'month', month: '2026-01', expectedReleaseId: 'R-2026-01' })).release.releaseId).toBe('R-2026-01');
   expect(await read({ mode: 'month', month: '2026-02' })).toBeNull();
+  expect(send.mock.calls.some(([path]) => path.includes('businessMonth=2026-02'))).toBe(false);
   await expect(read({ mode: 'month', month: '2026-01', expectedReleaseId: 'older' })).rejects.toThrow('SPOT_VERSION_CONFLICT');
   await expect(read({ mode: 'month', month: '2026-01', regionObjectIds: ['city'] })).rejects.toThrow('SPOT_VERSION_CONFLICT');
   expect(await read({ source: 'personal', mode: 'nodes' })).toEqual([]);

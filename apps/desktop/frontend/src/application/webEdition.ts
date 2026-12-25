@@ -17,7 +17,7 @@ export const simulationScreens: ReadonlySet<ScreenId> = new Set<ScreenId>([
 
 // Every other page, including pages added later, shows its layout only.
 const usable = new Set<ScreenId>([
-  'start', 'ai-chat', 'library', 'price-library', 'knowledge', 'products', 'tools', 'account', 'team-plan',
+  'start', 'ai-chat', 'library', 'project-workspace', 'project-ai', 'basic-info', 'price-library', 'knowledge', 'products', 'tools', 'account', 'team-plan',
 ]);
 export function usableOnWeb(screen: ScreenId): boolean {
   return usable.has(screen) || simulationScreens.has(screen);

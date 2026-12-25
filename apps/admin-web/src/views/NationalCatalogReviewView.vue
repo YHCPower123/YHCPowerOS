@@ -146,9 +146,10 @@ let navigationResolver: { key: string; resolve: AnnualResolver } | null = null;
 function annualResolverKey() {
   return JSON.stringify([countryCode.value, year.value, catalogType.value, timelineRefreshToken.value, navigationRefreshToken.value]);
 }
+const areaCatalogType = () => catalogType.value === "tou-plans" ? "tou-plans" as const : "proxy-tariffs-maintenance" as const;
 function sharedAnnualResolver(signal: AbortSignal): AnnualResolver {
   const shared = navigationResolver?.key === annualResolverKey() ? navigationResolver.resolve : null;
-  const own = createPriceAreaYearResolver(Number(year.value), countryCode.value, fetch, signal, false, catalogType.value === "tou-plans" ? "tou-plans" : "proxy-tariffs");
+  const own = createPriceAreaYearResolver(Number(year.value), countryCode.value, fetch, signal, false, areaCatalogType());
   if (!shared) return own;
   return async (selection, selectedMonth, areaId) => {
     try { return await shared(selection, selectedMonth, areaId); }
@@ -183,7 +184,7 @@ const effectiveTimelineLoading = ref(false);
 const effectiveTimelineError = ref("");
 const policies=ref<readonly CatalogRecord[]>([]),viewedPolicy=ref<CatalogRecord|null>(null),policyError=ref('');let policyRequest=0;
 const policyEditor=ref<InstanceType<typeof TouAreaPlanEditor>|null>(null);
-const policyStopTarget=ref<CatalogRecord|null>(null),policyStopInput=ref('');
+const policyStopTarget=ref<CatalogRecord|null>(null);
 function policyPeriod(record:CatalogRecord){
  const {businessMonth:start,businessEndMonth:end,stoppedFromMonth:stop}=record.release;
  if(typeof stop==='string'&&stop<=String(start))return `${stop} 起停用（无有效月份）`;
@@ -202,14 +203,10 @@ watch([effectiveTimeline,()=>countryCode.value],async([timeline,country])=>{
    .sort((a,b)=>String(a.release.businessMonth).localeCompare(String(b.release.businessMonth)));
  }catch(error){if(ticket===policyRequest)policyError.value=error instanceof Error?error.message:'政策列表读取失败，请重试。';}
 });
-function previewPolicyStop(){const row=policyStopTarget.value;if(!row||!/^\d{4}-(0[1-9]|1[0-2])$/.test(policyStopInput.value)){policyError.value='请选择从哪个月开始停用。';return;}
- openTouStop({status:'RESOLVED',releaseId:String(row.release.releaseId),simulationMonth:policyStopInput.value});policyStopTarget.value=null;policyError.value='';}
+function openPolicyStop(row:CatalogRecord){closeTouDelete();policyError.value='';policyStopTarget.value=row;}
 const touDeleteReleaseId = ref("");
 const touDeleteMonth = ref("");
 const touDeleteIdentityKey = ref("");
-const touStopReleaseId = ref("");
-const touStopMonth = ref("");
-const touStopIdentityKey = ref("");
 const publishedTariffYear = ref<PublishedTariffYear | null>(null);
 const publishedTariffLoading = ref(false);
 const publishedTariffError = ref("");
@@ -289,7 +286,7 @@ watch([year,month],()=>{
 });
 function currentTouIdentityKey() { return JSON.stringify([selectedPriceAreaId.value, administrativeSelection.value, year.value, month.value, catalogType.value]); }
 function closeTouDelete() { touDeleteReleaseId.value = ""; touDeleteMonth.value = ""; touDeleteIdentityKey.value = ""; }
-function closeTouStop() { touStopReleaseId.value = ""; touStopMonth.value = ""; touStopIdentityKey.value = ""; }
+function closeTouStop() { policyStopTarget.value = null; }
 function openTouDelete(entry: Pick<TouEffectiveMonth,'status'|'releaseId'|'simulationMonth'>) {
   if (entry.status !== "RESOLVED" || !entry.releaseId) return;
   closeTouStop();
@@ -297,23 +294,12 @@ function openTouDelete(entry: Pick<TouEffectiveMonth,'status'|'releaseId'|'simul
   touDeleteMonth.value = entry.simulationMonth;
   touDeleteIdentityKey.value = currentTouIdentityKey();
 }
-function openTouStop(entry: Pick<TouEffectiveMonth,'status'|'releaseId'|'simulationMonth'>) {
-  if (entry.status !== "RESOLVED" || !entry.releaseId) return;
-  closeTouDelete();
-  touStopReleaseId.value = entry.releaseId;
-  touStopMonth.value = entry.simulationMonth;
-  touStopIdentityKey.value = currentTouIdentityKey();
-}
 watch([selectedPriceAreaId, administrativeSelection, year, month, catalogType], closeTouDelete);
 watch([selectedPriceAreaId, administrativeSelection, year, month, catalogType], closeTouStop);
 watch(effectiveTimeline, timeline => {
   if (touDeleteMonth.value && timeline) {
     const current = timeline.months.find(entry => entry.simulationMonth === touDeleteMonth.value);
     if (current?.status !== "RESOLVED" || current.releaseId !== touDeleteReleaseId.value) closeTouDelete();
-  }
-  if (touStopMonth.value && timeline) {
-    const current = timeline.months.find(entry => entry.simulationMonth === touStopMonth.value);
-    if (current?.status !== "RESOLVED" || current.releaseId !== touStopReleaseId.value) closeTouStop();
   }
 });
 const city = ref("");
@@ -416,11 +402,11 @@ watch([countryCode, activeAreaSelection, activeProvinceRegionCode, year, month, 
   try {
     // A year is a union of explicit monthly navigation results, never a guessed month.
     const annualResolve = !month.value
-      ? createPriceAreaYearResolver(Number(year.value),selectedCountry,fetch,abort.signal,proxyNavigationEnabled.value,catalogType.value === "tou-plans" ? "tou-plans" : "proxy-tariffs") : null;
+      ? createPriceAreaYearResolver(Number(year.value),selectedCountry,fetch,abort.signal,proxyNavigationEnabled.value,areaCatalogType()) : null;
     navigationResolver = annualResolve ? { key: annualResolverKey(), resolve: annualResolve } : null;
     const results = await Promise.all(queryMonths.map(m=>annualResolve
       ? annualResolve(location,m,null)
-      : resolvePublishedPriceArea(location,m,selectedCountry,null,fetch,abort.signal,proxyNavigationEnabled.value,catalogType.value === "tou-plans" ? "tou-plans" : "proxy-tariffs")));
+      : resolvePublishedPriceArea(location,m,selectedCountry,null,fetch,abort.signal,proxyNavigationEnabled.value,areaCatalogType())));
     let result = results[0]!;
     if (results.every(r=>r.navigation)) {
       const areas = new Map<string,PriceAreaNavigation['priceAreas'][number]>();
@@ -440,7 +426,7 @@ watch([countryCode, activeAreaSelection, activeProvinceRegionCode, year, month, 
       checks = results.filter(r=>r.status==='RESOLVED').map(r=>r.priceAreaObjectId);
     } else if (result.status === 'AMBIGUOUS_MATCH' && !result.navigation) {
       checks = await Promise.all(candidates.map(async area => {
-        const match = await resolvePublishedPriceArea(location, queryMonth, selectedCountry, area.objectId, fetch, abort.signal, false, catalogType.value === "tou-plans" ? "tou-plans" : "proxy-tariffs");
+        const match = await resolvePublishedPriceArea(location, queryMonth, selectedCountry, area.objectId, fetch, abort.signal, false, areaCatalogType());
         return match.status === 'RESOLVED' && match.priceAreaObjectId === area.objectId ? area.objectId : null;
       }));
     } else if (!['AMBIGUOUS_MATCH', 'STOPPED', 'MISSING', 'NO_EFFECTIVE_RELEASE', 'INCOMPATIBLE_ADMIN_PATH', 'EXPLICIT_PRICE_AREA_INCOMPATIBLE'].includes(result.status)) {
@@ -594,7 +580,7 @@ async function selectPriceArea(objectId: string) {
     const selectedMonth = month.value;
     try {
       const result = await resolvePublishedPriceArea(location, `${selectedYear}-${selectedMonth}`,
-        selectedCountry, objectId, fetch, abort.signal, false, catalogType.value === "tou-plans" ? "tou-plans" : "proxy-tariffs");
+        selectedCountry, objectId, fetch, abort.signal, false, areaCatalogType());
       if (request !== areaSelectionRequest || selectedCountry !== countryCode.value
         || selectedLocation !== activeAreaSelection.value || selectedYear !== year.value
         || selectedMonth !== month.value || abort.signal.aborted) return;
@@ -689,21 +675,10 @@ async function handleTouCurrentDeleted() {
   else if (entry?.status === "MISSING") message.value = `${selectedMonth} 分时时段已删除。`;
   else message.value = `已提交删除，但 ${selectedMonth} 仍能读到时段，请刷新后核对。`;
 }
-async function handleTouMonthlyStopped(stoppedMonth: string) {
-  const identityKey = touStopIdentityKey.value;
+async function handleTouStopChanged(stoppedFrom: string | null) {
   closeTouStop();
-  if (!identityKey || identityKey !== currentTouIdentityKey()) {
-    message.value = "已停用。您已切换到其他地区或月份，请回到原位置核对。";
-    return;
-  }
-  message.value = "已停用，正在刷新…";
-  const result = await refreshEffectiveTouTimeline();
-  const entry = result?.months.find(item => item.simulationMonth === stoppedMonth);
-  message.value = identityKey !== currentTouIdentityKey()
-    ? "已停用。您已切换到其他地区或月份，请回到原位置核对。"
-    : entry?.status === "STOPPED"
-      ? `${stoppedMonth} 起已停用，以前的月份保留。`
-      : `${stoppedMonth} 起的停用已提交，但还没有读到结果，请刷新后核对。`;
+  message.value = stoppedFrom ? `${stoppedFrom} 起已停用，以前的月份保留。` : "已恢复，新的测算会重新使用这份时段。";
+  await refreshEffectiveTouTimeline();
 }
 watch([annualPriceAreaId, administrativeSelection, year, catalogType, timelineRefreshToken, residentialViewOpen, formalAreaValidationPending], async ([objectId, location, selectedYear, type]) => {
   publishedTariffAbort?.abort();
@@ -1714,7 +1689,7 @@ async function openNewTariff() {
     newTariffLoading.value = true;
     try {
       const last = Number(year.value) - 1;
-      const resolve = createPriceAreaYearResolver(last, country);
+      const resolve = createPriceAreaYearResolver(last, country, fetch, undefined, false, "proxy-tariffs-maintenance");
       const months = Array.from({ length: 12 }, (_, index) => `${last}-${String(index + 1).padStart(2, "0")}`);
       const answers = location && last >= 2023 ? await Promise.all(months.map(item => resolve(location, item, null))) : [];
       const previous = tariffAreas(answers.map(answer => answer.status === "RESOLVED" ? answer.priceAreaObjectId : null));
@@ -1773,7 +1748,7 @@ onMounted(async () => {
       :selected-province-code="activeProvinceRegionCode"
       :filtering-regions="filteringRegions"
       :disabled="editing || interactionLoading || residentialGuard"
-      :include-residential="true"
+      :include-residential="countryCode !== 'CN'"
       :residential-selected="residentialViewOpen"
       :normalize-dimensions="officialTariffView"
       :simplified-v22="simplifiedV22"
@@ -1865,11 +1840,10 @@ onMounted(async () => {
             <p v-if="policyError" role="alert">{{policyError}}</p>
             <table v-if="policies.length" class="tou-policy-list" aria-label="分时政策有效期列表"><thead><tr><th>适用时间</th><th>政策文件</th><th>状态</th><th>操作</th></tr></thead><tbody>
               <tr v-for="policy in policies" :key="String(policy.release.releaseId)" data-tou-policy-row><td><button type="button" :data-tou-policy-view="policy.release.releaseId" :aria-pressed="viewedPolicy?.release.releaseId===policy.release.releaseId" @click="viewedPolicy=policy">{{policyPeriod(policy)}}</button></td><td>{{policy.data.displayName}}</td><td>已发布<span v-if="typeof policy.release.stoppedFromMonth==='string'">；{{policy.release.stoppedFromMonth}} 起停用</span></td><td class="tou-policy-actions">
-                <button type="button" @click="policyEditor?.openPolicy(policy,countryCode,'EDIT')">编辑</button><button type="button" @click="policyStopTarget=policy;policyStopInput=''" class="danger">停用</button><button type="button" @click="openTouDelete({status:'RESOLVED',releaseId:String(policy.release.releaseId),simulationMonth:String(policy.release.businessMonth)})" class="danger">删除</button>
+                <button type="button" @click="policyEditor?.openPolicy(policy,countryCode,'EDIT')">编辑</button><button type="button" data-tou-policy-stop @click="openPolicyStop(policy)" :class="{danger:!policy.release.stoppedFromMonth}">{{policy.release.stoppedFromMonth?'恢复':'停用'}}</button><button type="button" @click="openTouDelete({status:'RESOLVED',releaseId:String(policy.release.releaseId),simulationMonth:String(policy.release.businessMonth)})" class="danger">删除</button>
               </td></tr></tbody></table>
-            <section v-if="policyStopTarget" aria-label="选择政策停用月份"><label>从哪个月开始停用<input type="month" v-model="policyStopInput"/></label><button type="button" @click="previewPolicyStop">下一步</button><button type="button" @click="policyStopTarget=null">取消</button></section>
             <TouAreaPlanEditor ref="policyEditor" :actor-id="actorId" embedded @changed="invalidateFormalCatalogReads();loadMetadata();load()"/>
-            <TouMonthlyStopPanel v-if="touStopReleaseId" :key="`${touStopReleaseId}:${touStopMonth}`" :release-id="touStopReleaseId" :month="touStopMonth" :actor-id="actorId" :area-labels="publishedAreaOptions" @cancel="closeTouStop" @stopped="handleTouMonthlyStopped"/>
+            <TouMonthlyStopPanel v-if="policyStopTarget" :key="String(policyStopTarget.release.releaseId)" :release-id="String(policyStopTarget.release.releaseId)" :stopped-from="(policyStopTarget.release.stoppedFromMonth as string | null) ?? null" :actor-id="actorId" :area-labels="publishedAreaOptions" @cancel="closeTouStop" @changed="handleTouStopChanged"/>
             <TouCurrentDeletePanel v-if="touDeleteReleaseId" :key="`${touDeleteReleaseId}:${touDeleteMonth}`" :release-id="touDeleteReleaseId" :month="touDeleteMonth" :actor-id="actorId" :area-labels="publishedAreaOptions" @cancel="closeTouDelete" @deleted="handleTouCurrentDeleted"/>
           </div>
           <div v-if="!officialTouView && selectedSummary" class="tou-validity">

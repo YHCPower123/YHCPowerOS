@@ -44,6 +44,12 @@ export function createSoftwareUpdatePort():SoftwareUpdatePort{
 export function isNativeDesktop(): boolean {
   return isTauri();
 }
+/** The brand that the program found at its start, before any page was drawn; undefined if it did not say. */
+export function startDesktopBrand(){
+  const value = (globalThis as {__YHC_START_BRAND__?: unknown}).__YHC_START_BRAND__;
+  if (value === undefined) return undefined;
+  try { return parseDesktopBrand(value); } catch { return undefined; }
+}
 export async function readDesktopBrand(){return parseDesktopBrand(await invoke('read_desktop_brand'));}
 export async function refreshDesktopBrand(accountEpoch: number, online: boolean){
   return parseDesktopBrand(await invoke('refresh_product_desktop_brand', { accountEpoch, online }));
@@ -146,6 +152,8 @@ export function createUnassignedDraftPort(): UnassignedDraftPort {
 export interface LocalProject {
   projectId: string;
   bundledSample?: boolean;
+  /** Saved by the desktop with more than a browser can work on. */
+  desktopOnly?: true;
   projectKind: "SINGLE_ENTERPRISE" | "REGIONAL";
   createdAt: string;
   savedAt?: string;

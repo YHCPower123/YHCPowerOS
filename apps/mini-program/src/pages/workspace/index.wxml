@@ -37,13 +37,10 @@
         <image src="/art/{{item.key}}.svg"/><view>{{item.name}}</view>
       </button>
     </view>
-    <view class="section">常用工具</view>
+    <view class="section">信息查询</view>
     <view class="tiles">
-      <button class="tile" bindtap="browse" aria-label="浏览产品与电价">
-        <image src="/art/box.svg"/><view>产品与电价</view><text>查设备参数与电价</text>
-      </button>
-      <button class="tile" bindtap="readLibrary">
-        <image src="/art/book.svg"/><view>知识库</view><text>查资料与使用指南</text>
+      <button wx:for="{{tools}}" wx:key="view" class="tile" data-view="{{item.view}}" bindtap="openWeb">
+        <image src="/art/{{item.icon}}.svg"/><view>{{item.name}}</view><text>{{item.text}}</text>
       </button>
     </view>
     <view class="section">消息分类</view>
@@ -62,6 +59,7 @@
     </view>
     <view class="menu">
       <button wx:if="{{scanState==='account' && trialCloud}}" bindtap="cloudSettings"><image src="/art/park.svg"/><view>企业云同步<text>查看采集状态与仿真同步开关</text></view><text>›</text></button>
+      <button wx:if="{{scanState==='account'}}" data-view="account" bindtap="openWeb" disabled="{{busy}}"><image src="/art/profile.svg"/><view>账户与充值<text>查看余额和专属版本，修改用户名</text></view><text>›</text></button>
       <button bindtap="manage" disabled="{{busy}}"><image src="/art/alarm.svg"/><view>消息设置<text>每类消息用小程序或公众号接收</text></view><text>›</text></button>
       <button wx:if="{{scanState==='account'}}" bindtap="togglePhone" disabled="{{busy}}"><image src="/art/mobile.svg"/><view>手机号验证<text>{{verified?'已验证':'可选，不影响扫码登录'}}</text></view><text>{{phoneOpen?'⌄':'›'}}</text></button>
       <view class="phone-slot" wx:if="{{phoneOpen && !verified}}">

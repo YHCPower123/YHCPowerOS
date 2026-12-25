@@ -1,32 +1,24 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import { catalogFetch } from '../../lib/acceptanceSession';
+import { minute, points, yuan } from '../../lib/displayText';
 
 interface Receipt {
-  provider: string;
   requestedModel: string;
   servedModel?: string;
   usage: Record<string, number> | null;
-  billable?: boolean;
 }
 interface Row {
   id: string;
   at: string;
   operation: string;
-  ruleRevision: number;
   delivered: boolean;
   modelCalls: Receipt[];
-  platformDeliveries: { category: string; version: string; bytes: number; included: boolean }[];
   modelAmountCny: string | null;
   platformAmountCny: string | null;
-  platformTransferredBytes?: number;
-  platformBillableBytes?: number | null;
   totalAmountCny: string | null;
-  estimatedPoints: number | null;
   deductedPoints: number;
-  deductedAmountCny: string;
   settlementStatus?: string;
-  settlementMode?: string;
 }
 const props = defineProps<{ userId: string }>();
 const rows = ref<Row[]>([]);
@@ -36,15 +28,21 @@ const more = ref(false);
 const error = ref('');
 let request: AbortController | undefined;
 onUnmounted(() => request?.abort());
-const cost = (value: string | null) => value === null ? '待核对' : `¥${value}`;
-function settlementLabel(row: Row) {
-  if (row.settlementStatus === 'APPLIED') {
-    if (!row.deductedPoints) return '无需扣点';
-    return row.settlementMode === 'LIVE' ? '已实际扣点' : '模拟已扣点';
-  }
-  if (row.settlementStatus === 'INSUFFICIENT') return '余额不足，未扣点';
-  if (row.settlementStatus === 'UNPRICED') return '费用待核对，未扣点';
-  return row.delivered ? '试算，未扣点' : '未交付';
+const titles: Record<string, string> = {
+  chat: 'AI 对话', bill: '电费单识别', 'bill-archive-review': '账单复核', load: '负荷数据识别', 'site-recognize': 'AI 底图识别',
+  'site-render': 'AI 效果图', 'knowledge-article-export': '知识文章导出', 'project-input-export': '基础数据导出',
+  'catalog-data': '数据下载', 'cloud-project-calculation': '云端项目测算',
+};
+const cost = (value: string | null) => value === null ? '待核对' : yuan(value);
+function result(row: Row) {
+  if (row.settlementStatus === 'APPLIED') return row.deductedPoints ? `已扣 ${points(row.deductedPoints)}` : '不收费';
+  if (row.settlementStatus === 'INSUFFICIENT') return '余额不足，没有扣除';
+  if (row.settlementStatus === 'UNPRICED') return '费用待核对，没有扣除';
+  return row.delivered ? '没有扣除' : '没有完成，不收费';
+}
+function usage(call: Receipt) {
+  const input = call.usage?.prompt_tokens, output = call.usage?.completion_tokens;
+  return `${call.servedModel ?? call.requestedModel}：输入 ${input?.toLocaleString('zh-CN') ?? '未知'}，输出 ${output?.toLocaleString('zh-CN') ?? '未知'}`;
 }
 
 async function load(append = false) {
@@ -62,7 +60,7 @@ async function load(append = false) {
     more.value = page.hasMore;
     loaded.value = true;
   } catch {
-    if (!controller.signal.aborted) error.value = '无法读取扣费明细，请重试。';
+    if (!controller.signal.aborted) error.value = '消费记录暂时没有读到。';
   } finally {
     if (!controller.signal.aborted) busy.value = false;
   }
@@ -72,45 +70,21 @@ onMounted(() => { void load(); });
 </script>
 
 <template>
-  <section class="billing-records" aria-label="扣费明细">
-    <p v-if="busy" role="status">正在读取扣费明细…</p>
-    <p v-if="error" role="alert">{{ error }} <button type="button" @click="load()">重新读取</button></p>
-    <p v-if="loaded && !rows.length">暂无扣费记录。</p>
-    <article v-for="row in rows" :key="row.id">
-      <h4>{{ new Date(row.at).toLocaleString('zh-CN') }} · 规则 v{{ row.ruleRevision }} · {{ settlementLabel(row) }}</h4>
-      <dl>
-        <div><dt>模型调用</dt><dd>{{ cost(row.modelAmountCny) }}</dd></div>
-        <div><dt>数据／算法费</dt><dd>{{ cost(row.platformAmountCny) }}</dd></div>
-        <div><dt>合计计费</dt><dd>{{ cost(row.totalAmountCny) }}<template v-if="row.estimatedPoints !== null"> · {{ row.estimatedPoints }} 点</template></dd></div>
-        <div><dt>已扣源力点及折合金额</dt><dd>{{ row.deductedPoints }} 点 · {{ cost(row.deductedAmountCny) }}</dd></div>
-      </dl>
-      <p v-if="row.platformTransferredBytes !== undefined">
-        传输 {{ row.platformTransferredBytes.toLocaleString() }} B ·
-        {{ row.platformBillableBytes == null ? '流量费率未配置' : '计费 ' + row.platformBillableBytes.toLocaleString() + ' B' }}
-      </p>
-      <ul v-if="row.modelCalls.length">
-        <li v-for="(call, index) in row.modelCalls" :key="index">
-          {{ call.provider }} · {{ call.servedModel ?? call.requestedModel }} ·
-          输入 {{ call.usage?.prompt_tokens ?? '未知' }} / 输出 {{ call.usage?.completion_tokens ?? '未知' }} token
-          · 缓存命中 {{ call.usage?.prompt_cache_hit_tokens ?? call.usage?.cached_tokens ?? '未知' }}
-          <template v-if="call.billable === false"> · 内部调用</template>
-        </li>
-      </ul>
-      <ul v-if="row.platformDeliveries.length">
-        <li v-for="(delivery, index) in row.platformDeliveries" :key="index">
-          {{ delivery.category }} · {{ delivery.version }} · {{ delivery.bytes }} B
-          <template v-if="row.platformTransferredBytes === undefined"> · {{ delivery.included ? '基础权益抵扣' : '未计流量费' }}</template>
-        </li>
-      </ul>
-      <p v-else>该次任务未记录平台数据下发。</p>
-    </article>
-    <button v-if="more" type="button" :disabled="busy" @click="load(true)">查看更多</button>
+  <section aria-label="消费记录">
+    <table v-if="rows.length"><thead><tr><th>时间</th><th>内容</th><th class="number">费用</th><th>结果</th></tr></thead>
+      <tbody><tr v-for="row in rows" :key="row.id"><td>{{ minute(row.at) }}</td>
+        <td>{{ titles[row.operation] ?? '其他使用' }}<details v-if="row.modelCalls.length"><summary>费用明细</summary>
+          AI 模型 {{ cost(row.modelAmountCny) }}，数据与测算 {{ cost(row.platformAmountCny) }}<span v-for="(call, index) in row.modelCalls" :key="index">{{ usage(call) }}</span></details></td>
+        <td class="number">{{ cost(row.totalAmountCny) }}</td><td>{{ result(row) }}</td></tr></tbody></table>
+    <p v-if="busy" role="status">正在读取…</p>
+    <p v-else-if="error" role="alert">{{ error }} <button type="button" class="quiet" @click="load(rows.length > 0)">重试</button></p>
+    <p v-else-if="loaded && !rows.length" class="muted">还没有消费记录。</p>
+    <button v-else-if="more" type="button" class="quiet" @click="load(true)">查看更多</button>
   </section>
 </template>
 
 <style scoped>
-.billing-records, article { border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); padding: .75rem; margin-top: .65rem; }
-h4 { margin: 0 0 .7rem; }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .7rem; }
-dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+details { color: var(--yhc-text-muted); font-size: .85rem; }
+summary { color: var(--yhc-blue-action); cursor: pointer; }
+details span { display: block; }
 </style>

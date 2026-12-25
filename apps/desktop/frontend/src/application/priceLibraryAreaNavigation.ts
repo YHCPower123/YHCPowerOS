@@ -25,8 +25,16 @@ export function createPriceLibraryBrowser(source:VerifiedLocalCatalog) {
   // Browsing may show an explicitly selected province default. Personal
   // copies require the exact location to have one unambiguous source area.
   function copyCompatible(region:string,area:string,month:string,country:string,catalogType:GeoCatalogType):boolean {
-    const r=resolveGeo({countryCode:country,regionObjectId:region,month,catalogType},forRegion(region,[month]));
+    const r=resolveGeo({countryCode:country,regionObjectId:region,month,catalogType,exactRegion:true},forRegion(region,[month]));
     return r.status==='RESOLVED'&&r.value.data.priceAreaObjectId===area;
+  }
+  /** The area whose prices a region shows before the user picks one. */
+  function defaultArea(region:string,months:readonly string[],country:string):string|undefined {
+    for(const month of [...months].sort().reverse())for(const catalogType of ['proxy-tariffs','tou-plans'] as const){
+      const r=resolveGeo({countryCode:country,regionObjectId:region,month,catalogType},forRegion(region,[month]));
+      if(r.status==='RESOLVED')return String(r.value.data.priceAreaObjectId);
+    }
+    return undefined;
   }
   const hierarchyByMonth=new Map<string,ReturnType<typeof catalogRegionCountries>>();
   const descendants=new Map<string,ReadonlySet<string>>();
@@ -144,5 +152,5 @@ export function createPriceLibraryBrowser(source:VerifiedLocalCatalog) {
     if(projections.size>=64)projections.delete(projections.keys().next().value!);
     projections.set(key,value);return value;
   }
-  return {areas,compatible,copyCompatible,covers,project};
+  return {areas,compatible,copyCompatible,covers,defaultArea,project};
 }

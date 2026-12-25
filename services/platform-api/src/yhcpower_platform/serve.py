@@ -21,7 +21,8 @@ import time
 APP = "yhcpower_platform.main:create_app"
 # Read-only, answered from the database (or from files that every process sees), no memory of earlier requests.
 LOCAL_READS = ("/api/v1/catalog/", "/api/v1/catalog-data/", "/api/v2/catalog/", "/api/v2/sync/", "/api/v2/models-3d/files/",
-               "/api/v2/system/desktop-home-info", "/api/v2/system/login-announcement", "/health/live", "/version")
+               "/api/v2/system/desktop-home-info", "/api/v2/system/login-announcement", "/api/v2/system/update-notice",
+               "/health/live", "/version")
 HOP = {b"connection", b"keep-alive", b"transfer-encoding", b"te", b"trailer", b"upgrade", b"proxy-authorization", b"proxy-authenticate"}
 CLIENT_HEADER = b"x-yhcpower-client-address"
 SECRET_HEADER = b"x-yhcpower-handover"

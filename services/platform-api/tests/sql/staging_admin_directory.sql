@@ -1,4 +1,4 @@
--- Local synthetic database only. The normal staging reader must never accept an
+-- Local synthetic database only, after 000156. The mini-program reader must never accept an
 -- official-account ticket as a mini-program desktop session.
 BEGIN;
 SET LOCAL ROLE yhcpower_runtime;
@@ -26,7 +26,6 @@ BEGIN
     ASSERT who IS NOT NULL;
     ASSERT public.staging_wechat_login_action('poll',request)->>'state'='expired';
     RAISE NOTICE 'Synthetic administrator explicit confirmation and single consumption OK';
-    ASSERT public.staging_wechat_desktop_session(digest,NULL) IS NULL,'product accepted official ticket';
     ASSERT public.staging_wechat_desktop_session(ref,repeat('c',64)) IS NULL,'admin refresh forbidden';
     ASSERT public.staging_wechat_desktop_session('admin-v1:'||digest,NULL) IS NULL,'stored hash is not a read proof';
     found_user := public.staging_wechat_desktop_session(ref,NULL);

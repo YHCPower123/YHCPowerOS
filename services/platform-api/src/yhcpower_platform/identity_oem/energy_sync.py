@@ -219,7 +219,7 @@ def create_energy_router(accounts, commerce, assignments, repository):
         except AccountError as err:
             raise HTTPException(err.status, err.code) from None
         owner = UUID(str(account["userId"]))
-        if not await commerce.personal_member(owner):
+        if not await commerce.oem_member(owner):
             raise HTTPException(403, "PERSONAL_MEMBER_REQUIRED")
         lease = await assignments.resolve(request, owner, site)
         if (not lease or lease.owner != owner or lease.site != site

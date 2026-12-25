@@ -71,6 +71,7 @@ def descriptor(row: dict) -> dict:
 
 class WeatherRepository(Protocol):
     async def get(self, country_code: str, region_object_id: str, year: int) -> dict | None: ...
+    async def get_superseded(self, country_code: str, region_object_id: str, year: int, resource_version: str) -> dict | None: ...
     async def list_descriptors(self, country_code: str) -> list[dict]: ...
     async def list_base_metadata(self, country_code: str, year: int) -> list[dict]: ...
     async def list_county_metadata(self, country_code: str, year: int) -> list[dict]: ...
@@ -82,6 +83,7 @@ class InMemoryWeatherRepository:
     """Explicit test dependency; never selected as a normal runtime fallback."""
     def __init__(self):
         self._rows = {}
+        self._superseded = {}
         self._revision = 0
         self._catalog_revision = 0
         self._lock = asyncio.Lock()
@@ -89,6 +91,10 @@ class InMemoryWeatherRepository:
     async def get(self, country_code, region_object_id, year):
         async with self._lock:
             return deepcopy(self._rows.get((country_code, region_object_id, year)))
+
+    async def get_superseded(self, country_code, region_object_id, year, resource_version):
+        async with self._lock:
+            return deepcopy(self._superseded.get((country_code, region_object_id, year, resource_version)))
 
     async def list_descriptors(self, country_code):
         async with self._lock:
@@ -112,6 +118,9 @@ class InMemoryWeatherRepository:
             if expected_weather_revision is not None and expected_weather_revision!=self._revision:raise ValueError('WEATHER_REVISION_CHANGED_BEFORE_PUBLICATION')
             changed = any(self._rows.get((country_code,r["regionObjectId"],year)) != r for r in validated)
             if changed:
+                for row in validated:
+                    old = self._rows.get(key := (country_code, row["regionObjectId"], year))
+                    if old and old != row: self._superseded[(*key, old["resourceVersion"])] = old
                 self._rows.update({(country_code,r["regionObjectId"],year): r for r in validated})
                 self._revision += 1
             return self._revision
@@ -119,6 +128,7 @@ class InMemoryWeatherRepository:
 
 class UnavailableWeatherRepository:
     async def get(self, *args): raise RuntimeError("weather storage is not configured")
+    async def get_superseded(self, *args): raise RuntimeError("weather storage is not configured")
     async def list_descriptors(self, *args): raise RuntimeError("weather storage is not configured")
     async def list_base_metadata(self, *args): raise RuntimeError("weather storage is not configured")
     async def list_county_metadata(self, *args): raise RuntimeError("weather storage is not configured")
@@ -135,6 +145,13 @@ class PostgresWeatherRepository:
         connection = await pooled_connect(self.database_url)
         try:
             value = await connection.fetchval("SELECT metadata FROM public.weather_resource_current WHERE country_code=$1 AND region_object_id=$2 AND source_year=$3", country_code, identity, year)
+            return json.loads(value) if isinstance(value,str) else value
+        finally: await connection.close()
+
+    async def get_superseded(self, country_code, region_object_id, year, resource_version):
+        connection = await pooled_connect(self.database_url)
+        try:
+            value = await connection.fetchval("SELECT metadata FROM public.weather_resource_superseded WHERE country_code=$1 AND region_object_id=$2 AND source_year=$3 AND resource_version=$4", country_code, UUID(region_object_id), year, resource_version)
             return json.loads(value) if isinstance(value,str) else value
         finally: await connection.close()
 

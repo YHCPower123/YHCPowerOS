@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -36,7 +37,7 @@ internal static class StandardPortableDesktop
         }
         catch (InvalidDataException)
         {
-            MessageBox.Show("程序压缩包校验失败。请重新获取完整的安装文件夹。",
+            MessageBox.Show("安装文件不完整。请重新下载安装包。",
                 "源和储 · 安装未开始", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception error)
@@ -61,12 +62,19 @@ internal static class StandardPortableDesktop
         CreateInstallationShortcut(destination, desktop, null);
     }
 
+    internal static string ShortcutName(string brand)
+    {
+        string name = string.Join("_", brand.Split(Path.GetInvalidFileNameChars()));
+#if YHC_STAGING
+        name += " " + PortableDesktop.EditionName;
+#endif
+        return name;
+    }
+
     internal static void CreateInstallationShortcut(string destination, string desktop, OemDesktopPackage brand)
     {
         string app = Path.Combine(destination, PortableDesktop.AppFileName);
-        string name = brand == null ? Path.GetFileNameWithoutExtension(PortableDesktop.ShortcutName) :
-            string.Join("_", brand.Name.Split(Path.GetInvalidFileNameChars())) + " YHCPowerOS " +
-            PortableDesktop.EditionName + " (" + brand.OrganizationId.ToString("N").Substring(0, 8) + ")";
+        string name = brand == null ? Path.GetFileNameWithoutExtension(PortableDesktop.ShortcutName) : ShortcutName(brand.Name);
         string icon = brand == null ? app : Path.Combine(destination, "installation-source", "icon.ico");
         if (!File.Exists(icon) || (File.GetAttributes(icon) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("安装图标不存在或路径无效。");
@@ -129,6 +137,14 @@ internal static class StandardPortableDesktop
 
     private sealed class Wizard : Form
     {
+        // Where installations are looked for. The checks use folders of their own.
+        internal static string Programs = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YHCPowerOS");
+        internal static string Desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        internal static string Data = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.yhcpoweros.product." + PortableDesktop.EnvironmentName);
+
+        private readonly Task<List<InstalledCopy>> installed;
         private readonly StandardPortablePayload payload;
         private readonly Icon windowIcon;
         private readonly Image welcomeLogo;
@@ -192,9 +208,13 @@ internal static class StandardPortableDesktop
             page = new Panel { Dock = DockStyle.Fill };
             Controls.Add(page);
             Controls.Add(footer);
-            selectedPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "YHCPowerOS", payload.Brand == null ? PortableDesktop.EditionName :
+            installed = Task.Run(() => InstalledCopy.Find(payload.Brand, Programs, Desktop, Data));
+            selectedPath = Path.Combine(Programs, payload.Brand == null ? PortableDesktop.EditionName :
                 PortableDesktop.EditionName + "-OEM-" + payload.Brand.OrganizationId.ToString("N"));
+            // A folder that is taken by something else, or a second copy wanted by the user.
+            string first = selectedPath;
+            for (int number = 2; number <= 100 && (Directory.Exists(selectedPath) || File.Exists(selectedPath)); number++)
+                selectedPath = first + " (" + number + ")";
             ShowWelcome();
         }
 
@@ -226,6 +246,9 @@ internal static class StandardPortableDesktop
             secondaryAction = other;
             cancel.Enabled = true;
             cancel.Text = "取消";
+            // Otherwise the focus stays on 取消 and the Enter key cancels.
+            if (main != null)
+                ActiveControl = primary;
         }
 
         private void ShowWelcome()
@@ -241,18 +264,73 @@ internal static class StandardPortableDesktop
             AddText("新能源项目管理\n光伏及储能方案测算\n运行仿真\n投资分析\n方案输出",
                 132, 522, 132);
             if (payload.InvalidBrand)
-                AddText("品牌资料校验失败，当前显示源和储。如需展示专属品牌，请重新生成品牌安装文件夹。",
+                AddText("专属名称和 LOGO 没有通过检查，这次按源和储安装。请重新生成专属安装包。",
                     278, 556, 58).ForeColor = Color.FromArgb(140, 64, 22);
-            Buttons("下一步", () => ShowLocation(), "", null);
+            Buttons("下一步", LookForInstalled, "", null);
         }
 
-        private void ShowLocation(string message = "", string existing = null)
+        private async void LookForInstalled()
+        {
+            primary.Enabled = false;
+            var copies = new List<InstalledCopy>();
+            try { copies = await installed; }
+            catch (Exception) { /* Without an answer this is a normal installation. */ }
+            if (IsDisposed)
+                return;
+            primary.Enabled = true;
+            if (copies.Count > 0)
+                ShowUpgrade(copies[0]);
+            else
+                ShowLocation();
+        }
+
+        private void ShowUpgrade(InstalledCopy copy, string message = "")
+        {
+            ClearPage();
+            int order = InstalledCopy.Compare(payload.Version, copy.Version);
+            AddText(order > 0 ? "升级已安装的软件" : order == 0 ? "已安装这个版本" : "已安装更新的版本", 28, 556, 46, true);
+            AddText(order > 0 ? "已安装 " + copy.Version + "，将升级到 " + payload.Version + "。原来的桌面图标会打开新版本，项目、设置和登录都会保留。" :
+                order == 0 ? "电脑上已经是 " + copy.Version + "。如果软件不能正常使用，可以重新安装，项目、设置和登录都会保留。" :
+                "已安装 " + copy.Version + "，这个安装包是较旧的 " + payload.Version + "。要换成旧版本吗？", 87, 556, 56);
+
+            List<InstalledCopy> copies = installed.Status == TaskStatus.RanToCompletion ? installed.Result : new List<InstalledCopy>();
+            if (copies.Count > 1 && copies.Contains(copy))
+            {
+                AddText("电脑上有多份，请选择：", 150, 556, 24);
+                var choice = new ComboBox { Left = 32, Top = 178, Width = 556, DropDownStyle = ComboBoxStyle.DropDownList };
+                foreach (InstalledCopy item in copies)
+                    choice.Items.Add(item.Version + "　" + item.Folder);
+                choice.SelectedIndex = copies.IndexOf(copy);
+                choice.SelectionChangeCommitted += delegate {
+                    int index = choice.SelectedIndex;
+                    BeginInvoke(new Action(() => ShowUpgrade(copies[index])));
+                };
+                page.Controls.Add(choice);
+            }
+            else
+                AddText("安装位置\n" + copy.Folder, 150, 556, 62);
+            if (message.Length > 0)
+                AddText(message, 218, 556, 52).ForeColor = Color.FromArgb(140, 64, 22);
+            var other = new Button { Text = "安装到其他位置", Left = 32, Top = 278, AutoSize = true };
+            other.Click += delegate { ShowLocation(); };
+            page.Controls.Add(other);
+
+            Action install = () => RunInstallation(copy.Folder, copy);
+            if (order > 0)
+                Buttons("升级", install, "上一步", ShowWelcome);
+            else if (order == 0)
+                Buttons("重新安装", install, "上一步", ShowWelcome);
+            else
+                Buttons("保留现在的版本", Close, "换成旧版本", install);
+        }
+
+        private void ShowLocation(string message = "")
         {
             ClearPage();
             AddText("选择安装位置", 28, 556, 46, true);
-            AddText("请选择当前 Windows 用户可写入的目录。", 87, 556, 36);
+            AddText("可以直接使用默认位置，也可以自己选择。", 87, 556, 36);
             var location = new TextBox { Left = 32, Top = 130, Width = 432, Text = selectedPath };
-            var browse = new Button { Text = "更改目录", Left = 478, Top = 128, Width = 110, Height = 31 };
+            var browse = new Button { Text = "更改位置", Left = 478, Top = 128, Width = 110, Height = 31 };
             browse.Click += delegate
             {
                 using (var chooser = new FolderBrowserDialog())
@@ -266,35 +344,28 @@ internal static class StandardPortableDesktop
             page.Controls.AddRange(new Control[] { location, browse });
             if (message.Length > 0)
                 AddText(message, 178, 556, 75);
-            if (existing != null)
-            {
-                var open = new Button { Text = "打开已有程序", Left = 32, Top = 255, AutoSize = true };
-                open.Click += delegate { TryLaunch(existing); };
-                page.Controls.Add(open);
-            }
             Buttons("开始安装", () => {
                 selectedPath = location.Text;
-                RunInstallation();
+                InstallSelected();
             }, "上一步", () => {
                 selectedPath = location.Text;
                 ShowWelcome();
             });
         }
 
-        private async void RunInstallation()
+        private void InstallSelected()
         {
             string destination;
             try
             {
                 destination = StandardPortablePayload.DestinationPath(selectedPath);
-                if (File.Exists(Path.Combine(destination, PortableDesktop.AppFileName)))
-                {
-                    ShowLocation("该位置已有源和储。可打开原程序并使用「检查软件更新」，或选择其他安装位置。", destination);
-                    return;
-                }
                 if (Directory.Exists(destination) || File.Exists(destination))
                 {
-                    ShowLocation("该位置已存在。请选择一个尚未使用的安装目录。");
+                    InstalledCopy copy = InstalledCopy.Read(destination, payload.Brand);
+                    if (copy != null)
+                        ShowUpgrade(copy);
+                    else
+                        ShowLocation("该位置已存在，不能覆盖。请选择一个还没有使用的位置。");
                     return;
                 }
             }
@@ -303,10 +374,24 @@ internal static class StandardPortableDesktop
                 ShowLocation(error.Message);
                 return;
             }
+            RunInstallation(destination, null);
+        }
+
+        private async void RunInstallation(string destination, InstalledCopy previous)
+        {
+            Action<string> back = message => {
+                if (previous == null)
+                    ShowLocation(message);
+                else
+                    ShowUpgrade(previous, message);
+            };
 
             ClearPage();
-            AddText("正在安装", 28, 556, 46, true);
-            progressText = AddText("正在校验并安装程序文件。", 88, 556, 37);
+            string work = previous == null || InstalledCopy.Compare(payload.Version, previous.Version) == 0 ? "安装" : "升级";
+            if (previous != null && InstalledCopy.Compare(payload.Version, previous.Version) < 0)
+                work = "更换";
+            AddText("正在" + work, 28, 556, 46, true);
+            progressText = AddText("正在" + work + "，请稍候。", 88, 556, 37);
             var progress = new ProgressBar { Left = 32, Top = 140, Width = 556, Height = 22 };
             page.Controls.Add(progress);
             Buttons("", null, "", null);
@@ -320,21 +405,21 @@ internal static class StandardPortableDesktop
                 installing = cancellation;
                 try
                 {
-                    await Task.Run(() => payload.Install(destination, ((IProgress<int>)report).Report, cancellation.Token));
+                    await Task.Run(() => payload.Install(destination, previous, ((IProgress<int>)report).Report, cancellation.Token));
                 }
                 catch (OperationCanceledException)
                 {
-                    ShowLocation("已取消安装。");
+                    back(previous == null ? "已取消安装。" : "已取消，原来的软件没有改动。");
                     return;
                 }
                 catch (UnauthorizedAccessException)
                 {
-                    ShowLocation("当前 Windows 用户没有权限写入此位置。请使用默认目录或选择其他可写入的位置。");
+                    back("没有权限安装到这个位置。请使用默认位置，或选择其他位置。");
                     return;
                 }
                 catch (Exception error)
                 {
-                    ShowLocation(error.Message);
+                    back(error.Message);
                     return;
                 }
                 finally { installing = null; }
@@ -343,16 +428,20 @@ internal static class StandardPortableDesktop
             bool shortcutCreated = false;
             try
             {
-                CreateInstallationShortcut(destination, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), payload.Brand);
+                DesktopLinks.Update(destination, Desktop, payload.Brand, previous == null ? null : previous.BrandName);
                 shortcutCreated = true;
             }
             catch (Exception) { }
 
             ClearPage();
-            AddText("安装完成", 28, 556, 46, true);
-            AddText(shortcutCreated ? "已创建" + (payload.Brand == null ? OfficialName : payload.Brand.Name) + "桌面快捷方式。" :
+            AddText(work + "完成", 28, 556, 46, true);
+            AddText(shortcutCreated && previous != null ? "从桌面图标打开，就是 " + payload.Version + "。" :
+                shortcutCreated ? "已创建" + (payload.Brand == null ? OfficialName : payload.Brand.Name) + "桌面快捷方式。" :
                 "桌面快捷方式创建失败，可从下方直接启动软件。", 88, 556, 42);
             AddText("安装位置\n" + destination, 151, 556, 108);
+            if (previous != null && installed.Status == TaskStatus.RanToCompletion &&
+                installed.Result.Exists(copy => !string.Equals(copy.Folder, destination, StringComparison.OrdinalIgnoreCase)))
+                AddText("电脑上还有另一份软件，它的桌面图标打开的仍是原来的版本。", 262, 556, 48).ForeColor = Color.FromArgb(140, 64, 22);
             Buttons("启动软件", () => TryLaunch(destination), "", null);
             cancel.Text = "完成";
         }

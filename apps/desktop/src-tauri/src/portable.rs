@@ -200,8 +200,7 @@ pub fn read_brand(root: &Path) -> Result<Brand,String> {
     Ok(brand)
 }
 
-#[tauri::command]
-pub fn read_desktop_brand() -> Result<serde_json::Value,String> {
+pub fn read_packaged_brand() -> Result<serde_json::Value,String> {
     desktop_brand_for_executable(&std::env::current_exe().map_err(|_|"PORTABLE_ROOT_INVALID")?)
 }
 

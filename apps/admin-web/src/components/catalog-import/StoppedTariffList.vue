@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { ref, shallowRef, watch } from "vue";
 import { setTariffRowStopped, tariffDimensionFields, tariffErrorText } from "../../lib/tariffRowMaintenance";
 
 type Row = Record<string, unknown>;
 const props = defineProps<{ rows: readonly Row[]; actorId: string; countryCode: string }>();
 const emit = defineEmits<{ restored: [] }>();
-const confirming = ref<Row | null>(null);
+const confirming = shallowRef<Row | null>(null);
 const busy = ref(false);
 const error = ref("");
 watch(() => props.rows, () => { confirming.value = null; error.value = ""; });

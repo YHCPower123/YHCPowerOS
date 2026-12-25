@@ -1,5 +1,6 @@
 """Only the approved account and owned-product endpoints use real user sessions."""
 import re
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from ..catalog_access import PRODUCT_FEATURE_CODE
 from ..product_catalog.private import PrivateSave
 from ..product_catalog.private_scene import PrivateSceneSave
 from ..product_catalog.service import ProductError
+from ..request_guard import request_address
 from .account_models import ActivationRequest, LoginRequest, ProvisionRequest, RenameAccountRequest
 from .account_service import AccountError
 
@@ -76,19 +78,21 @@ def create_account_router(accounts,private,gate,private_scenes=None):
         return await owner(request,allowed)
 
     def attempt(request):
-        accounts.throttle(request.client.host if request.client else 'unknown-peer')
+        accounts.throttle(request_address(request))
 
     @router.get('/api/v2/admin/product-accounts')
     async def public_list(request:Request,country:str=Query(...,alias='countryCode',pattern='^[A-Z]{2}$'),
                           status:Literal['PENDING_ACTIVATION','ACTIVE']|None=None,
                           brand:str|None=Query(None,max_length=120),search:str|None=Query(None,max_length=120),
+                          tier:Literal['REGISTERED','OEM','TEAM_OEM']|None=None,registeredFrom:date|None=None,registeredTo:date|None=None,
                           limit:int=Query(50,ge=1,le=200),offset:int=Query(0,ge=0,le=9223372036854775807)):
-        allowed={'countryCode','status','brand','search','limit','offset'}
+        allowed={'countryCode','status','brand','search','tier','registeredFrom','registeredTo','limit','offset'}
         if any(key not in allowed for key in request.query_params) or len(request.query_params.multi_items()) != len(request.query_params):
             raise HTTPException(403,'DENIED_OWNER')
         await gate.require(request,PRODUCT_FEATURE_CODE,'MAINTAIN',country)
         await gate.require_platform_administrator(request)
-        return await call(accounts.list_public,status=status,brand=brand,search=search,limit=limit,offset=offset)
+        return await call(accounts.list_public,status=status,brand=brand,search=search,tier=tier,
+                          registeredFrom=registeredFrom,registeredTo=registeredTo,limit=limit,offset=offset)
 
     @router.post('/api/v2/admin/product-accounts')
     async def provision(request:Request,body:ProvisionRequest,country:str=Query(...,alias='countryCode',pattern='^[A-Z]{2}$')):

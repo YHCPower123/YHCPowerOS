@@ -4,7 +4,7 @@ import {CatalogApiError,type PublishedGeoOptions} from '../../api/catalog';
 import type {AdminSpotPort,SpotNode,SpotMaintenance,SpotUpload} from '../../api/spotPrice';
 import templateUrl from '../../../../../contracts/catalog/spot-price/v1/实时电价导入模板.xlsx?url';
 const props=defineProps<{countryCode:string;regions:PublishedGeoOptions['regions'];node?:SpotNode|null;port:AdminSpotPort}>();
-const emit=defineEmits<{cancel:[];changed:[id:string];guardChange:[blocked:boolean]}>();
+const emit=defineEmits<{cancel:[];changed:[id:string];province:[id:string];guardChange:[blocked:boolean]}>();
 const byId=new Map(props.regions.map(r=>[r.regionObjectId,r]));
 const original=props.node?byId.get(props.node.regionObjectId):undefined;
 const originalCity=original?.level==='CITY'?original:['COUNTY','DISTRICT'].includes(original?.level??'')?byId.get(original!.parentRegionObjectId!):undefined;
@@ -19,7 +19,7 @@ const counties=computed(()=>props.regions.filter(r=>['COUNTY','DISTRICT'].includ
 const dirty=computed(()=>!!file.value||name.value!==savedName.value||(!nodeId.value&&(province.value!==''||city.value!==''||county.value!=='')));
 const ready=computed(()=>!busy.value&&!!name.value.trim()&&!!file.value&&!!province.value&&(!county.value||!!city.value));
 watch([busy,dirty],()=>emit('guardChange',busy.value||dirty.value),{flush:'sync',immediate:true});
-watch(province,()=>{if(!props.node){city.value='';county.value='';}});watch(city,()=>{if(!props.node)county.value='';});
+watch(province,id=>{emit('province',id);if(!props.node){city.value='';county.value='';}});watch(city,()=>{if(!props.node)county.value='';});
 function close(){if(busy.value)return;if(dirty.value&&!window.confirm('当前节点有未保存修改，确定放弃吗？'))return;emit('cancel');}
 function choose(files:FileList|File[]|null){if(busy.value)return;error.value='';const candidate=files?.[0];if(files?.length!==1||!candidate||!/\.xlsx$/i.test(candidate.name)||!candidate.size||candidate.size>64*1024*1024){file.value=null;error.value='请选择一份不超过64MB的 .xlsx 节点电价文件。';return;}file.value=candidate;preview.value=null;}
 function drop(event:DragEvent){dragging.value=false;choose(event.dataTransfer?.files??null);}

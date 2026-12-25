@@ -23,7 +23,7 @@ class Sessions:
         self.site = uuid4()
     async def authenticate(self, request):
         return {"userId": self.owner}
-    async def personal_member(self, owner):
+    async def oem_member(self, owner):
         return self.member
     async def resolve(self, request, owner, site):
         return Lease(self.tenant, owner, site, self.epoch, self.expires, self.packs, self.publish) if self.enabled and site == self.site else None

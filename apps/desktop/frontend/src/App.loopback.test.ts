@@ -4,12 +4,12 @@ import * as XLSX from 'xlsx';
 import type {BillZipReviewData} from './application/billZipIntake';
 import type {LocalProject} from './infrastructure/desktopBridge';
 import type {SoftwareProgress} from './application/softwareUpdateWorkflow';
-const api=vi.hoisted(()=>({scopes:vi.fn(),sync:vi.fn(),active:vi.fn(async()=>null),status:vi.fn(),connect:vi.fn(),logout:vi.fn(),knowledge:vi.fn(),image:vi.fn(),wechat:vi.fn(),inspectBillArchives:vi.fn(),unpackLoadArchive:vi.fn(),projects:vi.fn(async():Promise<LocalProject[]>=>[]),updates:vi.fn(),softwareCheck:vi.fn(),softwareDownload:vi.fn(),softwareInstall:vi.fn(),saveProject:vi.fn(),chat:vi.fn(),append:vi.fn()}));
+const api=vi.hoisted(()=>({scopes:vi.fn(),sync:vi.fn(),active:vi.fn(async()=>null),status:vi.fn(),connect:vi.fn(),logout:vi.fn(),knowledge:vi.fn(),image:vi.fn(),wechat:vi.fn(),inspectBillArchives:vi.fn(),unpackLoadArchive:vi.fn(),projects:vi.fn(async():Promise<LocalProject[]>=>[]),updates:vi.fn(),softwareCheck:vi.fn(),softwareDownload:vi.fn(),softwareInstall:vi.fn(),saveProject:vi.fn(),chat:vi.fn(),append:vi.fn(),notice:vi.fn()}));
 const homeInfo = vi.hoisted(() => vi.fn());
 const readTurns = vi.hoisted(() => vi.fn(async():Promise<object[]>=>[]));
 vi.mock('./infrastructure/desktopBridge',async original=>{const bridge=await original<typeof import('./infrastructure/desktopBridge')>();return {...bridge,
  openCatalogUpdates:api.updates,isNativeDesktop:()=>true,availableCatalogScopes:api.scopes,listLocalProjects:api.projects,loopbackStatus:api.status,connectLoopback:api.connect,logoutLoopback:api.logout,
- invokeDesktopCommand:(name:string,args?:Record<string,unknown>)=>name==='read_knowledge_image'?api.image(args):name==='read_desktop_home_info'?homeInfo(args):name==='read_home_conversation'?readTurns():name==='read_desktop_ai_status'&&api.chat.getMockImplementation()?Promise.resolve({chat:true}):name==='ask_home_ai'&&api.chat.getMockImplementation()?api.chat(args):name==='append_home_conversation'&&api.append.getMockImplementation()?api.append(args):name==='read_public_platform_knowledge'||name==='read_platform_knowledge'?api.knowledge(name,args):name==='local_wechat_demo'?api.wechat(args):name==='inspect_desktop_bill_archives'?api.inspectBillArchives(args):name==='unpack_desktop_load_archive'?api.unpackLoadArchive(args):name==='product_account_status'?Promise.resolve({epoch:0,user:null,connected:false}):bridge.invokeDesktopCommand(name,args),
+ invokeDesktopCommand:(name:string,args?:Record<string,unknown>)=>(name==='read_update_notice'||name==='open_desktop_download_page')&&api.notice.getMockImplementation()?api.notice(name):name==='read_knowledge_image'?api.image(args):name==='read_desktop_home_info'?homeInfo(args):name==='read_home_conversation'?readTurns():name==='read_desktop_ai_status'&&api.chat.getMockImplementation()?Promise.resolve({chat:true}):name==='ask_home_ai'&&api.chat.getMockImplementation()?api.chat(args):name==='append_home_conversation'&&api.append.getMockImplementation()?api.append(args):name==='read_public_platform_knowledge'||name==='read_platform_knowledge'?api.knowledge(name,args):name==='local_wechat_demo'?api.wechat(args):name==='inspect_desktop_bill_archives'?api.inspectBillArchives(args):name==='unpack_desktop_load_archive'?api.unpackLoadArchive(args):name==='product_account_status'?Promise.resolve({epoch:0,user:null,connected:false}):bridge.invokeDesktopCommand(name,args),
  createUnassignedDraftPort:()=>({openActive:async()=>null,save:vi.fn()}),
  createProjectDraftPort:()=>({open:async()=>null,save:api.saveProject}),
  createSoftwareUpdatePort:()=>({readState:async()=>({currentVersion:'0.1.10',lastSuccessfulCheckMs:null}),check:api.softwareCheck,download:api.softwareDownload,install:api.softwareInstall}),
@@ -192,6 +192,31 @@ it('checks both channels, shows verified download progress, and restarts directl
  }finally{api.projects.mockResolvedValue([]);w.unmount();}
 });
 
+it.each([[true,true],[false,true],[true,false]])('starts the announced update from the notice (updates inside %s, signed in %s)',async(software,connected)=>{
+ const check=vi.fn(async()=>({settings:updateSettings,changedCategories:[]}));
+ setUpdateEnvironment('staging',software,check,vi.fn());
+ if(!connected)api.status.mockResolvedValue({environment:'staging',origin:'https://staging.example.com',connected:false});
+ api.notice.mockImplementation(async(name:string)=>name==='read_update_notice'
+  ?{currentVersion:'0.1.10',notice:{version:'0.1.11',notes:'版本说明',sizeBytes:1024}}:undefined);
+ api.softwareDownload.mockResolvedValue(undefined);
+ const w=mount(App);
+ try {
+  await flushPromises();
+  expect(w.get('[data-update-notice]').text()).toContain('源和储 0.1.11 可以更新了');
+  await w.get('[data-update-now]').trigger('click');
+  await flushPromises();
+  if(software&&connected){
+   expect(api.softwareDownload).toHaveBeenCalledWith('pending',expect.any(Function));
+   expect(api.notice).not.toHaveBeenCalledWith('open_desktop_download_page');
+   await w.get('[data-update-restart]').trigger('click');
+   await flushPromises();
+   expect(api.softwareInstall).toHaveBeenCalledExactlyOnceWith('pending');
+  }else{
+   expect(api.softwareDownload).not.toHaveBeenCalled();
+   expect(api.notice).toHaveBeenCalledWith('open_desktop_download_page');
+  }
+ }finally{w.unmount();api.notice.mockReset();}
+});
 it('shows update failures, retains successful data categories and retries the verified software channel',async()=>{
  const check=vi.fn()
   .mockResolvedValueOnce({settings:updateSettings,changedCategories:['WEATHER_RESOURCE','LOAD_POLICY']})

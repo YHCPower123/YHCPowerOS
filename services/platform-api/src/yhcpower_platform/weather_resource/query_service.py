@@ -9,6 +9,7 @@ def canonical_metadata(row):
     return json.dumps({k:v for k,v in row.items() if k != "resourceVersion"},sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
 from ..catalog_runtime.region_scope import scope_regions
 from .models import FIELDS,UNITS
+from .repository import PostgresWeatherRepository
 
 
 # One bounded I/O executor per process, shared across requests. No data cache.
@@ -18,6 +19,13 @@ class WeatherQueryService:
     def __init__(self,repository,artifact_store,geo_service):
         self.repository,self.artifact_store,self.geo_service=repository,artifact_store,geo_service
         self._kept_descriptors={}
+
+    def keeps_published_reads(self):
+        return isinstance(self.repository,PostgresWeatherRepository) and self.geo_service.keeps_published_reads()
+
+    async def publication_revisions(self):
+        """Everything this service shows changes only together with one of the two."""
+        return await self.repository.revision(),await self.geo_service.current_publication_revision()
 
     async def head(self,country_code,relation_month,year):
         # Both revisions are GLOBAL invalidation signals, not per-country deltas.
@@ -120,7 +128,10 @@ class WeatherQueryService:
     async def exact_metadata(self, country_code, region_object_id, year, resource_version):
         row = await self.repository.get(country_code, region_object_id, year)
         if row is None: raise HTTPException(404, detail="WEATHER_RESOURCE_NOT_PUBLISHED")
-        if row["resourceVersion"] != resource_version: raise HTTPException(409, detail="WEATHER_RESOURCE_VERSION_CHANGED")
+        if row["resourceVersion"] != resource_version:
+            # A saved project keeps the version it adopted, also after newer climate data was published.
+            row = await self.repository.get_superseded(country_code, region_object_id, year, resource_version)
+            if row is None: raise HTTPException(409, detail="WEATHER_RESOURCE_VERSION_CHANGED")
         return row
 
     async def metadata(self, country_code, region_object_id, year, resource_version):

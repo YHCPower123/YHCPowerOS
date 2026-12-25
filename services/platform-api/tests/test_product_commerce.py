@@ -18,7 +18,7 @@ import zlib
 
 import asyncpg
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 from fastapi import FastAPI, HTTPException
 import httpx
 import pytest
@@ -31,7 +31,7 @@ from yhcpower_platform.identity_oem.account_service import AccountService
 from yhcpower_platform.identity_oem.payment_settings import PaymentSettingsRepository, PaymentSettingsUpdate
 from yhcpower_platform.identity_oem.product_commerce import ALIPAY_NOTIFY_PATH, NOTIFY_PATH, BalanceQuote, ProductCommerce, RefundReconciliation, WithdrawalRequest, WithdrawalReview, create_commerce_router
 from yhcpower_platform.identity_oem.staging_wechat_login import StagingWechatLoginRepository
-from yhcpower_platform.identity_oem.product_oem_brand import Installer, create_oem_brand_router
+from yhcpower_platform.identity_oem.product_oem_brand import PackageSigner, create_oem_brand_router
 from yhcpower_platform.identity_oem.wechat_native_pay import WechatPayError, WechatPayment
 from yhcpower_platform.main import create_app
 from yhcpower_platform.settings import Settings
@@ -95,6 +95,7 @@ def owned_database():
         apply((MIGRATIONS / "000128_site_visual_consumption.up.sql").read_bytes())
         apply((MIGRATIONS / "000131_registration_source_points.up.sql").read_bytes())
         apply((MIGRATIONS / "000133_project_input_export_free_receipt.up.sql").read_bytes())
+        apply((MIGRATIONS / "000157_mini_program_payment.up.sql").read_bytes())
         port = docker("port", container, "5432/tcp").split(":")[-1]
         yield f"postgresql://postgres@127.0.0.1:{port}/postgres"
     finally:
@@ -162,6 +163,13 @@ def repositories(database):
     runtime = database.replace("postgresql://postgres@", "postgresql://yhcpower_runtime@", 1)
     return PostgresBillingRepository(runtime), PaymentSettingsRepository(runtime)
 
+@pytest.fixture
+def without_project_packs(monkeypatch):
+    """The whole server also reads bought cloud projects; this small database has none (test_cloud_project_packs.py does)."""
+    async def none(*_):
+        return None
+    monkeypatch.setattr(ProductCommerce, "project_state", none)
+
 
 def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database, tmp_path):
     def chunk(kind, data):
@@ -171,13 +179,24 @@ def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database,
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
     png += chunk(b"IDAT", zlib.compress(b"\x00\x44\x44\x44\xff")) + chunk(b"IEND", b"")
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    key_path, setup_path, signature_path = (tmp_path / filename for filename in ("key.pem", "setup.exe", "setup.minisig"))
+    key_path, program_key_path = tmp_path / "key.pem", tmp_path / "software-key.pub"
     key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                            serialization.NoEncryption()))
     key_path.chmod(0o600)
-    setup_path.write_bytes(b"synthetic signed setup" * 60)
-    signature_path.write_bytes(b"synthetic detached signature reference")
-    installer = Installer("staging", key_path, setup_path, signature_path)
+    setup, program_key = b"synthetic signed setup" * 60, ed25519.Ed25519PrivateKey.generate()
+
+    def minisign(file, signer=program_key, identity=b"12345678"):
+        raw = b"ED" + identity + signer.sign(hashlib.blake2b(file).digest())
+        return b"untrusted comment: test\n" + b64encode(raw) + b"\ntrusted comment: test\n" + b64encode(bytes(64)) + b"\n"
+
+    def package_body(file, signature):
+        return {"installer": b64encode(file).decode(), "installerSignature": b64encode(signature).decode()}
+
+    program_key_path.write_bytes(b"untrusted comment: test\n" + b64encode(b"Ed12345678" + program_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw)) + b"\n")
+    signature = minisign(setup)
+    ours = package_body(setup, signature)
+    installer = PackageSigner("staging", key_path, program_key_path)
 
     async def run():
         billing, settings = repositories(owned_database)
@@ -212,7 +231,7 @@ def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database,
             assert allowed.headers["cache-control"] == "no-store"
             brand = {"displayName": "衡阳测试品牌", "logoBase64": b64encode(png).decode("ascii")}
             assert (await client.put(base + "/brand", headers=outsider, json=brand)).status_code == 404
-            assert (await client.get(base + "/package", headers=own)).status_code == 409
+            assert (await client.post(base + "/package", headers=own, json=ours)).json() == {"detail": "OEM_BRAND_REQUIRED"}
             assert (await client.put(base + "/brand", headers=own,
                                      json={**brand, "logoBase64": "AAAA"})).status_code == 422
             saved = await client.put(base + "/brand", headers=own, json=brand)
@@ -227,16 +246,28 @@ def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database,
             assert fields["purpose"] == "DESKTOP_OEM_BRAND" and fields["userId"] == str(owner)
             assert fields["environment"] == "staging" and fields["organizationId"] == str(grant)
             assert fields["edition"] == "PERSONAL" and fields["validUntil"] is None
-            assert (await client.get(base + "/installer", headers=outsider)).status_code == 404
-            assert (await client.get(base + "/installer", headers=own)).content == setup_path.read_bytes()
-            envelope = (await client.get(base + "/package", headers=own)).json()
+            assert (await client.post(base + "/package", json=ours)).status_code == 401
+            assert (await client.post(base + "/package", headers=outsider, json=ours)).status_code == 404
+            # Only an installer that we signed gets a brand description.
+            stranger = ed25519.Ed25519PrivateKey.generate()
+            for refused in (package_body(setup + b"x", signature), package_body(setup, minisign(setup, stranger)),
+                            package_body(setup, minisign(setup, identity=b"87654321")), package_body(setup, b"no signature")):
+                answer = await client.post(base + "/package", headers=own, json=refused)
+                assert (answer.status_code, answer.json()) == (409, {"detail": "OEM_INSTALLER_REFUSED"})
+            assert (await client.post(base + "/package", headers=own,
+                                      json=package_body(bytes(2 * 1024 * 1024 + 1), signature))).status_code == 422
+            # Desktops up to 0.1.91 ask in the old way and get a code that they can explain at once.
+            old = await client.get(base + "/package", headers=own)
+            assert (old.status_code, old.json()) == (503, {"detail": "OEM_INSTALLER_UNAVAILABLE"})
+            assert (await client.get(base + "/program", headers=own)).status_code == 404
+            envelope = (await client.post(base + "/package", headers=own, json=ours)).json()
             descriptor = b64decode(envelope["descriptor"])
             key.public_key().verify(b64decode(envelope["signature"]), descriptor, padding.PKCS1v15(), hashes.SHA256())
             assert json.loads(descriptor) == {
                 "schemaVersion": 1, "organizationId": str(grant), "environment": "staging", "displayName": "衡阳测试品牌",
                 "logoSha256": hashlib.sha256(png).hexdigest(),
-                "installerSha256": hashlib.sha256(setup_path.read_bytes()).hexdigest(),
-                "installerSignatureSha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
+                "installerSha256": hashlib.sha256(setup).hexdigest(),
+                "installerSignatureSha256": hashlib.sha256(signature).hexdigest(),
             }
 
             team_order = await commerce.create(owner, "TEAM")
@@ -247,7 +278,7 @@ def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database,
             replacement = {**brand, "displayName": "更新后的专属品牌"}
             assert (await client.put(team_base + "/brand", headers=own, json=replacement)).status_code == 200
             assert (await client.get(base + "/brand", headers=own)).json() == {**replacement, "installerAvailable": True}
-            package = (await client.get(base + "/package", headers=own)).json()
+            package = (await client.post(base + "/package", headers=own, json=ours)).json()
             assert json.loads(b64decode(package["descriptor"]))["displayName"] == replacement["displayName"]
             assert json.loads(descriptor)["displayName"] == brand["displayName"]
             fields = json.loads(b64decode((await client.get(runtime, headers=own)).json()["descriptor"]))
@@ -266,6 +297,63 @@ def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database,
             assert (await client.get(month_base + "/brand", headers=own)).status_code == 404
             fields = json.loads(b64decode((await client.get(runtime, headers=own)).json()["descriptor"]))
             assert fields["displayName"] == final_brand["displayName"] and fields["organizationId"] == str(team)
+
+    asyncio.run(run())
+
+
+def test_package_status_needs_no_account_and_says_only_active_or_not(owned_database, monkeypatch):
+    async def run():
+        billing, settings = repositories(owned_database)
+        commerce = ProductCommerce(billing, settings, Provider())
+        app = FastAPI()
+        accounts = AccountService(PostgresAccountRepository(billing.database_url))
+        app.include_router(create_oem_brand_router(billing, accounts, None))
+        async with fixture_admin(owned_database) as admin, httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            owner = await seed_account(admin)
+            await configure(settings, owner)
+
+            async def buy(sku, amount, number):
+                order = await commerce.create(owner, sku)
+                await commerce.settle(WechatPayment(order["order_id"].hex, "SUCCESS", amount, number, datetime.now(timezone.utc)))
+
+            async def status(organization):
+                reply = await client.get(f"/api/v2/account/oem/{organization}/status")
+                assert reply.status_code == 200 and reply.headers["cache-control"] == "no-store"
+                assert list(reply.json()) == ["active"]
+                return reply.json()["active"]
+
+            await buy("PERSONAL_MONTHLY", 990, "91000")
+            packaged = (await commerce.overview(owner))["grants"][0]["organizationId"]
+            assert await status(packaged) is True
+            expire = ("UPDATE public.product_oem_entitlement SET monthly_started_at=now()-interval '32 days', "
+                      "monthly_expires_at=now()-interval '1 day' WHERE organization_id=$1")
+            await admin.execute(expire, packaged)
+            assert await status(packaged) is False
+            assert await status(uuid4()) is False
+            await buy("PERSONAL_MONTHLY", 990, "91001")
+            assert await status(packaged) is True
+            # Another edition of the same user keeps packages made earlier.
+            await buy("PERSONAL", 98_000, "91002")
+            await admin.execute(expire, packaged)
+            assert await status(packaged) is True
+
+            async def ask(address, times):
+                headers = {"X-Forwarded-For": address}
+                return [(await client.get(f"/api/v2/account/oem/{uuid4()}/status", headers=headers)).status_code
+                        for _ in range(times)]
+
+            # Behind the gateway every caller has a share of its own.
+            monkeypatch.setenv("YHCPOWER_TRUSTED_PROXY", "1")
+            accounts.attempts.clear()
+            assert await ask("1.1.1.1, 10.0.0.1", 61) == [200] * 60 + [429]
+            assert await ask("2.2.2.2", 1) == [200]
+            assert await ask("1.1.1.1", 1) == [429]
+            # Without the gateway the header is only what the caller claims.
+            monkeypatch.setenv("YHCPOWER_TRUSTED_PROXY", "0")
+            accounts.attempts.clear()
+            assert await ask("1.1.1.1", 60) == [200] * 60
+            assert await ask("2.2.2.2", 1) == [429]
 
     asyncio.run(run())
 
@@ -582,7 +670,9 @@ def test_project_input_bundle_permission_and_exactly_once_debit(owned_database):
     asyncio.run(run())
 
 
-def test_loopback_account_can_use_only_the_explicit_checkout_routes(owned_database, tmp_path, monkeypatch):
+def test_loopback_account_can_use_only_the_explicit_checkout_routes(
+    owned_database, tmp_path, monkeypatch, without_project_packs,
+):
     async def run():
         billing, settings = repositories(owned_database)
         provider = Provider()
@@ -1117,7 +1207,7 @@ def test_prepaid_top_up_uses_provider_amount_and_credits_exactly_once(owned_data
     ("staging", None, False), ("production", None, False),
 ])
 def test_wechat_wallet_release_flag_is_explicit_and_does_not_require_alipay(
-    owned_database, tmp_path, monkeypatch, environment, flag, available,
+    owned_database, tmp_path, monkeypatch, without_project_packs, environment, flag, available,
 ):
     for name in ("YHCPOWER_ENABLE_ACCOUNT_FUNDS", "YHCPOWER_ENABLE_WECHAT_WALLET_RECHARGE",
                  "YHCPOWER_WECHAT_PAY_CONFIG_FILE", "YHCPOWER_ALIPAY_PAY_CONFIG_FILE"):

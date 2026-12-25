@@ -1,28 +1,19 @@
+import type { PublishedReads } from './publishedReads';
 import { createWebWeather, type WeatherReads } from './webWeather';
 
 // Read-only data of the simulation pages. The desktop keeps the same published
 // records in its local store; a browser reads them from the server and keeps
-// them for a short while in this page only.
+// them until the next publication.
 
 type Data = Record<string, any>;
 type Command = (args: Data) => unknown;
-const keepFor = 10 * 60_000;
 const params = (values: Record<string, unknown>) =>
   String(new URLSearchParams(Object.entries(values).flatMap(([key, value]) => value === undefined || value === null || value === '' ? [] : [[key, String(value)]])));
 
-export function createWebCatalog(send: (path: string) => Promise<Response>) {
-  const kept = new Map<string, { at: number; text: Promise<string> }>();
+export function createWebCatalog({ text, bytes }: { text: PublishedReads['text']; bytes: WeatherReads['bytes'] }) {
   // The text is kept, so that no page can change what the next one reads.
-  async function json<T = any>(path: string, refresh = false): Promise<T> {
-    let entry = kept.get(path);
-    if (!entry || refresh || Date.now() - entry.at > keepFor) {
-      const next = entry = { at: Date.now(), text: send(path).then(response => response.text()) };
-      kept.set(path, next);
-      next.text.catch(() => { if (kept.get(path) === next) kept.delete(path); });
-    }
-    return JSON.parse(await entry.text) as T;
-  }
-  const reads: WeatherReads = { json, bytes: async path => (await send(path)).arrayBuffer() };
+  const json = async <T = any>(path: string, refresh = false) => JSON.parse(await text(path, { refresh })) as T;
+  const reads: WeatherReads = { json, bytes };
   const weather = createWebWeather(reads);
   const system = (name: string, query: Record<string, unknown>, refresh = false) => json(`/api/v2/system/${name}?${params(query)}`, refresh);
   const catalog = (name: string, query: Record<string, unknown>, refresh = false) => json(`/api/v2/catalog/${name}?${params(query)}`, refresh);
@@ -82,6 +73,9 @@ export function createWebCatalog(send: (path: string) => Promise<Response>) {
     if (source !== 'platform') return [];
     const query = { countryCode, regionObjectId: regions[0], scopeType: scope?.scopeType, ownerOemId: scope?.ownerOemId };
     if (mode === 'month') {
+      // A project asks for twelve months one by one; one answer names those that have prices.
+      const { months } = await catalog('realtime-tariffs/year', { ...query, year: month.slice(0, 4), nodeId });
+      if (months[Number(month.slice(5)) - 1]?.status === 'MISSING') return null;
       const { status, record } = await catalog('realtime-tariffs/month', { ...query, businessMonth: month, nodeId });
       if (status === 'MISSING' && !record) return null;
       if (status !== 'RESOLVED' || record.data.nodeId !== nodeId || record.data.billingPeriod !== month
@@ -144,7 +138,7 @@ export function createWebCatalog(send: (path: string) => Promise<Response>) {
     read_province_carbon_references: args => reference('province-carbon-references', args),
     read_storage_revenue_references: ({ countryCode, regionObjectId, businessMonth, projectType }) =>
       catalog('storage-revenue-references', { countryCode, regionObjectId, businessMonth, projectType, scopeType: 'GLOBAL' }),
-    read_calculation_rules: ({ countryCode }) => catalog('calculation-rules/current', { countryCode }, true),
+    read_calculation_rules: ({ countryCode }) => catalog('calculation-rules/current', { countryCode }),
     read_load_policy: ({ country }) => catalog('load-policy/current', { countryCode: country }),
     list_load_configurations: ({ country }) => catalog('load-policy/configurations', { countryCode: country }),
     read_load_configuration_default: defaultLoad,
@@ -152,5 +146,5 @@ export function createWebCatalog(send: (path: string) => Promise<Response>) {
     weather_distribution: weather.distribution,
     weather_months: weather.months,
   };
-  return { commands, bindGeometry: weather.bindGeometry, clear() { kept.clear(); weather.clear(); } };
+  return { commands, bindGeometry: weather.bindGeometry, clear() { weather.clear(); } };
 }

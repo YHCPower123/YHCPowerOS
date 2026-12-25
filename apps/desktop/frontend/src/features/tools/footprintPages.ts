@@ -1,3 +1,4 @@
+import {productName} from '../../application/desktopBrand';
 import {type FootprintReport as Report,numberText as n} from './footprintReport';
 export const headings=['核算环节','本批 kg CO₂','单位 kg CO₂','排放占比'];
 export const summaryRows=(r:Report)=>r.parts.map(x=>[x.name,n(x.kg,5),n(x.each),n(x.percent,1)+'%']);
@@ -58,7 +59,7 @@ async function pdfPages(r:Report,write:(page:Blob)=>void){
  }
  function head(label:string){
   title=label;page++;
-  box(x,43,width,3,teal);text('源和储     /     能碳管理',x,62,16,teal,true);
+  box(x,43,width,3,teal);text(productName()+'     /     能碳管理',x,62,16,teal,true);
   text('生产分析    ·    本机样本',w-235,62,15,muted);
   y=109;paragraph(label,30,navy,true,3);paragraph(r.company+'   /   '+r.product,18,navy,true,4);
   paragraph(subhead(r),14,muted,false,12);

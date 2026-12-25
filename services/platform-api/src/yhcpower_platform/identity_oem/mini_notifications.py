@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
+from ..request_guard import request_address
 from .wechat_identity import MINI_INVITE, WechatIdentity, WechatIdentityError
 from .staging_wechat_login import PROFILE_URL, ORIGIN
 from .energy_alarm_trial import Trial
@@ -612,7 +613,7 @@ def attach_preferences(router,web):
         if body.invite is not None and body.action!='register':refuse()
         if not web.mini_exchange:refuse('MINI_LOGIN_UNAVAILABLE',503)
         try:
-            web.accounts.throttle('mini-choice:'+(request.client.host if request.client else 'unknown'))
+            web.accounts.throttle('mini-choice:'+request_address(request))
             who=await asyncio.to_thread(web.mini_exchange,body.code)
         except AccountError as err:
             refuse(err.code,err.status)

@@ -1,10 +1,17 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 
+/** What can be paid for: for good, or by the month. */
+export type OemEdition = 'PERSONAL' | 'TEAM' | 'PERSONAL_MONTHLY';
 export interface AccountSummary {
   userId: string;
   registeredAt: string;
   phone: string | null;
-  entitlements: ('PERSONAL' | 'TEAM')[] | null;
+  /** The editions that are valid now; empty for a free account. */
+  entitlements: OemEdition[] | null;
+  /** When the monthly edition ends (ISO time); null when nothing ends. */
+  entitlementExpiresAt?: string | null;
+  /** Cloud projects bought on top, valid now. */
+  addedProjects?: number;
   balances: { personal: number; team: number } | null;
   availablePoints?: number;
   availableWalletFen?: number;
@@ -22,7 +29,7 @@ export interface ReferredAccount {
 export interface AccountPaymentOverview {
   enabled: boolean;
   balance: number;
-  grants: { organizationId: string; edition: 'PERSONAL' | 'TEAM' | 'PERSONAL_MONTHLY' }[];
+  grants: { organizationId: string; edition: OemEdition }[];
   ledger: { id: string; delta: number; recordedAt: string; orderId: string | null; kind?: 'REFERRAL' | 'PURCHASE' | 'WELCOME' | 'CONSUMPTION' }[];
   orders: {
     id: string;
@@ -60,7 +67,8 @@ export async function accountPaymentOverview(userId: string, signal: AbortSignal
   return response.json() as Promise<AccountPaymentOverview>;
 }
 
+const editionNames: Record<OemEdition, string> = { TEAM: '团队 OEM', PERSONAL: '个人 OEM', PERSONAL_MONTHLY: '个人 OEM（按月）' };
 export function entitlementLabel(entitlements: AccountSummary['entitlements'] | undefined) {
   if (!entitlements) return '—';
-  return entitlements.map(sku => sku === 'PERSONAL' ? '个人 OEM' : '团队 OEM').join('、') || '免费版';
+  return entitlements.map(edition => editionNames[edition] ?? edition).join('、') || '免费版';
 }

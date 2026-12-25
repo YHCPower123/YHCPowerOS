@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readAgencyPrice } from "../../application/billAgencyPrice";
 import { ref } from "vue";
 import type { SelectedPriceValue } from "../../application/workingDraft";
 
@@ -25,7 +26,7 @@ function exact(value: unknown): string { return value === null || value === unde
         <label>项目名称<input aria-label="项目名称" :value="props.projectName" :disabled="props.draftBusy" @input="emit('update:projectName', ($event.target as HTMLInputElement).value)" placeholder="输入项目名称" /></label>
         <p role="status">{{ props.draftMessage }}</p>
         <p>实际电价区域：{{ props.geoLabel }} · 分时时段：{{ props.touLabel }} · {{ props.retailSelection?.schemaVersion === '2.0.0' ? '居民阶梯电价' : props.countryCode === 'VN' ? '零售分时电价' : '代理购电价' }}：{{ props.tariffLabel }}</p>
-        <p v-if="props.countryCode === 'CN' && props.tariffSelection">{{ props.tariffSelection.source === 'PERSONAL' ? '我的代理购电价' : '平台代理购电价' }}：{{ exact(props.tariffSelection.data.agencyPurchasePriceCnyPerKwh) }} {{ exact(props.tariffSelection.data.energyUnit) }} · 适用年月 {{ exact(props.tariffSelection.data.billingPeriod) }}</p>
+        <p v-if="props.countryCode === 'CN' && props.tariffSelection">{{ props.tariffSelection.source === 'PERSONAL' ? '我的代理购电价' : '平台代理购电价' }}：{{ exact(readAgencyPrice(props.tariffSelection.data)) }} {{ exact(props.tariffSelection.data.energyUnit) }} · 适用年月 {{ exact(props.tariffSelection.data.billingPeriod) }}</p>
         <p v-if="props.retailSelection?.schemaVersion === '2.0.0'">居民阶梯电价：{{ exact(props.retailSelection.data.displayName) }} · {{ exact(props.retailSelection.source === 'PLATFORM' ? props.retailSelection.selectionContext?.month : null) }} · {{ exact(props.retailSelection.data.energyUnit) }}</p>
         <p v-if="props.countryCode === 'VN' && props.retailSelection?.schemaVersion === '1.0.0'">平台零售分时电价：{{ exact(props.retailSelection.data.voltageBandLabel) }} · {{ exact(props.retailSelection.data.billingPeriod) }} · {{ exact(props.retailSelection.data.energyUnit) }}</p>
         <p>当前可保存资料；全年模拟暂不可用。</p>

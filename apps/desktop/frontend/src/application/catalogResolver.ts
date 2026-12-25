@@ -43,6 +43,8 @@ export interface GeoQuery {
   gridAreaReleaseId?: string | null;
   coverageType?: "COMBINATION" | "PROVINCE_DEFAULT";
   month: string;
+  /** Only the region itself counts, without the default of its government seat. */
+  exactRegion?: boolean;
 }
 
 export interface TouQuery {
@@ -126,7 +128,16 @@ function scoped(records: CatalogRecord[], catalog: Pick<VerifiedLocalCatalog,'co
   return records.filter(r => !catalog.contentScope || (r.release.scopeType === catalog.contentScope.scopeType
     && (r.release.ownerOemId ?? null) === catalog.contentScope.ownerOemId));
 }
+/** A province or city with several price areas uses the area of its government seat, as the server does. */
 export function resolveGeo(query: GeoQuery, catalog: import('./catalogTypes').GeoSelectionCatalog): CatalogResolution {
+  const {exactRegion,...asked}=query,own=resolveRegionGeo(asked,catalog);
+  const seat=exactRegion?undefined:catalog.regionSeats?.[query.regionObjectId];
+  if(!seat||!(own.status==='AMBIGUOUS'||own.status==='MISSING'&&query.priceAreaObjectId))return own;
+  const {regionReleaseId:_,...rest}=asked,seated=resolveRegionGeo({...rest,regionObjectId:seat},catalog);
+  // Asking for one area only checks that it belongs here; another area keeps the first answer.
+  return own.status==='AMBIGUOUS'||seated.status==='RESOLVED'?seated:own;
+}
+function resolveRegionGeo(query: GeoQuery, catalog: import('./catalogTypes').GeoSelectionCatalog): CatalogResolution {
   const invalid = checkQuery(query.countryCode, query.month, catalog); if (invalid) return invalid;
   const records = catalog["geo-grid"].records;
   const excluded = new Set(catalog.projection === "business-1" ? catalog["geo-grid"].selectionExclusions?.map(e=>e.releaseId) : []);

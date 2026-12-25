@@ -178,9 +178,9 @@ class TrialKnowledgeRights:
         until = await self.commerce.member_access_until(owner)
         return min(who.deadline, until) if who.monthly and until else None
 
-    async def knowledge_member(self, owner):
+    async def oem_member(self, owner):
         who = await self.reader(owner)
-        return who.monthly and await self.commerce.knowledge_member(owner)
+        return who.monthly and await self.commerce.oem_member(owner)
 
     async def file_export(self, owner, *args, **kwargs):
         await self.reader(owner)

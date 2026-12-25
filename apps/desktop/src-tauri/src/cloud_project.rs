@@ -24,6 +24,8 @@ const PATH: &str = "/api/v2/projects/cloud";
 const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
 const MAX_ATTACHMENTS: usize = 64 * 1024 * 1024;
 pub(crate) const MAX_LOCAL_ATTACHMENT_BYTES: usize = 50 * 1024 * 1024;
+// The input of a project made in the browser, with a year of loads, as one JSON line.
+const MAX_WEB_DRAFT_LINE: u64 = 64 * 1024 * 1024;
 const MAX_CLOUD_ATTACHMENT_BYTES: usize = 5 * 1024 * 1024;
 static TEMPORARY_STORAGE_LOCK:std::sync::Mutex<()>=std::sync::Mutex::new(());
 const SCOPES: &str = "WITH scopes(id) AS (SELECT ?1 UNION SELECT workspace_id FROM project_meter_scope WHERE root_project_id=?1)";
@@ -787,7 +789,7 @@ fn install_h5_project(
     BufReader::new(
         zip.by_name("records/project_working_draft.jsonl")
             .map_err(file_error)?
-            .take(65536),
+            .take(MAX_WEB_DRAFT_LINE),
     )
     .read_line(&mut draft)
     .map_err(file_error)?;
@@ -974,7 +976,7 @@ fn verify_temporary_reopen(path:&Path,owner:&str,project:&str,version:&str,diges
         return Ok(json!({"sha256":digest,"reopenedSha256":digest,"visualSha256":null}));
     }
     if zip.len()>104||zip.file_names().any(|name|!matches!(name,"project.json"|"records/project.jsonl"|"records/project_working_draft.jsonl"|"records/project_attachment.jsonl")&&!name.strip_prefix("attachments/").is_some_and(portable::valid_hash)){return Err("TEMPORARY_PACKAGE_REOPEN_UNSUPPORTED".into());}
-    let mut read=|name:&str|->Result<String,String>{let entry=zip.by_name(name).map_err(file_error)?;if entry.size()>1024*1024{return Err("TEMPORARY_LOCAL_PACKAGE_INVALID".into());}let mut s=String::new();entry.take(1024*1024+1).read_to_string(&mut s).map_err(file_error)?;Ok(s)};
+    let mut read=|name:&str|->Result<String,String>{let entry=zip.by_name(name).map_err(file_error)?;let limit=if name.ends_with("_draft.jsonl"){MAX_WEB_DRAFT_LINE}else{1024*1024};if entry.size()>limit{return Err("TEMPORARY_LOCAL_PACKAGE_INVALID".into());}let mut s=String::new();entry.take(limit+1).read_to_string(&mut s).map_err(file_error)?;Ok(s)};
     let meta:Value=serde_json::from_str(&read("project.json")?).map_err(file_error)?;
     if meta["format"]!="YHC_DESKTOP_PROJECT_V1"||meta["source"]!="H5"||meta["projectId"]!=project||!meta["missingAttachments"].as_array().is_some_and(Vec::is_empty){return Err("TEMPORARY_PACKAGE_REOPEN_UNSUPPORTED".into());}
     let draft:Value=serde_json::from_str(read("records/project_working_draft.jsonl")?.trim()).map_err(file_error)?;
@@ -1312,7 +1314,8 @@ mod tests {
                 (
                     "project_working_draft",
                     json!({"project_id":project,"revision":1,"saved_at":date,
-                    "draft_json":json!({"schemaVersion":1,"projectName":"网页项目","objectiveText":""}).to_string()}),
+                    // A browser project with a year of loads is far larger than 64 KiB.
+                    "draft_json":json!({"schemaVersion":1,"projectName":"网页项目","objectiveText":""}).to_string()+&" ".repeat(200_000)}),
                 ),
                 (
                     "project_attachment",

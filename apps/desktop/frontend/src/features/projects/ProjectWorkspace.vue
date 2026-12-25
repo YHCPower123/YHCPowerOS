@@ -19,6 +19,7 @@ import type {WorkspacePage} from '../../application/couplingTypes';
 import {previewSectionPage,type WorkspacePreviewSection} from '../../components/workspacePreview';
 import {createProjectCouplingPort} from '../../infrastructure/projectCouplingBridge';
 import {isNativeDesktop} from '../../infrastructure/desktopBridge';
+import {isWebEdition} from '../../application/webEdition';
 import {beginDesktopTiming} from '../../application/desktopPerformance';
 import {schedulePresentationTurn} from '../../application/presentationTurn';
 import ProposalOutputPage from '../proposals/ProposalOutputPage.vue';
@@ -87,7 +88,7 @@ const savedCalculationAvailable=computed(()=>{
 });
 const proposalCandidate=computed<ProposalCandidate|null>(()=>{
  void proposalRevision.value;
- if(!proposalEnabled||loading.value||dirty.value||saving.value||project.value?.archivePending)return null;
+ if(!proposalEnabled&&!isWebEdition()||loading.value||dirty.value||saving.value||project.value?.archivePending)return null;
  const revision=workflow.draft.revision;
  if(revision===null)return null;
  const last=workflow.lastReceipt;

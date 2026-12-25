@@ -37,6 +37,7 @@ import { readPublicationHeads, refreshPublishedCopies } from './infrastructure/p
 import { models3d } from './infrastructure/models3dBridge';
 import { SoftwareUpdateWorkflow } from './application/softwareUpdateWorkflow';
 import SoftwareUpdatePanel from './features/updates/SoftwareUpdatePanel.vue';
+import UpdateNoticeDialog from './features/updates/UpdateNoticeDialog.vue';
 import { createSoftwareUpdatePort } from './infrastructure/desktopBridge';
 import {createInstalledProjectTariffPort} from './application/installedProjectTariffs';
 import {createCatalogQueryPort} from './infrastructure/desktopBridge';
@@ -75,9 +76,9 @@ import {createStorageThresholdSettingsPort} from './infrastructure/storageThresh
 import {parseStorageThresholdContext,storageThresholdReferenceFromLatest,type StorageThresholdContext,type StorageThresholdValue} from './application/sceneSizingWorkflow';
 import {createProductAccountPort} from './infrastructure/productAccountBridge';
 import {invokeDesktopCommand} from './infrastructure/desktopBridge';
-import {conversationNamesKey,defaultDesktopBrandName,parseDesktopBrand,type DesktopBrand} from './application/desktopBrand';
+import {conversationNamesKey,defaultDesktopBrandName,parseDesktopBrand,shownDesktopBrand,type DesktopBrand} from './application/desktopBrand';
 import {listen, type UnlistenFn} from '@tauri-apps/api/event';
-import {readDesktopBrand, refreshDesktopBrand} from './infrastructure/desktopBridge';
+import {readDesktopBrand,startDesktopBrand, refreshDesktopBrand} from './infrastructure/desktopBridge';
 import {conversationAccessCode,conversationAccessPrompt,type ConversationAccessCode} from './application/conversationAccess';
 import StartWorkspace from "./components/StartWorkspace.vue";
 import AiConversationWorkspace from "./components/AiConversationWorkspace.vue";
@@ -105,19 +106,16 @@ import {modelLabel} from './application/couplingProjection';
 import ProjectLibrary from "./components/ProjectLibrary.vue";
 import WebEditionGuide from "./components/WebEditionGuide.vue";
 import WebPreviewNotice from "./components/WebPreviewNotice.vue";
-import WebProjectLibrary from "./components/WebProjectLibrary.vue";
 import WebSignInDialog from "./components/WebSignInDialog.vue";
 import { isWebEdition, simulationScreens, webGuideKey } from "./application/webEdition";
-import { answerOnWeb } from "./application/webConversation";
 import { expiringSoon } from "./application/webProjects";
-import { useWebProjects } from "./application/useWebProjects";
 import { accessTo, accountAccessKey, asksForSignIn, missingAccess, type PaidTier } from "./application/accountAccess";
 import { useAccountAccess } from "./application/useAccountAccess";
 import { readAccountAccess } from "./infrastructure/accountAccessBridge";
 import AccessGuide from "./components/AccessGuide.vue";
 import MembershipDialog from "./features/account/MembershipDialog.vue";
 import { membershipKey, type MembershipRequest } from "./application/membership";
-import { askWebAi, readWebProject, webSessionEvent, webSignInAvailable } from "./infrastructure/webBridge";
+import { webProjectsIncomplete, webPublishedEvent, webSessionEvent, webSignInAvailable } from "./infrastructure/webBridge";
 import { addProjectFiles, MAX_PROJECT_FILE_BYTES, MAX_PROJECT_FILE_MIB, type CloudProjectState, type MissingProjectFile } from "./infrastructure/projectFiles";
 import EsgBasicDataPage from "./features/tools/EsgBasicDataPage.vue";
 import {createEsgMarketReferencePort} from './infrastructure/esgMarketReferenceBridge';
@@ -219,7 +217,11 @@ watch(screen, (next) => {
   if (next === "account") accountSection.value = "overview";
 }, { flush: "sync" });
 const sceneToolTier=ref<'PV'|'STORAGE'|'WIND'|'SCENES'>('SCENES');
-const desktopBrand=ref<DesktopBrand|null>(null);
+const desktopBrand=shownDesktopBrand;
+const startBrand=startDesktopBrand();
+desktopBrand.value=startBrand??null;
+/** What the installed program shows without an account brand: that of its OEM package, or none. */
+let installedBrand: DesktopBrand | null = null;
 const desktopBrandName = computed(() => desktopBrand.value?.name.trim() || defaultDesktopBrandName);
 const RooftopVisualEntry = defineAsyncComponent(() => import("./features/tools/RooftopVisualEntry.vue"));
 import { inspectReceivedSiteDesign,readSiteDesign,receiveSiteDesign,saveSiteDesign, visualScope, type SiteDesign } from "./infrastructure/projectVisuals";
@@ -254,6 +256,7 @@ const nativeDraft = isNativeDesktop();
 // The browser edition shares every page. It has an account and online reads, and no local project engine.
 const webEdition = !nativeDraft && isWebEdition();
 const hosted = nativeDraft || webEdition;
+const readerWeatherPort = weatherPort ?? (webEdition ? createWeatherResourcePort() : null);
 const productCategory=ref<ProductCategory>('PV_MODULE');
 const productSubcategory=ref<string|undefined>();
 function chooseProductSection(section:typeof productLibrarySections[number]){productCategory.value=section.category;productSubcategory.value=section.subcategory;}
@@ -328,6 +331,8 @@ const loadConfigurationPort=nativeDraft?createLoadConfigurationPort():null;
 const meterLoadPort = computed(() => screen.value === "load-analysis" && nativeDraft ? createMeterLoadPort() : null);
 const productHttps = import.meta.env.VITE_PRODUCT_HTTPS === "1";
 const loopbackAcceptance = productHttps || import.meta.env.VITE_LOOPBACK_ACCEPTANCE === "1";
+/** This client creates projects with the published settings of the signed-in account. */
+const projectCreation = webEdition || nativeDraft && loopbackAcceptance;
 let pendingLoadCreation:{kind:LocalProject['projectKind'];country:string;requestId?:string|undefined;trialGuard?:{current:()=>boolean}|undefined;operation:LoadProjectCreation}|null=null;
 const loopbackView = ref<LoopbackStatus | null>(null);
 const localWechat = computed(()=>nativeDraft && loopbackAcceptance && (productHttps || loopbackView.value?.environment === 'local' || loopbackView.value?.wechatSignInSupported === true));
@@ -349,18 +354,22 @@ function updateDesktopBrand(checkOnline = false) {
   const request = ++brandRequest;
   const online = connected && (checkOnline || Date.now() - lastOnlineBrandCheck >= 300_000);
   if (online) lastOnlineBrandCheck = Date.now();
-  void refreshDesktopBrand(epoch, online).then(brand => {
+  const show = (brand: DesktopBrand | null) => {
     if (request === brandRequest && epoch === productAccountState.value.epoch) {
       desktopBrand.value = brand;
     }
-  }).catch(() => {});
+  };
+  // The saved answer for this account comes first, so its brand does not wait for the network.
+  if (checkOnline) void refreshDesktopBrand(epoch, false).then(show).catch(() => {});
+  void refreshDesktopBrand(epoch, online).then(show).catch(() => {});
 }
 const checkForegroundBrand = () => {
   if (document.visibilityState === 'visible') updateDesktopBrand();
 };
 watch(() => [productAccountState.value.epoch, productAccountState.value.connected],
-  ([epoch], [previousEpoch]) => {
-    if (epoch !== previousEpoch) desktopBrand.value = null;
+  ([epoch], [previousEpoch, wasConnected]) => {
+    // Restoring the session at start keeps the brand shown; leaving an account ends it at once.
+    if (epoch !== previousEpoch && wasConnected) desktopBrand.value = installedBrand;
     updateDesktopBrand(true);
   });
 
@@ -484,7 +493,7 @@ function requireAiSignIn() {
   aiAccessCode.value='LOGIN';
   return false;
 }
-const projectAccessReady = computed(() => !loopbackAcceptance || loopbackView.value?.connected === true);
+const projectAccessReady = computed(() => webEdition ? productAccountState.value.connected : !loopbackAcceptance || loopbackView.value?.connected === true);
 const directoryDialogOpen = ref(false);
 const directoryStatusLoading = ref(false);
 const directoryPageBusy = ref(false);
@@ -507,7 +516,7 @@ watch(screen, (activeScreen, _, onCleanup) => {
   );
 }, { immediate: true });
 const draftWorkflow = nativeDraft ? new UnassignedDraftWorkflow(createUnassignedDraftPort(), undefined, edition.defaultCountry) : null;
-let projectWorkflow = nativeDraft ? new ProjectWorkflow(createProjectDraftPort(), undefined, edition.defaultCountry) : null;
+let projectWorkflow = hosted ? new ProjectWorkflow(createProjectDraftPort(), undefined, edition.defaultCountry) : null;
 const projectWorkspace=ref<InstanceType<typeof ProjectWorkspace>|null>(null),newlyCreatedProjectId=ref<string|null>(null);
 const coupledProjectActive = computed(() => {
   void draftEpoch.value;
@@ -590,6 +599,7 @@ const priceLibraryBrowser=computed<PriceLibraryBrowserOwner|null>(()=>verifiedCa
   ?{catalog:verifiedCatalog.value,browser:createPriceLibraryBrowser(verifiedCatalog.value)}:null);
 const localGeoCatalog = shallowRef<CatalogChunk | null>(null);
 const localGeoNavigation=shallowRef<GeoNavigationView|null>(null);
+const regionSeats=shallowRef<Readonly<Record<string,string>>>({});
 const installedRetailCatalog=shallowRef<RetailSelectionCatalog|null>(null);
 const catalogStatus = ref("PENDING");
 const catalogMessage = ref("");
@@ -607,11 +617,18 @@ const expertQueryPort=computed(()=>!residentialAcceptance&&nativeCatalogQueryPor
   && (!loopbackAcceptance||loopbackView.value?.connected)
   // An unread verified installation is not proof of missing catalog data.
   && (!priceGeoCatalog.value||verifiedCatalog.value)?nativeCatalogQueryPort:null);
+// After a publication the open price page reads again; until then it shows what this browser kept.
+const publishedPrices=ref(0);
+function readPublishedPrices(event:Event){
+ const contents=(event as CustomEvent<string[]>).detail;
+ if(['regions','tou','proxy-tariffs','residential','rules'].some(name=>contents.includes(name)))publishedPrices.value++;
+}
+const priceLibraryQueryPort=computed(()=>publishedPrices.value&&expertQueryPort.value?{...expertQueryPort.value}:expertQueryPort.value);
 const priceGeoCatalog=computed<import('./application/catalogTypes').GeoSelectionCatalog|null>(()=>{
  const state=catalogClient?.state;if(!state)return null;
  return localGeoCatalog.value&&(state.status==='READY'||state.status==='OFFLINE')
   ?{packageId:state.packageId,formalRevision:state.formalRevision,...(state.projection?{projection:state.projection}:{}),
-    ...(state.contentScope?{contentScope:state.contentScope}:{}),'geo-grid':localGeoCatalog.value}:null;
+    ...(state.contentScope?{contentScope:state.contentScope}:{}),regionSeats:regionSeats.value,'geo-grid':localGeoCatalog.value}:null;
 });
 const priceQueryYears=computed(()=>{
  const state=catalogClient?.state;
@@ -696,6 +713,19 @@ async function closeUpdatePanel() {
 }
 async function installSoftware() {
   if (!updateIconBusy.value) await softwareUpdate.installNow();
+}
+const showUpdateNotice = productHttps && isNativeDesktop();
+const updateNoticeSettled = ref(!showUpdateNotice);
+/** Downloads the announced version here. False when this build or this moment cannot, so the download page is used. */
+async function updateSoftwareInside(version: string): Promise<boolean> {
+  const context = updateDriver.value?.context;
+  if (!canInstallSoftwareUpdate.value || !canUpdateCatalog.value || !context) return false;
+  if (!['available', 'downloading', 'downloaded'].includes(softwareUpdate.status)
+    && !await softwareUpdate.checkNow(context)) return false;
+  if (!softwareUpdate.candidate) return Boolean(softwareUpdate.lastError);
+  if (softwareUpdate.candidate.version !== version) return false;
+  void softwareUpdate.downloadNow();
+  return true;
 }
 const weatherCatalogUpdate = shallowRef<{countryCode:string;revision:number}|null>(null);
 const loadCatalogUpdate = shallowRef<{countryCode:string;revision:number}|null>(null);
@@ -878,7 +908,7 @@ const priceLibraryProps = computed(() => ({
   catalogBrowser: priceInstalledClient.value ? null : priceLibraryBrowser.value,
   retailCatalog: priceInstalledClient.value ? null : installedRetailCatalog.value,
   geoNavigation: localGeoNavigation.value, queryYears: priceQueryYears.value, geoCatalog: priceGeoCatalog.value,
-  queryPort: expertQueryPort.value, queryScope: selectedCatalogScope.value, spotRegionContext: spotRegionContext.value,
+  queryPort: priceLibraryQueryPort.value, queryScope: selectedCatalogScope.value, spotRegionContext: spotRegionContext.value,
   catalog: priceInstalledClient.value ? null : verifiedCatalog.value, catalogStatus: catalogStatus.value, catalogNotice: catalogMessage.value,
   countryCode: priceCountryCode.value, priceRegions: priceRegions.value, personalPort: personalPricePort, spotPort: spotPricePort.value,
 }));
@@ -1022,7 +1052,7 @@ function conversationTurns(turns:HomeConversationTurn[]){
  const origin=independentIntake.value,from=origin?.baseTurnId;
  if(origin&&from===undefined)return [];
  const visible=origin?independentConversationWindow(turns,from,origin.confirmationTurnId):turns;
- return loopbackView.value?.connected?visible:withoutKnowledgeAnswers(visible);
+ return aiSignInReady.value?visible:withoutKnowledgeAnswers(visible);
 }
 watch([conversationProjectId,()=>productAccountState.value.epoch],([id,epoch])=>{
  const intended=materialRouting.value&&materialRouteIntent?.epoch===epoch&&(materialRouteIntent.target===id||materialRouteIntent.intermediate===id)
@@ -1223,7 +1253,7 @@ async function savePvTrial(state:ProjectWorkspaceState) {
   const trial=pvTrial.value;
   if (!trial || draftSaving.value || !inConversation() || conversationProjectId.value) return;
   trialSaveMessage.value='';
-  if (!nativeDraft||!loopbackAcceptance||!projectAccessReady.value) { trialSaveMessage.value='请先登录并联网，再建立项目。'; return; }
+  if (!projectCreation||!projectAccessReady.value) { trialSaveMessage.value='请先登录并联网，再建立项目。'; return; }
   projectMessage.value='';
   const epoch=productAccountState.value.epoch,generation=materialGeneration,context=materialContext();
   const current=()=>productAccountState.value.epoch===epoch&&pvTrial.value?.id===trial.id&&materialGeneration===generation&&materialContext()===context&&inConversation()&&!conversationProjectId.value;
@@ -1329,6 +1359,7 @@ watch([assistantProposalRun,projectAiState,conversationProjectId,()=>productAcco
  if(state.failure){assistantProposalRun.value=null;return;}
  if(state.result&&state.result.version!==pending.previousVersion){
   assistantProposalRun.value=null;
+  if(webEdition){homeConversationMessage.value='测算已完成，可以继续提问或调整参数。';return;}
   if(pending.dailyTurnId!==undefined)dailyTrialLink.value={...pending,turnId:pending.dailyTurnId,version:state.result.version};
   if(projectResultLink.value?.id!==pending.id)openAiOutput(state.result.version);
  }
@@ -1418,7 +1449,7 @@ const projectBoard = computed(()=>{
       ...(group.storageEquipment?[['储能设备',storageEquipmentLabel(group.storageEquipment)] as const]:[]),
       ...group.options.filter(option=>option.available).map(option=>[modelLabel(group.model),option.label] as const),
     ])??[],available:!!state?.recommendation};
-  return [cards[0],meter,cards[1],recommendation,...cards.slice(2)].filter(card=>card!==undefined).map(card=>{
+  return [cards[0],webEdition?undefined:meter,cards[1],recommendation,...cards.slice(2)].filter(card=>card!==undefined).map(card=>{
     const progress=projectProgress.value.filter(step=>step.page===card.page).map(step=>step.text).join(' · ');
     const meterBusy=card.page==='METER'&&projectMeterState.value?.busy===true;
     return {...card,busy:!!progress||meterBusy,status:progress||(meterBusy?'正在读取计量点':card.status)};
@@ -1576,7 +1607,7 @@ function showProjectRecommendations(){
   void projectWorkspace.value?.prepareAssistantRecommendations?.();
 }
 const visibleProjectSuggestion = computed(() => {
-  if (conversationProjectId.value || aiIntake.value || !loopbackView.value?.connected) return null;
+  if (conversationProjectId.value || aiIntake.value || !aiSignInReady.value) return null;
   const last = homeConversation.value.at(-1);
   if (last&&(assistantBoundary(last.message).readOnly||/储能/u.test(last.message)&&storageDiscussionOnly(last.message)||dailyQuestionWithoutProject(last.message)))return null;
   if (last?.assistant?.kind === 'ANSWER' && isProjectConsultation(last.message)) return last.id;
@@ -2300,7 +2331,7 @@ watch(screen, (next, previous) => {
   }
 }, { flush: "sync" });
 watch([() => productAccountState.value.epoch, conversationProjectId,()=>independentIntake.value?.token,()=>productAccountState.value.user?.userId], async ([epoch, projectId,,draftOwner], previous, onCleanup) => {
-  if (!nativeDraft) return;
+  if (!hosted) return;
   conversationGeneration++;
   pendingTariffQuestion.value = undefined;
   let stale = false;
@@ -2389,8 +2420,8 @@ function withoutKnowledgeAnswers(turns: HomeConversationTurn[]): HomeConversatio
   return turns.map(turn => turn.assistant?.kind === "KNOWLEDGE" ? { id: turn.id, message: turn.message } : turn);
 }
 
-watch([() => loopbackView.value?.connected === true, screen, conversationProjectId,()=>independentIntake.value?.token], async ([connected, current, projectId], _, onCleanup) => {
-  if (!nativeDraft || !loopbackAcceptance) return;
+watch([aiSignInReady, screen, conversationProjectId,()=>independentIntake.value?.token], async ([connected, current, projectId], _, onCleanup) => {
+  if (!projectCreation) return;
   if (!connected) {
     pendingTariffQuestion.value = undefined;
     homeAiAvailable.value = false;
@@ -2437,7 +2468,7 @@ async function answerHomeTurn(turnId: number, accountEpoch: number, projectId: s
       ...(!storageRequest && detail ? {answerDetail: detail} : {}),
       ...(ruleVersion===null?{}:{ruleVersion}) });
     const assistant = knowledgeOnly ? knowledgeOnlyAnswer(received) : received;
-    if (conversationGeneration !== generation || !loopbackView.value?.connected) return;
+    if (conversationGeneration !== generation || !aiSignInReady.value) return;
     homeConversation.value = homeConversation.value.map(turn => turn.id === turnId ? { ...turn, pending: false, assistant } : turn);
     if (!storageRequest && assistant.kind === 'ANSWER' && temporary && temporaryChatDetail.value === temporary
         && chatDetail.key.value === preferenceKey) {
@@ -2478,7 +2509,7 @@ async function answerSavedRemoteTurn(turnId:number, epoch:number, projectId:stri
   if(!homeAiAvailable.value||forceRefresh){
     let available=false;
     try {
-      const status=loopbackAcceptance?await invokeDesktopCommand<DesktopAiStatus>("read_desktop_ai_status"):null;
+      const status=projectCreation?await invokeDesktopCommand<DesktopAiStatus>("read_desktop_ai_status"):null;
       if(!current())return;
       available=status?.chat===true;
       homeAiAvailable.value=available;
@@ -2625,7 +2656,7 @@ async function applyProjectParameter(edit:{
   const flow=activeGuidedZip.value;
   const previousVersion=projectAiState.value?.result?.version??null;
   try {
-    projectResultLink.value={id:edit.id,turnId:edit.turnId,epoch:accountEpoch,generation,scope:edit.meterScope,previousVersion,...(modificationParameter(edit.change.key)?{parameterKey:edit.change.key}:{})};
+    if(nativeDraft)projectResultLink.value={id:edit.id,turnId:edit.turnId,epoch:accountEpoch,generation,scope:edit.meterScope,previousVersion,...(modificationParameter(edit.change.key)?{parameterKey:edit.change.key}:{})};
     const applied=await projectWorkspace.value?.applyAssistantParameterEdit?.(edit.meterScope,edit.message,edit.revision,edit.meterNumber,edit.change);
     if(!current())return;
     if(!applied){
@@ -2654,6 +2685,7 @@ function currentResultWorkspace(version?:string){
   (!version||state.result.version===version)?{id,version:state.result.version,workspace:projectWorkspace.value}:null;
 }
 function openAiOutput(version?:string){
+ if(webEdition){openWebGuide('方案输出');return;}
  const current=currentResultWorkspace(version);
  if(!current?.workspace){homeConversationMessage.value='请先保存当前参数的测算结果，再输出方案。';return;}
  if(projectResultLink.value?.id===current.id&&!projectResultLink.value.target)return;
@@ -2661,6 +2693,7 @@ function openAiOutput(version?:string){
  requestedProposal.value={projectId:current.id,version:current.version};homeConversationMessage.value='';
 }
 function exportAiBaseData(version:string){
+ if(webEdition){openWebGuide('导出基础数据');return;}
  const current=currentResultWorkspace(version);
  homeConversationMessage.value=current?.workspace?.openAssistantInputExport(version)?'':'请等待当前测算结果保存后再导出基础数据。';
 }
@@ -2671,6 +2704,7 @@ async function saveAiProposal(format:'WORD'|'PDF'|'PPT'|'EXCEL',version:string){
 }
 
 function openChatVisual(file?: File, accept?: () => void, materialConfirmed=false) {
+  if (webEdition) { openWebGuide('场地设计'); return; }
   if (!requireAiSignIn()) return;
   if(file&&!materialConfirmed&&!independentIntake.value){askMaterialOwnership('场地底图：'+file.name,undefined,[file],accept,file);return;}
   const account = productAccountState.value;
@@ -2845,7 +2879,7 @@ async function startStorageAssessment(text:string, reply:StorageAssessmentReply,
   }
   const visit = homeVisit;
   const country = edition.defaultCountry;
-  const location = weatherPort && await weatherPort.distribution(country, sceneNavigationMonth.value, false);
+  const location = await readerWeatherPort?.distribution(country, sceneNavigationMonth.value, false);
   if (productAccountState.value.epoch !== epoch || visit !== homeVisit || conversationProjectId.value) return;
   const region = resolveProjectAiRegion(assessment.seed.locationText!, location?.regions ?? []);
   if (!region?.cityObjectId) {
@@ -2907,11 +2941,10 @@ async function reuseRecognizedBillMaterials(item:NonNullable<ReturnType<typeof r
 async function sendHomeMessage(relatedQuestion?: string, parameterEntry?: string, materialConfirmed=false,structuredAnswer=false) {
   const tariffTicket=tariffScopeEpoch;
   const projectId = conversationProjectId.value;
-  if (webEdition) return sendWebMessage(parameterEntry ?? relatedQuestion);
   const input = projectId ? projectPrompt.value : homeObjective.value;
   const composerRevision = homeComposerRevision;
   const message = (parameterEntry ?? relatedQuestion ?? input).trim();
-  if (!nativeDraft || !message || draftLoading.value || draftSaving.value || homeConversationLoading.value || homeConversationSending.value || projectReceiptBusy.value || dailyStorageActive.value || dailyStorageSubmitting.value) return;
+  if (!hosted || !message || draftLoading.value || draftSaving.value || homeConversationLoading.value || homeConversationSending.value || projectReceiptBusy.value || dailyStorageActive.value || dailyStorageSubmitting.value) return;
   if (!requireAiSignIn()) return;
   const source=projectId?'PROJECT':'DAILY';
   const boundary=assistantBoundary(message,source);
@@ -2921,6 +2954,7 @@ async function sendHomeMessage(relatedQuestion?: string, parameterEntry?: string
   const tariffContext=pendingTariffQuestion.value??(savedTariff?tariffContextFromDetail(savedTariff,selectedCatalogScope.value):undefined);
   const catalogLookup=!explicitGoal&&!materialConfirmed&&!structuredAnswer&&isDailyTariffLookup(message,boundary,tariffContext);
   if(inputsOnly&&projectId){
+    if(webEdition){openWebGuide('导出基础数据');return;}
     const version=projectAiState.value?.result?.version;
     homeConversationMessage.value=version&&projectWorkspace.value?.openAssistantInputExport(version)
       ?'':'当前没有可直接导出的已保存基础数据。本次不测算，也不生成方案。';
@@ -2985,7 +3019,7 @@ async function sendHomeMessage(relatedQuestion?: string, parameterEntry?: string
     dailyStorageQuestion.value=null;storageClarification.value=null;pendingStorageProject.value=null;
     homeProjectSuggestion.value=null;
   }
-  if(!projectId&&!relatedQuestion&&parameterEntry===undefined&&!materialConfirmed&&!structuredAnswer&&
+  if(nativeDraft&&!projectId&&!relatedQuestion&&parameterEntry===undefined&&!materialConfirmed&&!structuredAnswer&&
     !discussionOnly&&!createOnly&&!exportOnly&&!requestsSiteDesign(message)&&
     await acceptDailyStorage(message,input,composerRevision))return;
   const dailyReadOnly=!projectId&&(dailyQuestionWithoutProject(message)||discussionOnly&&!boundary.refused);
@@ -3080,7 +3114,7 @@ async function sendHomeMessage(relatedQuestion?: string, parameterEntry?: string
       let region:ReturnType<typeof resolvePvTrialLocation>=null,locationLabel:string|undefined,directoryFailed=false;
       if(intake.locationText){
         try{
-          const directory=await weatherPort?.distribution(country,sceneNavigationMonth.value,false);
+          const directory=await readerWeatherPort?.distribution(country,sceneNavigationMonth.value,false);
           directoryFailed=!directory;
           region=resolvePvTrialLocation(intake.locationText,directory?.regions??[]);
           const location=region?.location;
@@ -3091,7 +3125,7 @@ async function sendHomeMessage(relatedQuestion?: string, parameterEntry?: string
       const trial=intake.models.length&&intake.energy?.period&&region&&!needsChargingCount(intake)&&!intake.capacityQuestions?.length?{countryCode:country,...region,...(locationLabel?{locationLabel}:{}),models:intake.models,...(intake.settings?{settings:intake.settings}:{}),energy:{kwh:intake.energy.kwh,period:intake.energy.period}}:null;
       const autoGoal=trial&&parentAssistantModel(trial.models)?goal:null;
       // Explicit new-project intake is a filtered view of the same owner-scoped daily history.
-      const pendingTrial=autoGoal==='PROPOSAL';
+      const pendingTrial=nativeDraft&&autoGoal==='PROPOSAL';
       const reply=trial?(goal==='PROPOSAL'?'已收到项目资料。':goal==='EXPORT'?'已匹配项目地区，正在准备基础数据。':'可以先导出基础数据，或按推荐容量出方案。'):directoryFailed?'暂时查不到地区，已填写的内容都在。请检查网络后重试。':rounds>=2?'关键信息仍未齐，本次没有建项。':intake.models.length&&intake.energy?.period&&!region&&!needsChargingCount(intake)?'项目在哪个省、市？请补充项目所在地。':'请补充下方缺少的资料，我会按已提供的信息继续。';
       const turns=await invokeDesktopCommand<HomeConversationTurn[]>('append_home_conversation',{...conversationArgs(accountEpoch,null),message,localAnswer:reply,...(pendingTrial?{localTrialProposal:true}:{})});
       if(!current())return;
@@ -3279,11 +3313,11 @@ const sceneNavigationMonth=computed(()=>{const now=new Date();return `${now.getF
 const nativeFormalPort=hosted?createFormalSimulationPort():null;
 // A browser signs in to its own site; it reads published data live and calculates in the page.
 const simulationReady=computed(()=>webEdition?productAccountState.value.connected:!loopbackAcceptance||loopbackView.value?.connected===true);
-const webWeatherPort=webEdition?createWeatherResourcePort():null,webLoadPort=webEdition?createLoadConfigurationPort():null;
+const webLoadPort=webEdition?createLoadConfigurationPort():null;
 const formalPort=computed(()=>simulationReady.value?nativeFormalPort:null);
-const nativeProjectFormalPort=nativeDraft?createProjectFormalPort(()=>projectWorkspace.value?.runToken()??null):null;
+const nativeProjectFormalPort=nativeDraft?createProjectFormalPort(()=>projectWorkspace.value?.runToken()??null):nativeFormalPort;
 const nativeResidentPort=hosted?createCouplingResidentPort():null;
-const nativeProjectResidentPort=nativeDraft?createCouplingResidentPort(()=>projectWorkspace.value?.runToken()??null):null;
+const nativeProjectResidentPort=nativeDraft?createCouplingResidentPort(()=>projectWorkspace.value?.runToken()??null):nativeResidentPort;
 function workspacePorts(project=false,background?:{country:string;runToken:()=>ReturnType<InstanceType<typeof ProjectWorkspace>["runToken"]>}){
  void productCatalogRevision.value;void productAccountState.value.epoch;void optimizationPluginRevision.value;
  // Business workspaces also run inside AI pages. Adopt the original native
@@ -3294,7 +3328,7 @@ function workspacePorts(project=false,background?:{country:string;runToken:()=>R
  const sampleInvoke: typeof invokeDesktopCommand=(command,args,options)=>invokeDesktopCommand(command,
    sampleProjectId?{...(args as Record<string,unknown>|undefined),sampleProjectId}:args,options);
  const invoke=sampleProjectId?sampleInvoke:invokeDesktopCommand;
- const sampleWeather=sampleProjectId?createWeatherResourcePort(invoke):weatherPort??webWeatherPort;
+ const sampleWeather=sampleProjectId?createWeatherResourcePort(invoke):readerWeatherPort;
  const sampleLoad=sampleProjectId?createLoadConfigurationPort(invoke,true):loadConfigurationPort??webLoadPort;
  const projectFormal=background?createProjectFormalPort(background.runToken):sampleProjectId?createProjectFormalPort(()=>projectWorkspace.value?.runToken()??null,invoke):nativeProjectFormalPort;
  const sampleScope=sampleProjectId?editionCatalogScope("CN"):null;
@@ -3322,7 +3356,7 @@ function workspacePorts(project=false,background?:{country:string;runToken:()=>R
    const products=sampleProjectId?new ProductWorkflow(createProductPort(invoke,country)):toolProductWorkflow(country);
    const scenes=sampleProjectId?new SceneWorkflow(createScenePort(invoke,country)):toolSceneWorkflow(country);
    return {products:products?.port??null,scenes,weather:sampleWeather,wind:createWindParametersPort(invoke,country),load:sampleLoad,methods:sampleProjectId?createSceneMethodsPort(invoke,country):sceneMethodsPort.value,professional:sceneProfessionalPort,
-    agencyCatalog:sampleCatalog??(project?(installedProjectAgency??localAgencyCatalog):localAgencyCatalog??(webEdition?nativeCatalogQueryWorkflow:null)),agencyRules:createProxyTariffRulePort(invoke,country),
+    agencyCatalog:sampleCatalog??(project?installedProjectAgency:null)??localAgencyCatalog??(webEdition?nativeCatalogQueryWorkflow:null),agencyRules:createProxyTariffRulePort(invoke,country),
     catalog:sampleCatalog??(project?(installedProjectCatalog??nativeCatalogQueryWorkflow):nativeCatalogQueryWorkflow),scope:sampleScope??(scope?.countryCode===country?scope:null),spot,
     mechanism:createMechanismPricePort(invoke,country),carbon:createCarbonReferencePort(invokeDesktopCommand,country),
     market:createEsgMarketReferencePort(invokeDesktopCommand,country),storageRevenue:createStorageRevenueReferencePort(invokeDesktopCommand,country)};
@@ -3418,7 +3452,8 @@ onMounted(() => {
   if (isNativeDesktop()) {
     const request = brandRequest;
     void readDesktopBrand().then(brand => {
-      if (request === brandRequest) desktopBrand.value = brand;
+      installedBrand = brand;
+      if (startBrand === undefined && request === brandRequest) desktopBrand.value = brand;
     }).catch(() => {});
   }
   if (productHttps && isNativeDesktop()) {
@@ -3427,7 +3462,9 @@ onMounted(() => {
     brandCheckTimer = window.setInterval(() => updateDesktopBrand(), 300_000);
     void listen<{epoch: number; brand: unknown}>('product-desktop-brand', ({payload}) => {
       if (payload.epoch !== productAccountState.value.epoch || brandListenerClosed) return;
-      try { desktopBrand.value = parseDesktopBrand(payload.brand); } catch { /* Keep the last valid view. */ }
+      try {
+        desktopBrand.value = parseDesktopBrand(payload.brand);
+      } catch { /* Keep the last valid view. */ }
     }).then(unlisten => {
       if (brandListenerClosed) unlisten();
       else unlistenBrand = unlisten;
@@ -3456,6 +3493,7 @@ onMounted(() => {
   }
   if (webEdition) {
     window.addEventListener(webSessionEvent, readWebSession);
+    window.addEventListener(webPublishedEvent, readPublishedPrices);
     void readWebSession().catch(() => {});
   }
   if (nativeDraft) {
@@ -3469,6 +3507,7 @@ onMounted(() => {
 onUnmounted(() => {
   localMcpClosed=true;stopLocalMcp?.();
   window.removeEventListener(webSessionEvent, readWebSession);
+  window.removeEventListener(webPublishedEvent, readPublishedPrices);
   brandRequest++;
   brandListenerClosed = true;
   unlistenBrand?.();
@@ -3480,9 +3519,7 @@ onUnmounted(() => {
 const webGuideFeature = ref<string | null>(null);
 const openWebGuide = (feature: string) => { webGuideFeature.value = feature; };
 provide(webGuideKey, openWebGuide);
-const webProjects = useWebProjects({ state: () => invokeDesktopCommand<CloudProjectState>("read_cloud_project_state"), read: readWebProject });
-const webProjectRequest = ref(0);
-const webExpiring = computed(() => screen.value === "library" ? 0 : expiringSoon(webProjects.state.value));
+const webExpiring = computed(() => !webEdition || screen.value === "library" ? 0 : expiringSoon(cloudProjectState.value));
 const webLoginNotice = computed(() => webEdition && !productAccountState.value.connected
   && (accessTo(accountAccess.value, screen.value).level === "USE" || asksForSignIn(screen.value))
   ? screen.value === "price-library" ? "登录后查看平台电价。" : screen.value === "products" ? "登录后查看产品库。" : simulationScreens.has(screen.value) ? "登录后可以测算，计算在你的浏览器里进行。" : null : null);
@@ -3491,10 +3528,6 @@ function openCustomEdition() {
   directoryDialogOpen.value = false;
   appShell.value?.leaveSettings();
   openTeamPlan("library");
-}
-function newWebProject() {
-  webProjectRequest.value++;
-  void navigate("library");
 }
 async function readWebSession() {
   if (!productAccountWorkflow) return;
@@ -3506,29 +3539,10 @@ async function webSignedIn() {
   directoryDialogOpen.value = false;
   aiSignInRequested.value = false;
 }
-let webTurn = 0;
-if (webEdition) watch(() => productAccountState.value.epoch, async (epoch, previous) => {
-  conversationGeneration++;
-  homeConversation.value = [];
-  homeConversationMessage.value = "";
-  homeConversationSending.value = false;
-  pendingTariffQuestion.value = undefined;
-  homeAiAvailable.value = false;
+if (webEdition) watch(() => productAccountState.value.epoch, () => {
   resetClassifiedTariffReads();
   localGeoNavigation.value = null;
-  webProjects.clear();
-  if (!productAccountState.value.connected) {
-    // An expired session keeps the unsent text for the same person only.
-    if (previous) retainAiLoginDraft();
-    return;
-  }
-  const owner = productAccountState.value.user?.userId;
-  if (pendingAiLogin?.owner && pendingAiLogin.owner !== owner) updateHomeComposerDraft("");
-  pendingAiLogin = null;
-  void webProjects.load();
-  void readWebCatalog();
-  const status = await invokeDesktopCommand<DesktopAiStatus>("read_desktop_ai_status").catch(() => null);
-  if (epoch === productAccountState.value.epoch) homeAiAvailable.value = status?.chat === true;
+  if (productAccountState.value.connected) void readWebCatalog();
 });
 async function readWebCatalog() {
   const epoch = ++catalogEpoch, scope = editionCatalogScope(priceCountryCode.value);
@@ -3547,37 +3561,6 @@ async function readWebCatalog() {
     catalogMessage.value = "地区读取失败，请稍后重试。";
   }
 }
-async function sendWebMessage(followUp?: string) {
-  const input = homeObjective.value, message = (followUp ?? input).trim();
-  if (!message || homeConversationSending.value || !requireAiSignIn()) return;
-  const epoch = productAccountState.value.epoch, generation = conversationGeneration;
-  const current = () => epoch === productAccountState.value.epoch && generation === conversationGeneration;
-  const before = homeConversation.value, turn = { id: ++webTurn, message };
-  homeConversationMessage.value = "";
-  homeConversationSending.value = true;
-  homeConversation.value = [...before, { ...turn, pending: true }];
-  if (followUp === undefined) updateHomeComposerDraft("");
-  if (screen.value === "start") screen.value = "ai-chat";
-  try {
-    const saved = before.at(-1)?.assistant?.tariffDetail;
-    const context = pendingTariffQuestion.value ?? (saved ? tariffContextFromDetail(saved, selectedCatalogScope.value) : undefined);
-    const tariff = isDailyTariffLookup(message, assistantBoundary(message, "DAILY"), context)
-      ? await answerPlatformTariff(message, context, nativeCatalogQueryWorkflow, selectedCatalogScope.value) : null;
-    const reply = tariff ? null : await answerOnWeb(message, before, askWebAi);
-    if (!current()) return;
-    pendingTariffQuestion.value = tariff?.pending ?? tariff?.context;
-    homeConversation.value = [...before, { ...turn, assistant: reply?.answer
-      ?? { kind: "LOCAL_WORKFLOW", text: tariff!.text, citations: [], ...(tariff!.card ? { tariffDetail: tariff!.card } : {}) } }];
-    if (reply?.desktopOnly) openWebGuide("项目测算和方案");
-  } catch (reason) {
-    if (!current()) return;
-    homeConversation.value = before;
-    if (!homeObjective.value) updateHomeComposerDraft(message);
-    aiAccessCode.value = conversationAccessCode(reason);
-    if (!aiAccessCode.value) homeConversationMessage.value = "这次没有得到回答，输入已保留，请重试。";
-  } finally { if (current()) homeConversationSending.value = false; }
-}
-
 async function navigate(target: ScreenId, enterProductAccount = false) {
   if (accessTo(accountAccess.value, target).level === "HIDE") target = "start";
   if(target==='ai-chat'&&projectConversationNavigationBusy.value)return;
@@ -3715,7 +3698,7 @@ function clearActiveProject() {
   activeProject.value = null;
   newlyCreatedProjectId.value = null;
   projectProposalEntry.value = null;
-  projectWorkflow = nativeDraft ? new ProjectWorkflow(createProjectDraftPort(), undefined, edition.defaultCountry) : null;
+  projectWorkflow = hosted ? new ProjectWorkflow(createProjectDraftPort(), undefined, edition.defaultCountry) : null;
   objective.value = draftWorkflow?.content.objectiveText ?? "";
   projectName.value = draftWorkflow?.content.projectName ?? "";
   draftPersisted.value = Boolean(draftWorkflow?.scratchId);
@@ -3774,7 +3757,7 @@ watch(() => loopbackView.value?.knowledgeAccessUntil, (expiry, _, cleanup) => {
 });
 async function refreshProjects() {
   const connected = projectAccessReady.value;
-  if (!connected && !productHttps) return;
+  if (!connected && (webEdition || !productHttps)) return;
   const request = ++projectListRequestKey;
   try {
     const rows = await listLocalProjects();
@@ -3786,7 +3769,10 @@ async function refreshProjects() {
       if(workspace){const c=workspace.input.common,regions=workspace.adopted?.preparation.regions??[];return {...row,displayName:saved!.content.projectName,summary:{annualEnergyKwh:c.annualEnergyKwh,transformerKva:c.transformerCapacityKva,billing:c.basicChargeMethod==='DEMAND'?'需量计费':'容量计费',region:[c.provinceObjectId,c.cityObjectId,c.countyObjectId].flatMap(id=>{const name=regions.find(r=>r.regionObjectId===id)?.displayName;return name?[name]:[];}).join(' / '),models:[...workspace.input.models],hasLoad:Boolean(workspace.input.load),hasBill:workspace.input.bill.months.some(m=>m.totalKwh!==null)}};}
       return saved?.content.projectName ? { ...row, displayName: saved.content.projectName } : row;
     }));
-    if (request === projectListRequestKey && connected === projectAccessReady.value) projects.value = summaries;
+    if (request === projectListRequestKey && connected === projectAccessReady.value) {
+      projects.value = summaries;
+      if (webEdition && webProjectsIncomplete()) projectMessage.value = "部分项目暂时无法读取，请稍后重试。";
+    }
   } catch {
     if (request === projectListRequestKey && projectAccessReady.value) projectMessage.value = "项目列表读取失败，请稍后重试。";
   }
@@ -3798,10 +3784,10 @@ watch([() => screen.value === "library", () => productAccountState.value.epoch, 
     if (!inLibrary && previous?.[1] === epoch && previous?.[2] === connected) return;
     cloudProjectState.value = null;
     cloudProjectLoadState.value='idle';
-    if (!nativeDraft || !connected) return;
+    if (!hosted || !connected) return;
     cloudProjectLoadState.value='loading';
     const result=await refreshCloudProjects(epoch,()=>current);
-    if (!current) return;
+    if (!current || webEdition) return;
     if (result?.uploadedProjectIds.length) {
       try {
         const received = await invokeDesktopCommand<{imported:number;issues:{projectId:string;code:string}[]}>("sync_cloud_project_uploads", { accountEpoch: epoch });
@@ -3862,11 +3848,12 @@ async function readLibraryCoverage(projectId: string) {
   if (!sources || !(projectAccessReady.value || row?.bundledSample) || screen.value !== "library") return null;
   const coverage = projectLibraryCoverage(sources);
   if (coverage.review === "模拟" || !coverage.loadMonths || !sources.bill.months.some(month => month.totalKwh != null)) return coverage;
-  const review = await readCouplingProductionStatistics(sources, loadConfigurationPort, projectId).catch(() => null);
+  const review = await readCouplingProductionStatistics(sources, loadConfigurationPort ?? webLoadPort, projectId).catch(() => null);
   return (projectAccessReady.value || row?.bundledSample) ? projectLibraryCoverage(sources, review) : null;
 }
 
 async function openLibraryProposal(projectId: string) {
+  if (webEdition) { openWebGuide('方案输出'); return; }
   if (!mayOpenProject(projectId)) return;
   const request = ++projectOpenRequestKey;
   try {
@@ -3989,7 +3976,11 @@ async function readCatalog() {
     }
   }
   try {
+    // The installed regions are not kept waiting: seats that come later refresh what they change.
+    const seats=createWeatherSeatPort(invokeDesktopCommand)(requestScope.countryCode).catch(()=>({}))
+      .then(value=>{if(epoch===catalogEpoch)regionSeats.value=value;});
     const geo = await loadInstalledGeoCatalog(catalogClient);
+    await Promise.race([seats,new Promise(resolve=>setTimeout(resolve,500))]);
     timing.stage('geo',geo.records.length);
     if(epoch!==catalogEpoch)return;
     localGeoCatalog.value=geo;localGeoNavigation.value=null;
@@ -4001,7 +3992,7 @@ async function readCatalog() {
       if(priceLibraryVisible.value)void loadSpotRegions();
       return;
     }
-    const loaded = await loadInstalledLocalCatalog(catalogClient);
+    const loaded = await loadInstalledLocalCatalog(catalogClient,priceGeoCatalog.value??undefined);
     if (epoch !== catalogEpoch) return;
     verifiedCatalog.value = loaded;
     if(priceLibraryVisible.value)void loadSpotRegions();
@@ -4158,7 +4149,7 @@ async function createProject(kind: LocalProject["projectKind"], assistantSeed?:P
     const pending = visual && pendingVisualProject?.owner === visualOwner ? pendingVisualProject : undefined;
     if(materialAction?.receipt.project)created=materialAction.receipt.project;
     else if(pending) created=pending.project;
-    else if(nativeDraft&&loopbackAcceptance){
+    else if(projectCreation){
       const country=trial?.state.country??assistantSeed?.assessment?.country??selections.value.countryCode;
       const requestId=trial?.id??assistantSeed?.assessment?.operationId??materialAction?.receipt.requestId??assistantSeed?.intakeOperationId;
       if(!pendingLoadCreation||pendingLoadCreation.kind!==kind||pendingLoadCreation.country!==country||pendingLoadCreation.requestId!==requestId){
@@ -4212,7 +4203,7 @@ async function createProject(kind: LocalProject["projectKind"], assistantSeed?:P
       } finally { flow.dispose(); }
       if(!current())throw Error('STALE_OPERATION');
     }
-    newlyCreatedProjectId.value=!trial&&kind==='SINGLE_ENTERPRISE'&&loopbackAcceptance?created.projectId:null;
+    newlyCreatedProjectId.value=!trial&&kind==='SINGLE_ENTERPRISE'&&projectCreation?created.projectId:null;
     if(assistantSeed)guidedProject.value={id:created.projectId,seed:assistantSeed,epoch:productAccountState.value.epoch};
     if(materialAction){if(!currentMaterialAction(materialAction))throw Error('STALE_OPERATION');materialCreationIntent={id:materialAction.id,epoch:materialAction.epoch,generation:materialAction.generation,projectId:created.projectId};}
     await refreshProjects();
@@ -4232,9 +4223,10 @@ async function createProject(kind: LocalProject["projectKind"], assistantSeed?:P
     return created;
   } catch(error) {
     const code=String(error);
-    projectMessage.value=!nativeDraft||!loopbackAcceptance?'创建项目失败，请稍后重试。'
+    projectMessage.value=!projectCreation?'创建项目失败，请稍后重试。'
+      :code.includes('CLOUD_PROJECT_QUOTA_REACHED')?`云端项目数量已满（${cloudProjectState.value?.limit??''} 个）。可以先移除不用的项目，或在账户的「专属版本」里增加数量。`.replace('（ 个）','')
       :code.includes('LOAD_POLICY_MISSING')?'暂不能创建项目：所需设置尚未可用，请联系管理员。'
-      :code.includes('HTTP_401')||code.includes('CREDENTIAL_REQUIRED')?'连接已过期或未连接，请重新连接后创建项目。'
+      :code.includes('HTTP_401')||code.includes('SESSION_REQUIRED')||code.includes('CREDENTIAL_REQUIRED')?'连接已过期或未连接，请重新连接后创建项目。'
       :code.includes('HTTP_403')?'当前账号没有读取创建设置的权限，请联系管理员。'
       :code.includes('STALE_OPERATION')?'连接已变化，本次创建未确认，请重新操作。'
       :code.includes('NETWORK')||code.includes('RESPONSE_FAILED')?'暂时无法读取创建所需设置，请检查连接后重试。'
@@ -4314,6 +4306,7 @@ async function openProject(projectId: string, target: ScreenId = "basic-info", p
   try {
     const project = projects.value.find((item) => item.projectId === projectId);
     if (!project) throw new Error("PROJECT_NOT_FOUND");
+    if (project.desktopOnly) { openWebGuide('这个项目'); return; }
     if(project.workspaceKind==='COUPLED'){rememberProjectReturn();projectOpeningStartedAt.value=openingStartedAt;projectProposalEntry.value=proposalEntry;
       activeProject.value=project;projectName.value=project.displayName??'';draftPersisted.value=true;draftDirty.value=false;draftEpoch.value++;
       if (project.countryCode) priceCountryCode.value = project.countryCode;
@@ -4456,7 +4449,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     :ai-sign-in="aiSignInRequested" @connect-product-directory="connectProductDirectory"
     @close="directoryDialogOpen = false; aiSignInRequested = false; pendingAiLogin = null" @retry="readDirectoryStatus" @product-account="openProductAccount"
     @changing="invalidateLoopbackViews" @changed="changedLoopback" />
-  <AppShell ref="appShell" :daily-conversation-busy="projectConversationNavigationBusy" :projects="webEdition ? webProjects.projects.value.map(item => ({ projectId: item.projectId, displayName: item.name })) : sidebarProjects" :project-login-required="!projectAccessReady || webEdition && !productAccountState.connected" :active-project-id="screen === 'ai-chat' ? null : activeProject?.projectId??null" :project-busy="draftSaving || (screen === 'start' && homeConversationSending)" @new-project="webEdition ? newWebProject() : createSidebarProject()" @project-login="webEdition ? openWechatSignIn() : requireProjectAccess()" @access-needed="askAccess" @open-project="webEdition ? navigate('library') : openSidebarProject($event)" :screen="screen" :mode="mode" :brand="desktopBrand" :account-name="signedInAccountName" :active-project-name="screen === 'iot-operations' ? (energyDirectory.companies.some(c => !c.hidden) ? '我的企业' : '示例项目') : screen !== 'ai-chat' && activeProject ? (projectName.trim() || '未命名项目') : null" :price-countries="priceCountries" :selected-price-country-code="priceCountryCode" :price-regions="priceRegions" :selected-price-region-id="priceRegionId" :library-filter="libraryFilter" :contact-context="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @select-library-filter="libraryFilter = $event" @select-price-country="changePriceCountry" @select-price-region="changePriceRegion" @navigate="navigate" @mode-change="changeMode">
+  <AppShell ref="appShell" :daily-conversation-busy="projectConversationNavigationBusy" :projects="sidebarProjects" :project-login-required="!projectAccessReady" :active-project-id="screen === 'ai-chat' ? null : activeProject?.projectId??null" :project-busy="draftSaving || (screen === 'start' && homeConversationSending)" @new-project="createSidebarProject" @project-login="requireProjectAccess" @access-needed="askAccess" @open-project="openSidebarProject" :screen="screen" :mode="mode" :brand="desktopBrand" :account-name="signedInAccountName" :active-project-name="screen === 'iot-operations' ? (energyDirectory.companies.some(c => !c.hidden) ? '我的企业' : '示例项目') : screen !== 'ai-chat' && activeProject ? (projectName.trim() || '未命名项目') : null" :price-countries="priceCountries" :selected-price-country-code="priceCountryCode" :price-regions="priceRegions" :selected-price-region-id="priceRegionId" :library-filter="libraryFilter" :contact-context="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @select-library-filter="libraryFilter = $event" @select-price-country="changePriceCountry" @select-price-region="changePriceRegion" @navigate="navigate" @mode-change="changeMode">
     <template #product-categories><div class="price-region-list" role="group" aria-label="产品类别"><button v-for="section in productLibrarySections" :key="section.key" type="button" :data-product-category="section.key" :aria-pressed="productCategory===section.category&&productSubcategory===section.subcategory" :disabled="productEditorBusy" @click="chooseProductSection(section)">{{section.label}}</button></div></template>
     <template v-if="productAccountWorkflow" #account-navigation>
       <nav class="approved-side-scroll approved-side-navigation" aria-label="账户栏目">
@@ -4574,13 +4567,9 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       <template #meter-bar><ProjectMeterBar v-if="conversationProjectId&&projectMeterState" :points="projectMeterState.points" :scope="projectMeterState.scope"
         :busy="projectMeterState.busy||guidedMeterLocked" @select="selectProjectBoardMeter" @manage="manageProjectBoardMeters"/></template>
     </AiConversationWorkspace>
-    <WebProjectLibrary v-else-if="screen === 'library' && webEdition" :key="productAccountState.epoch" :state="webProjects.state.value"
-      :projects="webProjects.projects.value" :incomplete="webProjects.incomplete.value" :load-state="webProjects.loadState.value"
-      :login-required="!productAccountState.connected" :create-request="webProjectRequest"
-      @login="openWechatSignIn" @refresh="webProjects.load" @guide="openWebGuide" />
-    <ProjectLibrary v-else-if="screen === 'library'" :projects="projects" :filter="libraryFilter" :read-coverage="readLibraryCoverage"
+    <ProjectLibrary v-else-if="screen === 'library'" :web="webEdition" @guide="openWebGuide" :projects="projects" :filter="libraryFilter" :read-coverage="readLibraryCoverage"
       :cloud="cloudProjectState" :cloud-load-state="cloudProjectLoadState" :account-epoch="productAccountState.epoch" :confirm-temporary="confirmTemporaryProject" :receive-temporary="receiveTemporaryProject" :inspect-cloud="inspectCloudProject" :upload-cloud="uploadCloudProject"
-      :login-required="!projectAccessReady" @login="directoryDialogOpen = true" :native-available="nativeDraft" :busy="draftSaving"
+      :login-required="!projectAccessReady" @login="directoryDialogOpen = true" :native-available="hosted" :busy="draftSaving"
       :message="projectMessage" :active-project-id="activeProject?.projectId ?? null" @create="createProject"
       @open="openProject" @proposal="openLibraryProposal" @park-contact="appShell?.openParkContact()" @open-team-plan="openTeamPlan('library')" @more-projects="openCloudProjectPlans" />
     <template v-else-if="screen === 'team-plan'">
@@ -4661,7 +4650,9 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       :ports="dailyStoragePorts" :countries="priceCountries" :parameter-revision="coupledParameterRevision"
       :context-key="'daily-storage:'+dailyStorageJob.epoch" />
   </div>
-  <LoginAnnouncementDialog :session-key="announcementSessionKey" />
+  <UpdateNoticeDialog v-if="showUpdateNotice" :product-name="desktopBrandName" :software="softwareUpdate"
+    :update-inside="updateSoftwareInside" @settled="updateNoticeSettled = true" @install="installSoftware" />
+  <LoginAnnouncementDialog :session-key="announcementSessionKey" :hold="!updateNoticeSettled" />
   <SoftwareUpdatePanel v-if="canUpdateCatalog && updatePanelOpen" :software="canInstallSoftwareUpdate ? softwareUpdate : null"
     :busy="updateIconBusy" :failed="updateFailed" :activity="updateIconLabel"
     :data-message="updateDataMessage" :applied-categories="updateAppliedCategories"

@@ -18,6 +18,25 @@ SECRET_HEADER = b"x-yhcpower-handover"
 PRIVATE_HEADERS = {CLIENT_HEADER, SECRET_HEADER}
 
 
+def trusts_proxy() -> bool:
+    return os.environ.get("YHCPOWER_TRUSTED_PROXY", "0") == "1"
+
+
+def caller_address(scope, headers, trusted_proxy: bool) -> str:
+    """The real caller. Behind the gateway the connection itself always comes from the gateway."""
+    if trusted_proxy:
+        forwarded = headers.get(b"x-forwarded-for", b"").decode("latin-1").split(",")[0].strip()
+        if forwarded:
+            return forwarded[:64]
+    client = scope.get("client")
+    return client[0] if client else "unknown"
+
+
+def request_address(request) -> str:
+    """The same address for a limit inside a route."""
+    return caller_address(request.scope, dict(request.scope["headers"]), trusts_proxy())
+
+
 class RequestGuard:
     """Pure ASGI, so streamed answers and downloads pass through untouched.
 
@@ -28,7 +47,7 @@ class RequestGuard:
     def __init__(self, app, *, limit: int | None = None, trusted_proxy: bool | None = None, now=time.monotonic, log=LOG, secret: str | None = None):
         self.app, self.now, self.log = app, now, log
         self.limit = int(os.environ.get("YHCPOWER_RATE_LIMIT_PER_MINUTE", "1800")) if limit is None else limit
-        self.trusted_proxy = (os.environ.get("YHCPOWER_TRUSTED_PROXY", "0") == "1") if trusted_proxy is None else trusted_proxy
+        self.trusted_proxy = trusts_proxy() if trusted_proxy is None else trusted_proxy
         self.secret = (os.environ.get("YHCPOWER_HANDOVER_SECRET", "") if secret is None else secret).encode()
         self.buckets: OrderedDict[str, tuple[float, float]] = OrderedDict()
         if os.environ.get("YHCPOWER_ACCESS_LOG") == "1" and not log.handlers:
@@ -40,12 +59,7 @@ class RequestGuard:
             log.propagate = False
 
     def address(self, scope, headers) -> str:
-        if self.trusted_proxy:
-            forwarded = headers.get(b"x-forwarded-for", b"").decode("latin-1").split(",")[0].strip()
-            if forwarded:
-                return forwarded[:64]
-        client = scope.get("client")
-        return client[0] if client else "unknown"
+        return caller_address(scope, headers, self.trusted_proxy)
 
     def allowed(self, address: str) -> bool:
         if self.limit <= 0:

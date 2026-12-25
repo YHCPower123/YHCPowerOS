@@ -5,6 +5,7 @@ from uuid import UUID
 import asyncpg
 from fastapi import APIRouter,HTTPException,Query,Request,Response
 from ..catalog_access import CatalogAccessGate,WEATHER_FEATURE_CODE
+from ..published_answer import PublishedAnswers
 from .models import FIELDS
 
 Country=Annotated[str,Query(pattern=r"^[A-Z]{2}$")]
@@ -14,6 +15,7 @@ Version=Annotated[str,Query(pattern=r"^[0-9a-f]{64}$")]
 
 def create_weather_router(service,*,access_gate:CatalogAccessGate):
     router=APIRouter(prefix="/api/v2/catalog/weather-resources")
+    answers=PublishedAnswers(service,"publication_revisions",size=16)
     async def authorize(request,country,scope_type,owner_oem_id):
         if scope_type!="GLOBAL" or owner_oem_id is not None:raise HTTPException(403,detail="DENIED_OWNER")
         await access_gate.require(request,WEATHER_FEATURE_CODE,"READ",country)
@@ -46,7 +48,8 @@ def create_weather_router(service,*,access_gate:CatalogAccessGate):
                            view:Literal["navigation"]|None=None):
         await authorize(request,countryCode,scopeType,ownerOemId)
         await access_gate.require(request,"GEO_GRID","READ",countryCode)
-        try:return await service.distribution(countryCode,relationBusinessMonth,year,navigation_only=view is not None)
+        try:return await answers.respond(request,(countryCode,relationBusinessMonth,year,view),
+            lambda:service.distribution(countryCode,relationBusinessMonth,year,navigation_only=view is not None))
         except (RuntimeError,OSError,ValueError,asyncpg.PostgresError):raise HTTPException(503,detail="WEATHER_RESOURCE_UNAVAILABLE") from None
 
     @router.get("/head")

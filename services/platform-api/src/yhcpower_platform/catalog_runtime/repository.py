@@ -273,6 +273,8 @@ def _month_storage_records(plan: dict[str, Any], actor_id: str) -> list[dict[str
 class CatalogRepository(Protocol):
     async def archive_proxy_tariff_rule(self, record: dict[str,Any], revision: int, actor_id: str) -> None: ...
     async def storage_maintenance_state(self, release_id: str) -> dict[str, Any]: ...
+    async def set_stopped_month(self, catalog_type: str, expected_record: dict[str, Any], month: str | None, actor_id: str) -> None: ...
+    async def stopped_with(self, price_area_object_id: str) -> list[str]: ...
     async def apply_storage_maintenance(self, state: dict[str, Any], operation: str, month: str | None, actor_id: str) -> dict[str, Any]: ...
     async def proxy_tariff_rule_records(self, *, country_code: str, region_object_id: str, scope_type: str, owner_oem_id: str | None, include_drafts: bool = False) -> list[dict[str, Any]]: ...
     async def carbon_records(self, *, country_code: str, region_object_id: str, scope_type: str, owner_oem_id: str | None, include_drafts: bool = False) -> list[dict[str, Any]]: ...
@@ -606,6 +608,17 @@ class InMemoryCatalogRepository:
                 raise CatalogRuntimeError('NOT_FOUND','Storage rule was not found.',status_code=404)
             return dict(revision=self._formal_revision,record=deepcopy(entry[1]),blockingReferences=[],deleteFingerprint=None)
 
+    async def set_stopped_month(self, catalog_type, expected_record, month, actor_id):
+        async with self._lock:
+            identity = expected_record['release']['releaseId']
+            if self._records.get(identity) != (catalog_type, expected_record):
+                raise CatalogRuntimeError('VERSION_CONFLICT', 'The record changed; read it again.', status_code=409)
+            self._records[identity][1]['release']['stoppedFromMonth'] = month
+            self._formal_revision += 1
+
+    async def stopped_with(self, price_area_object_id):
+        return []
+
     async def apply_storage_maintenance(self, state, operation, month, actor_id):
         async with self._lock:
             identity=state['record']['release']['releaseId']
@@ -695,7 +708,7 @@ class InMemoryCatalogRepository:
                 self._formal_revision += 1
             return {"records": deepcopy(stored), "revision": self._formal_revision}
 
-    async def read_geo_snapshot(self, *, country_code: str | None = None, selection_only: bool = False, region_object_ids=(), price_area_object_ids=(), include_price_availability=False):
+    async def read_geo_snapshot(self, *, country_code: str | None = None, selection_only: bool = False, region_object_ids=(), price_area_object_ids=(), include_price_availability=False, include_unpriced_months=False):
         from .geo_read import GeoReadSnapshot
         availability = None
         if include_price_availability and country_code == 'CN':
@@ -703,7 +716,10 @@ class InMemoryCatalogRepository:
             for item in await self.list('proxy-tariffs'):
                 release, data = item['release'], item['data']
                 month = data.get('billingPeriod')
-                if (release['status'] == 'PUBLISHED' and release.get('businessMonth') is not None
+                if include_unpriced_months:
+                    if release['status'] in ('PUBLISHED', 'INACTIVE') and month is not None:
+                        availability.setdefault((month,release['scopeType'],release.get('ownerOemId')),set()).add(data['priceAreaObjectId'])
+                elif (release['status'] == 'PUBLISHED' and release.get('businessMonth') is not None
                         and month is not None and release['businessMonth'] <= month
                         and all(release.get(k) is None or month < release[k] for k in ('businessEndMonth','stoppedFromMonth'))
                         and any(rate.get('energyPrice') is not None for rate in data.get('rates', []))):
@@ -1648,22 +1664,18 @@ class PostgresCatalogRepository:
             if preview is None: raise CatalogRuntimeError('VERSION_CONFLICT','Storage deletion target changed.',status_code=409)
             await connection.fetchval('SELECT public.storage_revenue_delete_exact($1::uuid,$2,$3::uuid)',UUID(release_id),preview['fingerprint'],UUID(actor_id))
             return
-        version = await connection.fetchval(
-            "SELECT schema_version FROM catalog_release WHERE release_id=$1::uuid", UUID(release_id))
-        preview_function, delete_function = {
-            "realtime-tariffs": ("catalog_spot_delete_preview", "catalog_delete_spot_exact"),
-            "geo-grid": ("catalog_geo_binding_delete_preview", "catalog_delete_geo_binding_exact"),
-            "retail-tou-tariffs": ("catalog_retail_tou_delete_preview", "catalog_delete_retail_tou_exact"),
-            "proxy-tariffs": ("catalog_proxy_v22_delete_preview", "catalog_delete_proxy_v22_exact"),
-            "tou-plans": (("catalog_tou_v4_current_delete_preview", "catalog_delete_tou_v4_current_exact")
-                          if version == "4.0.0" else ("catalog_tou_current_delete_preview", "catalog_delete_tou_current_exact")),
-        }[catalog_type]
-        preview = await connection.fetchval(f"SELECT public.{preview_function}($1::uuid)", UUID(release_id))
+        if catalog_type != 'realtime-tariffs':
+            # The API role may not delete; the database replaces a version only while its successor waits.
+            if not await connection.fetchval("SELECT public.catalog_replace_superseded_release($1::uuid,$2::uuid)",
+                                             UUID(release_id), UUID(actor_id)):
+                raise CatalogRuntimeError("VERSION_CONFLICT", "Maintenance target changed.", status_code=409)
+            return
+        preview = await connection.fetchval("SELECT public.catalog_spot_delete_preview($1::uuid)", UUID(release_id))
         if isinstance(preview, str):
             preview = json.loads(preview)
         if preview is None:
             raise CatalogRuntimeError("VERSION_CONFLICT", "Maintenance target changed.", status_code=409)
-        await connection.fetchval(f"SELECT public.{delete_function}($1::uuid,$2::text,$3::uuid)",
+        await connection.fetchval("SELECT public.catalog_delete_spot_exact($1::uuid,$2::text,$3::uuid)",
                                   UUID(release_id), preview["fingerprint"], UUID(actor_id))
 
     async def apply_month_maintenance(self, catalog_type: str, plan: dict[str, Any], expected_records: list[dict[str, Any]], expected_revision: int, actor_id: str, *, expected_group: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -1810,6 +1822,36 @@ class PostgresCatalogRepository:
                     blockingReferences=preview['blockingReferences'],deleteFingerprint=preview['fingerprint'])
         finally: await connection.close()
 
+    async def set_stopped_month(self, catalog_type, expected_record, month, actor_id):
+        release = expected_record['release']
+        connection = await self._connection()
+        try:
+            async with connection.transaction():
+                await connection.fetchval("SELECT revision FROM public.catalog_formal_data_revision WHERE singleton=true FOR UPDATE")
+                changed = await connection.fetchval("""UPDATE public.catalog_release_business_month boundary
+                    SET stopped_from_month=$2,stopped_by=CASE WHEN $2::text IS NULL THEN NULL ELSE $3::uuid END,
+                        stopped_at=CASE WHEN $2::text IS NULL THEN NULL ELSE statement_timestamp() END
+                    FROM public.catalog_release release
+                    WHERE boundary.release_id=$1::uuid AND release.release_id=boundary.release_id AND release.status='PUBLISHED'
+                      AND boundary.stopped_from_month IS NOT DISTINCT FROM $4
+                      AND boundary.business_end_month IS NOT DISTINCT FROM $5 RETURNING true""",
+                    UUID(release['releaseId']), month, UUID(actor_id), release.get('stoppedFromMonth'), release.get('businessEndMonth'))
+                if not changed:
+                    raise CatalogRuntimeError('VERSION_CONFLICT', 'The record changed; read it again.', status_code=409)
+                await _bump_catalog_ui_generation(connection, ['tou-plans'])
+        finally:
+            await connection.close()
+
+    async def stopped_with(self, price_area_object_id):
+        """The other areas that use the same time-of-use periods."""
+        connection = await self._connection()
+        try:
+            rows = await connection.fetch("""SELECT target_price_area_object_id area FROM public.tou_effective_area_source
+                WHERE source_price_area_object_id=$1::uuid AND target_price_area_object_id<>$1::uuid ORDER BY 1""", UUID(price_area_object_id))
+            return [str(row['area']) for row in rows]
+        finally:
+            await connection.close()
+
     async def apply_storage_maintenance(self, state, operation, month, actor_id):
         connection=await self._connection(); identity=state['record']['release']['releaseId']
         try:
@@ -1843,7 +1885,7 @@ class PostgresCatalogRepository:
         finally:
             await connection.close()
 
-    async def read_geo_snapshot(self, *, country_code: str | None = None, selection_only: bool = False, region_object_ids=(), price_area_object_ids=(), include_price_availability=False):
+    async def read_geo_snapshot(self, *, country_code: str | None = None, selection_only: bool = False, region_object_ids=(), price_area_object_ids=(), include_price_availability=False, include_unpriced_months=False):
         from .geo_read import GeoReadSnapshot
         connection = await self._connection()
         try:
@@ -1867,7 +1909,13 @@ class PostgresCatalogRepository:
                           AND (bm.business_end_month IS NULL OR p.billing_period < bm.business_end_month)
                           AND (bm.stopped_from_month IS NULL OR p.billing_period < bm.stopped_from_month)
                           AND EXISTS (SELECT 1 FROM proxy_tariff_rate_v3 rate WHERE rate.release_id=p.release_id
-                                      AND rate.energy_price IS NOT NULL)""")
+                                      AND rate.energy_price IS NOT NULL)""" if not include_unpriced_months else
+                        # Maintenance shows every recorded row: without time-of-use prices yet, or stopped.
+                        """SELECT DISTINCT p.billing_period, p.price_area_object_id,
+                        co.scope_type, co.owner_oem_id FROM proxy_tariff_v3 p
+                        JOIN catalog_release cr USING(release_id) JOIN catalog_object co USING(object_id)
+                        JOIN catalog_price_area_country ac ON ac.price_area_object_id=p.price_area_object_id
+                        WHERE ac.country_code='CN' AND cr.status IN ('PUBLISHED','INACTIVE') AND cr.schema_version='3.0.0'""")
                     for row in priced:
                         availability.setdefault((row['billing_period'],row['scope_type'],None if row['owner_oem_id'] is None else str(row['owner_oem_id'])),set()).add(str(row['price_area_object_id']))
                 from .residential_geo_scope import read_residential_geo_scopes
@@ -1915,6 +1963,13 @@ class PostgresCatalogRepository:
         connection=await self._connection()
         try:
             return await self._region_country_facts(connection,object_ids,release_ids)
+        finally:
+            await connection.close()
+
+    async def current_region_countries(self, region_object_ids) -> dict[str, str | None]:
+        connection = await self._connection()
+        try:
+            return await self._snapshot_region_country_facts(connection, region_object_ids)
         finally:
             await connection.close()
 
@@ -3569,6 +3624,12 @@ class UnavailableCatalogRepository:
     async def storage_maintenance_state(self, *args, **kwargs):
         raise self._error()
 
+    async def set_stopped_month(self, *args, **kwargs):
+        raise self._error()
+
+    async def stopped_with(self, *args, **kwargs):
+        raise self._error()
+
     async def apply_storage_maintenance(self, *args, **kwargs):
         raise self._error()
     async def proxy_tariff_rule_records(self, **kwargs):
@@ -3604,7 +3665,7 @@ class UnavailableCatalogRepository:
     async def list_residential_geo_scopes(self, country_code):
         return []
 
-    async def read_geo_snapshot(self, *, country_code: str | None = None, selection_only: bool = False, region_object_ids=(), price_area_object_ids=(), include_price_availability=False):
+    async def read_geo_snapshot(self, *, country_code: str | None = None, selection_only: bool = False, region_object_ids=(), price_area_object_ids=(), include_price_availability=False, include_unpriced_months=False):
         raise self._error()
 
     async def get_region_country_facts(self, object_ids, release_ids):

@@ -57,3 +57,21 @@ it('ignores disabled and stale sessions and supports closing a persistent notice
     dialog.unmount();
   }
 });
+
+it('waits while another notice is open and only then starts its closing time', async () => {
+  vi.useFakeTimers();
+  invoke.mockResolvedValue(notice(2));
+  const dialog = mount(LoginAnnouncementDialog, { props: { sessionKey: 'first', hold: true } });
+  try {
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(dialog.get('dialog').attributes('open')).toBeUndefined();
+    await dialog.setProps({ hold: false });
+    expect(dialog.find('iframe').exists()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1900);
+    expect(dialog.find('iframe').exists()).toBe(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(dialog.find('iframe').exists()).toBe(false);
+  } finally {
+    dialog.unmount();
+  }
+});

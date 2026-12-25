@@ -611,6 +611,9 @@ class _SnapshotConnection:
         assert self.in_transaction
         if "FROM catalog_release cr" in query:
             assert "cr.status IN ('PUBLISHED','INACTIVE')" in query
+            # Desktops refuse the whole package over one replaced residential price.
+            assert ("NOT (cr.status='INACTIVE' AND co.category_code='RETAIL_TOU_TARIFF' "
+                    "AND cr.schema_version='2.0.0')") in query
             assert "co.category_code=ANY($1::text[])" in query
             return [
                 {"release_id": "geo", "category_code": "PRICE_AREA", "schema_version": "2.0.0"},
@@ -1009,3 +1012,23 @@ def test_scoped_artifact_excludes_other_country_and_isolates_pointer(tmp_path):
     assert manifest['contentScope']['countryCode'] == 'CN'
     assert ArtifactStore(tmp_path).current_manifest() is None
     assert store.current_manifest() == manifest
+
+
+def test_new_server_builds_the_packages_every_desktop_asks_for(tmp_path: Path, monkeypatch) -> None:
+    stop = asyncio.Event()
+    built = []
+
+    async def revision(_url):
+        return 7
+
+    async def record(_url, _path, **scope):
+        built.append((scope.get("projection", "legacy"), scope.get("country_code"), tuple(scope.get("feature_codes", ()))))
+        if len(built) == 3:
+            stop.set()
+
+    monkeypatch.setattr("yhcpower_platform.catalog_distribution.cli._revision", revision)
+    monkeypatch.setattr("yhcpower_platform.catalog_distribution.cli.build", record)
+    asyncio.run(auto_build_loop("test://url", tmp_path, stop, interval_seconds=0.001))
+    features = ("GEO_GRID", "PROXY_TARIFF", "RETAIL_TOU_TARIFF", "TOU_PERIOD")
+    assert sorted(built[:3], key=str) == [
+        ("business-1", "CN", features), ("business-1", "VN", features), ("legacy", None, ())]

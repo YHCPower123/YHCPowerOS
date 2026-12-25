@@ -1,74 +1,170 @@
 <script setup lang="ts">
-import {onUnmounted,ref,watch} from 'vue';import {productApi,type AccountPublicRow} from '../../api/products';
-import AccountDetails from './WechatDemoAccounts.vue';
+import { computed, nextTick, onUnmounted, ref, shallowRef } from 'vue';
 import { accountSummaries, entitlementLabel, type AccountSummary } from '../../api/accountManagement';
-const props=defineProps<{country:'CN'|'VN';wechatDetails?:boolean}>();const emit=defineEmits<{busy:[busy:boolean]}>();const name=ref('');const display=ref('');const busy=ref(false);const notice=ref('');const activation=ref<{loginName:string;value:string}|null>(null);
-const selected=ref<AccountPublicRow|null>(null);
-const search=ref(''),status=ref(''),brand=ref(''),offset=ref(0),total=ref(0);
-const rows=ref<AccountPublicRow[]>([]),loading=ref(false),listError=ref(''),loaded=ref(false);
-const summaries=ref(new Map<string, AccountSummary>()), summaryError=ref('');
-const yuan = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
-let summaryRequest: AbortController | undefined;
-let epoch=0,alive=true;let submitted={search:'',status:'',brand:''};
-async function load(){const ticket=++epoch;loading.value=true;listError.value='';summaryError.value='';loaded.value=false;rows.value=[];summaries.value=new Map();total.value=0;
- summaryRequest?.abort();
- const country=props.country;
- try{const result=await productApi(country).accounts({...submitted,offset:offset.value});if(ticket!==epoch)return;rows.value=result.items;total.value=result.total;loaded.value=true;
-  if(result.items.length){
-   const controller=summaryRequest=new AbortController();
-   try{const data=await accountSummaries(country,result.items.map(row=>row.userId),controller.signal);
-    if(ticket===epoch)summaries.value=new Map(data.items.map(summary=>[summary.userId,summary]));
-   }catch{if(ticket===epoch&&!controller.signal.aborted)summaryError.value='无法读取账号。';}
-  }}
- catch(error){if(ticket===epoch)listError.value=error instanceof Error?error.message:'暂时无法读取账号，请重试。';}
- finally{if(ticket===epoch)loading.value=false;}}
-function query(){submitted={search:search.value,status:status.value,brand:brand.value};offset.value=0;void load();}
-function next(delta:number){offset.value+=delta;void load();}
-watch(()=>props.country,()=>{search.value='';status.value='';brand.value='';submitted={search:'',status:'',brand:''};offset.value=0;selected.value=null;activation.value=null;notice.value='';void load();},{immediate:true});
-async function provision(){if(busy.value)return;busy.value=true;emit('busy',true);notice.value='';activation.value=null;const country=props.country;
- try{const result=await productApi(country).provision(name.value,display.value);if(!alive||country!==props.country)return;activation.value={loginName:result.user.loginName,value:result.activationToken};name.value='';display.value='';await load();}
- catch(error){if(alive&&country===props.country)notice.value=error instanceof Error?error.message:'暂时无法开通，请重试。';}
- finally{busy.value=false;emit('busy',false);}}
-onUnmounted(()=>{alive=false;epoch++;summaryRequest?.abort();emit('busy',false);});
+import { productApi, type AccountPublicRow } from '../../api/products';
+import { day, fen, points } from '../../lib/displayText';
+import FilterRow from '../filters/FilterRow.vue';
+import ListPager from '../ListPager.vue';
+import AccountDrawer from './AccountDrawer.vue';
+
+const props = defineProps<{ initialSearch?: string }>();
+const emit = defineEmits<{ busy: [busy: boolean]; find: [login: string] }>();
+const PAGE = 20;
+const tiers = [{ value: '', label: '全部' }, { value: 'REGISTERED', label: '免费用户' }, { value: 'OEM', label: 'OEM 用户' }, { value: 'TEAM_OEM', label: '团队 OEM 用户' }];
+const statuses = [{ value: '', label: '全部' }, { value: 'ACTIVE', label: '已激活' }, { value: 'PENDING_ACTIVATION', label: '待激活' }];
+const empty = () => ({ search: '', tier: '', status: '', registeredFrom: '', registeredTo: '' });
+const filter = ref({ ...empty(), search: props.initialSearch ?? '' });
+let submitted = { ...filter.value };
+const narrowed = ref(!!submitted.search);
+
+const rows = shallowRef<readonly AccountPublicRow[]>([]), total = ref(0), page = ref(0);
+const summaries = shallowRef<ReadonlyMap<string, AccountSummary>>(new Map());
+const loading = ref(false), loaded = ref(false), error = ref(''), partly = ref(false);
+const selected = shallowRef<AccountPublicRow | null>(null);
+let request: AbortController | undefined;
+
+async function load(target = page.value) {
+  request?.abort();
+  const { signal } = request = new AbortController();
+  loading.value = true; error.value = ''; partly.value = false;
+  try {
+    const result = await productApi('CN').accounts({ ...submitted, limit: PAGE, offset: target * PAGE });
+    if (signal.aborted) return;
+    rows.value = result.items; total.value = result.total; page.value = target; loaded.value = true;
+    summaries.value = new Map();
+    if (!result.items.length) return;
+    try {
+      const { items } = await accountSummaries('CN', result.items.map(row => row.userId), signal);
+      if (!signal.aborted) summaries.value = new Map(items.map(item => [item.userId, item]));
+    } catch { if (!signal.aborted) partly.value = true; }
+  } catch (reason) {
+    if (!signal.aborted) error.value = reason instanceof Error ? reason.message : '暂时无法读取用户，请重试。';
+  } finally { if (!signal.aborted) loading.value = false; }
+}
+function query() {
+  submitted = { ...filter.value, search: filter.value.search.trim() };
+  narrowed.value = Object.values(submitted).some(Boolean);
+  void load(0);
+}
+function pick(key: 'tier' | 'status', value: string) { filter.value[key] = value; query(); }
+function reset() { filter.value = empty(); query(); }
+
+const people = computed(() => rows.value.map(row => {
+  const summary = summaries.value.get(row.userId), balance = summary?.balances;
+  return {
+    row, summary,
+    phone: row.phone ?? summary?.phone ?? '未绑定',
+    edition: summary ? entitlementLabel(summary.entitlements) : '—',
+    points: points(balance ? balance.personal + balance.team : summary?.availablePoints),
+    funds: fen(summary?.availableWalletFen),
+    spent: points(summary?.spentPoints),
+  };
+}));
+
+const dialog = ref<HTMLDialogElement | null>(null), opening = ref(false), busy = ref(false), notice = ref('');
+const name = ref(''), display = ref(''), activation = ref<{ loginName: string; value: string } | null>(null);
+async function startProvision() {
+  opening.value = true; notice.value = ''; activation.value = null; name.value = ''; display.value = '';
+  await nextTick();
+  dialog.value?.showModal();
+}
+async function provision() {
+  if (busy.value) return;
+  busy.value = true; notice.value = ''; emit('busy', true);
+  try {
+    const result = await productApi('CN').provision(name.value, display.value);
+    activation.value = { loginName: result.user.loginName, value: result.activationToken };
+    void load(0);
+  } catch (reason) { notice.value = reason instanceof Error ? reason.message : '暂时无法开通，请重试。'; }
+  finally { busy.value = false; emit('busy', false); }
+}
+onUnmounted(() => { request?.abort(); emit('busy', false); });
+void load(0);
 </script>
-<style scoped>select{font:inherit;padding:.6rem;min-height:var(--yhc-control-height);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);color:var(--yhc-text);background:var(--yhc-surface)}.table-scroll{margin-top:1rem;overflow:auto;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card)}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--yhc-line)}th{background:var(--yhc-paper)}.pagination{display:flex;gap:.7rem;align-items:center;justify-content:flex-end;margin-top:1rem}.pagination span{margin-right:auto;color:var(--yhc-text-muted)}[role=alert]{color:var(--yhc-danger)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}</style>
-<template><section>
- <form data-account-query @submit.prevent="query"><label>账号或名称<input name="account-search" v-model="search" maxlength="120" :disabled="busy" /></label><label>状态<select name="account-status" v-model="status" :disabled="busy"><option value="">全部状态</option><option value="PENDING_ACTIVATION">待激活</option><option value="ACTIVE">已激活</option></select></label><label>品牌<select name="account-brand" v-model="brand" :disabled="busy"><option value="">全部品牌</option><option>源和储</option></select></label><button :disabled="busy||loading">查询</button></form>
- <p v-if="loading" role="status">正在读取账号…</p><p v-if="listError" role="alert">{{listError}}<button :disabled="busy||loading" @click="load">重试</button></p>
- <p v-if="summaryError" role="alert">{{summaryError}} <button type="button" @click="load">重试</button></p>
- <div class="table-scroll">
-  <table aria-label="产品账号">
-   <thead><tr><th>用户名</th><th>电话</th><th>注册日期</th><th>版本权益</th><th>品牌</th><th>模板</th><th>源力点余额</th><th>可用余额</th><th>合计消费</th><th>操作</th></tr></thead>
-   <tbody><tr v-for="row in rows" :key="row.userId">
-    <td><strong>{{row.displayName}}</strong><small>{{row.loginName}}</small></td>
-    <td>{{summaries.get(row.userId)?.phone ?? (summaries.has(row.userId) ? '未绑定' : '—')}}</td>
-    <td>{{summaries.get(row.userId)?.registeredAt ? new Date(summaries.get(row.userId)!.registeredAt).toLocaleDateString('zh-CN') : '—'}}</td>
-    <td>{{entitlementLabel(summaries.get(row.userId)?.entitlements)}}</td>
-    <td>{{row.brand}}</td>
-    <td>未同步</td>
-    <td>
-     <template v-if="summaries.get(row.userId)?.balances">个人 {{summaries.get(row.userId)!.balances!.personal}} 点<small>团队 {{summaries.get(row.userId)!.balances!.team}} 点</small></template>
-     <template v-else-if="summaries.get(row.userId)?.availablePoints != null">{{summaries.get(row.userId)!.availablePoints!.toLocaleString('zh-CN')}} 点</template>
-     <template v-else>—</template>
-    </td>
-    <td>{{summaries.get(row.userId)?.availableWalletFen != null ? yuan.format(summaries.get(row.userId)!.availableWalletFen! / 100) : '—'}}</td>
-    <td><template v-if="summaries.has(row.userId)">{{summaries.get(row.userId)!.spentPoints}} 点<small>¥{{summaries.get(row.userId)!.spentAmountCny}}</small></template><template v-else>—</template></td>
-    <td><button type="button" aria-haspopup="dialog" :aria-label="'查看'+row.displayName+'的详情'" :disabled="busy" @click="selected=row">详情</button></td>
-   </tr></tbody>
-  </table>
-  <p v-if="loaded&&!rows.length">暂无符合条件的账号。</p>
- </div>
- <footer class="pagination"><span>{{total}}个账号</span><button :disabled="busy||loading||!!listError||offset===0" @click="next(-50)">上一页</button><button :disabled="busy||loading||!!listError||offset+50>=total" @click="next(50)">下一页</button></footer>
- <details class="provision"><summary>开通账号</summary><form data-account-provision @submit.prevent="provision"><label>登录账号<input name="account-login-name" v-model="name" :disabled="busy" autocomplete="off" minlength="3" maxlength="80" required /></label><label>显示名称<input name="account-display-name" v-model="display" :disabled="busy" maxlength="120" required /></label><button :disabled="busy">开通账号</button></form><p role="status">{{notice}}</p><section v-if="activation" class="activation"><h4>账号已开通</h4><p>{{activation.loginName}}</p><p>激活码仅在此显示一次，有效期24小时。请交给该账号的使用者，在桌面端本人设置密码。</p><label>激活码<input :value="activation.value" readonly autocomplete="off" /></label><button @click="activation=null">关闭激活码</button></section></details>
- <AccountDetails v-if="selected" :key="selected.userId" :row="selected" :summary="summaries.get(selected.userId)" :wechat-details="!!wechatDetails" @close="selected=null" />
- </section></template>
-<style scoped>form{display:flex;align-items:end;gap:1rem;flex-wrap:wrap}label{display:grid;gap:.4rem;color:var(--yhc-text-muted);font-size:.82rem}input{padding:.6rem;min-height:var(--yhc-control-height);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);font:inherit}button{padding:.6rem 1rem;min-height:var(--yhc-control-height);background:var(--yhc-blue-action);border:1px solid var(--yhc-blue-action);color:white;border-radius:var(--yhc-radius-control);cursor:pointer}.activation{margin-top:1rem;padding:1rem;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);background:var(--yhc-paper)}.activation input{width:min(100%,35rem)}button:disabled{opacity:.55;cursor:default}</style>
+
+<template>
+  <form class="filter-card" data-account-query @submit.prevent="query">
+    <FilterRow label="版本权益" :options="tiers" :model-value="filter.tier" @update:model-value="pick('tier', $event)" />
+    <FilterRow label="账号状态" :options="statuses" :model-value="filter.status" @update:model-value="pick('status', $event)" />
+    <div class="filter-row"><strong>查找用户</strong>
+      <div class="search">
+        <input v-model="filter.search" name="account-search" maxlength="120" aria-label="名称、账号或手机号后四位" placeholder="名称、账号或手机号后四位">
+        <span class="dates">注册时间 <input v-model="filter.registeredFrom" type="date" aria-label="注册时间从" :max="filter.registeredTo || undefined"> 至 <input v-model="filter.registeredTo" type="date" aria-label="注册时间到" :min="filter.registeredFrom || undefined"></span>
+        <button class="primary">查询</button><button type="button" data-reset @click="reset">重置</button>
+      </div>
+    </div>
+  </form>
+
+  <section class="card">
+    <div class="toolbar-line"><h3>用户</h3>
+      <button type="button" class="quiet" :disabled="loading" @click="load()">刷新</button>
+      <button type="button" data-open-provision @click="startProvision">开通账号</button></div>
+    <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" @click="load()">重试</button></p>
+    <p v-if="partly" class="notice error" role="alert">权益和余额暂时没有读到。 <button type="button" class="quiet" @click="load()">重试</button></p>
+    <div v-if="people.length" class="table-scroll" tabindex="0" :aria-busy="loading"><table aria-label="用户">
+      <thead><tr><th>用户</th><th>手机号</th><th>版本权益</th><th class="number">源力点</th><th class="number">账户余额</th><th class="number">累计消费</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody><tr v-for="person in people" :key="person.row.userId" :data-user="person.row.userId">
+        <td class="person"><strong>{{ person.row.displayName }}</strong><small :title="person.row.loginName">{{ person.row.loginName }}</small></td>
+        <td :class="{ muted: person.phone === '未绑定' }">{{ person.phone }}</td>
+        <td data-edition>{{ person.edition }}<small v-if="person.summary?.entitlementExpiresAt">{{ day(person.summary.entitlementExpiresAt) }} 到期</small></td>
+        <td class="number">{{ person.points }}</td>
+        <td class="number">{{ person.funds }}</td>
+        <td class="number">{{ person.spent }}</td>
+        <td>{{ day(person.row.registeredAt) }}</td>
+        <td><span class="status" :data-status="person.row.status">{{ person.row.status === 'ACTIVE' ? '已激活' : '待激活' }}</span></td>
+        <td><button type="button" aria-haspopup="dialog" :aria-label="`查看${person.row.displayName}`" @click="selected = person.row">查看</button></td>
+      </tr></tbody>
+    </table></div>
+    <p v-else-if="loading" class="muted" role="status">正在读取…</p>
+    <p v-else-if="loaded && !error" class="muted">{{ narrowed ? '没有符合条件的用户。' : '还没有用户注册。' }}</p>
+    <ListPager v-if="total" :model-value="page" :total="total" :page-size="PAGE" unit="位用户" :disabled="loading" @update:model-value="load" />
+  </section>
+
+  <dialog v-if="opening" ref="dialog" class="card" aria-labelledby="provision-title" @close="opening = false; activation = null" @cancel="busy && $event.preventDefault()">
+    <div v-if="activation" class="stack" data-activation>
+      <h3 id="provision-title">账号已开通</h3>
+      <p>请把登录账号和激活码交给使用者，由本人在桌面端设置密码。激活码 24 小时内有效，关闭后不再显示。</p>
+      <label>登录账号<input :value="activation.loginName" readonly></label>
+      <label>激活码<input :value="activation.value" readonly autocomplete="off" @focus="($event.target as HTMLInputElement).select()"></label>
+      <div class="actions"><button type="button" @click="dialog?.close()">我已记下，关闭</button></div>
+    </div>
+    <form v-else class="stack" data-account-provision @submit.prevent="provision">
+      <h3 id="provision-title">开通账号</h3>
+      <p class="muted">用户一般用微信自己注册。这里用于给没有微信的使用者开通。</p>
+      <label>登录账号<input v-model.trim="name" name="account-login-name" autocomplete="off" minlength="3" maxlength="80" pattern="[A-Za-z0-9_.\-]+" title="3 位以上的字母、数字、点、横线或下划线" placeholder="字母和数字，3 位以上" required :disabled="busy"></label>
+      <label>显示名称<input v-model.trim="display" name="account-display-name" maxlength="120" required :disabled="busy"></label>
+      <p v-if="notice" class="notice error" role="alert">{{ notice }}</p>
+      <div class="actions"><button :disabled="busy">{{ busy ? '正在开通…' : '开通' }}</button><button type="button" class="quiet" :disabled="busy" @click="dialog?.close()">取消</button></div>
+    </form>
+  </dialog>
+  <AccountDrawer v-if="selected" :key="selected.userId" :row="selected" :summary="summaries.get(selected.userId)" @close="selected = null" />
+</template>
+
 <style scoped>
-.provision { margin-top: 1.25rem; padding: .85rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); }
+.filter-card { margin: 0; }
+.search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-block: .25rem; }
+.search input { min-height: var(--yhc-density-control-height); padding: .3rem .6rem; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+.search input[name=account-search] { width: 16rem; }
+.search button { min-height: var(--yhc-density-control-height); padding: .3rem 1rem; color: var(--yhc-blue-action); cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+.dates { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-inline: .5rem; color: var(--yhc-text-muted); }
+.toolbar-line { align-items: center; }
+.toolbar-line h3 { flex: 1; margin: 0; }
+.table-scroll { margin-top: 0; }
 table { min-width: 56rem; }
-th { white-space: nowrap; }
-td small { display: block; margin-top: .2rem; color: var(--yhc-text-muted); overflow-wrap: anywhere; }
-.provision summary { cursor: pointer; font-weight: 700; }
-.provision[open] summary { margin-bottom: .8rem; }
-summary:focus-visible { outline: 2px solid var(--yhc-blue-action); outline-offset: 2px; }
+table[aria-label] :is(th, td) { padding: .65rem .75rem; vertical-align: middle; }
+thead { background: var(--yhc-paper); }
+tbody tr:hover { background: var(--yhc-selected-soft); }
+[aria-busy=true] tbody { opacity: .55; }
+.person strong, .person small { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person small { color: var(--yhc-text-muted); }
+[data-edition] { white-space: nowrap; }
+[data-edition] small { display: block; color: var(--yhc-text-muted); }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; background: var(--yhc-warning); border-radius: 50%; }
+.status[data-status=ACTIVE]::before { background: var(--yhc-success); }
+dialog.card { width: min(28rem, calc(100% - 2rem)); margin: auto; }
+dialog::backdrop { background: rgb(10 31 52 / 45%); }
+.stack { display: grid; gap: 1rem; }
+.stack :is(h3, p) { margin: 0; }
+.stack label { display: grid; gap: .4rem; font-size: .9rem; }
 </style>

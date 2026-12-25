@@ -39,7 +39,7 @@ test('the released version keeps trial features closed and offers messages after
  p.enterWorkspace();
  assert.equal(calls[2].url,site+'/api/v2/account/web-login/mini/start');
  calls[2].success({statusCode:200,data:{url:site+'/mini-login#'+'a'.repeat(43)}});
- assert.equal(p.data.url,site+'/mini-login#'+'a'.repeat(43));
+ assert.equal(p.data.url,site+'/mini-login#'+'a'.repeat(43)+'.projects');
  open(notification,{action:'follow'}).onUnload();
  assert.equal(calls[3].url,site+'/api/v2/account/web-login/mini/choice');assert.equal(calls[3].data.action,'bind');
 });

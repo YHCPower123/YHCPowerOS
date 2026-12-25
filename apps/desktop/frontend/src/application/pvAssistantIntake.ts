@@ -45,6 +45,12 @@ export function materialProjectMatches(text:string,projects:readonly AiMaterialP
   const address=[...text.matchAll(projectAddressPattern)].map(match=>match[1]!.trim()).filter(value=>value.length>=6&&/路|号|街道|园区|工业园|大道/u.test(value));
   return projects.filter(p=>explicit&&p.name===explicit||meter&&p.meterNumber===meter||p.address&&address.includes(p.address)).map(p=>p.id);
 }
+/** 「惠州市，年用电118万，做光伏储能项目」 states a project; a question about doing one does not. */
+function statesProjectBrief(text:string):boolean {
+  const {readOnly,exportOnly,refused}=assistantBoundary(text);
+  return !readOnly&&!exportOnly&&!refused&&!!readPvAssessmentEnergy(text)&&!/[？?吗呢]|什么|怎么|怎样|如何|是否|能否|多少|哪些|注意/u.test(text)
+    &&/(?:^|[，,。；;、\s])(?:我们?|客户|业主)?(?:要|准备|打算|计划|需要)?(?:做|上|建|装)(?:一?[个套])?(?:工商业|工厂|厂房|屋顶|分布式|户用|家用)*(?:光伏|光储|风光|储能|光\+储)/u.test(text);
+}
 export function readPvProjectIntake(text:string, previous?:PvProjectIntake,confirmedNew=false,semantic?:SemanticInput|null):PvProjectIntake|null {
   if(assistantBoundary(text).knowledge||readOnlyOrNegative.test(text)||hypotheticalProjectRequest(text)||/柴油/u.test(text)||refusesProposal(text)||nonActionableProposal(text)&&!isPvAssessmentRequest(text))return null;
   if(previous&&/^重试[。！!]?$/u.test(text))return {...previous,models:[...previous.models]};
@@ -57,7 +63,7 @@ export function readPvProjectIntake(text:string, previous?:PvProjectIntake,confi
   const chargingAnswer=!!previous?.models.includes('CHARGING')&&initialChargingEquipmentCount(text)!==undefined&&mentioned.every(model=>model==='CHARGING');
   // Only the four approved routes. Never remove a requested model to fit a simpler route.
   if(!capacityAnswer&&!chargingAnswer&&modelMention&&chargingFacilities!=='CONFLICT'&&(!mentioned.includes('PV')||mentioned.includes('CHARGING')&&!mentioned.includes('STORAGE')||mentioned.includes('WIND')&&!(mentioned.includes('STORAGE')&&mentioned.includes('CHARGING'))))return null;
-  const start=confirmedNew||semantic?.goal==='PROPOSAL'||modelMention&&(assistantProjectGoal(text)==='PROPOSAL'||/想装|想做|安装|建设|规划|能装|装多|配多|初测|估算|测算|算一下|算一算|帮我算/u.test(text)||!!previous&&!previous.models.length);
+  const start=confirmedNew||semantic?.goal==='PROPOSAL'||modelMention&&(assistantProjectGoal(text)==='PROPOSAL'||/想装|想做|安装|建设|规划|能装|装多|配多|初测|估算|测算|算一下|算一算|帮我算/u.test(text)||statesProjectBrief(text)||!!previous&&!previous.models.length);
   const bare=/^\s*\d+(?:\.\d{1,4})?\s*万?\s*(?:度|kWh|MWh|千瓦时|兆瓦时)\s*[。！!]?$/iu.test(text);
   const fields=semantic?.fields;
   if(fields?.AREA_M2&&seed.modelInputs?.PV?.availableAreaM2===undefined)seed.modelInputs={...seed.modelInputs,PV:{...seed.modelInputs?.PV,availableAreaM2:fields.AREA_M2}};

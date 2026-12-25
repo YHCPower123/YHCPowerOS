@@ -33,8 +33,9 @@ const emit = defineEmits<{
 const snapshot = shallowRef<NativeKnowledgeSnapshot | null>(null);
 const home = shallowRef(readKnowledgeHome());
 const listAll = ref(false);
-// The article a reader chose while the library was still on its way.
+// The article a reader chose while the library, or its own text, was still on its way.
 const opening = shallowRef<KnowledgeCard | null>(null);
+let openingVersion: number | undefined;
 const articleId = ref("");
 const layerId = ref("A");
 const searchInput = ref("");
@@ -82,7 +83,7 @@ const shownCards = computed(() => {
 });
 const categoryCover = (row: KnowledgeHome["categories"][number]): KnowledgeCard => ({ id: row.id, version: 1, title: row.label, summary: "", categoryId: row.id,
   kind: "KNOWLEDGE", sourceVersion: null, publishedAt: "", layers: [], sources: [], externalSource: null, ...(row.scene ? { reader: { scene: row.scene } } : {}) });
-const article = computed(() => snapshot.value?.cards.find(card => card.id === articleId.value && canRead(card)));
+const article = computed(() => snapshot.value?.cards.find(card => card.id === articleId.value && canRead(card) && card.contents !== "OUTLINE"));
 const previewImage = computed(() => knowledgeReaderImage(article.value?.reader?.thumbnail, "thumbs"));
 const overviewImage = computed(() => knowledgeReaderImage(article.value?.reader?.image, "covers"));
 const drawn = computed(() => article.value?.reader?.scene && article.value.reader.figure
@@ -180,8 +181,31 @@ function accept(value: NativeKnowledgeSnapshot | null) {
     if (!Number.isSafeInteger(value.accessUntil)) throw new Error("KNOWLEDGE_AUTHORIZATION_INVALID");
     if (value.accessUntil! * 1000 <= Date.now()) throw new Error("KNOWLEDGE_AUTHORIZATION_EXPIRED");
   }
+  // A new list says what changed; an article that was read already and is still the same stays as it is.
+  const read = new Map(snapshot.value?.cards.map(card => [card.id, card]));
+  if (value?.cards.some(card => card.contents === "OUTLINE")) value = { ...value, cards: value.cards.map(card => {
+    const known = card.contents === "OUTLINE" ? read.get(card.id) : undefined;
+    return known && known.version === card.version && known.contents !== "OUTLINE" && known.layers.length ? known : card;
+  }) };
+  const current = value?.cards.find(card => card.id === articleId.value);
   basicCards=new Map((value?.cards??[]).map(card=>[card.id,card]));
   snapshot.value = value;
+  if (current?.contents === "OUTLINE") open(current);
+}
+
+let readingText = "";
+const textKey = (card: KnowledgeCard) => `${requestId}:${card.id}:${card.version}`;
+/** Reads the text of an article from the list. False when it could not be read. */
+async function readArticle(card: KnowledgeCard): Promise<boolean> {
+  const ticket = requestId;
+  readingText = textKey(card);
+  const full = await invokeDesktopCommand<KnowledgeCard>("read_knowledge_article", { id: card.id }).catch(() => null);
+  if (ticket === requestId && readingText === textKey(card)) readingText = "";
+  if (ticket !== requestId || !snapshot.value) return true;
+  if (full?.id !== card.id || !Array.isArray(full.layers)) return false;
+  if (full.version !== card.version) { void load(true); return true; }
+  snapshot.value = { ...snapshot.value, cards: snapshot.value.cards.map(item => item.id === card.id ? full : item) };
+  return true;
 }
 
 async function readGuest(ticket: number, refresh: boolean) {
@@ -329,6 +353,7 @@ function openArticle(id: string) {
   const card = snapshot.value?.cards.find(item => item.id === id);
   if (card) return open(card);
   if (snapshot.value) return;
+  openingVersion = undefined;
   opening.value = home.value?.featured.find(item => item.id === id) ?? null;
   if (opening.value && !busy.value) void load(props.connected, true);
 }
@@ -336,10 +361,11 @@ watch([snapshot, busy], ([value, loading]) => {
   const chosen = opening.value;
   if (!chosen) return;
   const card = value?.cards.find(item => item.id === chosen.id);
+  if (card?.contents === "OUTLINE" && readingText === textKey(card)) return;
   // A signed-in reader may first be shown the public copy; the full one follows.
   if (card && (canRead(card) || !loading)) {
     opening.value = null;
-    open(card);
+    open(card, openingVersion);
   } else if (!loading) {
     opening.value = null;
     if (!props.connected) emit("login");
@@ -352,6 +378,16 @@ watch([snapshot, () => props.requestedCitation, busy], async ([value, current, l
   // A login request carries the original citation through the same live checks.
   const citation = current ?? (props.connected && value.audience !== "GUEST" ? pendingArticle?.citation : undefined);
   if (!citation) return;
+  const listed = value.cards.find(card => card.id === citation.articleId && card.version === citation.version);
+  if (listed?.contents === "OUTLINE" && canRead(listed)) {
+    // The words that are quoted can only be found in the article itself; the new snapshot comes back here.
+    if (await readArticle(listed) || snapshot.value !== value) return;
+    pendingArticle = null;
+    browse();
+    error.value = "这篇引用文章暂时无法查看";
+    emit("reference-handled");
+    return;
+  }
   pendingArticle = null;
   // A refused or missing new reference must not leave the previous source on screen.
   browse();
@@ -397,6 +433,17 @@ function open(card: KnowledgeCard, version?: number, citation?: AiCitation) {
     }
   }
   pendingArticle = null;
+  if (card.contents === "OUTLINE") {
+    articleId.value = "";
+    openingVersion = version;
+    opening.value = card;
+    void readArticle(card).then(done => {
+      if (done || opening.value !== card) return;
+      opening.value = null;
+      error.value = "这篇文章暂时无法打开，请稍后再试。";
+    });
+    return;
+  }
   articleId.value = card.id;
   layerId.value = card.reader?.thumbnail && card.layers.some(item => item.id === "B") ? "B" : card.layers[0]?.id ?? "A";
   copyStatus.value = "";

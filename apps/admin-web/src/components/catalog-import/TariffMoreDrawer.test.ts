@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reactive } from "vue";
 
 const api = vi.hoisted(() => ({ preview: vi.fn(), save: vi.fn(), create: vi.fn(), previewPublish: vi.fn(), publish: vi.fn(), abandon: vi.fn(), confirm: vi.fn() }));
 vi.mock("../../api/catalog", async importOriginal => ({ ...await importOriginal<typeof import("../../api/catalog")>(),
@@ -126,7 +127,7 @@ it("stops only the selected row after a separate confirmation in a signed-in ses
 
 it("restores a stopped price only after confirmation", async () => {
   api.preview.mockResolvedValue({ fingerprint: "p2", targetCount: 1, changeCount: 1, impactedPriceAreaObjectIds: [areaId] });
-  const wrapper = mount(StoppedTariffList, { props: { rows: [row()], actorId, countryCode: "CN" } });
+  const wrapper = mount(StoppedTariffList, { props: { rows: reactive([row()]), actorId, countryCode: "CN" } });
   await wrapper.get("[data-tariff-restore]").trigger("click");
   expect(api.confirm).not.toHaveBeenCalled();
   await wrapper.get("[data-tariff-restore-confirm]").trigger("click"); await flushPromises();
@@ -147,4 +148,13 @@ it("never guesses the area of a new price when several could apply", async () =>
   await wrapper.get("[data-edit-source]").setValue("公告一"); await wrapper.get('[data-edit-field="FLAT"] input').setValue("0.65");
   await click(wrapper, "review");
   expect(wrapper.get("[role=alert]").text()).toBe("请选择实际电价区域。"); expect(api.create).not.toHaveBeenCalled();
+});
+
+it("says that a price without time-of-use prices cannot be used in calculations yet", async () => {
+  api.create.mockImplementation(async (_type, _range, rows) => group("c1", rows[0].draft.data, null));
+  const wrapper = open("VIEW", { mode: "CREATE", groups: [], createSeed: row(),
+    createTarget: { month: "2026-01", areas: [{ objectId: areaId, releaseId: sourceId, label: "深圳" }] } });
+  await wrapper.get('[data-edit-field="agencyPurchasePriceCnyPerKwh"] input').setValue("0.41");
+  await wrapper.get("[data-edit-source]").setValue("公告一"); await click(wrapper, "review");
+  expect(wrapper.get("[data-tariff-incomplete]").text()).toContain("暂时不能用于测算");
 });

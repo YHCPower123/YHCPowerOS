@@ -85,6 +85,8 @@ impl Profile {
   if cfg!(feature="product-https") {
    let environment = option_env!("YHC_PRODUCT_ENVIRONMENT").ok_or("PRODUCT_ENVIRONMENT_REQUIRED")?;
    let (origin, identifier) = match environment {
+    _ if option_env!("YHC_DESKTOP_TRIAL_ORIGIN").is_some() =>
+     (option_env!("YHC_DESKTOP_TRIAL_ORIGIN").unwrap_or_default(), option_env!("YHC_DESKTOP_TRIAL_IDENTIFIER").unwrap_or_default()),
     "staging" => ("https://staging.example.com", "com.yhcpoweros.product.staging"),
     "production" => ("https://yhcpower.com", "com.yhcpoweros.product.production"),
     _ => return Err("PRODUCT_ENVIRONMENT_INVALID".into()),
@@ -785,10 +787,14 @@ impl LoopbackAccess {
   }
   self.status_locked()
  }
+ /// One client for every read without a sign-in, so that the next read finds the connection still open.
  fn anonymous_client()->Result<reqwest::Client,String>{
-  reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none())
+  static CLIENT:std::sync::OnceLock<reqwest::Client>=std::sync::OnceLock::new();
+  if let Some(client)=CLIENT.get(){return Ok(client.clone());}
+  let client=reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none())
    .resolve("localhost",std::net::SocketAddr::from(([127,0,0,1],18302)))
-   .timeout(Duration::from_secs(15)).build().map_err(|_|"LOOPBACK_CLIENT_FAILED".into())
+   .timeout(Duration::from_secs(15)).build().map_err(|_|"LOOPBACK_CLIENT_FAILED")?;
+  Ok(CLIENT.get_or_init(||client).clone())
  }
  async fn read_profile_json(&self, client: &reqwest::Client, url: String) -> Result<Value, String> {
   if self.profile.is_product_https() {
@@ -1218,7 +1224,7 @@ impl LoopbackAccess {
   let (current, client) = self.lease()?;
   if current != ticket { return Err("LOOPBACK_STALE_OPERATION".into()); }
   let url = format!("{}/api/v2/knowledge/snapshot", self.profile.origin);
-  let response = update_http_json(client.get(url), crate::platform_knowledge::LIMIT).await;
+  let response = knowledge_json(client.get(url), path, self.profile.origin).await;
   let _gate = self.guard()?;
   self.current(ticket)?;
   if response.as_ref().err().is_some_and(|error| matches!(error.as_str(), "LOOPBACK_HTTP_401" | "LOOPBACK_HTTP_403")) {
@@ -1226,15 +1232,15 @@ impl LoopbackAccess {
     self.knowledge_denied.store(true,Ordering::SeqCst);
     crate::platform_knowledge::deny_access(self.credential_vault.as_ref(),self.profile)
    } else { Ok(()) };
-   let denial = self.result_locked(ticket, response);
+   let denial = self.result_locked(ticket, response.map(|(snapshot, _)| snapshot));
    // A local cache I/O error must not hide the authorization denial.
    let _ = crate::platform_knowledge::revoke(path, self.profile.origin);
    revoke_access?;
    return denial.map(Some);
   }
-  let mut snapshot = self.result_locked(ticket, response)?;
+  let (mut snapshot, tag) = self.result_locked(ticket, response)?;
   self.project_session()?;
-  crate::platform_knowledge::save(path, self.profile.origin, &snapshot)?;
+  crate::platform_knowledge::save_tagged(path, self.profile.origin, &snapshot, tag.as_deref())?;
   if self.supports_offline_knowledge() {
    let receipt = self.catalog_read.lock().map_err(|_|"LOOPBACK_STATE_FAILED")?.as_ref()
     .and_then(|context|context.receipts.iter().find(|row|row["countryCode"]=="CN"&&row["featureCode"]=="GEO_GRID"))
@@ -1261,12 +1267,12 @@ impl LoopbackAccess {
   }
   let client = Self::anonymous_client()?;
   let url = format!("{}/api/v2/knowledge/public-snapshot", self.profile.origin);
-  let snapshot = update_http_json(client.get(url), crate::platform_knowledge::LIMIT).await?;
+  let (snapshot, tag) = knowledge_json(client.get(url), path, &key).await?;
   if snapshot["audience"] != "GUEST" {
    return Err("KNOWLEDGE_PUBLIC_PROJECTION_INVALID".into());
   }
   let _gate = self.guard()?;
-  crate::platform_knowledge::save(path, &key, &snapshot)?;
+  crate::platform_knowledge::save_tagged(path, &key, &snapshot, tag.as_deref())?;
   Ok(Some(snapshot))
  }
  pub(crate) async fn read_knowledge_image(&self,path:&std::path::Path,article_id:&str,article_version:u64,size:&str)->Result<Vec<u8>,String>{
@@ -1344,6 +1350,12 @@ impl LoopbackAccess {
   let client = Self::anonymous_client()?;
   let url = format!("{}/api/v2/account/access?client=desktop", self.profile.origin);
   update_http_json(client.get(url), 65_536).await
+ }
+ /// The version on the public download page and what is new in it; the same for everybody.
+ pub(crate) async fn read_update_notice(&self) -> Result<Value, String> {
+  let client = Self::anonymous_client()?;
+  let url = format!("{}/api/v2/system/update-notice", self.profile.origin);
+  update_http_json(client.get(url), 32_768).await
  }
  pub(crate) async fn read_login_announcement(&self) -> Result<Value, String> {
   let (ticket, client) = self.lease()?;
@@ -1909,24 +1921,37 @@ fn validate_load_head_body(head:&Value,kind:&str,value:&Value)->Result<(),String
  Ok(())
 }
 async fn update_http_json(request:reqwest::RequestBuilder,limit:usize)->Result<Value,String>{
- let mut response=request.send().await.map_err(|_|"LOOPBACK_NETWORK_FAILED")?;
+ let mut response=crate::http_body::compact(request).send().await.map_err(|_|"LOOPBACK_NETWORK_FAILED")?;
+ success_json(&mut response,limit).await
+}
+async fn success_json(response:&mut reqwest::Response,limit:usize)->Result<Value,String>{
+ use crate::http_body::BodyError;
  if !response.status().is_success(){return Err(format!("LOOPBACK_HTTP_{}",response.status().as_u16()));}
- let mut bytes=vec![];while let Some(chunk)=response.chunk().await.map_err(|_|"LOOPBACK_RESPONSE_FAILED")? {
-  if bytes.len().saturating_add(chunk.len())>limit{return Err("CATALOG_UPDATE_RESPONSE_TOO_LARGE".into());}bytes.extend_from_slice(&chunk);
- }
+ let bytes=crate::http_body::read(response,limit).await.map_err(|error|match error{
+  BodyError::Interrupted=>"LOOPBACK_RESPONSE_FAILED",BodyError::TooLarge=>"CATALOG_UPDATE_RESPONSE_TOO_LARGE",BodyError::Invalid=>"CATALOG_UPDATE_RESPONSE_INVALID"})?;
  serde_json::from_slice(&bytes).map_err(|_|"CATALOG_UPDATE_RESPONSE_INVALID".into())
+}
+/// The whole library is large and changes rarely. The server is asked every time whether this reader may read it,
+/// and sends it only when it differs from the copy on this computer.
+async fn knowledge_json(request:reqwest::RequestBuilder,path:&std::path::Path,origin:&str)->Result<(Value,Option<String>),String>{
+ let saved=crate::platform_knowledge::read_tagged(path,origin);
+ let mut request=crate::http_body::compact(request);
+ if let Some((_,tag))=&saved{request=request.header(reqwest::header::IF_NONE_MATCH,tag);}
+ let mut response=request.send().await.map_err(|_|"LOOPBACK_NETWORK_FAILED")?;
+ if response.status()==reqwest::StatusCode::NOT_MODIFIED{
+  if let Some((snapshot,tag))=saved{return Ok((snapshot,Some(tag)));}
+ }
+ let tag=response.headers().get(reqwest::header::ETAG).and_then(|value|value.to_str().ok()).filter(|value|value.len()<=200).map(str::to_owned);
+ Ok((success_json(&mut response,crate::platform_knowledge::LIMIT).await?,tag))
 }
 async fn get_json(client:&reqwest::Client,url:String)->Result<Value,String>{
  let bytes=catalog_package::loopback_response_bytes(client,url,None,None).await?;
  serde_json::from_slice(&bytes).map_err(|_|"LOOPBACK_RESPONSE_INVALID".into())
 }
 async fn load_tou_json(request:reqwest::RequestBuilder)->Result<Value,String>{
- let mut response=request.send().await.map_err(|_|"LOOPBACK_NETWORK_FAILED")?;
+ let mut response=crate::http_body::compact(request).send().await.map_err(|_|"LOOPBACK_NETWORK_FAILED")?;
  if response.status()!=reqwest::StatusCode::OK{return Err(format!("LOOPBACK_HTTP_{}",response.status().as_u16()));}
- let mut bytes=Vec::new();
- while let Some(chunk)=response.chunk().await.map_err(|_|"LOOPBACK_RESPONSE_FAILED")?{
-  if bytes.len()+chunk.len()>2_000_000{return Err("LOOPBACK_RESPONSE_INVALID".into());}bytes.extend_from_slice(&chunk);
- }
+ let bytes=crate::http_body::read(&mut response,2_000_000).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"LOOPBACK_RESPONSE_FAILED"}else{"LOOPBACK_RESPONSE_INVALID"})?;
  serde_json::from_slice(&bytes).map_err(|_|"LOOPBACK_RESPONSE_INVALID".into())
 }
 async fn spot_json(client:&reqwest::Client,url:&str,params:&[(&str,String)],etag:Option<&str>)->Result<Option<(Value,String)>,String>{
@@ -4179,4 +4204,56 @@ mod staging_live_catalog_probe {
             println!("NATIVE_MODEL_DEFAULTS_PASS {model}");
         }
     }
+}
+
+#[cfg(test)]
+mod knowledge_transfer_tests {
+ use super::*;
+ use std::io::{Read,Write};
+
+ /// Answers one request after another and returns what was asked.
+ fn server(replies:Vec<Vec<u8>>)->(String,std::thread::JoinHandle<Vec<String>>) {
+  let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+  let origin=format!("http://{}",listener.local_addr().unwrap());
+  (origin,std::thread::spawn(move||replies.into_iter().map(|reply|{
+   let (mut stream,_)=listener.accept().unwrap();
+   let mut request=[0;4096];let length=stream.read(&mut request).unwrap();
+   stream.write_all(&reply).unwrap();
+   String::from_utf8_lossy(&request[..length]).to_ascii_lowercase()
+  }).collect()))
+ }
+ fn reply(status:&str,headers:&str,body:&[u8])->Vec<u8> {
+  let mut bytes=format!("HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n",body.len()).into_bytes();
+  bytes.extend_from_slice(body);bytes
+ }
+
+ #[test]
+ fn the_library_travels_compressed_and_only_after_a_change() {
+  let directory=tempfile::tempdir().unwrap();let path=directory.path().join("projects.sqlite3");
+  let library=|revision:u64|json!({"schemaVersion":1,"revision":revision,"categories":[],"cards":[],"retrieval":[]});
+  let packed=|value:&Value|{let mut writer=flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::default());
+   writer.write_all(&serde_json::to_vec(value).unwrap()).unwrap();writer.finish().unwrap()};
+  let (origin,seen)=server(vec![
+   reply("200 OK","ETag: \"one\"\r\nContent-Encoding: gzip\r\n",&packed(&library(1))),
+   reply("304 Not Modified","ETag: \"one\"\r\n",b""),
+   reply("200 OK","ETag: \"two\"\r\n",&serde_json::to_vec(&library(2)).unwrap()),
+   reply("401 Unauthorized","",b"{}"),
+  ]);
+  let client=reqwest::Client::builder().no_proxy().build().unwrap();
+  let read=||tauri::async_runtime::block_on(knowledge_json(client.get(format!("{origin}/")),&path,"here"));
+  for (revision,tag) in [(1,"\"one\""),(1,"\"one\""),(2,"\"two\"")] {
+   let (snapshot,received)=read().unwrap();
+   assert_eq!((snapshot.clone(),received.as_deref()),(library(revision),Some(tag)));
+   crate::platform_knowledge::save_tagged(&path,"here",&snapshot,received.as_deref()).unwrap();
+  }
+  // What this reader may no longer see is not answered from the copy.
+  assert_eq!(read().unwrap_err(),"LOOPBACK_HTTP_401");
+  let seen=seen.join().unwrap();
+  assert!(seen.iter().all(|request|request.contains("accept-encoding: gzip")));
+  assert!(!seen[0].contains("if-none-match"));
+  assert!(seen[1].contains("if-none-match: \"one\"")&&seen[2].contains("if-none-match: \"one\"")&&seen[3].contains("if-none-match: \"two\""));
+  // A copy that was saved without a tag, or removed, is read in full again.
+  crate::platform_knowledge::save(&path,"here",&library(3)).unwrap();
+  assert!(crate::platform_knowledge::read_tagged(&path,"here").is_none());
+ }
 }

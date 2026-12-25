@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import App from './App.vue';
+import { minute } from './lib/displayText';
 import { cancelAdminWechat, discoverAcceptance, loginAcceptance, logoutAcceptance, pollAdminWechat, startAdminWechat,
   type AdminWechatChallenge } from './api/acceptance';
 import { acceptSession, acceptanceProfile, acceptanceSession, clearAcceptanceSession } from './lib/acceptanceSession';
@@ -111,7 +112,7 @@ async function logout() {
   <template v-else-if="state === 'configured' && acceptanceSession">
     <header class="acceptance-banner" aria-label="后台会话状态">
       <span>{{ isPlatformAdmin ? '平台管理员' : environmentLabel + '验收' }} · {{ acceptanceSession.displayName }}</span>
-      <span>会话截止 {{ acceptanceSession.expiresAt }}</span>
+      <span>登录有效至 {{ minute(acceptanceSession.expiresAt) }}</span>
       <button type="button" data-acceptance-logout :disabled="busy" @click="logout">退出登录</button>
       <span v-if="message" role="alert">{{ message }}</span>
     </header>

@@ -90,6 +90,21 @@ class CatalogService:
             formalRevision=state['revision'],fingerprint=fingerprint,blockingReferences=state.get('blockingReferences',[]))
         return state,preview
 
+    async def set_stopped_month(self, catalog_type, record, month, actor_id):
+        """Stop a published record from a month on, or restore it (month is None). Nothing is deleted."""
+        release, data = record['release'], record['data']
+        stopped = release.get('stoppedFromMonth')
+        if release['status'] != 'PUBLISHED' or (stopped is None) == (month is None):
+            raise CatalogRuntimeError('VERSION_CONFLICT', 'The record changed; read it again.', status_code=409)
+        if month is not None:
+            require_month(month)
+            start = release.get('businessMonth') or data.get('effectiveFromMonth')
+            end = release.get('businessEndMonth') or data.get('effectiveToMonthExclusive')
+            if start is None or month < start or end is not None and month >= end:
+                raise CatalogRuntimeError('CATALOG_STOP_INVALID_MONTH', 'The month must be within the published period.', status_code=422)
+        await self.repository.set_stopped_month(catalog_type, record, month, str(UUID(actor_id)))
+        return {'targetReleaseId': release['releaseId'], 'stoppedFromMonth': month}
+
     async def preview_storage_revenue_maintenance(self, release_id, operation, effective_month=None):
         return (await self._storage_maintenance_preview(release_id,operation,effective_month))[1]
 
@@ -288,7 +303,7 @@ class CatalogService:
         if re.fullmatch(r"[A-Z]{2}", country_code) is None:
             raise CatalogRuntimeError("SCHEMA_INVALID", "An explicit country is required.")
         now = _now()
-        if not self._keeps_published_reads():
+        if not self.keeps_published_reads():
             return await self._read_spot_regions(country_code,now)
         # Regions also start and stop by the clock, so a stored list serves one hour at most.
         return await self._published_reads.get(("spot-regions",country_code,str(now)[:13]),
@@ -504,10 +519,17 @@ class CatalogService:
             raise CatalogRuntimeError("NOT_FOUND","No node belongs to the explicit country and scope.",status_code=404)
         return await self.repository.rename_spot_node(display_name.strip(),state,actor_id)
 
-    def __init__(self, repository: CatalogRepository, ui_snapshot_cache: CatalogUiSnapshotCache | None = None) -> None:
+    def __init__(self, repository: CatalogRepository, ui_snapshot_cache: CatalogUiSnapshotCache | None = None,
+                 region_seats: Callable[[str], Awaitable[dict[str, str]]] | None = None) -> None:
+        """`region_seats`: a country's provinces and cities, each with the county its government sits in."""
         self.repository = repository
+        self.region_seats = region_seats
         self.ui_snapshot_cache = ui_snapshot_cache
         self._published_reads = RevisionCache(self.current_publication_revision)
+        self._price_areas = RevisionCache(self.current_publication_revision, size=512)
+        self._geo_reads = RevisionCache(self.current_publication_revision, size=8)
+        # One entry is about 20 KB: every province for two years, and the places that projects ask for.
+        self._price_books = RevisionCache(self.current_publication_revision, size=256)
 
     async def _month_range_state(self, catalog_type: str, request: CatalogMonthRangeRequest) -> dict[str, Any]:
         self._check_type(catalog_type)
@@ -852,9 +874,26 @@ class CatalogService:
         return None
 
 
-    def _keeps_published_reads(self) -> bool:
+    def keeps_published_reads(self) -> bool:
         from .repository import PostgresCatalogRepository
         return isinstance(self.repository, PostgresCatalogRepository)
+
+    async def _geo_snapshot(self, *, region_object_ids=(), price_area_object_ids=(), **selection) -> Any:
+        """The country's regions, areas and bindings, read once per publication and shared by all requests.
+
+        Each request gets its own view of the shared records; only what names the asked regions is read for it.
+        """
+        from .geo_read import GeoReadSnapshot
+        if not self.keeps_published_reads():
+            asked = {'region_object_ids': region_object_ids, 'price_area_object_ids': price_area_object_ids}
+            return await self.repository.read_geo_snapshot(**selection, **{name: ids for name, ids in asked.items() if ids})
+        shared = await self._geo_reads.get(tuple(sorted(selection.items())),
+                                           lambda: self.repository.read_geo_snapshot(**selection))
+        unknown = [area for area in price_area_object_ids if area not in shared.area_countries]
+        areas = await self.repository.get_price_area_countries(unknown) if unknown else {}
+        regions = await self.repository.current_region_countries(region_object_ids) if region_object_ids else {}
+        return GeoReadSnapshot(shared.records, shared.absences, {**shared.area_countries, **areas}, region_countries=regions,
+                               price_availability=shared.price_availability, residential_geo_scopes=shared.residential_geo_scopes)
 
     async def list_published_geo_options(self, country_code: str, effective_at: str, *, business_month: str | None = None, metadata_only: bool = False, include_current_bindings: bool = False, _region_scope: tuple[str, ...] = ()) -> dict[str, Any]:
         if include_current_bindings and (business_month is None or metadata_only):
@@ -865,7 +904,7 @@ class CatalogService:
                 return self._project_published_geo_options(country_code, effective_at,
                     business_month=business_month, metadata_only=metadata_only, include_current_bindings=include_current_bindings, _region_scope=_region_scope)
             # A wall-clock instant is not a repeatable selection, so it is never kept.
-            if not self._keeps_published_reads() or (business_month is None and effective_at != '0001-01-01T00:00:00Z'):
+            if not self.keeps_published_reads() or (business_month is None and effective_at != '0001-01-01T00:00:00Z'):
                 return await project()
             shared = await self._published_reads.get(('options', country_code, effective_at, business_month, metadata_only,
                                                       include_current_bindings, tuple(_region_scope)), project)
@@ -882,7 +921,7 @@ class CatalogService:
         """Project one country's current options from the shared formal GEO catalog."""
         from .geo_read import GeoReadSnapshot
         if not isinstance(self.repository, GeoReadSnapshot):
-            reader = CatalogService(await self.repository.read_geo_snapshot(country_code=country_code,selection_only=True))
+            reader = CatalogService(await self._geo_snapshot(country_code=country_code,selection_only=True))
             return await reader.list_published_geo_options(country_code, effective_at, business_month=business_month,
                                                           metadata_only=metadata_only, include_current_bindings=include_current_bindings, _region_scope=_region_scope)
         if re.fullmatch(r"[A-Z]{2}", country_code) is None:
@@ -1084,7 +1123,7 @@ class CatalogService:
         from .geo_read import GeoReadSnapshot
         reader=self
         if not isinstance(self.repository, GeoReadSnapshot):
-            snapshot=await self.repository.read_geo_snapshot(country_code=country_code,selection_only=True,
+            snapshot=await self._geo_snapshot(country_code=country_code,selection_only=True,
                 include_price_availability=False,region_object_ids=[province_object_id],
                 price_area_object_ids=[requested_price_area_object_id] if requested_price_area_object_id else [])
             reader=CatalogService(snapshot)
@@ -1480,8 +1519,11 @@ class CatalogService:
         regions=[];bindings=[]
         if scheme_code is None:
             bindings=await self.repository.list_residential_geo_scopes(country_code)
+            if region_object_id is not None and bindings and self.region_seats is not None:
+                # A whole province or city uses the price of the county that its government sits in.
+                region_object_id=(await self.region_seats(country_code)).get(region_object_id,region_object_id)
             if region_object_id is not None:
-                snapshot=await self.repository.read_geo_snapshot(country_code=country_code,selection_only=True)
+                snapshot=await self._geo_snapshot(country_code=country_code,selection_only=True)
                 regions=[r for r in snapshot.records if r['release']['categoryCode']=='ADMIN_REGION']
         months=[]
         for month in business_months:
@@ -1707,6 +1749,24 @@ class CatalogService:
             result.update(status="UNRESOLVED", reason="AGENCY_PURCHASE_PRICE_PENDING")
         return result
 
+    async def select_tou_effective_months(self, price_area_object_id: str, year: int, *, country_code: str,
+                                          scope_type: str = "GLOBAL", owner_oem_id: str | None = None) -> dict[str, Any]:
+        """The twelve answers of `select_price_area_effective` for one year, from one read."""
+        months = [f"{year:04d}-{month:02d}" for month in range(1, 13)]
+        locale, missing_area = await self._price_area_locale(price_area_object_id, country_code)
+        if missing_area:
+            items = [{"status": "MISSING", "record": None, "simulationMonth": month} for month in months]
+            source_area_id = price_area_object_id
+        else:
+            source_area_id, records, absences = await self.repository.get_tou_effective_snapshot(price_area_object_id)
+            items = [self._select_price_area_effective_from_records(
+                records, "tou-plans", price_area_object_id, month, source_price_area_object_id=source_area_id,
+                scope_type=scope_type, owner_oem_id=owner_oem_id, absences=absences,
+                time_zone=locale.get("timeZone"), country_code=country_code) for month in months]
+        return {"priceAreaObjectId": price_area_object_id, "year": year, **locale,
+                "months": [{**item, "priceAreaObjectId": price_area_object_id, "sourcePriceAreaObjectId": source_area_id, **locale}
+                           for item in items]}
+
     async def select_tou_effective_year(
         self,
         price_area_object_id: str,
@@ -1778,7 +1838,7 @@ class CatalogService:
         country, province = selection['country_code'], selection['province_object_id']
         month = require_month(selection['business_month'])
         if not isinstance(self.repository, GeoReadSnapshot):
-            snapshot = await self.repository.read_geo_snapshot(country_code=country, selection_only=not selection.get('include_selection_record', False),include_price_availability=selection.get('catalog_type', 'proxy-tariffs') != 'tou-plans',
+            snapshot = await self._geo_snapshot(country_code=country, selection_only=not selection.get('include_selection_record', False),include_price_availability=selection.get('catalog_type', 'proxy-tariffs') != 'tou-plans',include_unpriced_months=selection.get('catalog_type', 'proxy-tariffs') == 'proxy-tariffs-maintenance',
                 region_object_ids=[v for v in (province,selection.get('city_object_id'),selection.get('county_object_id')) if v], price_area_object_ids=[selection['requested_price_area_object_id']]
                 if selection.get('requested_price_area_object_id') else [])
             return await CatalogService(snapshot).resolve_price_area_navigation(**selection)
@@ -1834,6 +1894,76 @@ class CatalogService:
                     compatible=matches(identity, selection.get('city_object_id'), selection.get('county_object_id'))))
         return {**result, 'navigation': navigation}
 
+    async def resolve_price_area_month(self, *, include_navigation: bool = False, **selection) -> dict[str, Any]:
+        """One month's area, kept until the next publication."""
+        result = await self._price_area_month(include_navigation=include_navigation, **selection)
+        if result['status'] != 'AMBIGUOUS_MATCH' or include_navigation:
+            return result
+        seat = await self._seat_selection(selection)
+        return result if seat is None else self._as_selected(await self._price_area_month(**seat))
+
+    async def _seat_selection(self, selection: dict[str, Any]) -> dict[str, Any] | None:
+        """The same question for the county of the government seat.
+
+        A province or city with several price areas uses the one of its seat, as
+        the region rule says for all data. Price maintenance needs the exact area
+        and is never given a default.
+        """
+        selected = selection.get('city_object_id') or selection['province_object_id']
+        if (self.region_seats is None or selection.get('county_object_id') or selection.get('requested_price_area_object_id')
+                or selection.get('catalog_type') == 'proxy-tariffs-maintenance'):
+            return None
+        county = (await self.region_seats(selection['country_code'])).get(selected)
+        if county is None:
+            return None
+        options = await self.list_published_geo_options(selection['country_code'], '0001-01-01T00:00:00Z', metadata_only=True)
+        city = next((row['parentRegionObjectId'] for row in options['regions'] if row['regionObjectId'] == county), None)
+        return None if city is None else {**selection, 'city_object_id': city, 'county_object_id': county}
+
+    async def price_book(self, year: int, encode: Callable[[dict[str, Any]], Any], *, country_code: str, province_object_id: str,
+                         city_object_id: str | None = None, county_object_id: str | None = None,
+                         scope_type: str = 'GLOBAL', owner_oem_id: str | None = None) -> Any:
+        """Everything that a price page shows for one place and year, as one answer.
+
+        The parts are the answers of the separate reads, unchanged: the price area of every
+        month, then the periods and prices of those areas. `encode` turns them into the form
+        that is sent, which is kept until the next publication.
+        """
+        place = dict(country_code=country_code, province_object_id=province_object_id, city_object_id=city_object_id,
+                     county_object_id=county_object_id, scope_type=scope_type, owner_oem_id=owner_oem_id)
+
+        async def compute():
+            return encode(await self._read_price_book(year, **place))
+        if not self.keeps_published_reads():
+            return await compute()
+        return await self._price_books.get((year, tuple(sorted(place.items()))), compute)
+
+    async def _read_price_book(self, year: int, *, country_code: str, scope_type: str, owner_oem_id: str | None, **place) -> dict[str, Any]:
+        months = [f'{year:04d}-{month:02d}' for month in range(1, 13)]
+        scope = dict(country_code=country_code, scope_type=scope_type, owner_oem_id=owner_oem_id)
+        bindings, areas = {}, {}
+        for catalog_type in ('tou-plans', 'proxy-tariffs'):
+            bindings[catalog_type] = await self.resolve_price_area_months(
+                months, include_selection_record=True, catalog_type=catalog_type, grid_area_object_id=None,
+                requested_price_area_object_id=None, **place, **scope)
+            areas[catalog_type] = sorted({row['priceAreaObjectId'] for row in bindings[catalog_type]['months'] if row['status'] == 'RESOLVED'})
+        return {'countryCode': country_code, 'year': year, 'bindings': bindings,
+                'periods': [await self.select_tou_effective_months(area, year, **scope) for area in areas['tou-plans']],
+                'prices': [{'priceAreaObjectId': area, **await self.read_current_tariff_range(area, year=year, **scope)}
+                           for area in areas['proxy-tariffs']]}
+
+    @staticmethod
+    def _as_selected(result: dict[str, Any]) -> dict[str, Any]:
+        # The seat only decides the area; it is not a place that the user picked.
+        return {**result, 'cityReleaseId': None, 'countyReleaseId': None}
+
+    async def _price_area_month(self, *, include_navigation: bool = False, **selection) -> dict[str, Any]:
+        resolver = self.resolve_price_area_navigation if include_navigation else self.resolve_price_area
+        if not self.keeps_published_reads():
+            return await resolver(**selection)
+        return dict(await self._price_areas.get(
+            (include_navigation, tuple(sorted(selection.items()))), lambda: resolver(**selection)))
+
     async def resolve_price_area(
         self,
         *,
@@ -1854,7 +1984,7 @@ class CatalogService:
         if not isinstance(self.repository, GeoReadSnapshot):
             # A business selection consumes the exact binding and its real source
             # references; the metadata-only snapshot intentionally omits those.
-            reader = CatalogService(await self.repository.read_geo_snapshot(country_code=country_code,selection_only=not include_selection_record,include_price_availability=catalog_type != "tou-plans",
+            reader = CatalogService(await self._geo_snapshot(country_code=country_code,selection_only=not include_selection_record,include_price_availability=catalog_type != "tou-plans",include_unpriced_months=catalog_type == "proxy-tariffs-maintenance",
                 region_object_ids=[v for v in (province_object_id,city_object_id,county_object_id) if v],
                 price_area_object_ids=[requested_price_area_object_id] if requested_price_area_object_id else []))
             return await reader.resolve_price_area(country_code=country_code,
@@ -1961,17 +2091,28 @@ class CatalogService:
         return result
 
     async def resolve_price_area_months(self, business_months: list[str], *, include_navigation: bool = False, **selection) -> dict[str, Any]:
+        result = await self._price_area_months(business_months, include_navigation=include_navigation, **selection)
+        if include_navigation or all(row['status'] != 'AMBIGUOUS_MATCH' for row in result['months']):
+            return result
+        seat = await self._seat_selection(selection)
+        if seat is None:
+            return result
+        seated = (await self._price_area_months(business_months, **seat))['months']
+        return {**result, 'months': [self._as_selected(other) if row['status'] == 'AMBIGUOUS_MATCH' else row
+                                     for row, other in zip(result['months'], seated)]}
+
+    async def _price_area_months(self, business_months: list[str], *, include_navigation: bool = False, **selection) -> dict[str, Any]:
         def resolve():
             return self._resolve_price_area_months(business_months, include_navigation=include_navigation, **selection)
-        if not self._keeps_published_reads():
+        if not self.keeps_published_reads():
             return await resolve()
-        shared = await self._published_reads.get(
-            ('resolve', tuple(business_months), include_navigation, tuple(sorted(selection.items()))), resolve)
+        shared = await self._price_areas.get(
+            (tuple(business_months), include_navigation, tuple(sorted(selection.items()))), resolve)
         return {**shared, 'months': list(shared['months'])}
 
     async def _resolve_price_area_months(self, business_months: list[str], *, include_navigation: bool = False, **selection) -> dict[str, Any]:
         from .geo_read import resolution_month_groups
-        snapshot = await self.repository.read_geo_snapshot(country_code=selection.get('country_code'),selection_only=not selection.get('include_selection_record', False),include_price_availability=selection.get('catalog_type','proxy-tariffs') != 'tou-plans',
+        snapshot = await self._geo_snapshot(country_code=selection.get('country_code'),selection_only=not selection.get('include_selection_record', False),include_price_availability=selection.get('catalog_type','proxy-tariffs') != 'tou-plans',include_unpriced_months=selection.get('catalog_type','proxy-tariffs') == 'proxy-tariffs-maintenance',
             region_object_ids=[selection[k] for k in ('province_object_id','city_object_id','county_object_id') if selection.get(k)],
             price_area_object_ids=[selection['requested_price_area_object_id']] if selection.get('requested_price_area_object_id') else [])
         reader = CatalogService(snapshot)

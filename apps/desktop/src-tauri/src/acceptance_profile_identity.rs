@@ -16,6 +16,7 @@ impl Profile {
  pub fn session_marker(self)->Result<String,String>{Ok(format!("YHC LOOPBACK {} SESSION v1\n",self.acceptance_key()?))}
  pub fn wechat_vault_key(self)->Result<&'static str,String>{
   if self.client=="desktop-product" {return match self.environment {
+   "staging" if self.identifier.contains(".installer-trial-")=>option_env!("YHC_DESKTOP_TRIAL_SIGN_IN").ok_or_else(||"ACCOUNT_ENDPOINT_REFUSED".into()),
    "staging"=>Ok("YHCPowerOS:Desktop:WeChat:v1:product:staging"),
    "production"=>Ok("YHCPowerOS:Desktop:WeChat:v1:product:production"),_=>Err("ACCOUNT_ENDPOINT_REFUSED".into())};}
   match self.acceptance_key()? {
@@ -45,6 +46,10 @@ mod tests {
   assert_eq!(staging.wechat_vault_key().unwrap(),"YHCPowerOS:Desktop:WeChat:v1:staging:localhost:18302");
   let product=Profile{environment:"production",origin:"https://yhcpower.com",client:"desktop-product",credential:"wechat-product-session",identifier:"com.yhcpoweros.product.production"};
   assert_eq!(product.wechat_vault_key().unwrap(),"YHCPowerOS:Desktop:WeChat:v1:product:production");
+  let staging=Profile{environment:"staging",identifier:"com.yhcpoweros.product.staging",..product};
+  assert_eq!(staging.wechat_vault_key().unwrap(),"YHCPowerOS:Desktop:WeChat:v1:product:staging");
+  let trial=Profile{origin:"http://127.0.0.1:18480",identifier:"com.yhcpoweros.product.staging.installer-trial-18480",..staging};
+  assert_ne!(trial.wechat_vault_key(),staging.wechat_vault_key());
  }
  #[test]fn mixed_knowledge_identity_is_refused_instead_of_falling_back_to_daily(){
   let isolated=Profile::named("local-knowledge").unwrap();

@@ -12,6 +12,7 @@ import { answerDetails, type AnswerDetail } from '../application/aiPresentationP
 import { storageEquipmentLabel,projectAiExecutionState,projectAiResultDisplay, type ProjectAiCard, type ProjectAiSeed, type ProjectAiState, type ProjectAiStep } from '../application/projectAi';
 import { previewSections, type WorkspacePreviewSection } from './workspacePreview';
 import { modelLabel } from '../application/couplingProjection';
+import {isWebEdition} from '../application/webEdition';
 import { defaultDesktopBrandName, useConversationNames } from "../application/desktopBrand";
 import { contextualFollowUps } from "../application/systemGuide";
 import { platformTariffGuidance,tariffAnswerText,type PendingTariffQuestion,type TariffDetail } from "../application/platformTariffQuestion";
@@ -382,7 +383,7 @@ watch([() => props.conversation.at(-1)?.assistant, () => timeline.value.at(-1)?.
     <header>
       <h1 id="approved-ai-title">{{ projectName ? 'AI智能工作台' : 'AI 对话' }}</h1>
       <p>{{ projectName ? '当前项目 · ' + projectName : '对话记录' }}</p>
-      <p v-if="automaticProposalPending" role="status" data-ai-auto-proposal-status>正在测算并准备方案，无需再次确认。</p>
+      <p v-if="automaticProposalPending" role="status" data-ai-auto-proposal-status>{{ isWebEdition() ? '正在测算，完成后在这里显示结果。' : '正在测算并准备方案，无需再次确认。' }}</p>
     </header>
     <details v-if="detailAvailable" class="conversation-preferences">
       <summary>回答偏好</summary>

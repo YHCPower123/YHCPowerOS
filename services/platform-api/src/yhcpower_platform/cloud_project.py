@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import tempfile
 import zipfile
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
 
@@ -203,11 +204,12 @@ class CloudProjectRepository:
         connection = await pooled_connect(self.url, timeout=5)
         try:
             response = await connection.fetchval("SELECT public.cloud_project_upload_state($1)", owner, timeout=15)
-            result=json.loads(response)
-            if self.temporary is not None:result.update(await self.temporary.state(owner))
-            return result
         finally:
             await connection.close()
+        # Only after giving the connection back: readers that each hold one and wait for a second would block each other.
+        result=json.loads(response)
+        if self.temporary is not None:result.update(await self.temporary.state(owner))
+        return result
 
     async def save(self, owner: UUID, project: UUID, digest: str, size: int, temporary: Path,
                    source: str = "DESKTOP", base: str | None = None, *, temporary_transfer=False):
@@ -249,6 +251,13 @@ class CloudProjectRepository:
                 return None
             entry = json.loads(value)
             return self.root / str(owner) / f"{entry['sha256']}.zip", entry["sha256"]
+        finally:
+            await connection.close()
+
+    async def remove(self, owner: UUID, project: UUID) -> bool:
+        connection = await pooled_connect(self.url, timeout=5)
+        try:
+            return await connection.fetchval("SELECT public.cloud_project_remove($1,$2)", owner, project, timeout=15)
         finally:
             await connection.close()
 
@@ -497,6 +506,44 @@ def create_cloud_project_router(accounts, repository: CloudProjectRepository, we
         except (OSError, zipfile.BadZipFile, ValueError):
             raise HTTPException(503, "CLOUD_PROJECT_STORAGE_UNAVAILABLE") from None
 
+    @router.get("/{project}/summary")
+    async def project_summary(request: Request, project: UUID):
+        """What the list of projects shows of a browser project. The whole input is read when it is opened."""
+        path, digest = await get_package(await owner(request), project)
+        try:
+            summary = await run_in_threadpool(read_summary, path, digest)
+        except (OSError, zipfile.BadZipFile, ValueError, KeyError):
+            raise HTTPException(503, "CLOUD_PROJECT_STORAGE_UNAVAILABLE") from None
+        return JSONResponse({"projectId":str(project),"revision":digest,**summary}, headers={"Cache-Control":"private, no-store"})
+
+    @router.get("/{project}/draft")
+    async def project_draft(request: Request, project: UUID):
+        """Name and input of a browser project, for the list and for going on in another browser."""
+        path, digest = await get_package(await owner(request), project)
+        try:
+            meta = await run_in_threadpool(read_metadata, path)
+            editable = meta.get("source") == "H5" and not await run_in_threadpool(is_complete, path)
+            draft = await run_in_threadpool(read_draft, path) if editable else None
+        except (OSError, zipfile.BadZipFile, ValueError, KeyError):
+            raise HTTPException(503, "CLOUD_PROJECT_STORAGE_UNAVAILABLE") from None
+        return JSONResponse({"projectId":str(project),"name":meta["name"],"source":meta.get("source", "DESKTOP"),
+                             "createdAt":meta.get("createdAt"),"attachments":meta["attachments"],"revision":digest,"editable":editable,"draft":draft},
+                            headers={"Cache-Control":"private, no-store"})
+
+    @router.delete("/{project}")
+    async def remove(request: Request, project: UUID):
+        identity = await owner(request)
+        if web is None or request.headers.get("authorization") is not None:
+            raise HTTPException(403, "WEB_LOGIN_ORIGIN_REJECTED")
+        web.check(request, write=True)
+        try:
+            removed = await repository.remove(identity, project)
+        except (asyncpg.PostgresError, OSError, TimeoutError):
+            raise HTTPException(503, "CLOUD_PROJECT_STORAGE_UNAVAILABLE") from None
+        if not removed:
+            raise HTTPException(404, "CLOUD_PROJECT_NOT_FOUND")
+        return {"projectId":str(project)}
+
     @router.get("/{project}/visual-design")
     async def get_visual(request: Request, project: UUID):
         identity = await owner(request)
@@ -661,7 +708,7 @@ def create_cloud_project_router(accounts, repository: CloudProjectRepository, we
                     raise HTTPException(409, "CLOUD_PROJECT_VERSION_CHANGED")
                 previous = previous_path
             path, digest, size = await run_in_threadpool(build_h5_package, repository.root, project, title, files, previous,
-                **({'attachment_budget':64*1024*1024} if temporary_transfer else {}))
+                draft=data.get("draft"),**({'attachment_budget':64*1024*1024} if temporary_transfer else {}))
         except (KeyError, ValueError, TypeError, AttributeError):
             raise HTTPException(422, "CLOUD_PROJECT_PACKAGE_INVALID") from None
         except OSError:
@@ -670,7 +717,7 @@ def create_cloud_project_router(accounts, repository: CloudProjectRepository, we
             if await owner(request) != identity:
                 raise HTTPException(401, "ACCOUNT_SESSION_REQUIRED")
             result = await repository.save(identity, project, digest, size, path, "H5", base,**({'temporary_transfer':True} if temporary_transfer else {}))
-            return {"projectId":str(project), **result}
+            return {"projectId":str(project), "revision":digest, **result}
         except asyncpg.RaiseError as error:
             if error.message == "CLOUD_PROJECT_ALREADY_UPLOADED":
                 return {"projectId":str(project), **await repository.state(identity)}
@@ -720,10 +767,64 @@ def stable_zip_info(name):
     return info
 
 
-def build_h5_package(root: Path, project: UUID, title: str, files: list, previous: Path | None = None, *, attachment_budget=None):
+MAX_WEB_DRAFT_BYTES = 24 * 1024 * 1024
+UNNAMED_PROJECT = "未命名项目"  # A new project opens before it has a name, as on the desktop.
+
+
+def web_draft(value, title):
+    """The project input that the browser edits. The desktop checks it completely when it receives the project."""
+    if (not isinstance(value, dict) or value.get("schemaVersion") != 4 or not isinstance(value.get("couplingWorkspace"), dict)
+            or (value["projectName"].strip()[:120] or UNNAMED_PROJECT) != title):
+        raise ValueError
+    text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+    if len(text.encode()) > MAX_WEB_DRAFT_BYTES:
+        raise HTTPException(413, "CLOUD_PROJECT_SIZE_LIMIT")
+    return text
+
+
+def is_complete(path: Path):
+    """A complete desktop archive: its input and results belong together and are never replaced by a browser."""
+    with zipfile.ZipFile(path) as archive:
+        return "records/project_version.jsonl" in archive.namelist()
+
+
+def read_draft(path: Path):
+    """The saved input of a project that belongs to the browser, or None where there is none."""
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        if "records/project_version.jsonl" in names or "records/project_working_draft.jsonl" not in names:
+            return None
+        with archive.open("records/project_working_draft.jsonl") as member:
+            line = member.readline(3 * MAX_WEB_DRAFT_BYTES)
+    draft = json.loads(json.loads(line)["draft_json"])
+    return draft if draft.get("schemaVersion") == 4 else None
+
+
+@lru_cache(maxsize=4096)
+def read_summary(path: Path, digest: str):
+    """The same fields as the input itself, without the parts that only the opened project needs. A package never
+    changes under its digest, so it is read once."""
+    meta = read_metadata(path)
+    editable = meta.get("source") == "H5" and not is_complete(path)
+    draft = read_draft(path) if editable else None
+    if draft is not None:
+        workspace = draft["couplingWorkspace"]
+        given, adopted = workspace["input"], workspace.get("adopted") or {}
+        chosen = {given["common"].get(name) for name in ("provinceObjectId", "cityObjectId", "countyObjectId")}
+        draft = {"projectName":draft["projectName"],"countryCode":draft["countryCode"],"couplingWorkspace":{
+            "input":{"common":given["common"],"models":given["models"],"load":{} if given.get("load") is not None else None,
+                     "bill":{"months":[{"totalKwh":month.get("totalKwh")} for month in given["bill"]["months"]]}},
+            "adopted":{"preparation":{"regions":[region for region in (adopted.get("preparation") or {}).get("regions") or []
+                                                 if region.get("regionObjectId") in chosen]}}}}
+    return {"name":meta["name"],"source":meta.get("source", "DESKTOP"),"createdAt":meta.get("createdAt"),
+            "editable":editable,"draft":draft}
+
+
+def build_h5_package(root: Path, project: UUID, title: str, files: list, previous: Path | None = None, *, attachment_budget=None, draft=None):
     from base64 import b64decode
 
     created_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    text = web_draft(draft, title) if draft is not None else None
     attachments = []
     if previous is not None:
         original = read_metadata(previous)
@@ -753,6 +854,11 @@ def build_h5_package(root: Path, project: UUID, title: str, files: list, previou
     if previous is not None:
         with zipfile.ZipFile(previous) as source:
             complete = 'records/project_version.jsonl' in source.namelist()
+        if text is None and not complete and (kept := read_draft(previous)) is not None:
+            name = '' if title == UNNAMED_PROJECT and not kept['projectName'].strip() else title
+            text = web_draft({**kept, 'projectName': name}, title)  # New attachments keep the input of the project.
+        if complete and draft is not None:
+            raise HTTPException(409, 'CLOUD_PROJECT_VERSION_CHANGED')
         if complete:
             inspect_package(previous, project)
             if title != original['name'] or original.get('scopeState')!='ALL_ACTIVE_V1':
@@ -790,7 +896,7 @@ def build_h5_package(root: Path, project: UUID, title: str, files: list, previou
                 "project_id":str(project),"project_kind":"SINGLE_ENTERPRISE","created_at":created_at,
             }) + "\n")
                 archive.writestr(stable_zip_info("records/project_working_draft.jsonl"), json.dumps({
-                "project_id":str(project),"revision":1,"saved_at":created_at,"draft_json":json.dumps({
+                "project_id":str(project),"revision":1,"saved_at":created_at,"draft_json":text or json.dumps({
                     "schemaVersion":1,"projectName":title,"objectiveText":"",
                 }, ensure_ascii=False),
             }) + "\n")

@@ -1,3 +1,4 @@
+import {shownDesktopBrand} from '../../application/desktopBrand'
 import {mount, flushPromises} from '@vue/test-utils'
 import {afterEach, beforeEach, expect, it, vi} from 'vitest'
 import Login from './WechatDemoSignIn.vue'
@@ -103,4 +104,14 @@ it('a pending confirmation expires without consuming a second QR',async()=>{
   await w.findAll('button').find(b=>b.text()==='刷新二维码')!.trigger('click')
   await flushPromises();expect(counts('start')).toBe(2)
  }finally{w.unmount()}
+})
+it('names the shown OEM brand and keeps the name of the mini program',async()=>{
+ shownDesktopBrand.value={name:'样品能源',logoUrl:null}
+ call.mockImplementation(async(action:string)=>action==='start'?{challengeId:'a'.repeat(32),mode:'mini-program',qrImage:'data:image/png;base64,AAAA'}:action==='remembered'?null:{})
+ const w=mount(Login)
+ try{
+  await flushPromises()
+  expect(w.get('header strong').text()).toBe('样品能源')
+  expect(w.text()).toContain('源和储小程序')
+ }finally{w.unmount();shownDesktopBrand.value=null}
 })

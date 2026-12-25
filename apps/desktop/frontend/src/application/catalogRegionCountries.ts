@@ -4,6 +4,9 @@ export type PriceCountry = Readonly<{ code: string; label: string }>;
 export type PriceRegion = Readonly<{ id: string; label: string }>;
 export type PriceLocality = PriceRegion & Readonly<{ level: "CITY" | "DISTRICT" | "COUNTY" }>;
 
+// One collator for all names: asking for the locale at every comparison costs more than the comparison.
+const byName = new Intl.Collator("zh-CN");
+
 export function activeCatalogRegions(records: readonly CatalogRecord[], businessMonth?: string): readonly CatalogRecord[] {
   if (businessMonth != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(businessMonth)) throw new Error("CATALOG_MONTH_INVALID");
   const latest = new Map<string, CatalogRecord>();
@@ -44,7 +47,7 @@ export function catalogRegionCountries(records: readonly CatalogRecord[], busine
     if (!code || !regionsByCountry[code]) continue;
     regionsByCountry[code].push({ id: item.release.objectId, label: String(item.data.displayName) });
   }
-  for (const regions of Object.values(regionsByCountry)) regions.sort((left, right) => left.label.localeCompare(right.label, "zh-CN"));
+  for (const regions of Object.values(regionsByCountry)) regions.sort((left, right) => byName.compare(left.label, right.label));
   const activeIds = new Set(active.map(item => item.release.objectId));
   const parentByRelease = new Map(records.filter(item => activeIds.has(item.release.objectId))
     .map(item => [item.release.releaseId, item.release.objectId]));
@@ -56,9 +59,9 @@ export function catalogRegionCountries(records: readonly CatalogRecord[], busine
     (childrenByParent[parentId] ??= []).push({ id: item.release.objectId,
       label: String(item.data.displayName), level: item.data.level });
   }
-  for (const children of Object.values(childrenByParent)) children.sort((left, right) => left.label.localeCompare(right.label, "zh-CN"));
+  for (const children of Object.values(childrenByParent)) children.sort((left, right) => byName.compare(left.label, right.label));
   return {
-    countries: [...countries.values()].sort((left, right) => left.code === "CN" ? -1 : right.code === "CN" ? 1 : left.label.localeCompare(right.label, "zh-CN")),
+    countries: [...countries.values()].sort((left, right) => left.code === "CN" ? -1 : right.code === "CN" ? 1 : byName.compare(left.label, right.label)),
     regionsByCountry,
     childrenByParent,
   };

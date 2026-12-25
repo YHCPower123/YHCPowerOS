@@ -480,7 +480,7 @@ async def read_scene_tariff_prices(catalog,country,period,selection,context=None
     fixed_tou=None
     if context is not None:
         as_of=context['asOfBusinessMonth']
-        geo=await catalog.resolve_price_area(country_code=country,province_object_id=pinned['provinceObjectId'],
+        geo=await catalog.resolve_price_area_month(country_code=country,province_object_id=pinned['provinceObjectId'],
             city_object_id=pinned['cityObjectId'],county_object_id=pinned['countyObjectId'],grid_area_object_id=None,
             effective_at=as_of+'-01T00:00:00Z',business_month=as_of,catalog_type='tou-plans',**scope)
         if geo.get('status')!='RESOLVED' or not geo.get('priceAreaObjectId'):
@@ -493,7 +493,7 @@ async def read_scene_tariff_prices(catalog,country,period,selection,context=None
         expected=pinned['releaseIds'][month]
         if (type(expected) is not dict or set(expected)!={'touReleaseId','tariffReleaseId'}
                 or any(value is not None and (type(value) is not str or not value.strip()) for value in expected.values())):_invalid(code)
-        geo=await catalog.resolve_price_area(country_code=country,province_object_id=pinned['provinceObjectId'],
+        geo=await catalog.resolve_price_area_month(country_code=country,province_object_id=pinned['provinceObjectId'],
             city_object_id=pinned['cityObjectId'],county_object_id=pinned['countyObjectId'],grid_area_object_id=None,
             effective_at=month+'-01T00:00:00Z',business_month=month,catalog_type='tou-plans',**scope)
         facts[month]=None

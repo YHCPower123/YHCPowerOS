@@ -1,68 +1,44 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
-import { previewTouMonthlyStop, stopTouMonthly, type TouMonthlyStopPreview } from "../../api/catalog";
+import { onMounted, ref } from "vue";
+import { fetchTouSharedAreas, restoreCatalogRecord, stopCatalogRecord, stopErrorText } from "../../api/catalog";
 
-const props = defineProps<{ releaseId: string; month: string; actorId: string;
+const props = defineProps<{ releaseId: string; stoppedFrom: string | null; actorId: string;
   areaLabels?: readonly Readonly<{ objectId: string; displayName: string }>[] }>();
-const emit = defineEmits<{ stopped: [month: string]; cancel: [] }>();
-const effectiveMonth = ref(props.month);
-const secret = ref("");
-const preview = ref<TouMonthlyStopPreview | null>(null);
-const confirmed = ref(false);
+const emit = defineEmits<{ changed: [stoppedFrom: string | null]; cancel: [] }>();
+const effectiveMonth = ref("");
+const shared = ref<readonly string[] | null>(null);
 const busy = ref(false);
 const error = ref("");
+const areaLabel = (id: string) => props.areaLabels?.find(area => area.objectId === id)?.displayName ?? "其他区域";
 
-function clear() { secret.value = ""; preview.value = null; confirmed.value = false; error.value = ""; }
-watch(() => [props.releaseId, props.month], () => { clear(); effectiveMonth.value = props.month; });
-watch(effectiveMonth, () => { preview.value = null; confirmed.value = false; });
-onBeforeUnmount(clear);
-function cancel() { clear(); emit("cancel"); }
-function areaLabel(id: string) {
-  const name = props.areaLabels?.find(area => area.objectId === id)?.displayName;
-  return name ? `${name}（${id}）` : id;
-}
-async function loadPreview() {
-  if (busy.value || !secret.value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth.value)) return;
-  busy.value = true; preview.value = null; confirmed.value = false; error.value = "";
-  try { preview.value = await previewTouMonthlyStop(props.releaseId, effectiveMonth.value, props.actorId, secret.value); }
-  catch (cause) { secret.value = ""; error.value = cause instanceof Error ? cause.message : "停用影响预览失败；请勿停用。"; }
-  finally { busy.value = false; }
-}
-
-async function stop() {
-  if (busy.value || !preview.value || preview.value.blocked || !confirmed.value || !secret.value ||
-    preview.value.effectiveMonth !== effectiveMonth.value) return;
+onMounted(async () => {
+  try { shared.value = await fetchTouSharedAreas(props.releaseId, props.actorId); }
+  catch { error.value = "共用区域没有读到，请关闭后重试。"; }
+});
+async function confirm() {
+  const month = props.stoppedFrom ? null : effectiveMonth.value;
+  if (busy.value || !shared.value || month === "") return;
   busy.value = true; error.value = "";
   try {
-    await stopTouMonthly(props.releaseId, effectiveMonth.value, preview.value.fingerprint, props.actorId, secret.value);
-    const month = effectiveMonth.value;
-    clear(); emit("stopped", month);
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "没有停用成功，请重新读取。";
-    secret.value = ""; preview.value = null; confirmed.value = false;
-  } finally { busy.value = false; }
+    if (month) await stopCatalogRecord("tou-plans", props.releaseId, month, props.actorId);
+    else await restoreCatalogRecord("tou-plans", props.releaseId, props.actorId);
+    emit("changed", month);
+  } catch (cause) { error.value = stopErrorText(cause, props.stoppedFrom ? "没有恢复成功，请刷新后重试。" : "没有停用成功，请刷新后重试。"); }
+  finally { busy.value = false; }
 }
 </script>
 
 <template>
-  <section class="tou-stop-panel" aria-label="停用分时时段">
-    <div class="heading"><strong>停用分时时段</strong><button type="button" :disabled="busy" @click="cancel">取消</button></div>
-    <p>从所选月份起停用，以前的月份不变。共用这份时段的区域会一起停用，需要恢复时请新增一段时段。</p>
-    <label>停用生效月<input v-model="effectiveMonth" data-action="tou-stop-month" type="month" :disabled="busy" /></label>
-    <label>删除密码<input v-model="secret" data-action="tou-stop-unlock" type="password" autocomplete="off" maxlength="128" :disabled="busy" @input="preview = null; confirmed = false" /></label>
-    <button type="button" data-action="preview-tou-stop" :disabled="busy || !secret || !/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)" @click="loadPreview">查看停用影响</button>
+  <section class="tou-stop-panel" :aria-label="stoppedFrom ? '恢复分时时段' : '停用分时时段'">
+    <div class="heading"><strong>{{ stoppedFrom ? "恢复分时时段" : "停用分时时段" }}</strong><button type="button" :disabled="busy" @click="emit('cancel')">取消</button></div>
+    <p v-if="stoppedFrom">这份时段从 {{ stoppedFrom }} 起停用。恢复后，新的测算会重新使用它，已保存的项目不变。</p>
+    <template v-else>
+      <p>从所选月份起停用，以前的月份和已保存的项目不变，停用后可以恢复。</p>
+      <label>从哪个月开始停用<input v-model="effectiveMonth" data-action="tou-stop-month" type="month" :disabled="busy" /></label>
+    </template>
+    <p v-if="shared?.length" data-tou-shared>以下区域共用这份时段，会一起{{ stoppedFrom ? "恢复" : "停用" }}：{{ shared.map(areaLabel).join("、") }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <div v-if="preview" class="impact">
-      <p><strong>时段所在区域：</strong>{{ areaLabel(preview.sourcePriceAreaObjectId) }}</p>
-      <p><strong>所选时段：</strong>生效 {{ new Date(preview.targetValidFrom).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) }}，{{ preview.targetValidTo ? `截止 ${new Date(preview.targetValidTo).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}` : '未设截止' }}。</p>
-      <p><strong>共同受影响的其他价区：</strong>{{ preview.affectedTargetPriceAreaObjectIds.length }}</p>
-      <ul v-if="preview.affectedTargetPriceAreaObjectIds.length"><li v-for="id in preview.affectedTargetPriceAreaObjectIds" :key="id">{{ areaLabel(id) }}</li></ul>
-      <p v-if="preview.blocked" role="alert">所选时段在这个月没有使用，或已经停用，请重新选择。</p>
-      <template v-else>
-        <label class="ack"><input v-model="confirmed" data-action="ack-tou-stop" type="checkbox" :disabled="busy" />我已核对 {{ preview.effectiveMonth }} 起受影响的区域，确认停用。</label>
-        <button type="button" data-action="confirm-tou-stop" :disabled="busy || !confirmed || !secret" @click="stop">确认按月停用</button>
-      </template>
-    </div>
+    <button type="button" data-action="confirm-tou-stop" :disabled="busy || !shared || (!stoppedFrom && !effectiveMonth)" @click="confirm">{{ busy ? "正在处理…" : stoppedFrom ? "确认恢复" : "确认停用" }}</button>
   </section>
 </template>
 

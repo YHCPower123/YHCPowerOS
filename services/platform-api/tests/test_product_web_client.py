@@ -16,7 +16,7 @@ class Official:
 @pytest.fixture
 def folder(tmp_path):
     client = tmp_path / "client"
-    for name in ("assets/app.js", "brand/logo.png", "visual-v62/vendor/three.js"):
+    for name in ("assets/app.js", "brand/logo.png", "visual-v62/vendor/three.js", "models3d/thumbs/a.webp"):
         path = client / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(name)
@@ -37,14 +37,14 @@ def test_browser_gets_the_client_and_the_mini_program_keeps_its_page(folder):
     assert page.text == "<title>client</title>"
     assert page.headers["cache-control"] == "no-store"
     assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
-    old = web.get("/workspace")
+    old = web.get("/workspace?entry=mini")
     assert old.status_code == 200 and old.text != page.text
     assert "<title>client</title>" not in web.get("/?entry=mini").text
 
 
 def test_client_files_stay_inside_their_folders(folder):
     web = browser(folder)
-    for name in ("assets/app.js", "brand/logo.png", "visual-v62/vendor/three.js"):
+    for name in ("assets/app.js", "brand/logo.png", "visual-v62/vendor/three.js", "models3d/thumbs/a.webp"):
         assert web.get("/" + name).text == name
     for name in ("assets/none.js", "visual-v62/", "visual-v62/%2e%2e/index.html", "visual-v62/%2e%2e/%2e%2e/secret.txt", "index.html"):
         assert web.get("/" + name).status_code == 404
@@ -88,7 +88,7 @@ def test_simulation_reads_need_a_signed_in_user_and_stay_reads():
         "/api/v2/catalog/product-scenes", "/api/v2/catalog/product-scenes/PV-C-1/methods",
         "/api/v2/catalog/wind-parameters/head", "/api/v2/catalog/weather-resources/annual",
         "/api/v2/catalog/load-policy/current", "/api/v2/catalog/calculation-rules/current", "/api/v2/catalog/proxy-tariff-rules",
-        "/api/v2/catalog/proxy-tariffs/effective", "/api/v2/system/simulation-presets/releases/r1",
+        "/api/v2/catalog/proxy-tariffs/effective", "/api/v2/catalog/retail-tou-tariffs/residential/effective", "/api/v2/system/simulation-presets/releases/r1",
         "/api/v2/system/financial-capability", "/api/v2/system/data-recognition-plugin",
         "/api/v2/catalog/realtime-tariffs/month", "/api/v2/catalog/realtime-tariffs/year",
     ]

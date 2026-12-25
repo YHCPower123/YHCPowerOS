@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, inject, onMounted, reactive, ref, shallowRef } from 'vue';
 import { fetchAdminProfile } from '../api/adminStaff';
 import { downloadImportWorkbook, fetchImportBatch, fetchImportBatches, fetchImportKinds, prepareImportRevert, previewImport,
   publishImport, submitImport, withdrawImport, type ImportBatch, type ImportKind, type ImportRow } from '../api/dataImports';
 
+const from = inject('importForPage', ref(''));
 const kinds = shallowRef<readonly ImportKind[]>([]), records = shallowRef<readonly ImportBatch[]>([]);
 const chosen = ref(''), values = reactive<Record<string, string>>({}), owner = ref(false);
 const batch = shallowRef<ImportBatch | null>(null), busy = ref(''), error = ref(''), done = ref(''), showSame = ref(false);
@@ -51,7 +52,7 @@ const revert = (id: string) => run('open', async () => { batch.value = await pre
 
 onMounted(() => void run('load', async () => {
   const [list, profile] = await Promise.all([fetchImportKinds(), fetchAdminProfile().catch(() => null), reload()]);
-  kinds.value = list; chosen.value = list[0]?.key ?? ''; owner.value = profile?.owner ?? false; choose();
+  kinds.value = list; chosen.value = (list.find(item => item.page === from.value) ?? list[0])?.key ?? ''; owner.value = profile?.owner ?? false; choose();
 }));
 </script>
 
@@ -72,6 +73,7 @@ onMounted(() => void run('load', async () => {
     <section class="card">
       <h3>第二步：上传并核对</h3>
       <label class="actions">选择填好的表格 <input type="file" accept=".xlsx" :disabled="!ready || busy !== ''" data-upload @change="upload"></label>
+      <p v-if="kind && !ready" class="muted" data-upload-hint>先在第一步填好{{ kind.parameters.map(p => p.label).join('、') }}，再选择表格。已经有填好的表格时，不用先下载。</p>
       <p v-if="busy === 'upload'">正在核对，请稍候。</p>
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
       <p v-if="done" class="notice" role="status">{{ done }}</p>

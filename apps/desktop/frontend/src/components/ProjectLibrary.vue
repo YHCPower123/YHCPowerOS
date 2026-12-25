@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
 import TemporaryProjects from './TemporaryProjects.vue';
-import {keepText} from '../application/webProjects';
+import {expiryText,keepText} from '../application/webProjects';
+import {webProjectFileLimit} from '../infrastructure/webProjectStore';
 import type {CloudProjectLoadState,TemporaryProject} from '../infrastructure/projectFiles';
 import type { LocalProject } from "../infrastructure/desktopBridge";
 import { projectLibraryFilters, projectModels, type ProjectLibraryCoverage, type ProjectLibraryFilter } from "../application/projectLibrary";
@@ -10,6 +11,8 @@ import { addProjectFiles, downloadProjectFile, listProjectFiles, MAX_PROJECT_FIL
 const props = withDefaults(defineProps<{
   projects?: readonly LocalProject[]; filter?: ProjectLibraryFilter;
   readCoverage?: (projectId: string) => Promise<ProjectLibraryCoverage | null>;
+  /** The browser edition: every project is in the cloud and proposals are made on the desktop. */
+  web?: boolean;
   nativeAvailable?: boolean; loginRequired?: boolean; busy?: boolean; message?: string; activeProjectId?: string | null;
   cloud?: CloudProjectState | null;
   cloudLoadState?:CloudProjectLoadState;
@@ -23,7 +26,7 @@ const props = withDefaults(defineProps<{
 });
 const emit = defineEmits<{
   create: [kind: LocalProject["projectKind"]]; open: [projectId: string]; proposal: [projectId: string]; login: [];
-  "park-contact": []; "open-team-plan": []; "more-projects": [];
+  guide: [feature: string]; "park-contact": []; "open-team-plan": []; "more-projects": [];
 }>();
 
 const teamPrompt = ref<HTMLDialogElement | null>(null);
@@ -96,6 +99,8 @@ async function upload() {
 }
 
 const cloudProjects = computed(() => new Set(props.cloud?.uploadedProjectIds ?? []));
+const temporary = computed(() => new Map((props.cloud?.temporaryProjects ?? []).map(entry => [entry.projectId, entry])));
+const clearsProjects = computed(() => !!props.web && !props.loginRequired && !!props.cloud?.temporaryRelayEnabled && props.cloud.retentionDays !== null);
 
 function openTeamPlan() {
   teamPrompt.value?.close();
@@ -189,11 +194,15 @@ function submitSearch() {
     <header class="library-heading">
       <div><h1>{{ title }}</h1><p>查看项目、资料情况和已保存方案。</p></div>
       <button type="button" class="library-primary" data-library-create
-        :disabled="!nativeAvailable || busy || loginRequired" @click="emit('create', 'SINGLE_ENTERPRISE')">新建项目</button>
+        :disabled="!nativeAvailable || busy || loginRequired && !web" @click="loginRequired ? emit('login') : emit('create', 'SINGLE_ENTERPRISE')">新建项目</button>
     </header>
     <div v-if="loginRequired && libraryProjects.length" class="library-guest-access">
       <p>系统样本可直接打开和测算。登录后可新建项目并查看自己的项目与方案。</p>
       <button type="button" class="library-primary" aria-haspopup="dialog" @click="emit('login')">微信扫码登录</button>
+    </div>
+    <div v-if="clearsProjects" class="library-guest-access" role="note" data-web-expiry-note>
+      <p>网页端项目{{ keepText(cloud ?? null) }}，到期后从云端清除。需要长期保存，请在到期前用桌面端保存到电脑。</p>
+      <button type="button" @click="emit('guide', '长期保存项目')">下载桌面端或定制专属版本</button>
     </div>
     <div class="project-library-toolbar">
       <div class="project-scope-tabs" role="group" aria-label="项目组织范围">
@@ -208,12 +217,13 @@ function submitSearch() {
     </div>
     <div class="project-dashboard" aria-label="项目数据看板">
       <article><span>本月新增项目</span><strong>{{ loginRequired ? "—" : newProjects }}</strong><small>按项目创建时间统计</small></article>
-      <article><span>已保存方案</span><strong>{{ loginRequired ? "—" : proposalTotal }}</strong><small>本机项目中的方案</small></article>
+      <article><span>已保存方案</span><strong>{{ loginRequired || web ? "—" : proposalTotal }}</strong><small>{{ web ? "在桌面端生成方案" : "本机项目中的方案" }}</small></article>
       <article><span>待参与的项目</span><strong>—</strong><small>团队协作暂未接入</small></article>
       <article><span>项目审核</span><strong>—</strong><small>审核流程暂未接入</small></article>
-      <article class="temporary-summary" :class="{'temporary-summary-active':temporaryView}"><button ref="temporaryCard" type="button" data-temporary-projects-card :aria-pressed="temporaryView" :aria-controls="temporaryViewId" @click="showTemporary"><span>云端暂存项目</span><strong>{{ temporaryCountLabel }}</strong><small>{{ temporaryHint }}</small></button></article>
+      <article v-if="web" data-web-project-count><span>云端项目</span><strong>{{ cloud && !loginRequired ? `${cloud.used} / ${cloud.limit}` : "—" }}</strong><small>{{ cloud && !loginRequired ? keepText(cloud) : loginRequired ? "登录后查看" : "读取中…" }}</small></article>
+      <article v-else class="temporary-summary" :class="{'temporary-summary-active':temporaryView}"><button ref="temporaryCard" type="button" data-temporary-projects-card :aria-pressed="temporaryView" :aria-controls="temporaryViewId" @click="showTemporary"><span>云端暂存项目</span><strong>{{ temporaryCountLabel }}</strong><small>{{ temporaryHint }}</small></button></article>
     </div>
-    <div v-show="temporaryView" :id="temporaryViewId" ref="temporaryRegion" data-temporary-projects-view tabindex="-1" role="region" aria-label="云端暂存项目列表">
+    <div v-if="!web" v-show="temporaryView" :id="temporaryViewId" ref="temporaryRegion" data-temporary-projects-view tabindex="-1" role="region" aria-label="云端暂存项目列表">
       <TemporaryProjects :state="cloud" :load-state="cloudReadState" :login-required="loginRequired" :account-epoch="accountEpoch" :confirm="confirmTemporary" :receive="receiveTemporary" @pending-count="temporaryCount=$event"><template #actions><button type="button" data-temporary-projects-back @click="showLocal">返回本机列表</button></template></TemporaryProjects>
     </div>
     <div v-show="!temporaryView" class="local-project-list">
@@ -243,6 +253,7 @@ function submitSearch() {
                   <span v-for="model in modelBadges(project)" :key="model.code" :data-project-model="model.code" :title="model.label">{{ model.badge }}</span>
                 </span>
                 <span class="library-project-label" :title="name(project)">{{ name(project) }}</span>
+                <small v-if="clearsProjects" data-web-expiry>{{ expiryText(temporary.get(project.projectId), cloud ?? null) }}</small>
               </span>
             </th>
             <td>{{ amount(project.summary?.annualEnergyKwh, 10000) }}</td>
@@ -274,9 +285,9 @@ function submitSearch() {
                 <button type="button" :popovertarget="projectActionsId + '-' + project.projectId" :aria-label="name(project) + '的更多操作'">更多</button>
                 <div :id="projectActionsId + '-' + project.projectId" class="library-project-actions" popover role="group" :aria-label="name(project) + '的项目操作'">
                   <button type="button" :disabled="!nativeAvailable || loginRequired || project.bundledSample" @click="showFiles(project, $event)">文件管理</button>
-                  <button type="button" :disabled="!cloud || !inspectCloud || !uploadCloud || cloud.used >= cloud.limit || project.bundledSample || cloudProjects.has(project.projectId) || busy"
+                  <button v-if="!web" type="button" :disabled="!cloud || !inspectCloud || !uploadCloud || cloud.used >= cloud.limit || project.bundledSample || cloudProjects.has(project.projectId) || busy"
                     :aria-describedby="projectActionsId + '-upload-' + project.projectId" @click="showFiles(project, $event, true)">上传云端</button>
-                  <small :id="projectActionsId + '-upload-' + project.projectId">{{ cloud ? `云端项目 ${cloud.used} / ${cloud.limit}${cloud.temporaryRelayEnabled ? `，${keepText(cloud)}` : ''}` : '云端状态暂不可用' }}</small>
+                  <small v-if="!web" :id="projectActionsId + '-upload-' + project.projectId">{{ cloud ? `云端项目 ${cloud.used} / ${cloud.limit}${cloud.temporaryRelayEnabled ? `，${keepText(cloud)}` : ''}` : '云端状态暂不可用' }}</small>
                   <button v-if="cloud && cloud.used >= cloud.limit" type="button" data-more-projects @click="emit('more-projects')">增加云端项目数量</button>
                   <button type="button" disabled :aria-describedby="projectActionsId + '-team-' + project.projectId">分享给团队</button>
                   <button type="button" disabled :aria-describedby="projectActionsId + '-team-' + project.projectId">增加成员</button>
@@ -286,7 +297,7 @@ function submitSearch() {
             </td>
           </tr>
           <tr v-if="!canBrowse"><td colspan="10" class="project-empty"><button type="button" @click="emit('login')">登录后查看项目</button></td></tr>
-          <tr v-else-if="!filtered.length"><td colspan="10" class="project-empty" role="status">{{ libraryProjects.length ? "没有符合条件的项目。" : "本机暂无项目。" }}</td></tr>
+          <tr v-else-if="!filtered.length"><td colspan="10" class="project-empty" role="status">{{ libraryProjects.length ? "没有符合条件的项目。" : web ? "还没有项目。" : "本机暂无项目。" }}</td></tr>
         </tbody>
       </table>
     </div>
@@ -301,7 +312,7 @@ function submitSearch() {
     <dialog ref="fileDialog" class="library-team-prompt library-file-dialog" :aria-label="missingFiles ? '上传云端' : '项目文件管理'" @cancel.prevent="!fileBusy && fileDialog?.close()">
       <h2>{{ missingFiles ? '上传云端' : '项目文件管理' }}</h2>
       <p>{{ fileProject && name(fileProject) }}</p>
-      <label>添加项目原件（单个不超过 {{ MAX_PROJECT_FILE_MIB }} MiB） <input type="file" multiple :disabled="fileBusy" @change="addFiles"></label>
+      <label>添加项目原件（{{ web ? `一次最多 ${webProjectFileLimit.count} 个，单个不超过 ${webProjectFileLimit.bytes / 1024 / 1024}` : `单个不超过 ${MAX_PROJECT_FILE_MIB}` }} MiB） <input type="file" multiple :disabled="fileBusy" @change="addFiles"></label>
       <p v-if="!files.length && !fileBusy">暂无已保存的文件。</p>
       <ul v-else>
         <li v-for="file in files" :key="file.sha256 + file.name">{{ file.name }} <button type="button" @click="download(file)">下载</button></li>

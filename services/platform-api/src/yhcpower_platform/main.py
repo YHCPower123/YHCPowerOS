@@ -38,6 +38,7 @@ from .catalog_import.tariff_v5_decisions import V5TariffDecisionService, create_
 from .catalog_distribution.artifacts import ArtifactStore
 from .catalog_distribution.cli import auto_build_loop
 from .catalog_distribution.routes import RevisionProvider, create_distribution_router
+from .request_guard import request_address
 
 
 DatabaseProbe = Callable[[], Awaitable[None]]
@@ -89,6 +90,9 @@ def create_app(
     platform_contact_repository=None,
     home_info_repository=None,
     login_announcement_repository=None,
+    download_settings_repository=None,
+    update_notice_repository=None,
+    voice=None,
     knowledge_repository=None,
     trial_provider=None,
     storage_threshold_repository=None,
@@ -214,7 +218,7 @@ def create_app(
             from .identity_oem.account_service import AccountError
             from .identity_oem.wechat_demo import DemoError
             try:
-                account_service.throttle("product-invite:" + (request.client.host if request.client else "unknown"))
+                account_service.throttle("product-invite:" + request_address(request))
             except AccountError as error:
                 raise DemoError(error.status, error.code) from None
 
@@ -227,6 +231,9 @@ def create_app(
         if staging_admin:
             app.include_router(create_staging_wechat_router(official, admin_only=True))
         if resolved_settings.product_wechat_official:
+            from .identity_oem.service_account_welcome import create_service_account_welcome_router
+            app.include_router(create_service_account_welcome_router(
+                credentials_dir, resolved_settings.database_url.get_secret_value(), resolved_settings.product_web_origin or official.origin))
             from .identity_oem.product_wechat_access import ProductWechatAccess
             if catalog_access_provider is not None or catalog_access_test_mode:
                 raise ValueError('Product WeChat authentication requires the product catalog access provider')
@@ -360,6 +367,13 @@ def create_app(
         resolved_settings.environment, resolved_settings.local_delete_admin_secret_file)
     app.add_exception_handler(CatalogRuntimeError, catalog_runtime_error_handler)
     app.add_exception_handler(RequestValidationError, catalog_request_validation_error_handler)
+    from .system_settings.content import PostgresContentRepository, create_content_router
+    from .system_settings.downloads import SaveDownloadSettings
+    from .system_settings.service_account_replies import SaveServiceAccountReplies
+    if download_settings_repository is None:
+        download_settings_repository = PostgresContentRepository(
+            resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
+            'product_download_settings', 'DOWNLOAD_SETTINGS')
     web_demo = None
     web = None
     catalog_constraint = acceptance.enforce_scope if acceptance else enforce_product_scope if product_access else None
@@ -380,6 +394,13 @@ def create_app(
                        mini_phone_exchange=(official.identity.mini_program_phone
                                             if official and resolved_settings.product_wechat_official else None))
         app.include_router(web.router())
+        from .identity_oem.product_voice import TencentVoice, create_voice_router
+        from .identity_oem.product_web_public import create_public_pages_router
+        app.include_router(create_public_pages_router(web, download_settings_repository, resolved_settings.wechat_login_credentials_dir))
+        if voice is None and resolved_settings.voice_asr_credential_file is not None:
+            voice = TencentVoice(resolved_settings.voice_asr_credential_file)
+        if voice is not None:
+            app.include_router(create_voice_router(web, voice))
         if (resolved_settings.environment == "staging" and official is not None
                 and resolved_settings.product_wechat_official and not web_demo
                 and resolved_settings.product_web_origin == "https://staging.example.com"):
@@ -489,6 +510,20 @@ def create_app(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
         )
     app.include_router(create_home_info_router(HomeInfoService(home_info_repository), access_gate))
+    app.include_router(create_content_router(
+        '/api/v2/admin/system/download-channels', SaveDownloadSettings, download_settings_repository, access_gate))
+    from .system_settings.update_notice import UpdateNoticeService, create_update_notice_router
+    if update_notice_repository is None:
+        update_notice_repository = PostgresContentRepository(
+            resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
+            'update_notice', 'UPDATE_NOTICE')
+    app.include_router(create_update_notice_router(
+        UpdateNoticeService(update_notice_repository, download_settings_repository), access_gate))
+    app.include_router(create_content_router(
+        '/api/v2/admin/system/service-account-replies', SaveServiceAccountReplies,
+        PostgresContentRepository(
+            resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
+            'service_account_replies', 'SERVICE_ACCOUNT_REPLIES'), access_gate))
     from .system_settings.login_announcement import (
         LoginAnnouncementService, PostgresLoginAnnouncementRepository, create_login_announcement_router,
     )
@@ -543,40 +578,55 @@ def create_app(
                 logging.getLogger(__name__).error("Alipay callback does not match this deployment")
         except AlipayPayError:
             logging.getLogger(__name__).error("Alipay private configuration is invalid")
+    virtual_provider = None
+    if (virtual_config := os.environ.get("YHCPOWER_WECHAT_VIRTUAL_PAY_CONFIG_FILE")) and official is not None and official.mini_product:
+        from .identity_oem.wechat_virtual_pay import WechatVirtualPay
+        try:
+            virtual_provider = WechatVirtualPay.from_file(virtual_config, official.identity)
+        except WechatPayError:
+            logging.getLogger(__name__).error("WeChat virtual payment configuration is invalid")
     app.include_router(create_payment_settings_router(
-        payment_settings, access_gate, lambda: payment_provider is not None, lambda: alipay_provider is not None,
+        payment_settings, access_gate, lambda: payment_provider is not None or virtual_provider is not None, lambda: alipay_provider is not None,
     ))
-    if (trial or payment_config or alipay_config or os.environ.get("YHCPOWER_LIVE_COMMERCE") == "1") and not billing.simulate_local and billing.database_url:
+    if (trial or payment_config or alipay_config or virtual_config or os.environ.get("YHCPOWER_LIVE_COMMERCE") == "1") and not billing.simulate_local and billing.database_url:
         billing.live_wallet = LiveCommerceWallet(billing, payment_settings)
-    from .identity_oem.product_oem_brand import BrandSigner, Installer, create_oem_brand_router
-    oem_installer = oem_signer = None
+    from .identity_oem.product_oem_brand import BrandSigner, PackageSigner, create_oem_brand_router
+    oem_packages = oem_signer = None
     signing_key = os.environ.get("YHCPOWER_OEM_SIGNING_KEY_FILE")
-    installer_path = os.environ.get("YHCPOWER_OEM_INSTALLER_FILE")
-    installer_signature = os.environ.get("YHCPOWER_OEM_INSTALLER_SIGNATURE_FILE")
+    program_key = os.environ.get("YHCPOWER_OEM_PROGRAM_KEY_FILE")
     if signing_key and resolved_settings.environment in ("staging", "production"):
         try:
             oem_signer = BrandSigner(resolved_settings.environment, signing_key)
-            if installer_path and installer_signature:
-                oem_installer = Installer(
-                    resolved_settings.environment, signing_key, installer_path, installer_signature,
-                    program_path=os.environ.get("YHCPOWER_OEM_PROGRAM_FILE"),
-                    version=os.environ.get("YHCPOWER_OEM_INSTALLER_VERSION"),
-                )
+            if program_key:
+                oem_packages = PackageSigner(resolved_settings.environment, signing_key, program_key)
         except (OSError, TypeError, ValueError):
-            logging.getLogger(__name__).error("OEM signature or installer configuration is invalid")
+            logging.getLogger(__name__).error("OEM signing configuration is invalid")
     commerce = ProductCommerce(
         billing, payment_settings, payment_provider, alipay=alipay_provider,
-        monthly_enabled=oem_installer is not None and oem_installer.program is not None,
+        monthly_enabled=oem_packages is not None,
         funds_enabled=funds_enabled, invite_root=invite_root,
-        wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True,
+        wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True, virtual=virtual_provider,
     )
+    if background_tasks and virtual_provider is not None:
+        payment_task: asyncio.Task | None = None
+
+        @app.on_event("startup")
+        async def start_mini_payments():
+            nonlocal payment_task
+            payment_task = asyncio.create_task(commerce.watch_virtual_orders())
+
+        @app.on_event("shutdown")
+        async def stop_mini_payments():
+            if payment_task is not None:
+                payment_task.cancel()
+                await asyncio.gather(payment_task, return_exceptions=True)
     knowledge.commerce = TrialKnowledgeRights(trial, commerce) if trial else commerce
     app.include_router(create_commerce_router(commerce, account_service, access_gate, web_login=web))
     from .knowledge.delivery import KnowledgeDelivery, create_delivery_router
     from .knowledge.member_assets import MemberAssets
     delivery = KnowledgeDelivery(knowledge, knowledge.commerce, None if trial else MemberAssets.from_environment())
     app.include_router(create_delivery_router(delivery, account_service))
-    app.include_router(create_oem_brand_router(billing, account_service, oem_installer, oem_signer))
+    app.include_router(create_oem_brand_router(billing, account_service, oem_packages, oem_signer))
     app.include_router(create_billing_router(billing, access_gate))
     from .calculation_rules.repository import PostgresCalculationRuleRepository, UnavailableCalculationRuleRepository
     calculation_rule_repository = calculation_rule_repository if calculation_rule_repository is not None else (
@@ -589,7 +639,7 @@ def create_app(
         from .models3d.service import Models3dService
         models3d = knowledge.models3d = Models3dService(
             calculation_rule_repository, PostgresModelRepository(resolved_settings.database_url.get_secret_value()))
-        app.include_router(create_models3d_router(models3d, account_service, access_gate, web, commerce.knowledge_member))
+        app.include_router(create_models3d_router(models3d, account_service, access_gate, web, commerce.oem_member))
     app.include_router(create_ai_router(resolved_settings, access_gate, knowledge, billing, trial=trial,
                                         visual_settings=models3d and models3d.visual))
     if background_tasks and wechat_client is not None and resolved_settings.database_url is not None:
@@ -726,7 +776,14 @@ def create_app(
         PostgresPersonalRepository(resolved_settings.database_url.get_secret_value()) if resolved_settings.database_url is not None else UnavailablePersonalRepository())
     app.include_router(create_personal_router(PersonalConfigurationService(personal_load_repository),access_gate))
     app.include_router(create_residential_import_router(ResidentialImportService(catalog_import_repository,catalog_repository),access_gate=access_gate))
-    catalog_service = CatalogService(catalog_repository, resolved_snapshot_cache)
+    catalog_service = CatalogService(catalog_repository, resolved_snapshot_cache,
+        CalculationRuleService(calculation_rule_repository).weather_seats)
+    if resolved_settings.database_url is not None:
+        # Before the catalog routes: they read the word after the type as a record.
+        from .residential_book.routes import create_residential_book_router
+        from .residential_book.service import PostgresBookStore, ResidentialBook
+        app.include_router(create_residential_book_router(ResidentialBook(
+            PostgresBookStore(resolved_settings.database_url.get_secret_value()), catalog_service), access_gate))
     app.include_router(create_catalog_router(catalog_service, delete_gate, access_gate=access_gate))
     if data_import_service is None and resolved_settings.database_url is not None:
         from .data_import.month_range import areas_reader
@@ -744,6 +801,7 @@ def create_app(
     if data_import_service is not None:
         from .data_import.routes import create_data_import_router
         app.include_router(create_data_import_router(data_import_service))
+        app.state.data_imports = data_import_service
     from .response_compression import CatalogCompression
     app.add_middleware(CatalogCompression)
     from .scene_methods.wind_repository import PostgresWindParametersRepository,UnavailableWindParametersRepository
@@ -815,6 +873,7 @@ def create_app(
         WeatherArtifactStore(resolved_settings.catalog_artifact_dir / "weather-resource" / "annual", object_source=weather_objects)
         if resolved_settings.catalog_artifact_dir is not None else None)
     weather_query_service=WeatherQueryService(weather_repository, weather_artifact_store, catalog_service)
+    app.state.weather = weather_query_service
     app.include_router(create_weather_router(weather_query_service, access_gate=access_gate))
     from .weather_resource.reference_hours import WeatherReferenceHoursService
     from .weather_resource.reference_hours_routes import create_weather_reference_hours_router

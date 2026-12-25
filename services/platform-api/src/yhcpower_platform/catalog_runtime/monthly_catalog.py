@@ -33,6 +33,14 @@ def next_month(month: str) -> str:
     return f"{year:04d}-{number + 1:02d}"
 
 
+def _by_business_key(records) -> dict[tuple[Any, ...], list[dict[str, Any]]]:
+    """Whole-month imports compare hundreds of rows with every published price; look them up instead of scanning."""
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for record in records:
+        groups.setdefault(business_key(record), []).append(record)
+    return groups
+
+
 def business_key(record: dict[str, Any]) -> tuple[Any, ...]:
     release, data = record["release"], record["data"]
     category = release["categoryCode"]
@@ -477,18 +485,18 @@ def plan_month_maintenance(records: list[dict[str, Any]], month: str, operation:
     # an untouched destination. Workflow includes occupied destination snapshots.
     remaining_by_id = {item["release"]["releaseId"]: item for item in (occupied_records or [])}
     remaining_by_id.update(unique)
-    remaining = [item for identity, item in remaining_by_id.items() if identity not in result["replaceReleaseIds"]]
+    replaced = set(result["replaceReleaseIds"])
+    remaining = _by_business_key(item for identity, item in remaining_by_id.items() if identity not in replaced)
     for segment in result["segments"]:
         proposed = segment["recordTemplate"]
         start, end, _ = window(proposed)
-        for existing in remaining:
-            if business_key(existing) != business_key(proposed):
-                continue
+        same_key = remaining.setdefault(business_key(proposed), [])
+        for existing in same_key:
             existing_start, existing_end, _ = window(existing)
             if (end is None or existing_start < end) and (existing_end is None or start < existing_end):
                 raise CatalogRuntimeError("CURRENT_FORMAL_VALUE_CONFLICT",
                                           "The edited dimensions overlap another formal value.", status_code=409)
-        remaining.append(proposed)
+        same_key.append(proposed)
     return result
 
 
@@ -497,7 +505,7 @@ def plan_month_creation(records: list[dict[str, Any]], month: str, *,
     """Insert supplied monthly drafts only; never correct an occupied value."""
     month = require_month(month)
     result = {"month": month, "replaceReleaseIds": [], "segments": []}
-    remaining = list(occupied_records)
+    remaining = _by_business_key(occupied_records)
     for record in records:
         release, data = record["release"], record["data"]
         if release["status"] != "DRAFT" or release["categoryCode"] not in ("TOU_PLAN", "PROXY_TARIFF", "RETAIL_TOU_TARIFF"):
@@ -510,13 +518,12 @@ def plan_month_creation(records: list[dict[str, Any]], month: str, *,
                 raise CatalogRuntimeError("SCHEMA_INVALID", "Monthly creation cannot supply periods for another month.")
         elif data["billingPeriod"] != month:
             raise CatalogRuntimeError("SCHEMA_INVALID", "Billing period must match the selected month.")
-        for existing in remaining:
-            if business_key(existing) != business_key(record):
-                continue
+        same_key = remaining.setdefault(business_key(record), [])
+        for existing in same_key:
             existing_start, existing_end, _ = window(existing)
             if existing_start < end and (existing_end is None or start < existing_end):
                 raise CatalogRuntimeError("CURRENT_FORMAL_VALUE_CONFLICT", "Explicit creation overlaps an existing or supplied monthly value.", status_code=409)
-        remaining.append(record)
+        same_key.append(record)
         proposed = deepcopy(record)
         proposed["release"]["status"] = "PUBLISHED"
         result["segments"].append({"sourceReleaseId": None, "kind": "UPDATED", "recordTemplate": proposed})

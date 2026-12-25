@@ -31,6 +31,26 @@ fn basic_knowledge_bundle(){
  fs::write(std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("knowledge-basic-media.zip"),media).expect("Stage protected basic media");
 }
 
+// Curves of the two example sites on the energy page. Base data, kept out of Git:
+// YHC_ENERGY_SAMPLE_DIR names the folder that holds both files.
+fn energy_sample(){
+ println!("cargo:rerun-if-env-changed=YHC_ENERGY_SAMPLE_DIR");
+ let folder=std::env::var_os("YHC_ENERGY_SAMPLE_DIR").map(std::path::PathBuf::from);
+ let product=std::env::var_os("CARGO_FEATURE_PRODUCT_HTTPS").is_some();
+ if product&&folder.is_none(){
+  assert!(std::env::var_os("YHC_SOFTWARE_UPDATER_PUBKEY").is_none(),"online desktop releases include the example energy data (YHC_ENERGY_SAMPLE_DIR)");
+  println!("cargo:warning=YHC_ENERGY_SAMPLE_DIR is not set: the energy page will have no example readings");
+ }
+ for (name,digest) in [("public-4.dat.gz","e0e57aa21f3995dd080c139d83202f78afc64cdfd99557e53c707760db28b3aa"),
+  ("reference.gz","0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a")]{
+  let bytes=folder.as_ref().map(|dir|{
+   let path=dir.join(name);let bytes=fs::read(&path).unwrap_or_else(|e|panic!("read {}: {e}",path.display()));
+   assert_eq!(sha(&bytes),digest,"example energy data changed: {name}");println!("cargo:rerun-if-changed={}",path.display());bytes
+  }).unwrap_or_default();
+  fs::write(std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join(format!("energy-sample-{name}")),bytes).expect("Stage example energy data");
+ }
+}
+
 fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
@@ -110,6 +130,7 @@ fn check_catalog_bundle(root: &Path, country: &str) -> Result<(), String> {
 
 fn main() {
     basic_knowledge_bundle();
+    energy_sample();
     println!("cargo:rerun-if-env-changed=YHC_BILL_OCR_BUNDLE");
     println!("cargo:rustc-check-cfg=cfg(yhc_bill_ocr)");
     let bill_ocr = std::env::var_os("YHC_BILL_OCR_BUNDLE").map(|path| {
@@ -207,6 +228,27 @@ fn main() {
                 "the isolated desktop uses the staging data profile and no online updater");
             println!("cargo:rustc-env=YHC_DESKTOP_ISOLATED_ACCEPTANCE=1");
         }
+        // Installer trial on one computer: only a server on this computer. Its port names the trial, so every
+        // trial has its own data folder and sign-in, apart from the installed test version and other trials.
+        println!("cargo:rerun-if-env-changed=YHC_DESKTOP_TRIAL_ORIGIN");
+        let trial_origin = std::env::var("YHC_DESKTOP_TRIAL_ORIGIN").ok();
+        if let Some(origin) = &trial_origin {
+            assert!(isolated && origin.strip_prefix("http://127.0.0.1:").is_some_and(|port| port.parse::<u16>().is_ok_and(|port| port >= 1024)),
+                "an installer trial uses the isolated desktop and a server on this computer");
+            println!("cargo:rustc-env=YHC_DESKTOP_TRIAL_ORIGIN={origin}");
+            let trial = format!("installer-trial-{}", origin.trim_start_matches("http://127.0.0.1:"));
+            println!("cargo:rustc-env=YHC_DESKTOP_TRIAL_IDENTIFIER=com.yhcpoweros.product.staging.{trial}");
+            println!("cargo:rustc-env=YHC_DESKTOP_TRIAL_SIGN_IN=YHCPowerOS:Desktop:WeChat:v1:product:staging:{trial}");
+        }
+        // Builds without online updates still check the packaged program, with a key that never enables updates.
+        println!("cargo:rerun-if-env-changed=YHC_OEM_PROGRAM_PUBKEY");
+        if let Ok(key) = std::env::var("YHC_OEM_PROGRAM_PUBKEY") {
+            assert!(product_environment.as_deref() == Some("staging") && !product_updates,
+                "releases check packaged programs with the online update key");
+            assert!(!key.is_empty() && key.bytes().all(|b|b.is_ascii_alphanumeric()||b"+/=".contains(&b)), "public key invalid");
+            println!("cargo:rustc-env=YHC_OEM_PROGRAM_PUBKEY={key}");
+            println!("cargo:rustc-env=YHC_SOFTWARE_RELEASE_VERSION={}", env!("CARGO_PKG_VERSION"));
+        }
         if product_updates {
             assert!(bill_ocr.is_some(), "online desktop releases include the offline bill reader");
             assert!(edition_id == "cn", "product software update requires the CN edition");
@@ -234,7 +276,9 @@ fn main() {
                 println!("cargo:rustc-env=YHC_PORTABLE_CATALOG_MANIFEST_SHA256={digest}");
             }
             overlay["identifier"] = serde_json::json!(format!("com.yhcpoweros.product.{environment}"));
-            if isolated {
+            if let Some(origin) = &trial_origin {
+                overlay["identifier"] = serde_json::json!(format!("com.yhcpoweros.product.staging.installer-trial-{}", origin.trim_start_matches("http://127.0.0.1:")));
+            } else if isolated {
                 let continuity = std::env::var("YHC_DESKTOP_AI_CONTINUITY_CHECK").as_deref() == Ok("1");
                 if continuity {
                     println!("cargo:rustc-env=YHC_DESKTOP_AI_CONTINUITY_CHECK=1");
@@ -259,7 +303,7 @@ fn main() {
             } else {
                 "源和储 · YHCPowerOS"
             });
-            if isolated {
+            if isolated && trial_origin.is_none() {
                 windows[0]["title"] = serde_json::json!("源和储 · 储能隔离验收版");
             }
             overlay["app"] = serde_json::json!({"windows": windows});

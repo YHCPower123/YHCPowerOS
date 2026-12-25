@@ -357,6 +357,14 @@ def reader_allows(row, authenticated, *, member=False):
     return visibility == "GUEST" or authenticated and (visibility == "LOGIN" or visibility == "MEMBER" and member)
 
 
+def outline(card):
+    """A card without the article itself: enough to list, search by title, show its picture and open it."""
+    listed = {key: value for key, value in card.items() if key not in ("layers", "sources")}
+    reader = {key: value for key, value in card.get("reader", {}).items() if key not in ("figure", "demo")}
+    return {**listed, "layers": [], "sources": [], **({"reader": reader} if "reader" in card else {}),
+            **({"contents": "OUTLINE"} if card["layers"] else {})}
+
+
 class KnowledgeService:
     async def require_reader_media(self, identifier, version, path, authenticated):
         publication = await self.repository.publication()
@@ -377,6 +385,7 @@ class KnowledgeService:
         self.repository = repository
         self.commerce = None
         self._home = None
+        self._readings = {}
         self.models3d = None
 
     async def scene_names(self):
@@ -442,6 +451,31 @@ class KnowledgeService:
         if not authenticated:
             snapshot["audience"] = "GUEST"
         return snapshot
+
+    def keeps_published_reads(self):
+        from .repository import PostgresKnowledgeRepository
+        return isinstance(self.repository, PostgresKnowledgeRepository)
+
+    async def publication_mark(self):
+        """Changes with everything the library shows: its own publications and the names of the 3D scenes."""
+        scenes = await self.scene_names()
+        return await self.repository.head_revision(), None if scenes is None else frozenset(scenes.items())
+
+    async def reading(self, authenticated=True, *, member=False):
+        """The library as one kind of reader may see it, read once per publication: the list, and the articles by id."""
+        revision, scenes = await self.repository.head_revision(), await self.scene_names()
+        key = authenticated, member
+        kept = self._readings.get(key)
+        if kept is None or kept["mark"] != (revision, scenes):
+            snapshot = await self.snapshot(authenticated, member=member)
+            kept = {"mark": (snapshot["revision"], scenes), "revision": snapshot["revision"],
+                    "outline": {**snapshot, "contents": "OUTLINE", "cards": [outline(card) for card in snapshot["cards"]],
+                                "retrieval": [{key: row[key] for key in ("id", "aliases")} for row in snapshot["retrieval"]]},
+                    "articles": {card["id"]: card for card in snapshot["cards"] if card.get("canRead", True)}}
+            kept["words"] = {identifier: "\n".join(layer["text"] for layer in card["layers"]).lower()
+                             for identifier, card in kept["articles"].items()}
+            self._readings[key] = kept
+        return kept
 
     async def home(self):
         """What the library shows first: categories and a few article cards, the same for every reader and without text."""

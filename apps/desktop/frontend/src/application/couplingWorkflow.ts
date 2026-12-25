@@ -1,4 +1,4 @@
-import {FinancialWorkflow,rememberFinancialSession,qualifyFinancialResult as boundFinance} from './financialWorkflow';
+import {FinancialWorkflow,financialRequest,rememberFinancialSession,qualifyFinancialResult as boundFinance} from './financialWorkflow';
 import {confidenceKeyMetrics,couplingRunPrices,type CouplingRunPrices} from './couplingProjection';
 import {compiledPolicy,genericResident,residentModelCapacities,createResidentKeyReader,residentAnnualParameters,residentEligible,residentPrewarmEligible,residentAssetKey,validateCompiledPolicy,readResidentMetrics,readResidentAnnualCycles,mergeResidentKeyMetrics,readResidentSupplementaryMetrics,createResidentAssembler,type CouplingResidentPort,type CouplingMetricProgress,type ResidentAssemblyRequest} from './couplingResident';
 import {copyFormal,type FormalSimulationPort} from './simulationPresets';
@@ -28,6 +28,18 @@ export interface CouplingProgress{
  stage:CouplingFailureStage;model:ModelCode|null;
 }
 type ReportRunPhase=(progress:ProjectProgress)=>void;
+const physicalRequests=new WeakMap<CoupledResult,CoupledRequest>();
+/** What a finished run was calculated from, in the form of a saved calculation, for a host that keeps results itself. */
+export function calculationRecords(run:CouplingRun):ProjectCouplingArchive['calculation']['records']{
+ const records:ProjectCouplingArchive['calculation']['records']={};
+ for(const {physical,finance} of [{physical:run.actual,finance:run.finance},...Object.values(run.baselines)]){
+  const request=physicalRequests.get(physical),financial=financialRequest(finance);
+  if(!request||!financial)throw Error('PROJECT_RUN_STALE');
+  for(const [id,operation,payload,result] of [[physical.requestId,'COUPLED_FORMAL_FIRST_YEAR_V1',request,physical],[finance.requestId,'MODEL_FINANCIAL_STATEMENTS_V1',financial,finance]] as const)
+   records[id]={operation,request:{payload},boundRequest:{payload},result,runtimeManifest:{}} as unknown as typeof records[string];
+ }
+ return records;
+}
 export type CouplingRunOptions=Omit<CouplingFinancialOptions,'requestId'>&{includeBaselines?:boolean};
 type SavedCouplingRun=Pick<CouplingRun,'actual'|'finance'|'baselines'|'confidence'|'prices'>;
 function withIndependentConfidence(combined:CouplingRun['confidence'],code:ModelCode,independent:CouplingRun['confidence']):CouplingRun['confidence']{
@@ -349,7 +361,7 @@ export class CouplingWorkflow{
   for(const [id,scope] of this.active)if(kind===undefined||scope===kind){this.active.delete(id);void this.port.cancel(id).catch(()=>{});}
  }
  private current(p:number,f?:number){return this.alive&&p===this.physicalEpoch&&(f===undefined||f===this.financeEpoch);}
- private qualifyPhysical(raw:unknown,request:CoupledRequest){const result=parseCoupledResult(raw,request);this.pricesByResult.set(result,couplingRunPrices(result,request));return result;}
+ private qualifyPhysical(raw:unknown,request:CoupledRequest){const result=parseCoupledResult(raw,request);physicalRequests.set(result,request);this.pricesByResult.set(result,couplingRunPrices(result,request));return result;}
  private async calculate(request:CoupledRequest,epoch:number,baseline=false){
   const input=copyFormal(request);input.requestId=crypto.randomUUID();this.active.set(input.requestId,baseline?'BASELINE':'PHYSICAL');
   try{

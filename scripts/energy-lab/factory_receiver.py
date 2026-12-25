@@ -13,16 +13,70 @@ import secrets
 import sqlite3
 import sys
 import time
+import zlib
 if __name__=='__main__':
     stream=sys.modules[__name__]  # Native launcher includes the stream module above.
 else:
     import plant_stream as stream
 
-def destination(argv):
-    if not argv:return "staging.example.com","/api/v2/system/factory-meter-readings",False
-    require(argv in (['--production'],['--staging']))
-    host="yhcpower.com" if argv==['--production'] else "staging.example.com"
-    return host,"/api/v2/system/demo-campus-readings",True
+class Sample:
+    """The two published example sites, computed on this PC by the server's own rules.
+
+    The curves never change, so nothing is downloaded and no network is used."""
+    def __init__(self,folder):
+        require(folder.resolve()==folder and folder.is_dir())
+        sys.path.insert(0,str(folder))
+        from energy_fleet import public_campus
+        self.window=public_campus.window
+    def live(self,progress):
+        doc=self.window(int(time.time()),progress)
+        public_projection(doc)
+        return doc
+    def page(self,mid,begin,end):
+        doc=self.window(int(time.time()),history=f'{mid}={begin}-{end}')
+        public_projection(doc,True)
+        return doc
+    def close(self):pass
+
+class Remote:
+    """A plant that its owner has shared with this PC. Long gaps cost bandwidth, so ask for compression."""
+    HOST='staging.example.com'
+    PATH='/api/v2/system/factory-meter-readings'
+    LIMIT=16777216
+    def __init__(self,token):
+        self.con=None
+        self.headers={'Authorization':'Bearer '+token,'Cache-Control':'no-cache','Accept-Encoding':'gzip',
+            'X-YHC-Campus':'2','X-YHC-Period':'auto'}
+    def get(self,extra):
+        if self.con is None:self.con=http.client.HTTPSConnection(self.HOST,timeout=4)
+        self.con.request('GET',self.PATH,headers={**self.headers,**extra})
+        r=self.con.getresponse()
+        raw=r.read(self.LIMIT+1)
+        require(len(raw)<=self.LIMIT)
+        if r.getheader('Content-Encoding')=='gzip':
+            unpack=zlib.decompressobj(31)
+            raw=unpack.decompress(raw,self.LIMIT+1)
+            require(unpack.eof and len(raw)<=self.LIMIT)
+        return r.status,raw
+    def live(self,progress):
+        code,raw=self.get({'X-YHC-Progress':progress})
+        if code in (401,403):raise PermissionError()
+        if code!=200:raise OSError()
+        return json.loads(raw)
+    def page(self,mid,begin,end):
+        code,raw=self.get({'X-YHC-History':f'{mid}={begin}-{end}'})
+        if code in (403,422):return None
+        if code!=200:raise OSError()
+        return json.loads(raw)
+    def close(self):
+        if self.con:self.con.close()
+        self.con=None
+
+def unwatched(root,now):
+    # The page touches this file while it is open. Without a reader there is
+    # nothing to keep up to date; reopening the page fills the last 24 hours.
+    try:return abs(now-(root/'plant-viewer').stat().st_mtime)>IDLE
+    except FileNotFoundError:return True
 
 def public_projection(doc,history=False):
     sites=doc['sites']
@@ -32,6 +86,7 @@ def public_projection(doc,history=False):
     require(len({s['id'] for s in sites})==len(sites))
     for s in sites:
         require(s['park']=='制造业示范园区' and expected.get(s['id'])==(s['factory'],s['meters']))
+IDLE=300
 BJT=dt.timezone(dt.timedelta(hours=8))
 
 def require(ok):
@@ -171,9 +226,10 @@ def run():
         db.execute('pragma foreign_keys=on')
         db.execute('pragma synchronous=full')
         if not enabled(db,generation):return
-        host,path,public=destination(sys.argv[2:])
-        auth={}
-        if not public:
+        require(sys.argv[2:] in ([],['--sample']))
+        local=sys.argv[2:]==['--sample']
+        if local:source=Sample(root/'plant-sample')
+        else:
             if not key.exists():
                 with key.open('xb') as f:
                     f.write(protect(secrets.token_hex(32).encode(),root.name,True));f.flush();os.fsync(f.fileno())
@@ -182,13 +238,14 @@ def run():
             require(re.fullmatch('[0-9a-f]{64}',token))
             with db:
                 db.execute('update plant_control set receiver=? where generation=?',(hashlib.sha256(token.encode()).hexdigest(),generation))
-            auth={'Authorization':'Bearer '+token}
+            source=Remote(token)
         begun=time.monotonic()
         windows=stream.Windows(db,generation)
         preview=stream.Preview(root.name)
-        con=None
         progress=windows.resume()
         scan=0
+        # Filling a gap locally costs no traffic, so look for one more often.
+        rescan=20 if local else 120
         repairs=[]
         previous_clock=None
         due=time.monotonic()
@@ -196,17 +253,12 @@ def run():
             while enabled(db,generation):
                 started=time.monotonic()
                 now=int(time.time())
+                if local and unwatched(root,now):
+                    # A pulse of zero lets the page start a new reader at once.
+                    with db:db.execute("update plant_control set status='idle',pulse=0 where generation=? and enabled=1",(generation,))
+                    break
                 try:
-                    if con is None:con=http.client.HTTPSConnection(host,timeout=4)
-                    con.request('GET',path,headers={**auth,'Cache-Control':'no-cache',
-                        'X-YHC-Campus':'2','X-YHC-Period':'auto','X-YHC-Progress':','.join(f'{k}={v}' for k,v in progress.items())})
-                    r=con.getresponse()
-                    if r.status in (401,403):raise PermissionError()
-                    if r.status!=200:raise OSError()
-                    raw=r.read(16777217)
-                    require(len(raw)<=16777216)
-                    doc=json.loads(raw)
-                    if public:public_projection(doc)
+                    doc=source.live(','.join(f'{k}={v}' for k,v in progress.items()))
                     require(all('period' in s and 'through' in s for s in doc['sites']))
                     view=windows.accept(doc,int(time.time()))
                     if view is None:break
@@ -221,26 +273,18 @@ def run():
                     # preview. Only one bounded page between successful polls.
                     if time.monotonic()>=scan and not repairs:
                         repairs=list(windows.holes(doc['now']))
-                        scan=time.monotonic()+120
+                        scan=time.monotonic()+rescan
                     if repairs:
                         task=repairs.pop(0)
                         mid,plan,width,begin,end=task
                         try:
-                            con.request('GET',path,headers={**auth,'Cache-Control':'no-cache',
-                                'X-YHC-Period':'auto','X-YHC-Campus':'2','X-YHC-History':f'{mid}={begin}-{end}'})
-                            resp=con.getresponse()
-                            data=resp.read(16777217)
-                            require(len(data)<=16777216)
-                            if resp.status==200:
-                                page=json.loads(data)
-                                if public:public_projection(page,True)
-                                windows.patch(task,page,int(time.time()))
-                            elif resp.status not in (403,422):raise OSError()
+                            page=source.page(mid,begin,end)
+                            if page:windows.patch(task,page,int(time.time()))
                         except (OSError,http.client.HTTPException,ValueError,KeyError,TypeError):
-                            con.close();con=None
-                        if not repairs:scan=time.monotonic()+120
+                            source.close()
+                        if not repairs:scan=time.monotonic()+rescan
                 except Exception as ex:
-                    if con:con.close();con=None
+                    source.close()
                     windows.heartbeat=0;scan=0
                     status='pending' if isinstance(ex,PermissionError) else 'storage' if isinstance(ex,sqlite3.Error) else 'offline' if isinstance(ex,(OSError,http.client.HTTPException)) else 'invalid'
                     try:
@@ -254,7 +298,7 @@ def run():
                 while due>time.monotonic() and enabled(db,generation):
                     time.sleep(min(.5,max(0,due-time.monotonic())))
         finally:
-            if con:con.close()
+            source.close()
             windows.finish_pending()
             preview.buf.close()
             db.close()

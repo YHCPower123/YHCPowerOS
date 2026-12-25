@@ -1,4 +1,4 @@
-"""Request-local GEO selection inputs; no cache or stored catalog mutation."""
+"""GEO selection inputs of one request; no stored catalog mutation."""
 from typing import Any
 
 
@@ -160,7 +160,7 @@ def region_country(records, region_object_id):
 
 
 class GeoReadSnapshot:
-    """Immutable-by-convention, one operation's MVCC data; never retained on the service."""
+    """One operation's view of MVCC data. The records may be shared with other requests: never change them."""
     def __init__(self, records, absences, area_countries, *, region_countries=None, price_availability=None, residential_geo_scopes=None):
         self.residential_geo_scopes = residential_geo_scopes or []
         self.price_availability = price_availability

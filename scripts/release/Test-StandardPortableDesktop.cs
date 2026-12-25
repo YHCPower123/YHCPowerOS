@@ -25,6 +25,8 @@ internal static class TestStandardPortableDesktop
             Assembly assembly = Assembly.LoadFile(Path.Combine(root, "官方 release", Installer));
             Type payloadType = assembly.GetType("StandardPortablePayload", true);
             Type wizardType = assembly.GetType("StandardPortableDesktop+Wizard", true);
+            // Never look at the installations of the person who runs the checks.
+            TestInstalledCopy.UseFolders(wizardType, Path.Combine(root, "no programs"), Path.Combine(root, "no desktop"), Path.Combine(root, "no data"));
             string destination = Path.Combine(root, "installed", new string('A', 113), "解压 后目录");
 
             using (IDisposable official = Open(payloadType, root, "官方 release"))
@@ -37,6 +39,9 @@ internal static class TestStandardPortableDesktop
                 Equal("release data", File.ReadAllText(Path.Combine(destination, "resources/first-release/seed.txt")), "Catalog data missing.");
                 if (File.Exists(Path.Combine(destination, "resources/first-release/stale.txt")))
                     throw new Exception("An older bundled catalog escaped the explicitly supplied release catalog.");
+                CheckKit(destination, root, "官方 release");
+                if (Directory.Exists(Path.Combine(destination, "installation-source")))
+                    throw new Exception("A standard installation must not carry a package brand.");
                 Expect<IOException>(() => Install(payloadType, official, destination, CancellationToken.None, null));
                 Equal(args[1], Sha(Path.Combine(destination, "YHCPowerOS.exe")), "Existing install was overwritten.");
             }
@@ -49,11 +54,13 @@ internal static class TestStandardPortableDesktop
                 Equal(args[1], Sha(Path.Combine(target, "YHCPowerOS.exe")), "OEM executable changed.");
                 if (!File.Exists(Path.Combine(target, "installation-source", "icon.ico")))
                     throw new Exception("The verified OEM installation-source icon must persist independently of runtime entitlement.");
+                CheckSource(target, Path.Combine(root, "brand assets"));
+                CheckKit(target, root, "OEM release");
                 if (Directory.Exists(Path.Combine(target, "brand")) || Directory.Exists(Path.Combine(target, ".oem")))
                     throw new Exception("OEM wizard data persisted in the installed application.");
                 string oemDesktop = Path.Combine(root, "oem test oemDesktop");
                 Directory.CreateDirectory(oemDesktop);
-                string stem = "衡阳验收团队 YHCPowerOS 测试版 (00000000)";
+                string stem = "衡阳验收团队 测试版";
                 string other = Path.Combine(oemDesktop, stem + ".lnk");
                 File.WriteAllText(other, "unrelated user link");
                 MethodInfo create = assembly.GetType("StandardPortableDesktop", true).GetMethod(
@@ -83,6 +90,16 @@ internal static class TestStandardPortableDesktop
 
             using (IDisposable badBrand = Open(payloadType, root, "Invalid OEM"))
                 CheckWelcome(wizardType, badBrand, "源和储", true);
+
+            // An earlier package has no installer signature; it installs without the kit.
+            using (IDisposable unsigned = Open(payloadType, root, "Unsigned"))
+            {
+                CheckWelcome(wizardType, unsigned, "源和储", false);
+                string target = Path.Combine(root, "installed", "Unsigned");
+                Install(payloadType, unsigned, target, CancellationToken.None, null);
+                if (Directory.Exists(Path.Combine(target, "installation-kit")))
+                    throw new Exception("An unsigned installer must not be kept.");
+            }
 
             foreach (string package in new[] { "Extra", "Duplicate", "Manifest changed", "Traversal" })
                 Expect<InvalidDataException>(() => Open(payloadType, root, package).Dispose());
@@ -119,6 +136,8 @@ internal static class TestStandardPortableDesktop
             Directory.CreateDirectory(desktop);
             CheckShortcut(assembly.GetType("StandardPortableDesktop", true), desktop, destination);
             Console.WriteLine("Standard package checks passed: Windows welcome, installation, shortcut, brand fallback, payload validation, permission and rollback.");
+            new TestInstalledCopy(assembly, root).Run();
+            Console.WriteLine("Upgrade checks passed: recognition, replacement, running program, failure, cancellation, own files, shortcuts and the wizard pages.");
             return 0;
         }
         catch (Exception failure)
@@ -128,16 +147,40 @@ internal static class TestStandardPortableDesktop
         }
     }
 
-    private static IDisposable Open(Type type, string root, string folder)
+    // The signed files unchanged, plus a record that only fits this folder on this computer.
+    private static void CheckSource(string target, string assets)
+    {
+        string folder = Path.Combine(target, "installation-source");
+        foreach (string name in new[] { "oem-brand.json", "oem-brand.sig", "oem-logo.png" })
+            Equal(Sha(Path.Combine(assets, name)), Sha(Path.Combine(folder, name)), "The installed " + name + " changed.");
+        string record = System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(
+            File.ReadAllBytes(Path.Combine(folder, "installation.dat")),
+            System.Text.Encoding.UTF8.GetBytes("YHCPowerOS:installation-source:v1"), DataProtectionScope.LocalMachine));
+        Equal(Sha(Path.Combine(assets, "oem-brand.json")) + "\n" + Path.Combine(target, "YHCPowerOS.exe"), record,
+            "The installation record is wrong.");
+        Equal("5", Directory.GetFiles(folder).Length.ToString(), "Unexpected files in installation-source.");
+    }
+
+    private static void CheckKit(string target, string root, string package)
+    {
+        string kit = Path.Combine(target, "installation-kit");
+        Equal(Sha(Path.Combine(root, package, Installer)), Sha(Path.Combine(kit, "installer.exe")), "The kept installer changed.");
+        Equal(Sha(Path.Combine(root, "brand assets", "installer.minisig")), Sha(Path.Combine(kit, "installer.exe.minisig")),
+            "The kept installer signature changed.");
+        Equal("2", Directory.GetFiles(kit).Length.ToString(), "Unexpected files in installation-kit.");
+    }
+
+    internal static IDisposable Open(Type type, string root, string folder)
     {
         return (IDisposable)Activator.CreateInstance(type, Members, null,
             new object[] { Path.Combine(root, folder, Installer) }, null);
     }
 
-    private static void Install(Type type, IDisposable payload, string destination, CancellationToken cancellation, Action<int> progress)
+    internal static void Install(Type type, IDisposable payload, string destination, CancellationToken cancellation, Action<int> progress,
+        object previous = null)
     {
         type.GetMethod("Install", Members).Invoke(payload, new object[] {
-            destination, progress ?? delegate {}, cancellation
+            destination, previous, progress ?? delegate {}, cancellation
         });
     }
 
@@ -153,7 +196,7 @@ internal static class TestStandardPortableDesktop
             var logo = FindLogo(form);
             if (logo == null || form.Icon == null || (brand == "衡阳验收团队" ? logo.Width != 1 : logo.Width <= 1))
                 throw new Exception("Welcome logo or icon did not load for " + brand + ".");
-            if (copy.Contains("重新生成品牌安装文件夹") != warning)
+            if (copy.Contains("重新生成专属安装包") != warning)
                 throw new Exception("Unexpected branding warning.");
         }
     }
@@ -202,7 +245,7 @@ internal static class TestStandardPortableDesktop
         finally { Marshal.FinalReleaseComObject(shell); }
     }
 
-    private static string AllText(Control control)
+    internal static string AllText(Control control)
     {
         string copy = control.Text;
         foreach (Control child in control.Controls)
@@ -210,7 +253,7 @@ internal static class TestStandardPortableDesktop
         return copy;
     }
 
-    private static string Sha(string file)
+    internal static string Sha(string file)
     {
         using (var sha = SHA256.Create())
         using (var bytes = File.OpenRead(file))
@@ -223,13 +266,13 @@ internal static class TestStandardPortableDesktop
             throw new Exception("Failed or stopped installation left files behind.");
     }
 
-    private static void Equal(string expected, string actual, string description)
+    internal static void Equal(string expected, string actual, string description)
     {
         if (expected != actual)
             throw new Exception(description + " Expected \"" + expected + "\"; got \"" + actual + "\".");
     }
 
-    private static void Expect<T>(Action action) where T : Exception
+    internal static void Expect<T>(Action action) where T : Exception
     {
         try { action(); }
         catch (TargetInvocationException failure)

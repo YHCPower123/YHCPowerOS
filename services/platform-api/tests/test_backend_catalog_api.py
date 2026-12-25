@@ -544,6 +544,11 @@ def test_v2_tou_effective_year_route_returns_mixed_published_months(tmp_path: Pa
             assert [item["releaseId"] for item in months] == [uid(801)] * 5 + [uid(802)] * 3 + [uid(991)] * 4
             assert months[4]["periods"][0]["tierCode"] == "FLAT"
             assert months[5]["periods"][0]["tierCode"] == "PEAK"
+            full = await client.get("/api/v2/catalog/tou-plans/effective-year", params={"priceAreaObjectId": uid(700), "year": 2025, "countryCode": "CN", "projection": "business-1", "includeRecords": "true"})
+            assert full.status_code == 200, full.text
+            for item in full.json()["months"]:
+                month = await client.get("/api/v2/catalog/tou-plans/effective", params={"priceAreaObjectId": uid(700), "simulationMonth": item["simulationMonth"], "countryCode": "CN", "projection": "business-1"})
+                assert item == month.json() and item["record"] is not None
             future = await client.get("/api/v2/catalog/tou-plans/effective-year", params={"priceAreaObjectId": uid(700), "year": 2027, "countryCode": "CN", "userType": "单一制"})
             assert future.status_code == 200, future.text
             assert [item["releaseId"] for item in future.json()["months"]] == [uid(991)] * 12

@@ -446,3 +446,25 @@ def test_mechanism_prices_are_known_by_name_and_remarks_keep_their_lines():
             'modelCode': 'PV', 'projectType': 'RESIDENTIAL', 'regionObjectId': 'sh', 'applicableRegionObjectIds': ['sh'], 'executionYears': 10,
             'eligibleRatio': '0.8', 'effectiveToMonthExclusive': None, 'coalBenchmarkCnyPerKwh': None, 'currency': 'CNY'}
     run(scenario())
+
+
+def test_sheets_of_a_site_update_are_published_once_and_later_edits_stay(tmp_path, capsys):
+    import json
+    from yhcpower_platform.data_import import bundled
+
+    async def scenario():
+        kind = Prices()
+        service = ImportService([kind], InMemoryBatchStore())
+        (tmp_path / 'new.xlsx').write_bytes(sheet(kind, [{'area': '甲', 'price': '0.7'}, {'area': '丙', 'price': '0.8'}]))
+        (tmp_path / 'same.xlsx').write_bytes(sheet(kind, [{'area': '乙', 'price': '0.6', 'note': '旧'}]))
+        (tmp_path / 'broken.xlsx').write_bytes(sheet(kind, [{'area': '甲', 'price': '-1'}]))
+        entries = [{'file': name, 'kind': 'prices', 'parameters': {'month': '2026-09'}} for name in ('new.xlsx', 'same.xlsx', 'broken.xlsx')]
+        (tmp_path / 'index.json').write_text(json.dumps(entries), encoding='utf-8')
+        assert await bundled.install(service, tmp_path) is False
+        assert len(kind.applied) == 1 and kind.rows[('甲',)]['price'] == '0.7' and kind.rows[('丙',)]['price'] == '0.8'
+        kind.rows[('甲',)]['price'], kind.rows[('乙',)]['price'] = '0.9', '0.95'
+        (tmp_path / 'index.json').write_text(json.dumps(entries[:2]), encoding='utf-8')
+        assert await bundled.install(service, tmp_path) is True
+        assert len(kind.applied) == 1 and (kind.rows[('甲',)]['price'], kind.rows[('乙',)]['price']) == ('0.9', '0.95')
+    run(scenario())
+    assert '没有导入 broken.xlsx' in capsys.readouterr().out

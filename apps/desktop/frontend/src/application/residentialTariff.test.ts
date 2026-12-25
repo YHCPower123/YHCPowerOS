@@ -97,3 +97,25 @@ it('browses exact resident groups under one entry without collapsing seasons or 
   expect(resolveResidentialTariff({...q,regionObjectId:'a',schemeCode:'OTHER_GROUP',voltageKv:'0.22'},c).status).toBe('MISSING');
   expect(JSON.stringify(c)).toBe(before);
  });
+
+import {residentialForRegion,residentialMonths} from './residentialTariff';
+it('gives a city its own price, every other place the shared one, and a province its capital\'s',()=>{
+ const ownId='00000000-0000-4000-8000-000000009998',ownRelease='00000000-0000-4000-8000-000000009999',c=residentialCatalog() as any,shared=c['retail-tou-tariffs'].records[0],own=structuredClone(shared);
+ own.release.objectId=ownId;own.release.releaseId=ownRelease;own.data.schemeCode='HOME_0000000000';own.data.displayName='乙市';c['retail-tou-tariffs'].records=[shared,own];
+ const release=(categoryCode:string,objectId:string)=>({categoryCode,objectId,releaseId:`${objectId}-r`,scopeType:'GLOBAL',ownerOemId:null,status:'PUBLISHED',validFrom:'2023-01-01T00:00:00Z',validTo:null});
+ const region=(objectId:string,level:string,parent:string|null)=>({release:release('ADMIN_REGION',objectId),data:{level,regionCode:objectId,parentRegionReleaseId:parent}}),area=shared.data.priceAreaObjectId;
+ c['geo-grid'].records=[{release:release('PRICE_AREA',area),data:{}},{release:release('REGION_PRICE_AREA_BINDING','bind'),data:{regionObjectId:'p',regionReleaseId:'p-r',priceAreaObjectId:area,priceAreaReleaseId:`${area}-r`,coverageType:'PROVINCE_DEFAULT'}},
+  region('CN','COUNTRY',null),region('p','PROVINCE','CN-r'),region('a','CITY','p-r'),region('b','CITY','p-r'),region('b1','COUNTY','b-r')];
+ c['geo-grid'].residentialGroupBindings=[{countryCode:'CN',objectId:ownId,regionObjectIds:['b'],excludedRegionObjectIds:[],qualification:''}];
+ const q={countryCode:'CN',priceAreaObjectId:shared.data.priceAreaObjectId,month:'2024-01'},at=(regionObjectId:string)=>residentialForRegion({...q,regionObjectId},c);
+ const used=(regionObjectId:string)=>{const r=resolveResidentialTariff({...q,regionObjectId,voltageKv:'0.22'},c);return r.status==='RESOLVED'?r.value.releaseId:r.reason;};
+ expect(['a','b','b1','p'].map(id=>at(id).current?.release.objectId)).toEqual([shared.release.objectId,ownId,ownId,shared.release.objectId]);
+ expect(at('p').others).toEqual([own]);
+ expect(used('b1')).toBe(ownRelease);
+ c.regionSeats={p:'b1'};
+ expect(at('p')).toEqual({current:own,others:[shared]});
+ expect(used('p')).toBe(ownRelease);
+});
+it('writes months the way people say them',()=>{
+ expect([[1,2,3,11,12],[5,6,7,8,9,10],[6,10],[1,2,3,4,5,6,7,8,9,10,11,12]].map(residentialMonths)).toEqual(['11–3 月','5–10 月','6、10 月','全年']);
+});

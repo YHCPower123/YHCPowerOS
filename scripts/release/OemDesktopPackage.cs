@@ -32,21 +32,7 @@ internal sealed class OemDesktopPackage
     {
         descriptor = readFile(DescriptorFile, 4096);
         signature = readFile(SignatureFile, 512);
-        VerifyDescriptor(descriptor, signature);
-
-        var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
-        object schema;
-        Guid organizationId;
-        if (values == null || values.Count != 7 || !values.TryGetValue("schemaVersion", out schema) ||
-            !(schema is int) || (int)schema != 1 ||
-            !Guid.TryParseExact(ReadString(values, "organizationId"), "D", out organizationId) || organizationId == Guid.Empty ||
-            ReadString(values, "environment") != PortableDesktop.EnvironmentName)
-            throw Invalid();
-
-        OrganizationId = organizationId;
-        Name = ReadString(values, "displayName");
-        if (Name.Length > 80 || string.IsNullOrWhiteSpace(Name) || Name != Name.Trim() || Array.Exists(Name.ToCharArray(), char.IsControl))
-            throw Invalid();
+        Dictionary<string, object> values = ReadDescriptor(descriptor, signature, out OrganizationId, out Name);
 
         logo = readFile(LogoFile, 4 * 1024 * 1024);
         installerSignature = readFile(InstallerSignatureFile, 4096);
@@ -59,11 +45,44 @@ internal sealed class OemDesktopPackage
         icon = MakeIcon(logo);
     }
 
+    private static Dictionary<string, object> ReadDescriptor(byte[] descriptor, byte[] signature, out Guid organizationId, out string name)
+    {
+        VerifyDescriptor(descriptor, signature);
+        var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
+        object schema;
+        if (values == null || values.Count != 7 || !values.TryGetValue("schemaVersion", out schema) ||
+            !(schema is int) || (int)schema != 1 ||
+            !Guid.TryParseExact(ReadString(values, "organizationId"), "D", out organizationId) || organizationId == Guid.Empty ||
+            ReadString(values, "environment") != PortableDesktop.EnvironmentName)
+            throw Invalid();
+
+        name = ReadString(values, "displayName");
+        if (name.Length > 80 || string.IsNullOrWhiteSpace(name) || name != name.Trim() || Array.Exists(name.ToCharArray(), char.IsControl))
+            throw Invalid();
+        return values;
+    }
+
 #if !YHC_LEGACY_EMBEDDED
+    internal const string InstallerSignatureEntry = ".oem/installer.minisig";
+
+    // The organisation of the package that made an installation, from its installation-source folder.
+    internal static Guid ReadInstalled(string folder, out string name)
+    {
+        Guid organizationId;
+        ReadDescriptor(ReadFile(folder, DescriptorFile, 4096), ReadFile(folder, SignatureFile, 512), out organizationId, out name);
+        return organizationId;
+    }
+
     internal static bool IsDisplayEntry(string name)
     {
         return name == ".oem/" + DescriptorFile || name == ".oem/" + SignatureFile ||
-            name == ".oem/" + LogoFile || name == ".oem/installer.minisig";
+            name == ".oem/" + LogoFile || name == InstallerSignatureEntry;
+    }
+
+    internal static byte[] ReadInstallerSignature(ZipArchiveEntry entry)
+    {
+        using (var stream = entry.Open())
+            return ReadBytes(stream, entry.Length, 4096);
     }
 
     internal static OemDesktopPackage ReadDisplayEntries(string installerPath, IDictionary<string, ZipArchiveEntry> entries)
@@ -73,7 +92,7 @@ internal sealed class OemDesktopPackage
         using (var installer = File.OpenRead(installerPath))
         {
             return new OemDesktopPackage((name, limit) => {
-                string key = ".oem/" + (name == InstallerSignatureFile ? "installer.minisig" : name);
+                string key = name == InstallerSignatureFile ? InstallerSignatureEntry : ".oem/" + name;
                 ZipArchiveEntry entry;
                 if (!entries.TryGetValue(key, out entry))
                     throw Invalid();
@@ -97,13 +116,22 @@ internal sealed class OemDesktopPackage
             return (Icon)image.Clone();
     }
 
-    // Installation provenance is shell artwork, never a runtime OEM entitlement.
-    internal void WriteShortcutIcon(string root)
+    // The installed program verifies these files again (oem_source.rs). They choose the name and
+    // logo shown without an account brand and never grant an account anything.
+    internal void WriteInstallationSource(string root, string installedApp)
     {
         string folder = Path.Combine(root, "installation-source");
         Directory.CreateDirectory(folder);
-        using (var file = new FileStream(Path.Combine(folder, "icon.ico"), FileMode.CreateNew, FileAccess.Write))
-            file.Write(icon, 0, icon.Length);
+        WriteNew(folder, "icon.ico", icon);
+        WriteNew(folder, DescriptorFile, descriptor);
+        WriteNew(folder, SignatureFile, signature);
+        WriteNew(folder, LogoFile, logo);
+        // Ties the files to this folder on this computer, so that a copy elsewhere shows no brand.
+        string package;
+        using (var sha = SHA256.Create())
+            package = BitConverter.ToString(sha.ComputeHash(descriptor)).Replace("-", "").ToLowerInvariant();
+        WriteNew(folder, "installation.dat", ProtectedData.Protect(Utf8.GetBytes(package + "\n" + installedApp),
+            Utf8.GetBytes("YHCPowerOS:installation-source:v1"), DataProtectionScope.LocalMachine));
     }
 #else
     internal static OemDesktopPackage ReadAdjacent(string installerPath)
@@ -251,7 +279,6 @@ internal sealed class OemDesktopPackage
         return value;
     }
 
-#if YHC_LEGACY_EMBEDDED
     private static byte[] ReadFile(string folder, string name, int maxBytes)
     {
         string path = Path.Combine(folder, name);
@@ -260,7 +287,6 @@ internal sealed class OemDesktopPackage
         using (var stream = File.OpenRead(path))
             return ReadBytes(stream, stream.Length, maxBytes);
     }
-#endif
 
     private static byte[] ReadBytes(Stream stream, long length, int maxBytes)
     {
@@ -297,13 +323,13 @@ internal sealed class OemDesktopPackage
             output.Write(bytes, 0, bytes.Length);
     }
 
+#endif
+
     private static void WriteNew(string directory, string name, byte[] bytes)
     {
         using (var output = new FileStream(Path.Combine(directory, name), FileMode.CreateNew, FileAccess.Write))
             output.Write(bytes, 0, bytes.Length);
     }
-
-#endif
 
     private static InvalidDataException Invalid()
     {
