@@ -19,6 +19,7 @@ NET=yhc-net PG=yhc-postgres IMAGE=yhc-platform
 . "$ROOT/site.env"   # YHC_ENVIRONMENT YHC_ORIGIN YHC_UID YHC_GID，以及可选的 YHC_PROCESSES
 # 网关也随版本更换时再填 YHC_GATEWAY_FILE（正在用的配置）、YHC_GATEWAY_BIN（caddy 程序）、YHC_GATEWAY_RESTART（重启命令）
 umask 077
+[ -e "$ROOT/api.env" ] || : >"$ROOT/api.env"  # 可选：需要改动程序默认做法时才填写
 
 # 同一时间只做一件会改动版本的事，不管是总后台点的还是粘贴命令运行的。
 alone() {
@@ -64,12 +65,20 @@ CONNECT='
   export DATABASE_URL="postgresql://yhcpower_runtime:$password@postgres/yhcpower"
 '
 
+# 新装的网站不用填写 api.env；填写过的以 api.env 为准。
+api_defaults() {
+  local item
+  for item in YHCPOWER_PRODUCT_WECHAT_OFFICIAL=true YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR=/srv/secrets/wechat YHCPOWER_TEMPORARY_PROJECTS=1; do
+    grep -q "^${item%%=*}=" "$ROOT/api.env" || printf -- '-e %s ' "$item"
+  done
+}
+
 # 用法：start_api <容器名> <端口> <版本文件夹> [docker 参数…]
 start_api() {
   local name=$1 port=$2 folder=$3 release; shift 3; release=$(basename "$folder")
   docker run -d --name "$name" --network $NET --restart unless-stopped --user "$YHC_UID:$YHC_GID" \
     --label "yhc.release=$release" --log-opt max-size=20m --log-opt max-file=3 -p "127.0.0.1:$port:8000" \
-    --env-file "$ROOT/api.env" -e "YHCPOWER_ENVIRONMENT=$YHC_ENVIRONMENT" -e YHCPOWER_VERSION_MANIFEST=/srv/release/manifest.json \
+    --env-file "$ROOT/api.env" $(api_defaults) -e "YHCPOWER_ENVIRONMENT=$YHC_ENVIRONMENT" -e YHCPOWER_VERSION_MANIFEST=/srv/release/manifest.json \
     -e "YHCPOWER_WECHAT_LOGIN_ORIGIN=$YHC_ORIGIN" -e "YHCPOWER_PRODUCT_WEB_ORIGIN=$YHC_ORIGIN" \
     -e YHCPOWER_KNOWLEDGE_MEDIA_ROOT=/srv/release/knowledge-v2 -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
     -e YHCPOWER_SITE_CONFIG_DIR=/srv/data/site-config -e YHCPOWER_SITE_CONFIG_KEY_FILE=/srv/secrets/site-config.key \

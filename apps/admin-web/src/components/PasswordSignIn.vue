@@ -46,5 +46,6 @@ input { box-sizing: border-box; width: 100%; margin-top: .35rem; padding: .6rem;
 small { display: block; margin-top: .5rem; color: #5b7075; }
 button { margin-top: 1rem; padding: .5rem 1rem; cursor: pointer; }
 .link { color: #1c5f9c; background: none; border: 0; text-decoration: underline; }
+p[role=alert] { margin: 1rem 0 0; }
 code { word-break: break-all; }
 </style>

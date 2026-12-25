@@ -64,6 +64,6 @@ const missing = computed(() => config.value ? [
 
 <style scoped>
 ol { margin: 0; padding-left: 1.3rem; }
-.link { padding: 0 .2rem; color: var(--yhc-blue-action); cursor: pointer; background: none; border: 0; text-decoration: underline; }
+.card button.link { min-height: 0; padding: 0 .2rem; font-size: inherit; color: var(--yhc-blue-action); cursor: pointer; background: none; border: 0; text-decoration: underline; }
 .missing { margin: .75rem 0 0; font-weight: 600; }
 </style>

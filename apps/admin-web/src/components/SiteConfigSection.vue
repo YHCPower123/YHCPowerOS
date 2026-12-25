@@ -83,6 +83,7 @@ summary b { min-width: 7rem; }
 form { margin-top: 1rem; }
 .hint, small { color: var(--yhc-text-muted); }
 .address code { word-break: break-all; }
+.fields label { align-content: start; }
 label.wrong :is(input, textarea) { border-color: var(--yhc-danger); }
 .error { color: var(--yhc-danger); }
 .actions { margin-top: 1rem; }

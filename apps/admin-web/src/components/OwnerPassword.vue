@@ -39,6 +39,7 @@ summary b { min-width: 7rem; }
 .use { flex: 1; min-width: 12rem; }
 .use, .hint, small, .mark { color: var(--yhc-text-muted); font-size: .9rem; }
 .mark.set { color: var(--yhc-blue-action); font-weight: 600; }
+.fields label { align-content: start; }
 form { margin-top: 1rem; }
 .error { color: var(--yhc-danger); }
 .hint, .actions { margin: 1rem 0 0; }
