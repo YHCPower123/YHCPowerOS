@@ -67,6 +67,13 @@ it('shows both lines and lets the owner choose one', async () => {
   expect(page.find('[data-result]').exists()).toBe(false);
 });
 
+it('says that a line is slow when the test file does not arrive in time', async () => {
+  server([{ ...idle, lines: [{ key: 'github', name: 'GitHub', state: 'READY', speed: 0, measuredAt: null }], route: 'auto' }]);
+  const page = mount(SystemUpdateView);
+  await flushPromises();
+  expect(page.get('[data-lines]').text()).toContain('能连上，但是很慢');
+});
+
 it('offers nothing without a working updater', async () => {
   server([{ state: 'MISSING' }]);
   const missing = mount(SystemUpdateView);

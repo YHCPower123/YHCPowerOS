@@ -13,7 +13,7 @@ const working = computed(() => !!saved.value?.waiting || !!saved.value?.checking
 const at = computed(() => steps.findIndex(row => row.key === job.value?.step));
 const routes: readonly { key: 'auto' | LineKey; title: string }[] = [{ key: 'auto', title: '自动选快的' }, { key: 'gitee', title: 'Gitee' }, { key: 'github', title: 'GitHub' }];
 const speed = (row: UpdateLine) => row.state === 'DOWN' ? '连不上' : row.speed === null ? (row.state === 'READY' ? '能连上，还没有测速' : '还没有检查')
-  : row.speed >= 1048576 ? `每秒 ${(row.speed / 1048576).toFixed(1)} MB` : `每秒 ${Math.max(1, Math.round(row.speed / 1024))} KB`;
+  : row.speed === 0 ? '能连上，但是很慢' : row.speed >= 1048576 ? `每秒 ${(row.speed / 1048576).toFixed(1)} MB` : `每秒 ${Math.max(1, Math.round(row.speed / 1024))} KB`;
 const lineName = (key: LineKey | null | undefined) => saved.value?.lines?.find(row => row.key === key)?.name;
 const name = (row: { version: string | null; release: string }) => `${row.version ?? ''}（${row.release.slice(0, 7)}）`;
 const result = (row: UpdateJob) => row.state === 'DONE' ? '已完成' : row.state === 'FAILED' ? row.message ?? '没有完成' : '进行中';

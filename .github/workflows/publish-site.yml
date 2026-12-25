@@ -59,7 +59,7 @@ jobs:
     needs: build
     if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' || inputs.channel == 'stable')
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 120 # 运行环境第一次同步到 Gitee 很慢
     permissions:
       contents: write
     steps:

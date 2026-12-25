@@ -2,8 +2,8 @@
 # 把 main 和发布分支原样同步到 Gitee，提交号和 GitHub 相同。令牌从环境变量 GITEE_TOKEN 读取，不写进地址和日志。
 set -euo pipefail
 target=${YHC_GITEE:-https://gitee.com/yhcpower/YHCPowerOS.git}
-# 发布信息放在最后，它写到的文件先到齐
-branches=(main site-speed site-runtime site-testing site)
+# 发布信息放在它写到的版本后面。运行环境最大、很少变化，放在最后：传得慢也不耽误更新，服务器缺它时会从 GitHub 取
+branches=(main site-speed site-testing site-testing-info site site-info site-runtime)
 for branch in "${branches[@]}"; do
   [ -n "$(git ls-remote origin "refs/heads/$branch")" ] || continue
   if [ "$branch" = main ]; then depth=(); force=; else depth=(--depth=31); force=+; fi
