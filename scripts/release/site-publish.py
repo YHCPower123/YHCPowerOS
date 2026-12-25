@@ -28,8 +28,8 @@ REMOTE = os.environ.get("YHC_REMOTE", "origin")
 BRANCH = {"testing": "site-testing", "stable": "site"}
 PART = 40 * 1024 * 1024  # Gitee 每个文件最多 50 MB
 KEPT = 30  # 发布分支保留这么多次记录，然后重新开始，仓库不会越来越大
-AUTHOR = {"GIT_AUTHOR_NAME": "YHCPower", "GIT_AUTHOR_EMAIL": "YHCPower123@users.noreply.github.com",
-          "GIT_COMMITTER_NAME": "YHCPower", "GIT_COMMITTER_EMAIL": "YHCPower123@users.noreply.github.com"}
+AUTHOR = {"GIT_AUTHOR_NAME": "YHCPower", "GIT_AUTHOR_EMAIL": "369936909+YHCPower123@users.noreply.github.com",
+          "GIT_COMMITTER_NAME": "YHCPower", "GIT_COMMITTER_EMAIL": "369936909+YHCPower123@users.noreply.github.com"}
 
 
 def git(*arguments, **options):
