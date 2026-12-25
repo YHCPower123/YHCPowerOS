@@ -88,7 +88,7 @@ def create_public_pages_router(web, repository, credentials_dir=None):
         return Response(about, media_type='text/html', headers={
             **HEADERS,
             'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; "
-            f"img-src data:; style-src 'unsafe-inline'; script-src {scripts}",
+            f"img-src 'self' data:; style-src 'unsafe-inline'; script-src {scripts}",
         })
 
     @router.get('/download', include_in_schema=False)

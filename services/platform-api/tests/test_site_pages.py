@@ -92,6 +92,7 @@ def test_an_old_workspace_address_opens_the_new_page_except_in_the_mini_program(
 def test_introduction_and_download_page(tmp_path):
     web = site(lambda login: create_public_pages_router(login, Store(), tmp_path))
     about = web.get('/about')
+    assert '/workspace/brand.png' in about.text and "img-src 'self' data:" in about.headers['content-security-policy']
     assert about.status_code == 200 and "script-src 'sha256-" in about.headers['content-security-policy']
     assert 'href="/workspace"' not in about.text
     page = web.get('/download').text
