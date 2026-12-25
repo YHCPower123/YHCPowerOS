@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..data_supply.content import content_root
 from ..request_guard import request_address
 from .account_models import RenameAccountRequest
 from .account_service import AccountError, token_hash
@@ -425,8 +426,11 @@ class WebLogin:
                 folder = request.url.path.split("/", 2)[1]
                 if folder == "model":
                     await self.current_user(request)
-                path = (self.client_dir / folder / name).resolve()
-                if not path.is_relative_to(self.client_dir / folder) or not path.is_file():
+                root = self.client_dir / folder
+                if folder in ("models3d", "visual-v62") and (content := content_root(f"web/{folder}")) and (content / name).is_file():
+                    root = content.resolve()
+                path = (root / name).resolve()
+                if not path.is_relative_to(root) or not path.is_file():
                     raise HTTPException(404, "Not Found")
                 cache = {"assets": "public, max-age=31536000, immutable",
                          "model": "private, max-age=31536000, immutable",

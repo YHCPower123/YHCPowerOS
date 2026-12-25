@@ -80,7 +80,8 @@ start_api() {
     --label "yhc.release=$release" --log-opt max-size=20m --log-opt max-file=3 -p "127.0.0.1:$port:8000" \
     --env-file "$ROOT/api.env" $(api_defaults) -e "YHCPOWER_ENVIRONMENT=$YHC_ENVIRONMENT" -e YHCPOWER_VERSION_MANIFEST=/srv/release/manifest.json \
     -e "YHCPOWER_WECHAT_LOGIN_ORIGIN=$YHC_ORIGIN" -e "YHCPOWER_PRODUCT_WEB_ORIGIN=$YHC_ORIGIN" \
-    -e YHCPOWER_KNOWLEDGE_MEDIA_ROOT=/srv/release/knowledge-v2 -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
+    -e "YHCPOWER_KNOWLEDGE_MEDIA_ROOT=$([ -d "$folder/knowledge-v2" ] && echo /srv/release || echo /srv/data/content)/knowledge-v2" \
+    -e YHCPOWER_CONTENT_DIR=/srv/data/content -e YHCPOWER_DATA_SUPPLY_DIR=/srv/data/supply -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
     -e YHCPOWER_SITE_CONFIG_DIR=/srv/data/site-config -e YHCPOWER_SITE_CONFIG_KEY_FILE=/srv/secrets/site-config.key \
     -e YHCPOWER_CLOUD_PROJECT_DIR=/srv/data/cloud-projects -e YHCPOWER_DATABASE_POOL_SIZE=8 -e YHCPOWER_TRUSTED_PROXY=1 \
     $([ ! -d "$folder/app" ] || printf -- '-e PYTHONPATH=/srv/release/app') \
@@ -184,6 +185,14 @@ site_config_folder() {
   chown "$YHC_UID:$YHC_GID" "$key.new"; chmod 400 "$key.new"; mv "$key.new" "$key"
 }
 
+# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。
+data_folders() {
+  local name; chmod 755 "$ROOT/data"
+  for name in supply content catalog cloud-projects ai; do
+    [ -d "$ROOT/data/$name" ] || { mkdir "$ROOT/data/$name"; chown "$YHC_UID:$YHC_GID" "$ROOT/data/$name"; }
+  done
+}
+
 # 安装码只能用一次。能在服务器上运行这个命令的人，才能设置管理员密码。
 setup_code() {
   local file=$ROOT/secrets/setup-code code
@@ -204,10 +213,12 @@ start_release() {
   local folder=$ROOT/releases/$1
   updater_folder
   site_config_folder
+  data_folders
   start_site "$1"
   start_api yhc-admin 18402 "$folder" -e "YHCPOWER_PLATFORM_ADMIN_ORIGIN=${YHC_ADMIN_ORIGIN:-$YHC_ORIGIN}" \
     -e YHCPOWER_PLATFORM_ADMIN_WECHAT_FILE=/srv/secrets/admin-identity.json \
-    -e YHCPOWER_UPDATER_DIR=/srv/data/updater -e YHCPOWER_SETUP_CODE_FILE=/srv/secrets/setup-code
+    -e YHCPOWER_UPDATER_DIR=/srv/data/updater -e YHCPOWER_SETUP_CODE_FILE=/srv/secrets/setup-code \
+    -e YHCPOWER_DATA_SUPPLY_WORKER=1
   ln -sfn "releases/$1" "$ROOT/current"
 }
 
@@ -242,7 +253,8 @@ check() {
   # 先收下整页再查找：grep -q 提前结束会让 curl 报错。
   local page heads; page=$(fetch 18401 /) && grep -q '/assets/index-' <<<"$page" || { say "首页打不开"; return 1; }
   heads=$(fetch 18401 /api/v2/sync/heads) && [ -n "$heads" ] || { say "基础数据读不到"; return 1; }
-  fetch 18401 /models3d/library.json >/dev/null || { say "3D 模型读不到"; return 1; }
+  # 开源版不带三维模型，装好后在「数据更新」里下载。
+  [ ! -f "$ROOT/releases/$release/web/models3d/library.json" ] || fetch 18401 /models3d/library.json >/dev/null || { say "3D 模型读不到"; return 1; }
 }
 
 # 网关配置跟着版本走。换上之后从外面的地址再检查一遍，不正常就放回原来的配置。
