@@ -1,3 +1,4 @@
+import { PRODUCT } from '../../../../../../packages/ui-components/src/proposal-preview/proposalBrand';
 import type PptxGenJS from 'pptxgenjs';
 import { paginateProposal, type ProposalPageElement } from '../../../../../../packages/ui-components/src/proposal-preview/proposalPagination';
 import { localPhoto, proposalChartImage, proposalColors, type ProposalDocument } from './proposalRender';
@@ -40,7 +41,7 @@ function chart(deck: PptxGenJS, slide: PptxGenJS.Slide, element: ChartElement) {
 export async function renderProposalPptx(document: ProposalDocument): Promise<Blob> {
   const { default: Pptx } = await import('pptxgenjs');
   const deck = new Pptx(); deck.layout = 'LAYOUT_WIDE'; deck.title = document.title;
-  deck.subject = document.versionLabel; deck.author = document.branding?.name ?? '源和储';
+  deck.subject = document.versionLabel; deck.author = document.branding?.name ?? PRODUCT;
   deck.theme = { headFontFace: FONT, bodyFontFace: FONT };
   const pages = paginateProposal(document);
   for (const page of pages) {

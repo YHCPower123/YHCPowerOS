@@ -3,7 +3,7 @@ import { computed } from "vue";
 import AiAccessCard from './AiAccessCard.vue';
 import type {ConversationAccessPrompt} from '../application/conversationAccess';
 import ConversationComposer from "./ConversationComposer.vue";
-import { withProductName, type DesktopBrand } from "../application/desktopBrand";
+import { siteName, withProductName, type DesktopBrand } from "../application/desktopBrand";
 import { defaultHomeInfo, type HomeInfo } from "../application/homeInfo";
 const brandUrl = "/brand/源和储_注册商标_用户提供原图.png";
 const props = defineProps<{ attachmentOwner?:string|null; attachmentReset?:number; accessPrompt?: ConversationAccessPrompt | null; objective: string; draftAvailable: boolean; draftBusy: boolean; accountName?: string | null; brand?: DesktopBrand | null; homeInfo?: HomeInfo; conversationBusy?: boolean; conversationMessage?: string; aiAvailable?: boolean; }>();
@@ -19,7 +19,7 @@ const themeParts = computed(() => withProductName(content.value.theme).split(/(\
 <template>
   <section class="approved-start" aria-labelledby="approved-start-title">
     <div class="approved-start-inner">
-      <div class="approved-hero-logo"><img :src="brand?.logoUrl ?? brandUrl" :alt="brand?.logoUrl ? brand.name : '源和储注册商标'" /></div>
+      <div class="approved-hero-logo"><img :src="brand?.logoUrl ?? brandUrl" :alt="brand?.logoUrl ? brand.name : siteName ?? '源和储注册商标'" /></div>
       <h1 id="approved-start-title">嗨，{{ accountName ? accountName + '，' : '' }}我们一起探索新能源</h1>
       <AiAccessCard v-if="accessPrompt" :prompt="accessPrompt" @action="emit('accessAction')" />
       <ConversationComposer :attachment-reset="attachmentReset??0" :attachment-owner="attachmentOwner??null" :compact="!!accessPrompt" :objective="objective" :draft-available="draftAvailable" :draft-busy="draftBusy"

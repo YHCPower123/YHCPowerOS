@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { knowledgeCoverImage, knowledgeReaderImage, type KnowledgeCard } from "../../../../../../packages/domain/src/platformKnowledge";
-import { defaultDesktopBrandName } from "../../application/desktopBrand";
+import { shippedName } from "../../application/desktopBrand";
 import { knowledgeBrandToken } from "../../application/knowledgeBrand";
 import KnowledgeScene from "./figure/KnowledgeScene.vue";
 import NativeKnowledgeImage from "./NativeKnowledgeImage.vue";
@@ -47,7 +47,7 @@ const themeKey = computed(() => {
     if (!field) continue;
     const normalized = field.normalize('NFKC');
     const hit = priority.find(key => themes[key].terms?.test(normalized) || key === 'system' && (
-      normalized.includes(knowledgeBrandToken) || normalized.includes(defaultDesktopBrandName)));
+      normalized.includes(knowledgeBrandToken) || normalized.includes(shippedName)));
     if (hit) return hit;
   }
   return 'basics';

@@ -1,7 +1,11 @@
 import { inject, shallowRef, type InjectionKey, type Ref } from 'vue';
 
 export interface DesktopBrand {name:string;logoUrl:string|null}
-export const defaultDesktopBrandName = '源和储';
+/** The name in the shipped texts. */
+export const shippedName = '源和储';
+/** A website whose owner chose another name says so in the page (server: site_brand.py). */
+export const siteName = typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name=site-brand]')?.content.trim() || null;
+export const defaultDesktopBrandName = siteName ?? shippedName;
 /** The OEM brand that the desktop shows now; null means 源和储. Set by App.vue. */
 export const shownDesktopBrand = shallowRef<DesktopBrand|null>(null);
 export const productName = () => shownDesktopBrand.value?.name.trim() || defaultDesktopBrandName;

@@ -6,6 +6,7 @@ import PageHelp from './components/PageHelp.vue';
 import { chooseTrialIdentity, tryingIdentity } from './lib/trialIdentity';
 import { adminMenu, adminPages, groupKey, importedPages, mayOpen, savesDirectly } from './lib/adminMenu';
 import GroupView from './views/GroupView.vue';
+import { loadSiteName, siteName } from './lib/siteBrand';
 import { moduleIcons } from '../../../packages/ui-components/src/moduleIcons';
 
 const page = (loader: () => Promise<unknown>, props: Record<string, unknown> = {}) => ({
@@ -65,6 +66,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   staff: page(() => import('./views/StaffView.vue')),
   logs: page(() => import('./views/LogsView.vue')),
   settings: page(settings, { section: 'system' }),
+  brand: page(() => import('./views/SiteBrandSettings.vue')),
   'system-update': page(() => import('./views/SystemUpdateView.vue')),
   versions: page(() => import('./views/VersionStatusView.vue')),
 };
@@ -101,6 +103,7 @@ function followHash() {
 provide('openAdminPage', open);
 provide('adminProfile', profile);
 
+onMounted(loadSiteName);
 onMounted(async () => {
   window.addEventListener('popstate', followHash);
   window.addEventListener('hashchange', followHash);
@@ -116,7 +119,7 @@ onUnmounted(() => {
 <template>
   <div class="admin-shell" data-admin-shell>
     <aside class="sidebar" aria-label="总后台导航">
-      <div class="brand"><span aria-hidden="true"><i /><i /><i /></span><strong>源和储总后台</strong></div>
+      <div class="brand"><span aria-hidden="true"><i /><i /><i /></span><strong>{{ siteName }}总后台</strong></div>
       <nav>
         <button v-for="row in menu" :key="row.group.key" type="button" :data-menu-group="row.group.key" :disabled="blocked && row.group.key !== group.key"
           :aria-current="row.group.key === group.key ? 'page' : undefined" @click="openGroup(row)"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="moduleIcons[row.group.icon]" /></svg>{{ row.group.title }}</button>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import ConversationComposer from '../../components/ConversationComposer.vue';
-import { useConversationNames } from '../../application/desktopBrand';
+import { defaultDesktopBrandName, useConversationNames } from '../../application/desktopBrand';
 
 defineProps<{ title: string; guidance: string; backLabel: string }>();
 const emit = defineEmits<{ back: [] }>();
@@ -26,7 +26,7 @@ onBeforeUnmount(() => {
       <button type="button" class="ai-recognition-close" aria-label="关闭 AI 识别" @click="emit('back')">×</button>
     </header>
     <div class="ai-recognition-messages" role="region" aria-label="识别对话" tabindex="0">
-      <div class="approved-conversation-reply"><b>{{ names?.assistant ?? '源和储' }}</b><p>{{ guidance }}</p></div>
+      <div class="approved-conversation-reply"><b>{{ names?.assistant ?? defaultDesktopBrandName }}</b><p>{{ guidance }}</p></div>
       <slot />
     </div>
     <slot name="composer">

@@ -16,6 +16,7 @@ from urllib.error import URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ..site_brand import branded
 from ..site_identity import MINI_APP, OFFICIAL_APP
 
 
@@ -206,7 +207,7 @@ class WechatIdentityClient:
             raise WechatIdentityError(_INVALID_RESPONSE)
         reply = _request("/cgi-bin/message/custom/send", query={"access_token": self._official_service_token()}, body={
             "touser": identity.open_id, "msgtype": "text",
-            "text": {"content": f'<a href="{escape(url, quote=True)}">点击确认登录源和储</a>\n请只确认由你本人发起的登录。'},
+            "text": {"content": branded(f'<a href="{escape(url, quote=True)}">点击确认登录源和储</a>\n请只确认由你本人发起的登录。')},
         }, timeout=3)
         if reply.get("errcode") != 0:
             raise WechatIdentityError(_INVALID_RESPONSE)

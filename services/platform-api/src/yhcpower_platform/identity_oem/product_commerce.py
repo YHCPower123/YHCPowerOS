@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..commerce_wallet import LiveCommerceWallet
+from ..site_brand import branded
 from ..consumption_billing import POINTS_PER_YUAN, PREPAID_TOTAL_SQL, PROMOTION_SPENT_SQL, available_wallet_points
 from ..request_guard import request_address
 from .account_service import AccountError
@@ -740,7 +741,7 @@ class ProductCommerce:
             if row["state"] != "WAITING" or row["code_url"] or row["expires_at"] <= datetime.now(timezone.utc):
                 return row
             code_url = await self.providers[channel].create(
-                order_id.hex, row["amount_fen"], DESCRIPTIONS[row["kind"]], expires_at=row["expires_at"],
+                order_id.hex, row["amount_fen"], branded(DESCRIPTIONS[row["kind"]]), expires_at=row["expires_at"],
             )
             await connection.execute(
                 "UPDATE public.product_payment_order SET code_url=$2 WHERE order_id=$1 AND state='WAITING'",
@@ -798,7 +799,7 @@ class ProductCommerce:
             if provider is None or not (await self.settings.read()).paymentEnabled:
                 raise HTTPException(503, "PAYMENT_CHANNEL_UNAVAILABLE")
             url = await provider.create(
-                identity.hex, row["amount_fen"], DESCRIPTIONS[row["kind"]], expires_at=row["expires_at"],
+                identity.hex, row["amount_fen"], branded(DESCRIPTIONS[row["kind"]]), expires_at=row["expires_at"],
             )
             if await connection.execute(
                 "UPDATE public.product_payment_order SET code_url=$2 WHERE order_id=$1 AND state='WAITING'",
@@ -1153,7 +1154,7 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
 
     def mini_view(row, payment=None):
         view = order_view(row)
-        title = f"{view['points']} 源力点" if row["kind"] == "POINTS" else DESCRIPTIONS[row["kind"]]
+        title = f"{view['points']} 源力点" if row["kind"] == "POINTS" else branded(DESCRIPTIONS[row["kind"]])
         return {**{key: view[key] for key in ("id", "state", "amountFen")}, "title": title,
                 **({"payment": payment, "sandbox": commerce.virtual.sandbox} if payment else {})}
 

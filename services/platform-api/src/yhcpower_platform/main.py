@@ -516,6 +516,18 @@ def create_app(
             else UnavailablePlatformContactRepository()
         )
     app.include_router(create_platform_contact_router(PlatformContactSettingsService(platform_contact_repository), access_gate))
+    if resolved_settings.database_url is not None:
+        from .site_brand import SiteBrandStore, create_site_brand_router
+        site_brand = SiteBrandStore(resolved_settings.database_url.get_secret_value())
+        app.include_router(create_site_brand_router(site_brand, access_gate))
+
+        @app.on_event("startup")
+        async def follow_site_brand() -> None:
+            app.state.site_brand_follower = asyncio.create_task(site_brand.follow())
+
+        @app.on_event("shutdown")
+        async def leave_site_brand() -> None:
+            app.state.site_brand_follower.cancel()
     from .system_settings.home_info import HomeInfoService, PostgresHomeInfoRepository, create_home_info_router
     if home_info_repository is None:
         home_info_repository = PostgresHomeInfoRepository(
@@ -1012,5 +1024,7 @@ def create_app(
             from .energy_fleet.routes import attach as attach_energy_fleet
             attach_energy_fleet(app, access_gate)
     from .request_guard import RequestGuard
+    from .site_brand import BrandedPages
+    app.add_middleware(BrandedPages)
     app.add_middleware(RequestGuard)
     return app

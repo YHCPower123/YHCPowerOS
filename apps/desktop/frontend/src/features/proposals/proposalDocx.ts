@@ -1,3 +1,4 @@
+import { PRODUCT } from '../../../../../../packages/ui-components/src/proposal-preview/proposalBrand';
 import { proposalTableDisplay,isProposalNumericDisplay } from '../../../../../../packages/ui-components/src/proposal-preview/proposalDisplay';
 import { proposalContentSections, proposalEquipmentRows } from "../../../../../../packages/ui-components/src/proposal-preview/proposalContent";
 import { proposalEditorialSections, proposalCustomerMonthRows } from "../../../../../../packages/ui-components/src/proposal-preview/proposalEditorial";
@@ -232,7 +233,7 @@ export async function renderProposalDocx(source: ProposalDocument): Promise<Blob
       brand.logo = "";
     }
   }
-  const displayName = source.branding ? brand.name : "源和储";
+  const displayName = source.branding ? brand.name : PRODUCT;
   const cover = {
     shading: { type: ShadingType.CLEAR, fill: hex(proposalColors.cover) },
     border: { left: orangeLine }, indent: { left: 240 }, keepNext: true,
@@ -241,7 +242,7 @@ export async function renderProposalDocx(source: ProposalDocument): Promise<Blob
     new Paragraph({
       ...cover, spacing: { before: 140, after: 55 },
       children: [
-        ...(brand.logo ? [imageRun(brand.logo, source.branding ? brand.name : "源和储", logoWidth, logoHeight)] : []),
+        ...(brand.logo ? [imageRun(brand.logo, source.branding ? brand.name : PRODUCT, logoWidth, logoHeight)] : []),
         new TextRun({ text: (brand.logo ? "  " : "") + displayName, bold: true, color: hex(proposalColors.accent) }),
       ],
     }),
@@ -294,7 +295,7 @@ export async function renderProposalDocx(source: ProposalDocument): Promise<Blob
     flowChildren.push(child);
   }
   const document = new Document({
-    title: source.title, creator: source.branding ? brand.name : "源和储", description: source.versionLabel,
+    title: source.title, creator: source.branding ? brand.name : PRODUCT, description: source.versionLabel,
     styles: {
       default: {
         document: {

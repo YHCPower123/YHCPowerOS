@@ -146,6 +146,8 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '后台人员', help: ['添加业务人员，选择他们能打开哪些菜单。', '业务人员可以修改和试算，发布、停用、删除需要负责人操作。'] },
     { key: 'logs', role: 'OWNER', icon: 'table', text: '谁在什么时候修改、发布或登录过',
       title: '操作与登录日志', help: ['谁在什么时候修改、发布或登录过。日志只能查看，不能修改。'] },
+    { key: 'brand', role: 'OWNER', icon: 'company', text: '网站显示的名称和 LOGO',
+      title: '品牌设置', help: ['网页、登录页、下载页、方案和通知里显示的名称和 LOGO。没有设置时用程序自带的。'] },
     { key: 'settings', role: 'OWNER', icon: 'settings', text: '检查更新的时间、AI 模型和文章同步',
       title: '系统设置', help: ['软件检查更新的时间、AI 模型和公众号文章同步。'] },
     { key: 'system-update', role: 'OWNER', icon: 'release', text: '更新到新版本，或退回上一个版本',

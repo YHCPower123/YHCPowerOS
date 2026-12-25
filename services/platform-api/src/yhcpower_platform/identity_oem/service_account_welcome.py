@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from ..database import connect as pooled_connect
+from ..site_brand import branded
 from ..system_settings.content import PostgresContentRepository
 from ..system_settings.models import SystemSettingsError
 
@@ -113,7 +114,7 @@ class ServiceAccountWelcome:
         reply = payload("xml", {
             "ToUserName": sender, "FromUserName": recipient,
             "CreateTime": str(int(time.time())), "MsgType": "text",
-            "Content": texts["answer" if written else "welcome"] + "\n" + self.links,
+            "Content": texts["answer" if written else "welcome"] + "\n" + branded(self.links),
         })
         return self.codec.wrap(reply, str(int(time.time())), secrets.token_hex(12))
 

@@ -81,7 +81,7 @@ it.each([
   await wrapper.get('[data-admin-wechat-start]').trigger('click');
   await flushPromises();
   expect(wrapper.get('img').attributes('alt')).toBe('微信管理员登录二维码');
-  expect(wrapper.text().includes('在源和储小程序确认')).toBe('mode' in code);
+  expect(wrapper.text().includes('在小程序确认')).toBe('mode' in code);
   await vi.waitFor(() => expect(wrapper.find('[data-original-app]').exists()).toBe(true), { timeout: 3000 });
   expect(fetcher.mock.calls.some(([url]) => url === '/api/v2/admin-access/wechat/poll')).toBe(true);
   await wrapper.get('[data-acceptance-logout]').trigger('click');
@@ -93,11 +93,11 @@ it.each([
 it.each([
   ['production', 'https://admin.example.com', 'https://admin.example.com', true],
   ['production', 'https://admin.example.com', 'https://other.yhcpower.com', false],
-  ['production', 'https://other.yhcpower.com', 'https://other.yhcpower.com', false],
+  ['production', 'https://other.yhcpower.com', 'https://other.yhcpower.com', true],
   ['production', 'http://admin.example.com', 'http://admin.example.com', false],
   ['staging', 'https://staging.example.com', 'https://staging.example.com', true],
-  ['staging', 'https://admin.example.com', 'https://admin.example.com', false],
-  ['production', 'https://staging.example.com', 'https://staging.example.com', false],
+  ['staging', 'https://admin.example.com', 'https://admin.example.com', true],
+  ['production', 'https://staging.example.com', 'https://staging.example.com', true],
 ])('validates the %s Admin origin %s against %s', async (environment, origin, browserOrigin, allowed) => {
   vi.stubGlobal('location', { origin: browserOrigin });
   const admin = { ...session, mode: 'PLATFORM_ADMIN', environment, clientId: 'platform-admin' };

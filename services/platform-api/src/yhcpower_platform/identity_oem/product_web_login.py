@@ -429,7 +429,8 @@ class WebLogin:
                 if not path.is_relative_to(self.client_dir / folder) or not path.is_file():
                     raise HTTPException(404, "Not Found")
                 cache = {"assets": "public, max-age=31536000, immutable",
-                         "model": "private, max-age=31536000, immutable"}.get(folder, "public, max-age=86400")
+                         "model": "private, max-age=31536000, immutable",
+                         "brand": "public, max-age=300"}.get(folder, "public, max-age=86400")
                 return FileResponse(path, headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff",
                                                    "Content-Security-Policy": "frame-ancestors 'self'"})
 
@@ -437,7 +438,7 @@ class WebLogin:
         async def brand(request: Request):
             check(request)
             return Response(Path(__file__).with_name("product_web_brand.png").read_bytes(), media_type="image/png",
-                            headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
+                            headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})
 
         @router.post(PREFIX + "/start")
         async def start(request: Request, response: Response):

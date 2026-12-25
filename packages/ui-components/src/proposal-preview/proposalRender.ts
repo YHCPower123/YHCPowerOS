@@ -1,4 +1,4 @@
-import { BRAND, BRAND_LOGO, localPhoto, proposalBrand } from './proposalBrand'
+import { BRAND_LOGO, localPhoto, proposalBrand } from './proposalBrand'
 export { BRAND_LOGO, localPhoto, proposalBrand } from './proposalBrand'
 import { simulationTimelineSvg, type SimulationTimeline } from './simulationTimelineSvg'
 import { monthlyAnalysisGeometry, type MonthlyAnalysisChart } from './monthlyAnalysisChart'

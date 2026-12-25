@@ -4,7 +4,7 @@ import ConversationComposer from '../../components/ConversationComposer.vue';
 import { billFileProblem, billZipMatchesMeter, readBillFiles, recordedBillMonth, type BillZipMeter, type BillZipReviewData } from '../../application/billZipIntake';
 import { billNumber } from '../../application/couplingBill';
 import type { EnergyBillInput } from '../../application/couplingTypes';
-import { useConversationNames } from '../../application/desktopBrand';
+import { defaultDesktopBrandName, useConversationNames } from '../../application/desktopBrand';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 import AiRecognitionDialog from './AiRecognitionDialog.vue';
 
@@ -86,7 +86,7 @@ async function apply() {
     <p v-if="busy" role="status">正在处理电费单…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="result" class="approved-conversation-reply bill-ai-candidate" aria-label="识别结果">
-      <b>{{ names?.assistant ?? '源和储' }}</b>
+      <b>{{ names?.assistant ?? defaultDesktopBrandName }}</b>
       <ul v-if="result.needsReview?.length">
         <li v-for="(page, index) in result.needsReview" :key="index">{{ page.file }} 第 {{ page.page }} 页需人工核对。</li>
       </ul>

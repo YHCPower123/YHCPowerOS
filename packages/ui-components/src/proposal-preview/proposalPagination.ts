@@ -2,7 +2,7 @@ import {isProposalNumericDisplay} from './proposalDisplay'
 import { proposalContentSections, proposalEquipmentRows } from './proposalContent'
 import { proposalChapterLabel } from './proposalBook'
 import { proposalEditorialSections, proposalMonthlyTable } from './proposalEditorial'
-import { proposalBrand, localPhoto, localPhotoDimensions } from './proposalBrand'
+import { PRODUCT, proposalBrand, localPhoto, localPhotoDimensions } from './proposalBrand'
 import type { ProposalDocument, ProposalSection } from './proposalRender'
 
 export const proposalPageSize = { width: 1280, height: 720 } as const
@@ -189,7 +189,7 @@ export function paginateProposal(document: ProposalDocument): ProposalPage[] {
   start(document.title, 'cover', 'cover')
   label('综合能源项目方案', LEFT, 55, WIDTH, 19, 'caption', true, palette.accent)
   const selectedBrand = proposalBrand(document)
-  const brand = document.branding ? selectedBrand.name : '源和储'
+  const brand = document.branding ? selectedBrand.name : PRODUCT
   const brandHeight = label(brand, LEFT, 103, WIDTH, 22, 'brand', true, palette.accent)
   const titleTop = Math.max(212, 103 + brandHeight + 24)
   const metadata = [document.subtitle, document.versionLabel].filter(Boolean).join(' · ')

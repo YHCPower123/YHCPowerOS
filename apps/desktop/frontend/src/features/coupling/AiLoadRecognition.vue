@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { aiRuleVersionKey } from '../../application/aiRules';
-import { useConversationNames } from '../../application/desktopBrand';
+import { defaultDesktopBrandName, useConversationNames } from '../../application/desktopBrand';
 import { aiFailure, type DesktopAiStatus } from '../../application/homeConversation';
 import { recognitionFileDigest, type RecognitionReceipt, type RecognitionSession } from '../../application/dataRecognitionPlugin';
 import type { HourlyImport } from '../../application/couplingImports';
@@ -226,7 +226,7 @@ async function adopt() {
     <p v-if="busy" role="status">{{ busy }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="preview" class="approved-conversation-reply load-ai-preview" aria-label="负荷识别预览">
-      <b>{{ names?.assistant ?? '源和储' }}</b>
+      <b>{{ names?.assistant ?? defaultDesktopBrandName }}</b>
       <p v-if="!preview.answer">已读取 {{ preview.files }} 份工作簿，共识别 {{ preview.meters }} 个表计，已匹配 {{ meteringPoint?.number }}。</p>
       <dl>
         <div><dt>原表时间范围</dt><dd>{{ preview.result.source.firstTimestamp.slice(0, 16).replace('T', ' ') }} 至 {{ preview.result.source.lastTimestamp.slice(0, 16).replace('T', ' ') }}</dd></div>

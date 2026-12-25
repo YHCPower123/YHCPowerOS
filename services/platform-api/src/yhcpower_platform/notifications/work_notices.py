@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from ..admin_staff.health import read_machine
 from ..admin_staff.overview import read_business
+from ..site_brand import branded
 from . import wecom
 
 BEIJING = timezone(timedelta(hours=8))
@@ -43,14 +44,14 @@ def daily_text(business: dict, machine: dict, drafts: int, today) -> str:
         waiting.append(f"未发布的草稿 {drafts} 份")
     lines.append("待处理：" + ("；".join(waiting) or "无"))
     lines.append("系统运行：" + ("；".join(problems(machine)) or "正常"))
-    return "\n".join(lines)
+    return branded("\n".join(lines))
 
 
 def event_text(kind: str, amounts: list[int]) -> str:
     count, total = len(amounts), yuan(sum(amounts))
-    return {"PAYMENT": f"【源和储】收款到账 {total}" + (f"，共 {count} 笔" if count > 1 else ""),
+    return branded({"PAYMENT": f"【源和储】收款到账 {total}" + (f"，共 {count} 笔" if count > 1 else ""),
             "WITHDRAWAL": f"【源和储】新的提现申请 {count} 笔，共 {total}，请到总后台“用户账号”处理",
-            "REGISTRATION": f"【源和储】新注册用户 {count} 人"}[kind]
+            "REGISTRATION": f"【源和储】新注册用户 {count} 人"}[kind])
 
 
 async def daily_content(connection, now: datetime | None = None) -> str:
@@ -81,7 +82,7 @@ async def collect(connection, now: datetime | None = None, machine: dict | None 
                 await add(connection, "DAILY", await daily_content(connection, now), key)
         state = "；".join(problems(machine or read_machine()))
         if "SYSTEM" in kinds and state != settings["system_problems"]:
-            await add(connection, "SYSTEM", f"【源和储】系统提醒：{state}" if state else "【源和储】系统已恢复正常")
+            await add(connection, "SYSTEM", branded(f"【源和储】系统提醒：{state}" if state else "【源和储】系统已恢复正常"))
         await connection.execute("UPDATE public.admin_notice_settings SET collected_at=clock_timestamp(),system_problems=$1", state)
 
 

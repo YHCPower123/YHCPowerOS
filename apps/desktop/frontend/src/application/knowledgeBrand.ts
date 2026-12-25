@@ -1,4 +1,4 @@
-import { defaultDesktopBrandName } from "./desktopBrand";
+import { shippedName } from "./desktopBrand";
 
 export const knowledgeBrandToken = "{{brandName}}";
 
@@ -12,7 +12,7 @@ const legacyPlatformGuides = new Set([
 
 export function knowledgeBrandText(text: string, brandName: string, articleId: string, kind?: "KNOWLEDGE" | "WECHAT") {
   if (kind === "WECHAT") return text;
-  const template = legacyPlatformGuides.has(articleId) ? text.replaceAll(defaultDesktopBrandName, knowledgeBrandToken) : text;
+  const template = legacyPlatformGuides.has(articleId) ? text.replaceAll(shippedName, knowledgeBrandToken) : text;
   return template.replaceAll(knowledgeBrandToken, () => brandName);
 }
 

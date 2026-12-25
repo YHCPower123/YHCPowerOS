@@ -124,7 +124,7 @@ async function logout() {
       <h1 id="admin-login-title">平台管理员登录</h1>
       <template v-if="challenge">
         <img :src="challenge.qrImage" alt="微信管理员登录二维码" width="220" height="220" />
-        <p role="status">{{ scanned ? '已扫码，请在手机上确认管理员登录。' : challenge.mode ? '请用已授权的管理员微信扫一扫，在源和储小程序确认。' : '请用已授权的管理员微信扫一扫。' }}</p>
+        <p role="status">{{ scanned ? '已扫码，请在手机上确认管理员登录。' : challenge.mode ? '请用已授权的管理员微信扫一扫，在小程序确认。' : '请用已授权的管理员微信扫一扫。' }}</p>
         <button type="button" :disabled="busy" @click="cancelWechat">取消扫码</button>
       </template>
       <button v-else type="button" :disabled="busy" data-admin-wechat-start @click="startWechat">
