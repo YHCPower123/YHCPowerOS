@@ -1,81 +1,38 @@
-# 制作通用桌面程序。里面没有基础数据，也不属于哪个网站：各网站在总后台「多端管理」里放入自己的网址、名称和 LOGO，生成安装包。
-#
-# 换了版本号（package.json）推送到 main 就自动制作并发布到测试服。发布给正式服：Actions → 发布桌面程序 → Run workflow → 选 stable。
-# 试验分支：只制作，不签名，不发布。
+# 试验分支：用已经做好的程序再打开一次，把截图写进运行记录。
 name: 发布桌面程序
 on:
   push:
     branches: [try-desktop]
-    paths: [package.json, .github/workflows/publish-desktop.yml]
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: testing 重新制作并发布到测试服；stable 把测试服现在的版本发布给正式服
-        type: choice
-        options: [testing, stable]
-        default: testing
-concurrency:
-  group: publish-desktop
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  # 制作时会运行很多第三方工具，所以这一步接触不到密钥。
-  build:
-    if: github.repository == 'YHCPower123/YHCPowerOS' && inputs.channel != 'stable'
+  look:
     runs-on: windows-2025
-    timeout-minutes: 90
-    env:
-      YHC_DESKTOP_SITE: '1'
-      YHC_PRODUCT_ENVIRONMENT: production
-      VITE_DESKTOP_EDITION: cn
-      VITE_YHC_ARCHIVE_PLAN_PILOT: '1'
-      CARGO_INCREMENTAL: '0'
-      PYTHONUTF8: '1'
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          package-manager-cache: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: rustup toolchain install 1.97.1 --profile minimal && rustup default 1.97.1
-      - run: npm install --global pnpm@11.18.0
-      - run: pnpm install --frozen-lockfile
-      - name: 测算内核
-        run: cargo build --locked --release --manifest-path apps/desktop/load-engine/native/coupled-kernel/Cargo.toml --target-dir out/kernel
-      - name: 运行环境和电费单识别（内容和仓库里登记的校验值不同就停止）
-        run: |
-          python scripts/release/download-desktop-inputs.py out/inputs
-          python scripts/release/prepare-desktop-resources.py out/inputs/python.zip "$(find out/kernel/release -maxdepth 1 -name '*coupled*.dll')" out/resources
-          mkdir -p out/resources/bill-reader
-          python scripts/release/build-bill-ocr-pack.py out/inputs/wheels out/inputs/models out/resources/bill-reader/bill-reader.zip
-          mkdir -p apps/desktop/src-tauri/resources
-          cp -r out/resources/load-runtime out/resources/load-engine out/resources/spot-price apps/desktop/src-tauri/resources/
-      - name: 桌面程序
-        run: cargo build --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml --target-dir out/target --features product-https --bin yhcpower-desktop-rebuild
-      - name: 安装程序
-        run: python scripts/release/build-site-desktop.py out/target/release/yhcpower-desktop-rebuild.exe out/resources "$WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" out/desktop
-      - name: 装一次，打开看看
-        shell: pwsh
-        run: ./scripts/release/Test-SiteDesktop.ps1 -Desktop out/desktop -Output out/check
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: check
-          path: out/check
-          retention-days: 3
-          if-no-files-found: ignore
-      - run: tar -cf desktop.tar -C out desktop
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop
-          path: desktop.tar
-          retention-days: 3
+          run-id: 51819403062
+          github-token: ${{ github.token }}
+      - shell: bash
+        run: mkdir -p out && tar -xf desktop.tar -C out && find out/desktop -type f -printf '%s %P\n' | sort -rn | head -40 && du -sm out/desktop
+      - shell: pwsh
+        run: ./scripts/release/Test-SiteDesktop.ps1 -Desktop out/desktop -Output out/check
+      - shell: pwsh
+        if: always()
+        run: |
+          Get-Content out/check/data.txt
+          Add-Type -AssemblyName System.Drawing
+          foreach ($n in 10, 40) {
+            $p = [Drawing.Bitmap]::new((Resolve-Path "out/check/$n.png").Path)
+            $m = [IO.MemoryStream]::new(); $p.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String($m.ToArray())
+            for ($i = 0; $i -lt $t.Length; $i += 4000) { "IMG$n " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
+          }
