@@ -1,0 +1,27 @@
+{
+ "format": 2,
+ "product": "yhcpoweros-site",
+ "channel": "testing",
+ "version": "0.1.93",
+ "release": "475c75b",
+ "builtAt": "2026-12-25T12:51:32Z",
+ "publishedAt": "2026-12-25T12:52:26Z",
+ "notes": [
+  "可以在总后台「品牌设置」修改网站的名称和 LOGO",
+  "系统更新可以选择从 GitHub 或 Gitee 下载，自动选快的线路"
+ ],
+ "files": "0481aef99c49c0df867fa99735395000daae35204eaa63f8a6e95e6b001e5881",
+ "runtime": {
+  "id": "5728ea3eb14c",
+  "parts": [
+   {
+    "file": "runtime-5728ea3eb14c.00",
+    "sha256": "13f7fdd5f1725bd5e4cae8fc07877107d147a00b11cdf2081a740440f05cfccf"
+   },
+   {
+    "file": "runtime-5728ea3eb14c.01",
+    "sha256": "e4ee7bb5f28aea5e631686b8a4302f8681980da6bc8208559c03e2d6bf74a4c5"
+   }
+  ]
+ }
+}

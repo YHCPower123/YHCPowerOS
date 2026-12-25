@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>能源与电力系统</title><link rel="stylesheet" href="./energy-systems.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head><body>
+<header><h1 id="scene-title">能源与电力系统</h1><p id="summary"></p></header>
+<nav id="view-tabs" aria-label="顶部教学视图"><button id="three-view" aria-pressed="true">3D</button><button id="svg-view" aria-pressed="false">拓扑图</button><button id="wiring-view" aria-pressed="false">接线图</button></nav>
+<button id="site-toggle" type="button" aria-expanded="true" aria-controls="site-panel">收起场景导航 ▴</button>
+<section id="site-panel" aria-label="场景导航">
+ <h2 id="scenario-type">当前场景</h2>
+ <nav id="local-nav" aria-label="当前场景"><button id="local-3d">当前场景 · 3D</button><button id="local-topology">当前场景 · 拓扑</button><button id="local-wiring">当前场景 · 接线</button><a href="./dashboard.html">元素与场景库</a><a href="./index.html">标准光伏场景</a></nav>
+ <nav id="scene-nav" aria-label="场景目录"></nav>
+</section>
+<button id="toggle-sidebar" type="button" aria-expanded="true" aria-controls="inspector">收起侧栏 ›</button>
+<div id="canvas-holder"><div id="labels"></div></div><div id="schematic" hidden></div>
+<aside id="inspector" aria-label="组成元素和场景参数">
+ <section><h2>① 选择组成元素</h2><div id="component-buttons" class="component-grid"></div><button id="clear-selection">组合 / 取消选择</button><label class="switch"><input id="multi-select" type="checkbox">多选组成元素（或 Ctrl/⌘）</label><small>选中元素保留实体，其他设备变透明。不表示带电状态。右键取消当前选择。</small>
+ <div id="selection-detail"><select id="device" hidden aria-label="选择设备"><option value="">全部设备</option></select><p id="device-note">未选中元素，可切换运行与线路显示。</p><button id="device-focus" type="button" disabled>近看选中设备</button><ul id="links"></ul></div></section>
+ <section><h2>② 运行示意</h2><label for="mode">场景运行</label><select id="mode"></select><p id="mode-note"></p></section>
+ <section><h2>③ 通用显示</h2><label class="switch"><input id="names" type="checkbox" checked>显示名称</label><label class="switch"><input id="leaders" type="checkbox" checked>显示引导线（虚线）</label><label class="switch"><input id="wires" type="checkbox" checked>连接示意</label><label class="switch"><input id="flow" type="checkbox" checked>能量流动画（×3 示意）</label><div id="layers"></div><small>灰线是本模式停用；能流不代表实际功率或带电状态。接线图只画电力回路。</small></section>
+ <section><h2>场景说明</h2><p id="scope"></p><details><summary>结构复用与来源</summary><p><a href="./V48-场景入口与三视图验收.md">入口与三视图验收</a> · <a href="./V47-光储做法与系统全景验收.md">光储做法</a></p><div id="sources"></div></details></section>
+</aside>
+<nav id="camera-tools" aria-label="底部视角切换">
+<button id="angle" aria-label="角度" title="角度">◈</button><button id="top" aria-label="顶视图" title="顶视图">▤</button><button id="left" aria-label="左视图" title="左视图">◧</button><button id="right" aria-label="右视图" title="右视图">◨</button><button id="north" title="北" aria-expanded="false" aria-controls="north-panel"><span id="north-arrow">↑</span> 北</button>
+<div id="north-panel" hidden>北向为顶视图上方。这是教学坐标，不代表实际项目方位。<button id="north-align">转到上北顶视图</button></div>
+</nav>
+<div id="diagram-tools" hidden><button id="fit">复位</button><button id="zoom-in" aria-label="放大">＋</button><button id="zoom-out" aria-label="缩小">−</button></div>
+<div id="status" role="status"></div>
+<script type="module" src="./energy-systems.js"></script><script type="module" src="./panel-resize.js"></script></body></html>

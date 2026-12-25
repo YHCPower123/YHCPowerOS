@@ -1,0 +1,139 @@
+"""What each admin role may open and change. The admin menu uses the same role names."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+ROLES = ("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS")
+OWNER = "OWNER"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+ID = r"[^/]+"
+
+# First match wins: path below /api/v?/admin/, role, name shown in the log.
+MODULES = [(re.compile(path), role, title) for path, role, title in (
+    (r"(me|overview|publications)$", None, "首页"),
+    (r"business-summary$", "OPERATIONS", "首页"),
+    (r"(staff|operation-logs|system-health)(/|$)", OWNER, "后台人员"),
+    (r"system-update(/|$)", OWNER, "系统更新"),
+    (r"system/site-brand$", OWNER, "品牌设置"),
+    (r"catalog/geo-grid(/|$)", "DATA", "行政区与电网"),
+    (r"catalog/tou-plans(/|$)", "DATA", "分时时段"),
+    (r"catalog/realtime-tariffs(/|$)", "DATA", "实时电价"),
+    (r"catalog/retail-tou-tariffs/book(/|$)", "DATA", "居民电价"),
+    (r"catalog/retail-tou-tariffs(/|$)", "DATA", "零售分时电价"),
+    (r"catalog/proxy-tariff-rules(/|$)", "RULES", "单月电价推全年"),
+    (r"catalog/proxy-tariffs(/|$)", "DATA", "代理购电价"),
+    (r"catalog/mechanism-prices(/|$)", "DATA", "机制电价"),
+    (r"catalog/province-carbon-references(/|$)", "DATA", "碳排放因子"),
+    (r"catalog/esg-market-references(/|$)", "DATA", "参考价与碳价"),
+    (r"catalog/storage-revenue-references(/|$)", "DATA", "储能收益参考"),
+    (r"data-imports(/|$)", "DATA", "表格导入"),
+    (r"(catalog|catalog-import|data-capabilities)(/|$)", "DATA", "基础数据"),
+    (r"weather-reference-hours(/|$)", "DATA", "风光资源"),
+    (r"calculation-rules/REGION_DATA(/|$)", "DATA", "地区取数规则"),
+    (r"calculation-rules/GRID_CAPACITY(/|$)", "RULES", "用电与接入容量"),
+    (r"calculation-rules/ACCOUNT_ACCESS(/|$)", "OPERATIONS", "用户权限与云端项目"),
+    (r"(calculation-rules/MODELS_3D|models-3d)(/|$)", "PRODUCTS", "3D 模型库"),
+    (r"calculation-rules/SCENES_3D(/|$)", "PRODUCTS", "3D 场景"),
+    (r"calculation-rules/VISUAL_3D(/|$)", "PRODUCTS", "AI 效果图"),
+    (r"calculation-rules(/|$)", "RULES", "测算规则"),
+    (r"(load-policy|load-configurations)(/|$)", "RULES", "排班与负荷"),
+    (r"system/(simulation-presets|coupled-parameter-suites|simulation-preview-defaults|storage-threshold-settings)(/|$)", "RULES", "测算参数"),
+    (r"system/financial-capabilities(/|$)", "RULES", "财务税率"),
+    (r"system/optimization-plugins(/|$)", "RULES", "寻优与敏感性"),
+    (r"products(/|$)", "PRODUCTS", "产品"),
+    (r"product-scenes(/|$)", "PRODUCTS", "应用场景"),
+    (r"wind-parameters(/|$)", "PRODUCTS", "风机参数"),
+    (r"proposal-catalog(/|$)", "CONTENT", "方案模板与企业信息"),
+    (r"knowledge(/|$)", "CONTENT", "知识库"),
+    (r"system/ai-rules(/|$)", "CONTENT", "AI 问答规则"),
+    (r"system/data-recognition-plugins(/|$)", "CONTENT", "资料识别规则"),
+    (r"(account-access|cloud-projects)(/|$)", "OPERATIONS", "用户权限与云端项目"),
+    (r"(product-accounts|account-management)(/|$)", "OPERATIONS", "用户账号"),
+    (r"system/(payment|consumption-billing)(/|$)", "OPERATIONS", "套餐与收费"),
+    (r"system/(platform-contact|desktop-home-info|login-announcement|update-notice|download-channels|service-account-replies)(/|$)", "OPERATIONS", "首页与公告"),
+    (r"work-notices(/|$)", OWNER, "企业微信通知"),
+    (r"user-messages(/|$)", "OPERATIONS", "用户消息"),
+    (r"messages(/|$)", "OPERATIONS", "到期提醒"),
+    (r"(energy-workspaces|system/energy-simulators)(/|$)", "OPERATIONS", "能碳管理"),
+    (r"", OWNER, "系统设置"),
+)]
+
+# Reading these never changes anything, whatever the method.
+TRIAL = re.compile(r"(^|/)([a-z-]*preview|validate)$")
+# Drafts, which nobody outside the admin site sees until the owner publishes them.
+DRAFTS = [re.compile("(" + "|".join(methods) + ") " + path + "$") for methods, path in (
+    (("PUT", "POST"), rf"calculation-rules/{ID}/(draft|discard|restore)"),
+    (("POST",), r"models-3d/files"),
+    (("PUT",), r"(load-policy|catalog/retail-tou-tariffs/book)/draft"),
+    (("DELETE",), rf"catalog/retail-tou-tariffs/book/drafts/{ID}"),
+    (("PUT",), rf"system/(simulation-presets/{ID}/{ID}|(coupled-parameter-suites|financial-capabilities|optimization-plugins|data-recognition-plugins)/{ID}|ai-rules)"),
+    (("PUT",), rf"proposal-catalog/{ID}/{ID}"),
+    (("PUT",), rf"knowledge/articles/{ID}"),
+    (("POST",), r"products"), (("PUT",), rf"products/{ID}"),
+    (("POST",), r"product-scenes/configurations"),
+    (("PUT",), rf"product-scenes/({ID}|{ID}/methods|configurations/{ID})"),
+    (("PUT",), rf"(weather-reference-hours|wind-parameters)/{ID}"),
+    (("POST",), rf"catalog/({ID}|{ID}/month-range/(create|drafts)|realtime-tariffs/nodes/drafts|{ID}/{ID}/copy)"),
+    (("DELETE",), rf"catalog/{ID}/month-range/drafts/{ID}"),
+    (("PUT",), rf"catalog/({ID}/{ID}|proxy-tariffs/v22/drafts/{ID})"),
+    (("POST",), rf"catalog/proxy-tariffs/v22/{ID}/draft"),
+    (("PUT",), rf"catalog-import/candidates/{ID}/review-draft"),
+    (("POST",), rf"data-imports/batches/{ID}/submit"),
+    (("DELETE",), rf"data-imports/batches/{ID}"),
+)]
+ACTIONS = {"publish": "发布", "stop": "停用", "inactivate": "停用", "remove": "移除", "restore": "恢复", "withdraw": "撤回",
+           "discard": "撤回草稿", "copy": "复制为草稿", "rollback": "回退", "archive": "归档", "maintenance": "维护", "broadcast": "发送消息", "test": "试发",
+           "confirm": "确认导入", "submit": "提交导入", "revert-preview": "准备撤回", "run": "立即同步", "check": "检查新版本", "update": "更新系统", "route": "更换下载线路", "month-range": "删除", "current-delete": "删除", "monthly-stop": "停用"}
+
+
+@dataclass(frozen=True)
+class Person:
+    user_id: str
+    name: str
+    owner: bool = False
+    roles: tuple[str, ...] = ()
+
+    def view(self):
+        return {"userId": self.user_id, "displayName": self.name, "owner": self.owner, "roles": list(self.roles)}
+
+
+def admin_path(path: str) -> str | None:
+    match = re.fullmatch(r"/api/v[12]/admin/(.+?)/?", path)
+    return match[1] if match else None
+
+
+def module(path: str) -> tuple[str | None, str]:
+    return next((role, title) for pattern, role, title in MODULES if pattern.match(path))
+
+
+def refusal(person: Person, method: str, path: str) -> str | None:
+    """Why this person may not make this request; anything unlisted stays with the owner."""
+    if person.owner:
+        return None
+    below = admin_path(path)
+    if below is None:
+        # Published data and the person's own sign-in.
+        return None if method in SAFE_METHODS or path.startswith("/api/v2/admin-access/") else "ADMIN_OWNER_REQUIRED"
+    role, _ = module(below)
+    if role == OWNER:
+        return "ADMIN_OWNER_REQUIRED"
+    trial = method == "POST" and TRIAL.search(below) is not None
+    if role is not None and role not in person.roles:
+        # Pages show names from other modules, but accounts and payments stay closed.
+        return None if method in SAFE_METHODS and role != "OPERATIONS" else "ADMIN_ROLE_REQUIRED"
+    if method in SAFE_METHODS or trial or any(p.match(f"{method} {below}") for p in DRAFTS):
+        return None
+    return "ADMIN_OWNER_REQUIRED"
+
+
+def change(method: str, path: str) -> tuple[str, str, str] | None:
+    """(module, action, target) for the log, or None when nothing was changed."""
+    below = admin_path(path)
+    if below is None or method in SAFE_METHODS or (method == "POST" and TRIAL.search(below)):
+        return None
+    action = ACTIONS.get(below.rsplit("/", 1)[-1])
+    if action is None:
+        action = "撤回导入" if method == "DELETE" and below.startswith("data-imports/") else "撤回草稿" if method == "DELETE" and "/drafts/" in below else "删除" if method == "DELETE" else (
+            "保存草稿" if any(p.match(f"{method} {below}") for p in DRAFTS) else "修改")
+    return module(below)[1], action, below[:300]

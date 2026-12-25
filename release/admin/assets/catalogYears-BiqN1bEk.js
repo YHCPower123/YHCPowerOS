@@ -1,0 +1,1 @@
+function e(e=new Date){let t=Math.max(e.getFullYear()+1,2026);return Array.from({length:t-2023+1},(e,t)=>String(2023+t))}function t(e=new Date){return String(Math.max(e.getFullYear(),2023))}export{t as n,e as t};

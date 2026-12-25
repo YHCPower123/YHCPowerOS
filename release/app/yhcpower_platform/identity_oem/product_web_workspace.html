@@ -1,0 +1,1701 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>源和储</title>
+<style nonce="__NONCE__">
+.sku-stage{box-sizing:border-box;position:relative;padding:16px;border-radius:14px;background:linear-gradient(135deg,#f6fafb,#e1ebf0);border:1px solid #dbe6eb;margin:10px 0;color:#214152}
+.sku-stage p{font-size:14px;font-weight:600;margin:0;overflow-wrap:anywhere}
+.sku-stage svg{display:block;width:100%;height:clamp(215px,32vh,365px);cursor:grab;touch-action:none;filter:drop-shadow(0 12px 9px #284c6424)}
+.sku-stage svg:active{cursor:grabbing}
+.sku-stage div{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:5px 0 10px}
+.sku-stage div button{font:inherit;font-size:13px;color:#174458;background:white;border:1px solid #bfd0da;border-radius:7px;padding:7px 11px;cursor:pointer}
+.sku-stage div button:hover{color:white;background:#145675}
+.sku-stage small{display:block;text-align:center;line-height:1.55;font-size:12px;color:#496578}
+.sku-cover{float:right;width:58px;height:60px}
+  :root{font:16px/1.55 "Microsoft YaHei",system-ui,sans-serif;color:#142d46;background:#f4f8fb}
+  body{margin:0;min-height:100dvh;background-image:linear-gradient(#d7e3ef32 1px,transparent 1px),linear-gradient(90deg,#d7e3ef32 1px,transparent 1px);background-size:32px 32px}
+  main{margin:auto;padding:1rem}
+  h1{font-size:2rem;margin:0 0 1.35rem} h2{font-size:1.3rem;margin:0 0 1rem} h3{font-size:1.05rem}
+  section{background:white;border:1px solid #d5e0e4;border-radius:.8rem;padding:clamp(1rem,3vw,1.8rem)}
+  form{display:flex;flex-wrap:wrap;align-items:end;gap:.9rem;margin-block-end:1.1rem}
+  label{display:grid;gap:.25rem;font-weight:600} input,select,button{font:inherit;border:1px solid #8ba1a9;border-radius:.4rem;min-height:2.65rem;padding:.25rem .65rem;box-sizing:border-box}
+  select,input{background:white;color:inherit;min-width:8rem} button{background:#225c9d;color:white;cursor:pointer;font-weight:600;border-color:#225c9d}
+  button:disabled{opacity:.55;cursor:default}
+  :focus-visible{outline:2px solid #245fa3;outline-offset:3px} #status{color:#526f89}
+  .shell{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;padding:1rem;pointer-events:none;z-index:4}
+  .round{pointer-events:auto;width:48px;height:48px;padding:0;border-radius:50%;background:#fff;color:#215990;border:1px solid #c5d7e8;display:grid;place-items:center;box-shadow:0 4px 16px #26456712}
+  .round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+  .round[aria-expanded=true],.round:hover{background:#e8f1fa}
+  .workbench{width:min(100%,79rem);box-sizing:border-box;padding:4.75rem clamp(1rem,4vw,2.5rem) 2rem}
+  .workbench-nav{display:flex;align-items:center;justify-content:center;gap:.65rem;pointer-events:auto}
+  .workbench-nav :is(button,a){display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.25rem;padding:.2rem 1rem;border:1px solid #c6d7e8;border-radius:999px;background:#fff;color:#245b90;font-size:inherit;font-weight:600;text-decoration:none;white-space:nowrap}
+  .workbench-nav :is(button,a):hover{background:#e8f1fa}
+  .back,.tool{background:#fff;color:#245b90;border-color:#c6d7e8}
+  .drawer{position:fixed;z-index:5;top:4.5rem;width:min(23rem,calc(100% - 2rem));box-sizing:border-box;max-height:calc(100dvh - 6rem);overflow:auto;box-shadow:0 14px 40px #26456726}
+  .drawer-left{left:1rem}.drawer-right{right:1rem}.drawer-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem}.drawer-heading h2{margin:0}
+  .account-name-row{display:flex;align-items:center;gap:.7rem;margin-block:.9rem}
+  #account{margin:0;min-width:0;font-weight:650;overflow-wrap:anywhere}
+  #edit-account-name{flex:none}
+  #account-name-form label{width:100%}
+  #account-name-form input{width:100%;min-width:0}
+  #account-status:empty{display:none}
+  #cloud-projects{display:grid;gap:.5rem;margin:.7rem 0}#cloud-projects button{text-align:left}
+  #cloud-files{padding-left:1.25rem;overflow-wrap:anywhere}
+  .catalog-panel{margin-top:.75rem}
+  #login-dialog{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));color:inherit;border:1px solid #bfd1e4;border-radius:1rem;padding:1rem;box-shadow:0 16px 50px #24476940}
+  #login-dialog::backdrop{background:#122e4b55}#login-frame{display:block;width:100%;height:min(29rem,64dvh);border:0}
+  #login-dialog #mini-auth{padding:1rem 0 0}
+  .catalog-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.6rem;margin-block:.85rem}
+  .catalog-items .catalog-card{display:grid;align-content:start;gap:.25rem;padding:.65rem .8rem;min-width:0;text-align:left;color:#142d46;background:#f7fbff;border-color:#c6d7e8;border-radius:.7rem;overflow-wrap:anywhere}
+  .catalog-card:hover{background:#eef5fc}
+  .catalog-meta,.catalog-summary{font-size:.9rem;color:#526f89;font-weight:400}
+  .catalog-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .catalog-card .catalog-key-spec{color:#245b90;font-weight:600}
+  .catalog-detail{max-width:48rem;padding:.7rem 0;overflow-wrap:anywhere}
+  .catalog-detail h3{margin:.7rem 0 .35rem;font-size:1.3rem;line-height:1.35}
+  .catalog-detail h4{margin:1.1rem 0 .4rem}
+  .catalog-reading{line-height:1.72}
+  .catalog-reading ul,.catalog-reading ol{padding-inline-start:1.45em}
+  .catalog-reading li{margin:.2rem 0}
+  .catalog-reading blockquote,.catalog-reading pre{margin:.7rem 0;padding:.6rem .75rem;background:#edf4fa;border-radius:.5rem}
+  .catalog-reading pre{white-space:pre-wrap}
+  .catalog-table{max-width:100%;overflow:auto;margin:.65rem 0}
+  .catalog-table table{width:100%;border-collapse:collapse;text-align:left}
+  .catalog-table th,.catalog-table td{min-width:6rem;padding:.4rem .55rem;border:1px solid #d2e0ee;vertical-align:top}
+  .catalog-table th{background:#edf4fa}
+  .catalog-specs{display:grid;margin:.4rem 0 0}
+  .catalog-specs div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:.65rem;padding:.5rem .25rem;border-bottom:1px solid #dfe9f3}
+  .catalog-specs dt{color:#526f89}
+  .catalog-specs dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+  .place{display:grid;gap:.6rem;margin:0 0 .9rem}
+  .month{display:flex;align-items:center;gap:.4rem}
+  .month input{flex:1;min-width:0;text-align:center;font-weight:600}
+  .month button{flex:none;width:44px;padding:0;font-size:1.4rem;line-height:1;background:#fff;color:#245b90;border-color:#c6d7e8}
+  .place-row{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+  .place-row select{width:100%;min-width:0}
+  #status:empty{display:none}
+  .now{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem .7rem;border-radius:.8rem;padding:.8rem 1rem;margin-bottom:.9rem;background:var(--tier-bg,#edf4fa);color:var(--tier-fg,#245b90)}
+  .now strong{font-size:1.7rem;line-height:1.2;font-variant-numeric:tabular-nums}
+  .chip-row{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+  .chip-row::-webkit-scrollbar{display:none}
+  .chip-row button{flex:none;min-height:36px;padding:.1rem .85rem;border-radius:999px;background:#fff;color:#33566f;border-color:#c6d7e8;font-weight:500;white-space:nowrap}
+  .chip-row button[aria-pressed=true]{background:#225c9d;border-color:#225c9d;color:#fff}
+  #classes{display:grid;gap:.55rem;margin-bottom:.9rem}
+  .class-row{display:grid;grid-template-columns:4.6em minmax(0,1fr);align-items:center;gap:.4rem}
+  .class-row>span{color:#526f89;font-size:.9rem}
+  .day-bar{position:relative;display:flex;height:30px;margin:.8rem 0 0;border-radius:.45rem;overflow:hidden}
+  .day-bar span{flex:1 1 0;min-width:0;background:var(--tier-fill,#b9c9d6)}
+  .day-bar i{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#142d46;box-shadow:0 0 0 1px #fff}
+  .day-hours{display:flex;justify-content:space-between;margin:.2rem 0 .6rem;color:#526f89;font-size:.8rem;font-variant-numeric:tabular-nums}
+  .tiers{list-style:none;margin:0;padding:0}
+  .tiers li{display:grid;grid-template-columns:2.6rem 5.2rem minmax(0,1fr);align-items:baseline;gap:.6rem;padding:.65rem 0;border-top:1px solid #e4ecf2;font-variant-numeric:tabular-nums}
+  .tiers b{text-align:center;border-radius:.4rem;padding:.05rem 0;background:var(--tier-bg,#edf4fa);color:var(--tier-fg,#245b90)}
+  .tiers strong{font-size:1.15rem}
+  .tiers span{color:#33566f;line-height:1.6}
+  .tariff-note{margin:.7rem 0 0;color:#526f89;font-size:.9rem}
+  [data-tier=SHARP]{--tier-bg:#fde4e0;--tier-fg:#96271a;--tier-fill:#d9593f}
+  [data-tier=PEAK]{--tier-bg:#fff0e0;--tier-fg:#8a4a0f;--tier-fill:#f0a24b}
+  [data-tier=FLAT]{--tier-bg:#eaf1fa;--tier-fg:#25527e;--tier-fill:#9dbfe0}
+  [data-tier=VALLEY]{--tier-bg:#e4f4eb;--tier-fg:#21644c;--tier-fill:#69b893}
+  [data-tier=DEEP_VALLEY]{--tier-bg:#d5ebe3;--tier-fg:#124c39;--tier-fill:#2c7f62}
+  @media (max-width: 42rem) {
+    :root{font-size:14px;line-height:1.55;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    h1,#conversation-title{font-size:18px;line-height:1.3;margin-bottom:.75rem;overflow-wrap:anywhere}
+    h2{font-size:16px;margin-bottom:.75rem}
+    h3{font-size:1rem}
+    .shell{padding:.65rem .8rem}
+    .round{width:44px;height:44px;min-height:44px}
+    .round svg{width:20px;height:20px}
+    .workbench{padding:4rem .8rem 1rem}
+    button{min-height:44px}
+    .drawer{top:4rem;width:min(23rem,calc(100% - 1.6rem));max-height:calc(100dvh - 5rem);padding:.8rem}
+    .drawer-left{left:.8rem}.drawer-right{right:.8rem}
+    .drawer-heading{gap:.65rem}
+    form{gap:.65rem;margin-block-end:.8rem}
+    .catalog-panel{padding:.8rem;margin-top:0}
+    .catalog-panel form label{flex:1 1 8rem;min-width:0}
+    .catalog-panel form input,.catalog-panel form select{width:100%;min-width:0}
+    .drawer input,.catalog-panel input,.catalog-panel select{font-size:16px}
+  }
+  [hidden]{display:none!important}
+
+  :root[data-ui-font-size="small"]{font-size:87.5%}
+  :root[data-ui-font-size="large"]{font-size:112.5%}
+  .account-row{display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:.7rem 0;border-bottom:1px solid #d5e2eb}
+  .account-row p{margin:0;overflow-wrap:anywhere}
+  .account-row strong{display:block;margin-top:.15rem}
+  .account-row button{flex:none}
+  .font-switch{display:flex;gap:.25rem}
+  .font-switch button[aria-pressed="true"]{background:#225c9d;color:#fff;border-color:#225c9d}
+  #account-name-form,#logout,#verify-mini-phone{margin-top:.7rem}
+  #account-payment-dialog{width:min(26rem,calc(100% - 2rem));box-sizing:border-box;border:1px solid #d5e2eb;border-radius:1rem;color:inherit}
+  #account-payment-dialog::backdrop{background:#15324a80}
+  #account-payment-dialog form{margin:.8rem 0}
+  #account-payment-dialog select{max-width:100%}
+  @media (max-width:42rem){
+    :root[data-ui-font-size="small"]{font-size:75%}
+    :root[data-ui-font-size="large"]{font-size:100%}
+    body{background:#f4f8fb}
+    .shell{align-items:center;gap:.4rem;padding:.45rem .7rem;background:#fff;border-bottom:1px solid #dbe6ee;pointer-events:auto}
+    .round{border:0;box-shadow:none}
+    .workbench-nav{flex:1;gap:0;justify-content:space-around;font-size:min(1.08rem,4.3vw)}
+    .workbench-nav button{min-height:44px;padding:0 .3rem;border:0;border-radius:0;color:#526f89;font-weight:500}
+    .workbench-nav button[aria-current=page]{color:#17497f;font-weight:700;box-shadow:inset 0 -3px #225c9d}
+    .workbench{padding:calc(44px + 1.6rem) .7rem 1.5rem}
+    .catalog-panel>h2{display:none}
+    .drawer{top:calc(44px + 1.4rem);max-height:calc(100dvh - 44px - 2rem)}
+  }
+
+  .visual-workspace-dialog { width:min(96vw,1440px);max-width:96vw;max-height:96vh;padding:1rem;border:1px solid #d5e2eb;border-radius:1rem;color:#17394f;background:#fff; }
+  .visual-workspace-dialog::backdrop { background:#15324a80; }
+  .visual-workspace-dialog header { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem; }
+  .visual-workspace-dialog h2 { margin:0; }
+  .visual-workspace-dialog iframe { display:block;width:100%;height:72vh;border:1px solid #d5e2eb;border-radius:.5rem; }
+  .visual-thumbnail { position:relative;flex:0 0 auto;width:9rem;aspect-ratio:16/10;overflow:hidden;padding:0;border:1px solid #c1d6e1;border-radius:.55rem;background:#e9f1f5;text-align:start; }
+  .visual-thumbnail img { display:block;width:100%;height:100%;object-fit:contain; }
+  .visual-thumbnail span { position:absolute;inset:auto 0 0;padding:.75rem .45rem .3rem;color:#fff;font-size:.78rem;line-height:1.35;background:linear-gradient(transparent,rgb(13 35 53 / 92%)); }
+  .knowledge-visual-media:empty { display:none; }
+  .knowledge-visual-media .visual-thumbnail { display:block;width:min(100%,20rem); }
+  .knowledge-visual-media .visual-thumbnail img { object-fit:cover; }
+  .knowledge-visual-controls { display:flex;justify-content:flex-end;gap:.3rem;margin-top:.3rem; }
+  .knowledge-visual-controls button { min-height:1.6rem;width:1.75rem;padding:0;line-height:1; }
+  #knowledge-visual-choices:not(:empty) { display:flex;gap:.45rem;flex-wrap:wrap;margin:.45rem 0; }
+#knowledge-query { width:100%; margin-bottom:.6rem; }
+#knowledge-items { display:block; margin:.4rem 0 0; }
+#knowledge-items .catalog-card { grid-template-columns:7.2rem minmax(0,1fr); gap:.1rem .8rem; width:100%; padding:.8rem 0; background:none; border:0; border-bottom:1px solid #e1eaf1; border-radius:0; }
+#knowledge-items .catalog-card img { grid-row:1 / span 3; width:100%; aspect-ratio:16 / 10; object-fit:cover; border-radius:.5rem; background:#e9f1f5; }
+#knowledge-items .catalog-card :not(img) { grid-column:2; }
+#knowledge-items .catalog-card strong { font-size:1.08rem; line-height:1.4; }
+#knowledge-items .catalog-summary { line-height:1.5; }
+#knowledge-more { display:block; width:100%; margin-top:.9rem; background:#fff; color:#245b90; border-color:#c6d7e8; }
+.article-top { position:sticky; top:calc(44px + .9rem); z-index:3; display:flex; margin:0 -.2rem .4rem; padding:.35rem .2rem; background:#fff; }
+.knowledge-overview img { width:100%; aspect-ratio:16 / 9; object-fit:contain; display:block; }
+.knowledge-detail-title { margin:.2rem 0 .3rem; font-size:1.55rem; line-height:1.35; }
+#knowledge-detail { font-size:1.12rem; padding-top:0; }
+#knowledge-detail h4 { font-size:1.2rem; line-height:1.4; margin-top:1.7rem; scroll-margin-top:7rem; }
+#knowledge-detail p, #knowledge-detail li { line-height:1.8; }
+#knowledge-detail blockquote { margin:1rem 0; border-left:4px solid #6ea3d2; }
+#knowledge-detail .catalog-table { font-size:1rem; }
+.article-next { display:grid; gap:.5rem; margin-top:2rem; padding-top:1rem; border-top:1px solid #dbe6ee; }
+.article-next button { background:#fff; color:#245b90; border-color:#c6d7e8; text-align:left; padding:.6rem .8rem; line-height:1.4; }
+.knowledge-overview { display:block; width:100%; margin:18px 0; padding:0; }
+.knowledge-lead { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; gap:clamp(16px,3vw,36px); margin-block:16px; }
+@media(max-width:740px) { .knowledge-lead { grid-template-columns:minmax(0,1fr); } }
+.knowledge-lead--cover-only { grid-template-columns:minmax(0,32rem); justify-content:center; }
+.knowledge-overview-dialog { max-width:96vw; max-height:95vh; overflow:auto; }
+.knowledge-overview-dialog img { display:block; width:min(88vw, 1600px); height:auto; }
+.knowledge-overview-dialog.original-size img { width:auto; max-width:none; }
+.knowledge-tutorial-frame { display:block; width:100%; height:540px; border:0; }
+.knowledge-contents { margin:1rem 0; border:1px solid #d5e2eb; border-radius:.7rem; padding:0 .8rem; }
+.knowledge-contents summary { min-height:44px; display:flex; align-items:center; font-weight:600; color:#245b90; cursor:pointer; }
+.knowledge-contents button { display:block; width:100%; padding:.3rem 0; text-align:left; background:none; color:#214a66; border:0; border-top:1px solid #e4ecf2; border-radius:0; font-weight:500; }
+.knowledge-reference { color:#17537d; text-decoration:underline; }
+</style>
+</head>
+<body>
+<header class="shell">
+  <button class="round" id="left-menu" type="button" data-panel="account-panel" aria-label="用户账户" title="用户账户" aria-expanded="false" aria-controls="account-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V20"/></svg></button>
+  <nav class="workbench-nav" aria-label="资料查询">
+    <button type="button" data-panel="tariff-panel">电价查询</button>
+    <button type="button" data-panel="knowledge-panel">知识库</button>
+    <button type="button" data-panel="product-panel">产品库</button>
+  </nav>
+  <button class="round" id="right-menu" type="button" data-panel="projects-panel" aria-label="项目库" title="项目库" aria-expanded="false" aria-controls="projects-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3z"/></svg></button>
+</header>
+<main class="workbench">
+  <div id="returning" hidden></div>
+  <section id="account-panel" class="drawer drawer-left" aria-labelledby="account-title" hidden>
+    <div class="drawer-heading"><h2 id="account-title">用户账户</h2><button class="back" type="button" data-close-drawer>收起</button></div>
+    <div class="account-row"><span id="font-size-label">字体调整</span><div class="font-switch" role="group" aria-labelledby="font-size-label">
+      <button type="button" class="back" data-font-size="small" aria-pressed="false">小</button>
+      <button type="button" class="back" data-font-size="medium" aria-pressed="true">中</button>
+      <button type="button" class="back" data-font-size="large" aria-pressed="false">大</button>
+    </div></div>
+    <div class="account-row"><p>用户名<strong id="account"></strong></p><button id="edit-account-name" class="back" type="button" aria-label="修改用户名">修改</button></div>
+    <form id="account-name-form" hidden>
+      <label>用户名<input id="account-name-input" maxlength="120" required></label>
+      <button id="save-account-name" type="submit">保存</button><button id="cancel-account-name" class="back" type="button">取消</button>
+    </form>
+    <div class="account-row"><p>专属版本<strong id="account-edition">—</strong></p><button class="back" type="button" data-account-payment="edition" disabled>开通</button></div>
+    <div class="account-row"><div><p>账户资金</p><p>推广收益 <b id="account-promotion">—</b></p><p>充值金额 <b id="account-prepaid">—</b></p></div><button class="back" type="button" data-account-payment="funds" disabled>充值</button></div>
+    <div class="account-row"><p>可用源力点<strong id="account-points">—</strong></p><button class="back" type="button" data-account-payment="points" disabled>购买</button></div>
+    <p id="account-payment-summary-status" role="status" hidden></p>
+    <button id="mini-inbox" type="button" class="back" hidden>小程序消息</button>
+    <button id="verify-mini-phone" type="button" class="back" hidden>绑定手机号</button>
+    <p id="account-status" role="status"></p>
+    <button id="logout" type="button">退出登录</button>
+  </section>
+  <dialog id="account-payment-dialog" aria-labelledby="account-payment-title">
+    <div class="drawer-heading"><h2 id="account-payment-title"></h2><button type="button" class="back" id="account-payment-close">关闭</button></div>
+    <form id="account-payment-form">
+      <label id="account-payment-offer-label">选择档位<select id="account-payment-offer"></select></label>
+      <label id="account-payment-amount-label" hidden>充值金额（元）<input id="account-payment-amount" type="number" min="1" max="3000" step="1" value="50"></label>
+      <button id="account-payment-submit" type="submit">去付款</button>
+    </form>
+    <p id="account-payment-status" role="status"></p>
+  </dialog>
+  <section id="projects-panel" class="drawer drawer-right" aria-labelledby="projects-title" hidden>
+    <div class="drawer-heading"><h2 id="projects-title">项目库</h2><button class="back" type="button" data-close-drawer>收起</button></div>
+    <p id="cloud-project-status" role="status">暂无云端项目。</p>
+    <div id="cloud-projects"></div>
+  </section>
+  <section id="project-board" class="drawer drawer-right" aria-labelledby="board-title" hidden>
+    <div class="drawer-heading"><h2 id="board-title">项目</h2><button class="back" type="button" data-panel="projects-panel">返回项目库</button></div>
+    <h3>项目文件</h3>
+    <ul id="cloud-files"></ul>
+    <p>完整内容请在桌面端查看。</p>
+  </section>
+
+  <dialog id="knowledge-visual-dialog" class="visual-workspace-dialog" aria-labelledby="knowledge-visual-title">
+    <header><h2 id="knowledge-visual-title">查看 3D</h2><button type="button" id="knowledge-visual-close">关闭</button></header>
+    <nav id="knowledge-visual-choices" aria-label="选择互动资源"></nav>
+    <div id="knowledge-visual-frame"></div>
+  </dialog>
+  <section id="knowledge-panel" class="catalog-panel" data-work-panel hidden>
+    <h2>知识库</h2>
+    <div id="knowledge-browse">
+      <input id="knowledge-query" type="search" placeholder="搜索文章" aria-label="搜索文章">
+      <nav id="knowledge-nav" class="chip-row" aria-label="知识分类"></nav>
+      <p id="knowledge-guest" class="tariff-note" hidden></p>
+      <div id="knowledge-items" class="catalog-items"></div>
+      <button id="knowledge-more" type="button" hidden>查看更多</button>
+    </div>
+    <article id="knowledge-detail" class="catalog-detail" tabindex="-1" hidden></article>
+  </section>
+  <section id="product-panel" class="catalog-panel" data-work-panel hidden>
+    <h2>产品库</h2>
+    <div id="product-browse">
+      <form id="product-filter"><label>名称或型号<input id="product-query" type="search"></label><label>类别<select id="product-category"></select></label><label>品牌<input id="product-brand" type="search"></label><button>搜索</button></form>
+      <div id="product-items" class="catalog-items"></div><button id="product-next" type="button" hidden>查看更多</button>
+    </div>
+    <article id="product-detail" class="catalog-detail" tabindex="-1" hidden></article>
+  </section>
+  <section id="tariff-panel" class="catalog-panel" data-work-panel aria-labelledby="catalog-heading" hidden>
+    <h2 id="catalog-heading">分时电价</h2>
+    <form id="filters" class="place">
+      <div class="month"><button type="button" id="month-before" aria-label="上个月">‹</button><input id="month" name="month" type="month" min="0001-01" max="9998-12" aria-label="月份" required><button type="button" id="month-after" aria-label="下个月">›</button></div>
+      <div class="place-row">
+        <select id="province" name="province" aria-label="省份" disabled></select>
+        <select id="city" name="city" aria-label="城市" disabled></select>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <button id="tariff-again" type="button" class="back" hidden></button>
+    <div id="result" hidden>
+      <p id="now" class="now" hidden></p>
+      <div id="classes"></div>
+      <div id="day-types" class="chip-row" role="group" aria-label="日期类型" hidden></div>
+      <div id="day" hidden><div id="day-bar" class="day-bar" role="img"></div><div class="day-hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 时</span></div></div>
+      <ul id="tiers" class="tiers"></ul>
+      <p id="tariff-note" class="tariff-note"></p>
+    </div>
+  </section>
+</main>
+<script nonce="__NONCE__">
+__PRODUCT_VISUAL__
+</script>
+<dialog id="login-dialog" aria-labelledby="login-title">
+  <div class="drawer-heading"><h2 id="login-title">登录后继续</h2><button class="back" type="button" id="cancel-login">关闭</button></div>
+  <iframe id="login-frame" title="微信扫码登录" hidden></iframe>
+  <div id="mini-auth" hidden><button id="start-mini" type="button">微信登录</button><p id="mini-status" role="status"></p></div>
+</dialog>
+<script nonce="__NONCE__">
+  const byId = id => document.getElementById(id);
+  const country = {value:'CN'}, month = byId('month'), province = byId('province'), city = byId('city');
+  const status = byId('status'), result = byId('result'), classes = byId('classes'), again = byId('tariff-again');
+  const sessionPath = '/api/v2/account/web-login/session';
+  const catalog = '/api/v2/catalog';
+  const tierNames = {SHARP:'尖', PEAK:'峰', FLAT:'平', VALLEY:'谷', DEEP_VALLEY:'深谷'};
+  const dayNames = {ALL_DAYS:'全部日期', ORDINARY:'普通日', WORKDAY:'工作日', WEEKEND:'周末', HOLIDAY:'节假日', SPECIAL_HOLIDAY:'特殊节假日'};
+  const tariffFields = [['userCategory','用电分类'], ['userType','购电类型'], ['billingMode','计价方式'], ['voltageLevel','电压等级']];
+  let geo, tariffItems = [], tariffChoice, periodGroups = new Map(), dayType, tariffAreas = '', generation = 0, expiryTimer;
+  const saved = new URLSearchParams(location.search);
+  const miniEntry = saved.get('entry') === 'mini' || sessionStorage.getItem('mini-entry') === '1';
+  if (miniEntry) {
+    sessionStorage.setItem('mini-entry', '1');
+    const sdk = document.createElement('script');
+    sdk.nonce = document.currentScript.nonce;
+    sdk.src = 'https://res.wx.qq.com/open/js/jweixin-1.6.0.js';
+    document.head.append(sdk);
+  }
+  const dialog = byId('login-dialog'), frame = byId('login-frame');
+  const drawers = [...document.querySelectorAll('.drawer')];
+  const menus = [byId('left-menu'), byId('right-menu')];
+  let pendingAction, currentAccount;
+  let sessionReadId = 0, savingName = false;
+  let activeCloudProject, projectListTicket = 0;
+  const cloudPath = '/api/v2/projects/cloud';
+
+  const sceneDialog = byId('knowledge-visual-dialog');
+  const visualPages = new Set(['/visual-v62/pv-systems.html','/visual-v62/pv-asset-guide.html',
+    '/visual-v62/storage-systems.html','/visual-v62/storage-interior.html','/visual-v62/energy-systems.html',
+    '/visual-v62/pv-china-grid-guide.html','/visual-v62/application.html','/visual-v62/viewer.html',
+    '/visual-v62/index.html','/visual-v62/foundations.html','/visual-v62/charging.html','/visual-v62/charging-application.html',
+    '/visual-v62/wind.html','/visual-v62/wind-application.html','/visual-v62/storage-flow.html']);
+  let sceneFrame;
+  let demoCatalogue, stopKnowledgeRotation, stopKnowledgePlayer, viewedKnowledgeCard;
+  function visualLinks(references, citations) {
+    if (!Array.isArray(references)) return [];
+    return references.filter(reference => {
+      if (reference?.assetVersion !== 'V62' || typeof reference.path !== 'string'
+          || !reference.path.startsWith('/visual-v62/') || typeof reference.label !== 'string'
+          || typeof reference.assetId !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(reference.assetId)
+          || !citations.some(item => item.articleId === reference.articleId && item.version === reference.articleVersion)) return false;
+      const target = new URL(reference.path, location.origin);
+      return target.origin === location.origin && visualPages.has(target.pathname) && !target.hash;
+    });
+  }
+  function openVisualReference(reference, choices = []) {
+    byId('knowledge-visual-title').textContent = reference.label;
+    byId('knowledge-visual-choices').replaceChildren(...(choices.length>1?choices.map(choice => {
+      const button=cardButton(choice.label,() => openVisualReference(choice,choices));
+      button.setAttribute('aria-pressed',String(choice===reference));
+      return button;
+    }):[]));
+    sceneFrame?.remove();
+    sceneFrame = document.createElement('iframe');
+    sceneFrame.title = reference.label;
+    sceneFrame.src = reference.path;
+    byId('knowledge-visual-frame').append(sceneFrame);
+    if (!sceneDialog.open) sceneDialog.showModal();
+  }
+  sceneDialog.addEventListener('close', () => { sceneFrame?.remove(); sceneFrame = undefined; });
+  byId('knowledge-visual-close').addEventListener('click', () => sceneDialog.close());
+  function visualThumbnail(label, url, show) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='visual-thumbnail';
+    button.setAttribute('aria-haspopup','dialog');
+    const image=document.createElement('img');
+    image.src=url; image.alt='';
+    button.append(image,libraryText('span',label));
+    button.addEventListener('click',show);
+    return button;
+  }
+  async function showKnowledgePreview(media, card, linked) {
+    let choices = linked;
+    const demo = !linked.length;
+    if (demo) {
+      try {
+        if (!demoCatalogue) {
+          const response = await fetch('/visual-v62/knowledge-demo-groups.json');
+          if (!response.ok) return;
+          demoCatalogue = await response.json();
+        }
+        const { assets, groups } = demoCatalogue;
+        const hash = Array.from(card.id).reduce((sum, character) => sum + character.charCodeAt(0), 0);
+        choices = visualLinks(groups[hash % groups.length].map(assetId => ({
+          assetId, label: assets[assetId][0], path: assets[assetId][1],
+          assetVersion:'V62', articleId:card.id, articleVersion:card.version,
+        })), [{articleId:card.id,version:card.version}]);
+      } catch { return; }
+    }
+    if (!media.isConnected || media.closest('[hidden]') || !choices.length) return;
+
+    let index = 0;
+    const label = scene => scene.label + (demo ? ' · 3D 演示' : '');
+    const preview = visualThumbnail(label(choices[0]), '/visual-v62/previews/'+choices[0].assetId+'.webp',
+      () => openVisualReference(choices[index], choices));
+    media.append(preview);
+    if (!demo || choices.length < 2) return;
+
+    const move = direction => {
+      index = (index + direction + choices.length) % choices.length;
+      preview.querySelector('img').src = '/visual-v62/previews/'+choices[index].assetId+'.webp';
+      preview.querySelector('span').textContent = label(choices[index]);
+    };
+    const controls = document.createElement('div');
+    controls.className = 'knowledge-visual-controls';
+    const previous = cardButton('‹', () => move(-1)), next = cardButton('›', () => move(1));
+    previous.setAttribute('aria-label','上一张 3D 场景');
+    next.setAttribute('aria-label','下一张 3D 场景');
+    controls.append(previous, next);
+    media.append(controls);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = window.setInterval(() => {
+      if (!media.isConnected) window.clearInterval(timer);
+      else if (!document.hidden && !motion.matches && !sceneDialog.open && !media.closest('[hidden]')
+          && !media.matches(':hover, :focus-within')) move(1);
+    }, 3000);
+    stopKnowledgeRotation = () => window.clearInterval(timer);
+  }
+  let miniCheckTimer;
+  let knowledgeSnapshot, projectProductsOffset = 0;
+  const panels = [...document.querySelectorAll('[data-work-panel]')];
+  const panelPositions = {};
+  let activePanel = 'tariff-panel';
+
+
+  function openPanel(id) {
+    if (['account-panel', 'projects-panel', 'project-board'].includes(id)) {
+      const panel = byId(id), opening = panel.hidden;
+      closeDrawers();
+      if (opening) {
+        panel.hidden = false;
+        menus.find(button => button.dataset.panel === id)?.setAttribute('aria-expanded', 'true');
+        if (id === 'projects-panel') {
+          if (currentAccount) loadCloudProjects();
+          else byId('cloud-project-status').textContent = '登录后可查看云端项目。';
+        }
+        if (id === 'account-panel') {
+          refreshAccountName();
+          refreshAccountPayment();
+        }
+      }
+      return;
+    }
+    closeDrawers();
+    if (activePanel === 'knowledge-panel' && id !== activePanel) stopKnowledgePlayer?.();
+    panelPositions[activePanel] = window.scrollY;
+    for (const panel of panels) panel.hidden = panel.id !== id;
+    for (const tab of document.querySelectorAll('.workbench-nav button')) {
+      if (tab.dataset.panel === id) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+    activePanel = id;
+    window.scrollTo(0, panelPositions[id] ?? 0);
+    if (id === 'knowledge-panel' && !knowledgeSnapshot) loadKnowledge();
+    else if (id === 'knowledge-panel' && viewedKnowledgeCard) showArticle(viewedKnowledgeCard);
+    if (id === 'product-panel' && !byId('product-items').childElementCount) loadProducts();
+    if (id === 'tariff-panel' && !geo) {
+      const last = remembered(placeKey);
+      loadGeo(saved.get('provinceObjectId') || last?.province, saved.get('cityObjectId') || last?.city);
+    }
+  }
+  function closeDrawers() {
+    for (const drawer of drawers) drawer.hidden = true;
+    for (const menu of menus) menu.setAttribute('aria-expanded', 'false');
+  }
+  for (const button of document.querySelectorAll('[data-close-drawer]')) button.addEventListener('click', () => {
+    const id = button.closest('.drawer').id;
+    closeDrawers();
+    menus.find(menu => menu.dataset.panel === id)?.focus();
+  });
+  for (const button of document.querySelectorAll('[data-panel]')) button.addEventListener('click', () => {
+    const panel = button.dataset.panel;
+    if (panel === 'knowledge-panel') openPanel(panel); // Free articles need no sign-in.
+    else withSession(() => openPanel(panel));
+  });
+  function updateMenu(button, panel, label) {
+    button.dataset.panel = panel;
+    button.setAttribute('aria-controls', panel);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+  const filesList = byId('cloud-files');
+
+  function renderCloudBoard() {
+    filesList.replaceChildren();
+    byId('board-title').textContent = activeCloudProject?.name || '项目';
+    if (!activeCloudProject) return;
+    for (const file of activeCloudProject.attachments) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = cloudPath + '/' + activeCloudProject.projectId + '/files/' + file.sha256;
+      link.textContent = file.name;
+      link.download = file.name;
+      item.append(link);
+      filesList.append(item);
+    }
+    if (!filesList.childElementCount) {
+      const item = document.createElement('li');
+      item.textContent = '暂无项目文件。';
+      filesList.append(item);
+    }
+  }
+  async function loadCloudProjects() {
+    const ticket = ++projectListTicket;
+    const status = byId('cloud-project-status'), list = byId('cloud-projects');
+    try {
+      const response = await fetch(cloudPath, {credentials:'same-origin',cache:'no-store'});
+      if (response.status === 404) return;
+      if (!response.ok) throw new Error(String(response.status));
+      const cloud = await response.json();
+      if (ticket !== projectListTicket) return;
+      const projects = await Promise.all(cloud.uploadedProjectIds.map(id => request(cloudPath + '/' + id)));
+      if (ticket !== projectListTicket) return;
+      const deadlineText=value=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'short',hour12:false}).format(new Date(value));
+      list.replaceChildren(...projects.map(project => {
+        const card=cardButton(project.name || '未命名项目', () => {activeCloudProject=project;renderCloudBoard();openPanel('project-board');});
+        const temporary=cloud.temporaryProjects?.find(row=>row.projectId===project.projectId);
+        if(temporary){const detail=document.createElement('small');detail.style.display='block';detail.textContent='暂存截止（北京时间）'+deadlineText(temporary.expiresAt);card.append(detail);}
+        return card;
+      }),...(cloud.temporaryNotices??[]).map(notice=>{const text=document.createElement('p');text.setAttribute('role','status');text.textContent='到期提醒：'+notice.count+'个项目，最早截止'+deadlineText(notice.earliestDeadline)+'（北京时间）。'+notice.saveInstruction;return text;}));
+      status.textContent = '云端项目 ' + cloud.used + ' / ' + cloud.limit + (cloud.temporaryProjects?.length ? '。请在到期前用桌面端下载到自己的电脑。' : '');
+    } catch {
+      if (ticket === projectListTicket) status.textContent = '云端项目暂时无法读取。';
+    }
+  }
+  function showLogin() {
+    closeDrawers();
+    if (dialog.open) return;
+    byId('mini-auth').hidden = !miniEntry;
+    frame.hidden = miniEntry;
+    byId('mini-status').textContent = '';
+    if (!miniEntry) frame.src = '/login?inline=1';
+    dialog.showModal();
+  }
+  function withSession(action) {
+    if (currentAccount) return action();
+    pendingAction = action;
+    showLogin();
+  }
+  byId('cancel-login').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    pendingAction = undefined;
+    clearInterval(miniCheckTimer);
+    frame.removeAttribute('src');
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !dialog.open) closeDrawers(); });
+  async function completeLogin() {
+    await checkSession();
+    if(!currentAccount||!dialog.open)return;
+    const action=pendingAction;
+    pendingAction=undefined;
+    dialog.close();
+    if(action)await action();
+  }
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && event.source === frame.contentWindow && event.data?.type === 'yhcpower-signed-in') {
+      completeLogin().catch(() => {});
+    }
+  });
+  byId('start-mini').addEventListener('click', () => {
+    const native = window.wx?.miniProgram;
+    const fail = () => { byId('mini-status').textContent = '微信登录未打开。请从源和储小程序重试。'; };
+    if (native) native.navigateTo({url:'/pages/workspace/index?login=1&return=1',
+      success() {
+        clearInterval(miniCheckTimer);
+        miniCheckTimer = setInterval(resumeMini, 1500);
+      }, fail});
+    else fail();
+  });
+  const inboxButton = byId('mini-inbox');
+  inboxButton.hidden = !miniEntry || !__MINI_PRODUCT_ENABLED__;
+  inboxButton.addEventListener('click', () => {
+    const fail = () => { byId('account-status').textContent = '请在源和储小程序中查看消息。'; };
+    if (window.wx?.miniProgram) window.wx.miniProgram.navigateTo({url:'/pages/messages/index',fail});
+    else fail();
+  });
+  const verifyPhone = byId('verify-mini-phone');
+  verifyPhone.hidden = !miniEntry || !__MINI_PHONE_ENABLED__;
+  verifyPhone.addEventListener('click', () => {
+    const fail = () => { byId('account-status').textContent = '请在源和储小程序中重试。'; };
+    const native = window.wx?.miniProgram;
+    if (native) native.navigateTo({url:'/pages/workspace/index?verifyPhone=1', fail});
+    else fail();
+  });
+  const resumeMini = () => { if (miniEntry && dialog.open) completeLogin().catch(() => {}); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    resumeMini();
+    if (!byId('account-panel').hidden && currentAccount) {
+      refreshAccountName();
+      if (!verifyPhone.hidden) refreshAccountPayment();
+    }
+  });
+  window.addEventListener('focus', resumeMini);
+
+  const knowledgeItems = byId('knowledge-items');
+  let category = '', shownArticles = 0;
+  const articlePage = 20;
+  // A guest also sees what opens after signing in. Articles for members only stay out.
+  const needsSignIn = card => card.canRead === false && card.visibility === 'LOGIN' && !currentAccount;
+  function directoryCards(cards) {
+    const edition = cards.filter(card => Number.isInteger(card.reader?.order));
+    return (edition.length ? edition : cards).filter(card => card.canRead !== false || needsSignIn(card))
+      .sort((left, right) => (left.reader?.order ?? 0) - (right.reader?.order ?? 0));
+  }
+  let knowledgeRequest=0, readingTimer;
+  function forgetReading() {
+    knowledgeRequest++;
+    knownOutline=null;
+    textMatches={term:'',articles:new Set()};
+    clearTimeout(readingTimer);
+    stopKnowledgeRotation?.();stopKnowledgePlayer?.();
+    viewedKnowledgeCard=null;
+    knowledgeSnapshot=null;
+    for(const id of ['knowledge-nav','knowledge-items','knowledge-detail'])byId(id).replaceChildren();
+    byId('knowledge-browse').hidden=false;
+    byId('knowledge-detail').hidden=true;
+    byId('knowledge-more').hidden=byId('knowledge-guest').hidden=true;
+  }
+  // Who is signed in decides which articles can be read.
+  function rereadKnowledge() {
+    forgetReading();
+    if (!byId('knowledge-panel').hidden) void loadKnowledge();
+  }
+  function liveDeadline(value) {
+    const ms = value*1000 - Date.now();
+    return Number.isSafeInteger(value) && ms>0 && ms<=61000 ? ms : 0;
+  }
+  // The list without the articles' text. An unchanged list is not sent again when the permission is renewed.
+  let knownOutline=null;
+  async function readOutline(owner) {
+    const known=knownOutline?.owner===owner?knownOutline:null;
+    const response=await fetch('/api/v2/knowledge/outline',{credentials:'same-origin',cache:'no-store',redirect:'error',
+      headers:known?{'If-None-Match':known.tag}:{}});
+    if(response.status===401){resetSession();showLogin();}
+    if(response.status!==304&&!response.ok)throw new Error(String(response.status));
+    const text=response.status===304?known.text:await response.text(), tag=response.headers.get('ETag');
+    knownOutline=tag?{owner,tag,text}:null;
+    const until=Number(response.headers.get('X-YHCPower-Valid-Until'));
+    return {...JSON.parse(text),...(until?{validUntilEpochSeconds:until}:{})};
+  }
+  async function readKnowledge() {
+    const ticket=++knowledgeRequest, owner=currentAccount?.userId;
+    const next=await(owner ? readOutline(owner) : request('/api/v2/knowledge/public-snapshot'));
+    if(ticket!==knowledgeRequest || currentAccount?.userId!==owner)return null;
+    // This page leaves out the assistant, so articles on using it are for the desktop app and the website.
+    next.cards=next.cards.filter(card=>!/AI/.test(card.title));
+    // The permission lasts a minute and matters only to articles for members.
+    const members=next.cards.some(card=>card.visibility==='MEMBER'&&card.canRead===true);
+    const lease=members?liveDeadline(next.validUntilEpochSeconds):0;
+    if(members&&(!owner||!lease)) {
+      forgetReading();
+      return null;
+    }
+    // Articles that were read already and did not change are not read again.
+    const read=new Map((knowledgeSnapshot?.cards??[]).filter(card=>card.contents!=='OUTLINE').map(card=>[card.id,card]));
+    next.cards=next.cards.map(card=>card.contents==='OUTLINE'&&read.get(card.id)?.version===card.version&&read.get(card.id).layers.length?read.get(card.id):card);
+    if(viewedKnowledgeCard) {
+      // Keep the page being read, unless the article changed or may no longer be read.
+      const same=next.cards.find(card=>card.id===viewedKnowledgeCard.id&&card.version===viewedKnowledgeCard.version&&card.canRead!==false);
+      if(!same){forgetReading();return readKnowledge();}
+      viewedKnowledgeCard=same;
+    }
+    clearTimeout(readingTimer);
+    knowledgeSnapshot=next;
+    if(lease)readingTimer=setTimeout(()=>renewKnowledge(next),Math.max(Math.min(lease,5000),lease-10000));
+    const visible = directoryCards(next.cards);
+    const headings = next.categories.filter(row => visible.some(card => card.categoryId === row.id));
+    if (!headings.some(row => row.id === category)) category = '';
+    byId('knowledge-nav').replaceChildren(...[{id:'',label:'全部'}, ...headings].map(row => {
+      const button = cardButton(row.label || row.title || row.name, () => {
+        category = row.id;
+        for (const other of button.parentElement.children) other.setAttribute('aria-pressed', String(other === button));
+        button.scrollIntoView({block:'nearest',inline:'center'});
+        renderArticles();
+      });
+      button.setAttribute('aria-pressed', String(category === row.id));
+      return button;
+    }));
+    return next;
+    return cards;
+  }
+  async function renewKnowledge(current) {
+    let renewed=null;
+    if(!document.hidden&&!byId('knowledge-panel').hidden)try{renewed=await readKnowledge();}catch{}
+    if(renewed&&!viewedKnowledgeCard&&!knowledgeItems.childElementCount)renderArticles();
+    if(renewed||knowledgeSnapshot!==current)return;
+    clearTimeout(readingTimer);
+    readingTimer=setTimeout(()=>{
+      if(knowledgeSnapshot!==current)return;
+      forgetReading();
+      if(!document.hidden&&!byId('knowledge-panel').hidden)void loadKnowledge();
+    },liveDeadline(current.validUntilEpochSeconds));
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&!byId('knowledge-panel').hidden&&!knowledgeSnapshot)void loadKnowledge();
+  });
+  function cardButton(label, action) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = label;
+    button.addEventListener('click', action);
+    return button;
+  }
+  function libraryText(tag, text, className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+  function libraryCard(title, action, meta, summary, keySpec) {
+    const button = cardButton(title, action);
+    button.className = 'catalog-card';
+    button.setAttribute('aria-label', title);
+    button.replaceChildren(libraryText('strong', title));
+    if (meta) button.append(libraryText('span', meta, 'catalog-meta'));
+    if (summary) button.append(libraryText('span', summary, 'catalog-summary'));
+    if (keySpec) button.append(libraryText('span', keySpec, 'catalog-key-spec'));
+    return button;
+  }
+  function libraryDetail(kind, title, trigger) {
+    if (kind === 'knowledge') { stopKnowledgeRotation?.(); stopKnowledgePlayer?.(); }
+    const browse = byId(kind + '-browse'), detail = byId(kind + '-detail'), position = window.scrollY;
+    const back = cardButton('‹ 返回列表', () => {
+      if (kind === 'knowledge') { stopKnowledgeRotation?.(); stopKnowledgePlayer?.(); viewedKnowledgeCard = null; }
+      detail.hidden = true;
+      browse.hidden = false;
+      window.scrollTo(0, position);
+      (trigger || browse.querySelector('input'))?.focus({preventScroll:true});
+    });
+    back.className = 'back';
+    const top = document.createElement('div');
+    top.className = 'article-top';
+    top.append(back);
+    detail.replaceChildren(top, libraryText('h3', title));
+    browse.hidden = true;
+    detail.hidden = false;
+    window.scrollTo(0, 0);
+    detail.focus({preventScroll:true});
+    return detail;
+  }
+  function readableKnowledge(value) {
+    return value.replace(/\x60([^\x60]+)\x60/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1');
+  }
+  function openKnowledgeId(id, trigger) {
+    const target = knowledgeSnapshot?.cards.find(card => card.id === id);
+    if (!target) return;
+    if (target.canRead === false) { withSession(() => { saved.set('article', id); return loadKnowledge(); }); return; }
+    void openArticle(target, trigger);
+  }
+  let openingArticle = 0;
+  async function openArticle(card, trigger) {
+    const ticket = ++openingArticle, owner = currentAccount?.userId;
+    if (card.reader?.direct && card.reader.links?.length === 1) {
+      const target = knowledgeSnapshot.cards.find(item => item.id === card.reader.links[0] && item.canRead !== false);
+      if (target && target.id !== card.id && !target.reader?.direct) card = target;
+    }
+    if (card.contents !== 'OUTLINE') return showArticle(card, true, trigger);
+    viewedKnowledgeCard = null;
+    const detail = libraryDetail('knowledge', card.title, trigger);
+    const waiting = libraryText('p', '正在读取…');
+    detail.append(waiting);
+    // The reader may have gone back, opened another article or signed out meanwhile.
+    const current = () => ticket === openingArticle && currentAccount?.userId === owner && detail.contains(waiting) && !detail.hidden;
+    try {
+      const full = (await request('/api/v2/knowledge/articles/' + encodeURIComponent(card.id))).card;
+      if (!current() || !knowledgeSnapshot) return;
+      if (full.version !== card.version) await readKnowledge();
+      if (!current() || !knowledgeSnapshot) return;
+      const listed = knowledgeSnapshot.cards.find(item => item.id === full.id && item.version === full.version && item.canRead !== false);
+      if (!listed) throw new Error('KNOWLEDGE_ARTICLE_CHANGED');
+      knowledgeSnapshot.cards = knowledgeSnapshot.cards.map(item => item === listed ? full : item);
+      showArticle(full, true, trigger);
+    } catch {
+      if (current()) waiting.replaceChildren('暂时无法读取这篇文章。', cardButton('重试', () => openKnowledgeId(card.id, trigger)));
+    }
+  }
+  function knowledgeText(tag, value) {
+    const node = document.createElement(tag);
+    const text = readableKnowledge(value);
+    let cursor = 0;
+    for (const match of text.matchAll(/\[([^\]\n]+)\]\((knowledge:[A-Za-z0-9-]{1,64}|https:\/\/[^\s)]+)\)/g)) {
+      node.append(text.slice(cursor, match.index));
+      const id = match[2].startsWith('knowledge:') ? match[2].slice(10) : null;
+      if (id) {
+        const link = libraryText('a', match[1], 'knowledge-reference');
+        link.href = '/workspace?view=knowledge&article=' + encodeURIComponent(id);
+        link.addEventListener('click', event => { event.preventDefault(); openKnowledgeId(id); });
+        node.append(link);
+      } else node.append(match[1]);
+      cursor = match.index + match[0].length;
+    }
+    node.append(text.slice(cursor));
+    return node;
+  }
+  function articleTable(lines) {
+    const wrapper = document.createElement('div'), table = document.createElement('table');
+    wrapper.className = 'catalog-table';
+    wrapper.setAttribute('role', 'region');
+    wrapper.setAttribute('aria-label', '文章表格');
+    wrapper.tabIndex = 0;
+    for (const line of lines) {
+      const cells = line.replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+      if (cells.every(cell => /^:?-+:?$/.test(cell))) continue;
+      const heading = table.rows.length === 0, row = table.insertRow();
+      for (const cell of cells) {
+        const value = knowledgeText(heading ? 'th' : 'td', cell);
+        if (heading) value.scope = 'col';
+        row.append(value);
+      }
+    }
+    wrapper.append(table);
+    return wrapper;
+  }
+  function renderKnowledge(text, chapters, addClip, layerId, startLine = 0) {
+    const body = document.createDocumentFragment();
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    const ordered = /^\d+[.)]\s+/, unordered = /^[-*]\s+/, fence = /^\x60{3,}/;
+    for (let index = 0; index < lines.length;) {
+      const sourceLine = startLine + index;
+      const line = lines[index++].trim();
+      if (!line || /^-{3,}$/.test(line)) continue;
+      if (fence.test(line)) {
+        const code = [];
+        while (index < lines.length && !fence.test(lines[index].trim())) code.push(lines[index++]);
+        if (index < lines.length) index++;
+        body.append(libraryText('pre', code.join('\n')));
+      } else if (/^#+\s/.test(line)) {
+        const title = knowledgeText('h4', line.replace(/^#+\s+/, ''));
+        if (line.startsWith('## ')) {
+          title.tabIndex = -1;
+          chapters.push(title);
+        }
+        body.append(title);
+      } else if (line.startsWith('|')) {
+        const table = [line];
+        while (lines[index]?.trim().startsWith('|')) table.push(lines[index++].trim());
+        body.append(articleTable(table));
+      } else if (ordered.test(line) || unordered.test(line)) {
+        const numeric = ordered.test(line), marker = numeric ? ordered : unordered;
+        const list = document.createElement(numeric ? 'ol' : 'ul');
+        list.append(knowledgeText('li', line.replace(marker, '')));
+        while (marker.test(lines[index]?.trim() || '')) {
+          list.append(knowledgeText('li', lines[index++].trim().replace(marker, '')));
+        }
+        body.append(list);
+      } else {
+        const quote = line.startsWith('>');
+        body.append(knowledgeText(quote ? 'blockquote' : 'p', quote ? line.replace(/^>\s*/, '') : line));
+      }
+      if (layerId) {
+        const block = body.lastElementChild;
+        block.dataset.knowledgeLayer = layerId;
+        block.dataset.knowledgeLine = String(sourceLine);
+        block.dataset.knowledgeEnd = String(startLine + index);
+      }
+      addClip(body, line);
+    }
+    return body;
+  }
+  function addOverview(detail, card) {
+    const thumb = card.reader?.thumbnail, image = card.reader?.image;
+    if (!/^\/knowledge-v2\/assets\/thumbs\/[a-z0-9-]+-landscape\.jpg$/.test(thumb ?? '') ||
+        !/^\/knowledge-v2\/assets\/covers\/[a-z0-9-]+-landscape\.jpg$/.test(image ?? '')) return;
+    const dialog = document.createElement('dialog');
+    const close = cardButton('关闭', () => dialog.close());
+    const full = document.createElement('img');
+    const original = cardButton('原尺寸', () => {
+      original.textContent = dialog.classList.toggle('original-size') ? '适应窗口' : '原尺寸';
+    });
+    const zoom = cardButton('放大横版总览图', () => {
+      dialog.classList.remove('original-size'); original.textContent = '原尺寸';
+      full.src = image; dialog.showModal();
+    });
+    const preview = document.createElement('img');
+    preview.src = thumb; preview.alt = card.title + '总览图'; preview.loading = 'lazy';
+    zoom.className = 'knowledge-overview';
+    zoom.replaceChildren(preview);
+    full.alt = card.title;
+    dialog.className = 'knowledge-overview-dialog';
+    dialog.append(close, original, full);
+    dialog.addEventListener('close', () => full.removeAttribute('src'));
+    detail.append(zoom, dialog);
+    return true;
+  }
+  function knowledgePlayer(demo) {
+    const frames = new Map();
+    const heights = new Map();
+    let active;
+    function sync() {
+      const best = document.hidden ? null : [...frames].filter(([, ratio]) => ratio > 0.15)
+        .sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (best === active) return;
+      if (active) active.removeAttribute('src');
+      active = best;
+      if (active) active.src = active.dataset.source;
+    }
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) frames.set(entry.target, entry.intersectionRatio);
+      sync();
+    }, {threshold:[0, 0.15, 0.35, 0.65]});
+    function message(event) {
+      if (!active || event.source !== active.contentWindow) return;
+      if (event.data?.lessonSample && event.data.type === 'clip-ready') {
+        active.contentWindow.postMessage({lessonSample:true,type:'visibility',value:true},'*');
+      }
+      if ((event.data?.kbStructureHost && event.data.type === 'height' ||
+           event.data?.lessonSample && event.data.type === 'clip-height') && Number.isFinite(event.data.height)) {
+        const height = Math.round(Math.max(250, Math.min(1800, event.data.height)));
+        if (height !== heights.get(active)) { heights.set(active, height); active.style.height = height + 'px'; }
+      }
+    }
+    window.addEventListener('message', message);
+    document.addEventListener('visibilitychange', sync);
+    stopKnowledgePlayer = () => {
+      for (const frame of frames.keys()) frame.removeAttribute('src');
+      observer.disconnect();
+      window.removeEventListener('message', message);
+      document.removeEventListener('visibilitychange', sync);
+    };
+    return (host, caption, id) => {
+      const frame = document.createElement('iframe');
+      frame.className = 'knowledge-tutorial-frame'; frame.title = caption;
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.dataset.source = demo.path + (id ? '?clip=' + id : '');
+      frame.addEventListener('load', () => {
+        if (frame === active) frame.contentWindow?.postMessage({lessonSample:true,type:'visibility',value:true},'*');
+      });
+      host.append(libraryText('h4', caption), frame);
+      frames.set(frame, 0);
+      observer.observe(frame);
+    };
+  }
+  function showArticle(card, accepted = true, trigger) {
+    if (accepted && (!knowledgeSnapshot?.cards.includes(card) || card.canRead===false ||
+        card.visibility==='MEMBER'&&(!currentAccount||!liveDeadline(knowledgeSnapshot.validUntilEpochSeconds)))) accepted=false;
+    if (!accepted) viewedKnowledgeCard=null;
+    const detail = libraryDetail('knowledge', accepted ? card.title : '文章暂不可读', trigger);
+    if (!accepted) {
+      detail.append(libraryText('p', '请返回知识库查阅可用文章。'));
+      return;
+    }
+    viewedKnowledgeCard = card;
+    const meta = knowledgeSnapshot.categories.find(row => row.id === card.categoryId);
+    if (meta) detail.querySelector('h3').before(libraryText('p', meta.label || meta.title || meta.name, 'catalog-meta'));
+    detail.querySelector('h3').className = 'knowledge-detail-title';
+    if (card.summary) detail.append(libraryText('p', card.summary, 'catalog-meta'));
+    const choices = visualLinks(card.visualReferences,[{articleId:card.id,version:card.version}]);
+    const media = document.createElement('div');
+    media.className = 'knowledge-visual-media';
+    detail.append(media);
+    if (choices.length || !card.reader) void showKnowledgePreview(media,card,choices);
+    const intro = document.createElement('div');
+    intro.className = 'knowledge-lead';
+    const hasOverview = addOverview(intro, card);
+    const opening = hasOverview ? card.layers.find(layer => layer.id === 'A') : undefined;
+    const lineAt = offset => opening.text.slice(0, offset).split('\n').length - 1;
+    const firstChapter = opening?.text.search(/^[ \t]*##[ \t]+\S/m) ?? -1;
+    const lead = firstChapter >= 0 ? opening.text.slice(0, firstChapter).trim()
+      : card.layers.length > 1 ? opening?.text.trim() : '';
+    if (hasOverview) {
+      if (lead) {
+        const copy = document.createElement('div');
+        copy.append(renderKnowledge(lead, [], () => {}, opening.id, lineAt(opening.text.indexOf(lead))));
+        intro.prepend(copy);
+      } else intro.classList.add('knowledge-lead--cover-only');
+      detail.append(intro);
+    }
+    const body = document.createElement('div');
+    body.className = 'catalog-reading';
+    const player = /^\/knowledge-v2\/demos\/[0-9]{2}-[a-z0-9-]+\.html$/.test(card.reader?.demo?.path ?? '') ?
+      knowledgePlayer(card.reader.demo) : null;
+    if (player) player(detail, '完整操作演示');
+    const chapters = [];
+    for (const layer of card.layers) {
+      const content = layer === opening ? (firstChapter >= 0 ? layer.text.slice(firstChapter) : lead ? '' : layer.text) : layer.text;
+      if (!content) continue;
+      body.append(renderKnowledge(content, chapters, (host, line) => {
+        if (layer.id !== 'B' || !player) return;
+        for (const clip of card.reader.demo.inline) {
+          if (line.includes(clip.anchor) && /^[a-z][a-z0-9-]{0,31}$/.test(clip.id)) player(host, clip.caption, clip.id);
+        }
+      }, layer.id, layer === opening && firstChapter >= 0 ? lineAt(firstChapter) : 0));
+    }
+    if (chapters.length > 1) {
+      const contents = document.createElement('details');
+      contents.className = 'knowledge-contents';
+      contents.append(libraryText('summary', '本文共 ' + chapters.length + ' 节，点开选读'), ...chapters.map(title => cardButton(title.textContent, () => {
+        title.focus({preventScroll:true}); title.scrollIntoView({block:'start'}); contents.open = false;
+      })));
+      detail.append(contents);
+    }
+    detail.append(body);
+    const series = directoryCards(knowledgeSnapshot.cards).filter(item => item.categoryId === card.categoryId);
+    const next = series[series.findIndex(item => item.id === card.id) + 1];
+    if (next && series.some(item => item.id === card.id)) {
+      const more = document.createElement('div');
+      more.className = 'article-next';
+      more.append(cardButton('下一篇：' + next.title, () => openKnowledgeId(next.id, trigger)));
+      detail.append(more);
+    }
+  }
+  async function loadKnowledge() {
+    try {
+      if (!knowledgeSnapshot) knowledgeItems.textContent = '正在读取…';
+      if(!await readKnowledge())return;
+      if (!viewedKnowledgeCard) renderArticles();
+      const requested = saved.get('article');
+      if (requested) { saved.delete('article'); openKnowledgeId(requested); }
+    } catch {
+      if (!knowledgeSnapshot) knowledgeItems.replaceChildren(libraryText('p', '暂时无法读取知识库。'), cardButton('重试', loadKnowledge));
+    }
+  }
+  // Titles and summaries are here and answer while typing; the server looks through the texts that were not read yet.
+  let textMatches = {term:'', articles:new Set()}, matchTimer;
+  const searchTerm = () => byId('knowledge-query').value.trim().toLowerCase();
+  function searchArticles() {
+    renderArticles();
+    clearTimeout(matchTimer);
+    const term = searchTerm(), owner = currentAccount?.userId;
+    if (!term || term === textMatches.term || !knowledgeSnapshot?.cards.some(card => card.contents === 'OUTLINE')) return;
+    matchTimer = setTimeout(async () => {
+      try {
+        const found = await request('/api/v2/knowledge/matches?q=' + encodeURIComponent(term));
+        if (term !== searchTerm() || currentAccount?.userId !== owner) return;
+        textMatches = {term, articles:new Set(found.articles)};
+        renderArticles();
+      } catch { /* What was found by title and summary stays. */ }
+    }, 250);
+  }
+  function renderArticles(from = 0) {
+    if (!knowledgeSnapshot) return;
+    const term = searchTerm();
+    const text = card => `${card.title} ${card.summary} ${card.layers.map(layer => layer.text).join(' ')}`.toLowerCase();
+    const cards = directoryCards(knowledgeSnapshot.cards);
+    const matches = cards.filter(card => (!category || card.categoryId === category) && (!term || text(card).includes(term) || textMatches.term === term && textMatches.articles.has(card.id)));
+    if (term) matches.sort((left, right) => right.title.toLowerCase().includes(term) - left.title.toLowerCase().includes(term));
+    const labels = new Map(knowledgeSnapshot.categories.map(row => [row.id, row.label || row.title || row.name]));
+    const rows = matches.slice(from, from + articlePage).map(card => {
+      const button = libraryCard(card.title, event => openKnowledgeId(card.id, event.currentTarget),
+        [category ? '' : labels.get(card.categoryId), needsSignIn(card) ? '登录后阅读' : ''].filter(Boolean).join(' · '), card.summary);
+      if (/^\/knowledge-v2\/assets\/thumbs\/[a-z0-9-]+-landscape\.jpg$/.test(card.reader?.thumbnail ?? '')) {
+        const image = document.createElement('img');
+        image.src = card.reader.thumbnail; image.alt = ''; image.loading = 'lazy';
+        button.prepend(image);
+      }
+      return button;
+    });
+    if (from) knowledgeItems.append(...rows);
+    else knowledgeItems.replaceChildren(...rows);
+    shownArticles = from + rows.length;
+    byId('knowledge-more').hidden = shownArticles >= matches.length;
+    byId('knowledge-more').textContent = '查看更多（还有 ' + (matches.length - shownArticles) + ' 篇）';
+    const locked = cards.filter(needsSignIn).length;
+    byId('knowledge-guest').hidden = !locked;
+    byId('knowledge-guest').textContent = '有 ' + locked + ' 篇登录后可以阅读。';
+    if (!matches.length) knowledgeItems.textContent = term ? '没有找到相关文章，换个词试试。' : '这个分类还没有文章。';
+  }
+  byId('knowledge-query').addEventListener('input', event => { if (!event.isComposing) searchArticles(); });
+  byId('knowledge-query').addEventListener('compositionend', searchArticles);
+  byId('knowledge-more').addEventListener('click', () => renderArticles(shownArticles));
+
+  const productCategories = {PV_MODULE:'光伏组件',PV_INVERTER:'光伏逆变器',WIND:'风电设备',STORAGE:'储能设备',CHARGING:'充电设备',DIESEL:'柴油发电机',TRANSFORMER:'箱变',MATERIAL:'物料'};
+  // User-facing labels and units follow the desktop product details.
+  const productFields = {
+    PV_MODULE: {
+      ratedPowerWp:["实际额定功率","Wp"], businessPowerWp:["业务档位","Wp"],
+      vocV:["开路电压","V"], iscA:["短路电流","A"],
+      vmpV:["最大功率点电压","V"], impA:["最大功率点电流","A"],
+      efficiencyPercent:["组件效率","%"], gammaPmaxPercentPerC:["功率温度系数","%/℃"],
+      betaVocPercentPerC:["电压温度系数","%/℃"], alphaIscPercentPerC:["电流温度系数","%/℃"],
+      nmotC:["额定运行温度","℃"], maximumSystemVoltageV:["最大系统电压","V"],
+      bifacialityPercent:["双面率","%"], faceType:["单双面",""],
+      encapsulation:["封装",""],
+    },
+    PV_INVERTER: {
+      maximumInputStringCount:["最大输入组串数","串"], businessPowerKw:["业务档位","kW"],
+      ratedPowerKw:["实际额定功率","kW"], ratedPowerConditions:["温度条件额定功率","kW"],
+      maximumActivePowerKw:["最大有功功率","kW"], maximumApparentPowerKva:["最大视在功率","kVA"],
+      role:["类型",""], phase:["相数",""],
+      voltageAcV:["交流电压","V"], voltageAcOptionsV:["支持的交流电压","V"],
+      voltageAcDefaultV:["默认交流电压","V"], maximumVoltageDcV:["最大直流电压","V"],
+      mpptMinimumV:["MPPT最低电压","V"], mpptMaximumV:["MPPT最高电压","V"],
+      mpptCount:["MPPT数量",""], inputCountPerMppt:["每路MPPT输入数",""],
+      maximumCurrentPerMpptA:["MPPT最大电流","A"], shortCircuitCurrentPerMpptA:["MPPT短路电流","A"],
+      batteryMinimumV:["电池最低电压","V"], batteryMaximumV:["电池最高电压","V"],
+      batteryChargePowerKw:["电池充电功率","kW"], batteryDischargePowerKw:["电池放电功率","kW"],
+      backupRatedPowerKw:["备电额定功率","kW"], maximumEfficiencyPercent:["最高效率","%"],
+      bmsProtocols:["BMS协议",""],
+    },
+    WIND: {
+      ratedPowerKw:["额定功率","kW"], rotorDiameterM:["风轮直径","m"],
+      hubHeightM:["轮毂高度","m"], cutInSpeedMps:["切入风速","m/s"],
+      ratedSpeedMps:["额定风速","m/s"], cutOutSpeedMps:["切出风速","m/s"],
+      voltageOutputV:["输出电压","V"],
+    },
+    STORAGE: {
+      simulationCycleLifeCount:["全周期循环次数","次"], cyclesPerOnePercentSohLoss:["等效循环次数1%","次"],
+      businessEnergyKwh:["业务容量档位","kWh"], ratedEnergyKwh:["实际额定容量","kWh"],
+      ratedChargePowerKw:["额定充电功率","kW"], ratedDischargePowerKw:["额定放电功率","kW"],
+      ratedOutputPowerKw:["额定输出功率","kW"], continuousChargePowerKw:["持续充电功率","kW"],
+      continuousDischargePowerKw:["持续放电功率","kW"], pcsRatedPowerKw:["PCS额定功率","kW"],
+      usableEnergyKwh:["可用容量","kWh"], socMinimumPercent:["最低SOC","%"],
+      socMaximumPercent:["最高SOC","%"], dodPercent:["放电深度","%"],
+      chargeEfficiencyPercent:["充电效率","%"], dischargeEfficiencyPercent:["放电效率","%"],
+      includesPcs:["包含PCS",""], minimumVoltageV:["最低电压","V"],
+      maximumVoltageV:["最高电压","V"], form:["形态",""],
+      bmsProtocols:["BMS协议",""],
+    },
+    CHARGING: {
+      technology:["充电类型",""], ratedInputPowerKw:["额定输入功率","kW"],
+      ratedOutputPowerKw:["额定输出功率","kW"], hostPowerKw:["主机功率池","kW"],
+      perGunPowerKw:["单枪功率","kW"], connectorCount:["枪口数",""],
+      inputPhase:["输入相数",""], inputVoltageV:["输入电压","V"],
+      outputMinimumV:["最低输出电压","V"], outputMaximumV:["最高输出电压","V"],
+      maximumOutputCurrentA:["最大输出电流","A"], ratedEfficiencyPercent:["额定效率","%"],
+      standbyPowerW:["待机功率","W"], powerAllocation:["功率分配",""],
+    },
+    DIESEL: {
+      businessPowerKw:["业务档位","kW"], continuousPowerKw:["持续功率","kW"],
+      primePowerKw:["常用功率","kW"], standbyPowerKw:["备用功率","kW"],
+      ratedApparentPowerKva:["额定视在功率","kVA"], frequencyHz:["频率","Hz"],
+      outputVoltageV:["输出电压","V"], powerFactor:["功率因数",""],
+      ratedFuelLitersPerHour:["额定耗油量","L/h"], displacementLiters:["排量","L"],
+      cylinderCount:["缸数",""], ratedSpeedRpm:["额定转速","rpm"],
+    },
+    TRANSFORMER: {
+      ratedCapacityKva:["额定容量","kVA"], role:["用途",""],
+      highVoltageKv:["高压侧电压","kV"], lowVoltageKv:["低压侧电压","kV"],
+      noLoadLossKw:["空载损耗","kW"], loadLossKw:["负载损耗","kW"],
+      noLoadCurrentPercent:["空载电流","%"], shortCircuitImpedancePercent:["短路阻抗","%"],
+      connectionGroup:["联结组别",""],
+    },
+    MATERIAL: {
+      specification:["规格",""], material:["材质",""],
+      ratedVoltageText:["额定电压说明",""], nominalSectionText:["截面说明",""],
+      soilCurrentA:["埋地载流量","A"], airCurrentA:["空气载流量","A"],
+      resistanceOhmPerKm:["电阻","Ω/km"], reactanceOhmPerKm:["电抗","Ω/km"],
+      outerDiameterMm:["外径","mm"],
+    },
+  };
+  const productKeySpecs = new Set(['ratedPowerWp','ratedPowerKw','ratedEnergyKwh','ratedChargePowerKw','ratedDischargePowerKw',
+    'ratedOutputPowerKw','continuousChargePowerKw','continuousDischargePowerKw','pcsRatedPowerKw','ratedInputPowerKw',
+    'hostPowerKw','perGunPowerKw','primePowerKw','continuousPowerKw','ratedCapacityKva','specification']);
+  const productEnums = {GRID:'并网',HYBRID:'混合',OFFGRID:'离网',SINGLE:'单相',THREE:'三相',STEP_UP:'升压',STEP_DOWN:'降压',AC:'交流',DC:'直流'};
+  function productValue(value, unit = '') {
+    if (value == null || value === '') return '';
+    if (typeof value === 'boolean') return value ? '是' : '否';
+    if (Array.isArray(value)) return value.map(item => typeof item === 'string'
+      ? productValue(item, unit) : item?.powerKw != null && item.condition ? item.powerKw + ' kW（' + item.condition + '）' : '')
+      .filter(Boolean).join('、');
+    if (typeof value === 'object') return '';
+    return (Object.prototype.hasOwnProperty.call(productEnums, value) ? productEnums[value] : String(value)) + (unit ? ' ' + unit : '');
+  }
+  function productSpecs(draft, keyOnly = false) {
+    const fields = productFields[draft.category] || {};
+    return Object.entries(fields).flatMap(([key, [label, unit]]) => {
+      if (keyOnly && !productKeySpecs.has(key)) return [];
+      if (draft.category === 'MATERIAL' && draft.subcategory === 'CABLE' && key === 'nominalSectionText') {
+        label = '标称截面积';
+        unit = 'mm²';
+      }
+      const value = productValue(draft.parameters?.[key], unit);
+      return value === '' ? [] : [[label, value]];
+    });
+  }
+  function productIdentity(draft) {
+    return [productCategories[draft.category], draft.brand, draft.model].filter(Boolean).join(' · ');
+  }
+  function productSpecSection(parent, title, entries) {
+    if (!entries.length) return;
+    const list = document.createElement('dl');
+    list.className = 'catalog-specs';
+    list.replaceChildren(...entries.map(([label,value]) => termValue(label, value)));
+    parent.append(libraryText('h4', title), list);
+  }
+  byId('product-category').replaceChildren(new Option('全部类别', ''), ...Object.entries(productCategories).map(([key, label]) => new Option(label, key)));
+  let productSearchTicket = 0;
+  async function loadProducts(offset = 0) {
+    const ticket = ++productSearchTicket;
+    const list = byId('product-items');
+    const next = byId('product-next');
+    const params = new URLSearchParams({countryCode:country.value, limit:'20', offset:String(offset)});
+    for (const [key,id] of [['search','product-query'], ['category','product-category'], ['brand','product-brand']]) {
+      const value = byId(id).value.trim(); if (value) params.set(key, value);
+    }
+    try {
+      const data = await request(catalog + '/products?' + params);
+      if (ticket !== productSearchTicket) return;
+      projectProductsOffset = offset + data.items.length;
+      next.hidden = data.items.length < 20 || projectProductsOffset >= data.total;
+      if (!offset) list.replaceChildren();
+      for (const item of data.items) {
+        const draft = item.draft;
+        const specs = productSpecs(draft, true).slice(0, 2).map(([label,value]) => label + ' ' + value);
+        const card = libraryCard(draft.name || draft.model || '查看产品',
+          event => productDetail(item, event.currentTarget), productIdentity(draft), '', specs.join(' · '));
+        list.append(card);
+        const model = productVisual(item);
+        if (model) {
+          try {
+            const cover = document.createElementNS('http://www.w3.org/2000/svg','svg');
+            cover.setAttribute('class','sku-cover'); cover.setAttribute('aria-hidden','true');
+            drawProductVisual(cover,model,false);
+            card.prepend(cover);
+          } catch { card.append(libraryText('span','3D 预览暂不可用','catalog-meta')); }
+        } else card.append(libraryText('span','暂无 3D 模型','catalog-meta'));
+      }
+      if (!list.childElementCount) list.textContent = '未找到匹配的已发布产品。';
+    } catch {
+      if (ticket === productSearchTicket) { list.textContent = '暂时无法读取产品库。'; next.hidden = true; }
+    }
+  }
+  async function productDetail(item, trigger) {
+    const detail = libraryDetail('product', item.draft.name || item.draft.model || '产品详情', trigger);
+    const content = document.createElement('div');
+    content.append(libraryText('p','正在读取产品详情…','catalog-meta'));
+    detail.append(content);
+    try {
+      const row = await request(catalog + '/products/' + encodeURIComponent(item.productId) + '?countryCode=' + country.value);
+      if (!content.isConnected || detail.hidden) return;
+      const draft = row.draft, specs = productSpecs(draft);
+      detail.querySelector('h3').textContent = draft.name || draft.model || '产品详情';
+      content.replaceChildren(libraryText('p', productIdentity(draft), 'catalog-meta'));
+      const model = row.productId === item.productId ? productVisual(row) : null;
+      if (model) {
+        const stage = document.createElement('div');
+        try { mountProductVisual(stage,model); content.append(stage); }
+        catch { content.append(libraryText('p','3D 预览暂不可用，可继续查看参数。','catalog-meta')); }
+      } else content.append(libraryText('p','暂无 3D 模型','catalog-meta'));
+      if (draft.description) content.append(libraryText('p', draft.description));
+      productSpecSection(content, '技术参数', specs);
+      if (!specs.length) content.append(libraryText('p', '该产品暂无可展示的技术参数。', 'catalog-meta'));
+      const dimensions = draft.dimensions || {}, weight = draft.weight || {};
+      const physical = [['长',dimensions.lengthMm,'mm'],['宽',dimensions.widthMm,'mm'],['高',dimensions.heightMm,'mm'],
+        ['深',dimensions.depthMm,'mm'],['尺寸说明',dimensions.text],['重量',weight.kg,'kg'],
+        ['米重',weight.kgPerMeter,'kg/m'],['重量说明',weight.text]];
+      productSpecSection(content, '尺寸与重量', physical.map(([label,value,unit]) => [label,productValue(value,unit)]).filter(([,value]) => value));
+    } catch { content.replaceChildren(libraryText('p','暂时无法读取产品详情，请返回后重试。')); }
+  }
+  byId('product-next').addEventListener('click', () => loadProducts(projectProductsOffset));
+  byId('product-filter').addEventListener('submit', event => { event.preventDefault(); loadProducts(); });
+
+  async function request(path, options) {
+    const response = await fetch(path, {credentials:'same-origin', cache:'no-store', redirect:'error', ...options});
+    if (response.status === 401) { resetSession(); showLogin(); }
+    if (!response.ok) throw new Error(String(response.status));
+    if (response.status === 204) return null;
+    return response.json();
+  }
+  async function checkSession() {
+    if (savingName) return;
+    const readId = ++sessionReadId;
+    const response = await fetch(sessionPath, {credentials:'same-origin', cache:'no-store', redirect:'error'});
+    if (readId !== sessionReadId) return;
+    if (response.status === 401) { resetSession(); return; }
+    if (!response.ok) throw new Error(String(response.status));
+    const account = await response.json();
+    if (readId === sessionReadId) showAccount(account);
+  }
+  function refreshAccountName() {
+    checkSession().catch(() => { byId('account-status').textContent = '暂时无法同步用户名。'; });
+  }
+
+  const fontPreferenceKey = 'yhcpoweros.ui.font-size.v1';
+  const fontButtons = [...document.querySelectorAll('.font-switch button')];
+  function applyFontSize(size) {
+    document.documentElement.dataset.uiFontSize = size;
+    for (const button of fontButtons) button.setAttribute('aria-pressed', String(button.dataset.fontSize === size));
+  }
+  try { applyFontSize(localStorage.getItem(fontPreferenceKey) || 'medium'); } catch { applyFontSize('medium'); }
+  for (const button of fontButtons) button.addEventListener('click', () => {
+    applyFontSize(button.dataset.fontSize);
+    try { localStorage.setItem(fontPreferenceKey, button.dataset.fontSize); } catch {}
+  });
+
+  const paymentPath = '/api/v2/account/payment';
+  const paymentHeaders = {'x-yhc-oem-contract':'2','x-yhc-payment-contract':'2','x-yhc-account-funds-contract':'1','x-yhc-mini-payment':'1'};
+  const paymentDialog = byId('account-payment-dialog'), paymentForm = byId('account-payment-form');
+  const paymentSummary = byId('account-payment-summary-status'), paymentStatus = byId('account-payment-status');
+  const paymentOffer = byId('account-payment-offer'), paymentAmount = byId('account-payment-amount');
+  const paymentButtons = [...document.querySelectorAll('[data-account-payment]')];
+  const editionLabels = {TEAM:'团队定制版',PERSONAL:'个人OEM 买断版',PERSONAL_MONTHLY:'个人OEM 月付版'};
+  const yuan = fen => Number.isSafeInteger(fen) ? '¥' + (fen / 100).toFixed(2) : '—';
+  let paymentView, paymentRead = 0, paymentKind, paymentOpened = false;
+
+  function accountOffers(kind) {
+    const active = new Set(paymentView?.grants.filter(grant => grant.active).map(grant => grant.edition));
+    return (paymentView?.offers ?? []).filter(offer => kind === 'points' ? offer.kind === 'POINTS'
+      : Object.hasOwn(editionLabels, offer.kind) && (offer.kind === 'PERSONAL_MONTHLY'
+        ? !active.has('PERSONAL') && !active.has('TEAM') : !active.has(offer.kind)));
+  }
+  function renderAccountPayment(view) {
+    paymentView = view;
+    const active = new Set(view?.grants.filter(grant => grant.active).map(grant => grant.edition));
+    const edition = Object.keys(editionLabels).find(key => active.has(key));
+    byId('account-edition').textContent = view ? editionLabels[edition] || '免费版' : '—';
+    byId('account-promotion').textContent = yuan(view?.funds?.promotionAvailableFen);
+    byId('account-prepaid').textContent = yuan(view?.funds?.prepaidFen);
+    byId('account-points').textContent = view?.balance ?? '—';
+    verifyPhone.disabled = view?.funds?.phoneVerified === true;
+    verifyPhone.textContent = verifyPhone.disabled ? '手机号已绑定' : '绑定手机号';
+    for (const button of paymentButtons) {
+      const kind = button.dataset.accountPayment;
+      button.disabled = kind === 'funds' ? !view?.miniPayment || !view.funds?.rechargeEnabled
+        : !view?.miniPayment || !accountOffers(kind).length;
+    }
+  }
+  async function refreshAccountPayment() {
+    const read = ++paymentRead;
+    paymentSummary.textContent = '正在读取账户信息…';
+    paymentSummary.hidden = false;
+    try {
+      const view = await request(paymentPath, {headers:paymentHeaders});
+      if (read !== paymentRead) return;
+      renderAccountPayment(view);
+      paymentSummary.textContent = view.miniPayment ? '' : '小程序内付款暂未开通。';
+      paymentSummary.hidden = !paymentSummary.textContent;
+    } catch {
+      if (read !== paymentRead) return;
+      renderAccountPayment(undefined);
+      paymentSummary.textContent = '暂时无法读取账户信息，重新打开账户可重试。';
+    }
+  }
+  for (const button of paymentButtons) button.addEventListener('click', () => {
+    const kind = button.dataset.accountPayment, recharge = kind === 'funds';
+    paymentKind = kind;
+    byId('account-payment-title').textContent = {edition:'开通专属版本',funds:'充值账户资金',points:'购买源力点'}[kind];
+    byId('account-payment-amount-label').hidden = !recharge;
+    byId('account-payment-offer-label').hidden = recharge;
+    paymentAmount.required = recharge;
+    paymentAmount.value = '50';
+    paymentOffer.replaceChildren(...accountOffers(kind).map(offer => new Option(
+      (editionLabels[offer.kind] || offer.points + ' 源力点') + ' · ' + yuan(offer.amountFen), offer.sku)));
+    paymentStatus.textContent = '';
+    paymentDialog.showModal();
+  });
+  byId('account-payment-close').addEventListener('click', () => paymentDialog.close());
+  // The mini program's own page pays; WeChat does not let an embedded page do it.
+  paymentForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const sku = paymentKind === 'funds' ? 'CASH-' + paymentAmount.valueAsNumber * 100 : paymentOffer.value;
+    const fail = () => { paymentStatus.textContent = '暂时打不开付款页面，请返回后重试。'; };
+    if (!sku) return;
+    if (!window.wx?.miniProgram) return fail();
+    paymentOpened = true;
+    paymentDialog.close();
+    window.wx.miniProgram.navigateTo({url:'/pages/pay/index?sku=' + encodeURIComponent(sku), fail:() => { paymentDialog.showModal(); fail(); }});
+  });
+  const afterPayment = () => {
+    if (document.hidden || !paymentOpened || !currentAccount) return;
+    paymentOpened = false;
+    refreshAccountPayment();
+  };
+  document.addEventListener('visibilitychange', afterPayment);
+  window.addEventListener('focus', afterPayment);
+
+  function showAccount(account) {
+    if (currentAccount && currentAccount.userId !== account.userId) {
+      activeCloudProject = null;
+      projectListTicket++; byId('cloud-projects').replaceChildren(); renderCloudBoard();
+    }
+    const changed = currentAccount?.userId !== account.userId;
+    currentAccount = account;
+    if (changed) rereadKnowledge();
+    byId('account').textContent = account.displayName;
+    clearTimeout(expiryTimer);
+    const remaining = Date.parse(account.expiresAt) - Date.now();
+    if (Number.isFinite(remaining)) {
+      expiryTimer = setTimeout(() => {
+        checkSession().catch(() => { resetSession(); });
+      }, Math.min(Math.max(1000, remaining + 100), 2147483647));
+    }
+  }
+  function closeNameEditor() {
+    byId('account-name-form').hidden = true;
+    byId('account-name-form').reset();
+    byId('edit-account-name').hidden = false;
+    byId('account-status').textContent = '';
+  }
+  function resetSession(){
+    const wasSignedIn=Boolean(currentAccount);
+    currentAccount=null;
+    paymentRead++;
+    paymentOpened = false;
+    if (paymentDialog.open) paymentDialog.close();
+    renderAccountPayment(undefined);
+    paymentSummary.hidden = true;
+    if (sceneDialog.open) sceneDialog.close();
+    sessionReadId++;
+    closeNameEditor();
+    clearTimeout(expiryTimer);
+    byId('account').textContent = '';
+    if (!wasSignedIn) return;
+    projectListTicket++;
+    activeCloudProject = null;
+    renderCloudBoard();
+    byId('cloud-projects').replaceChildren();
+    byId('cloud-project-status').textContent = '暂无云端项目。';
+    forgetReading();
+    productSearchTicket++;
+    for (const kind of ['knowledge','product']) {
+      byId(kind + '-browse').hidden = false;
+      byId(kind + '-detail').hidden = true;
+    }
+    for (const id of ['knowledge-items','knowledge-detail','product-items','product-detail']) byId(id).replaceChildren();
+    result.hidden = true;
+    if (!byId('knowledge-panel').hidden) void loadKnowledge();
+    else openPanel('knowledge-panel');
+  }
+
+  const placeKey = 'yhcpoweros.tariff.place.v1', classKey = 'yhcpoweros.tariff.class.v1';
+  function remembered(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+  function remember(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+  function say(text, retry, action) {
+    status.textContent = text;
+    again.hidden = !retry;
+    again.textContent = retry || '';
+    again.onclick = action || null;
+  }
+  function options(select, entries, label) {
+    select.replaceChildren(new Option(label, ''), ...entries.map(item => new Option(item.displayName, item.regionObjectId)));
+    select.disabled = entries.length === 0;
+  }
+  function cities(selected) {
+    const entries = (geo?.regions || []).filter(item => item.level === 'CITY' && item.parentRegionObjectId === province.value);
+    options(city, entries, entries.length > 1 ? '全省（按省会显示）' : '选择城市');
+    if (entries.some(item => item.regionObjectId === selected)) city.value = selected;
+    else if (entries.length === 1) city.value = entries[0].regionObjectId;
+  }
+  async function loadGeo(selectedProvince, selectedCity) {
+    const ticket = ++generation;
+    if (!month.value) return;
+    result.hidden = true;
+    say('正在读取地区…');
+    try {
+      const data = await request(catalog + '/geo-grid/options?' + new URLSearchParams({
+        countryCode:country.value, businessMonth:month.value
+      }));
+      if (ticket !== generation) return;
+      geo = data;
+      const entries = geo.regions.filter(item => item.level === 'PROVINCE');
+      options(province, entries, '选择省份');
+      if (entries.some(item => item.regionObjectId === selectedProvince)) province.value = selectedProvince;
+      cities(selectedCity);
+      if (!entries.length) return say('这个月还没有数据。', '看上个月', () => moveMonth(-1));
+      if (province.value) return query();
+      say('选择省份，马上看到电价。');
+    } catch {
+      if (ticket === generation) say('暂时读取不了，请检查网络。', '重试', () => loadGeo(selectedProvince, selectedCity));
+    }
+  }
+  function moveMonth(step) {
+    const [year, number] = month.value.split('-').map(Number);
+    if (!year) return;
+    const next = new Date(Date.UTC(year, number - 1 + step, 1));
+    month.value = next.toISOString().slice(0, 7);
+    loadGeo(province.value, city.value);
+  }
+  function hour(minute) {
+    return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+  }
+  function beijing() {
+    const now = new Date(Date.now() + 8 * 3600000).toISOString();
+    return {month:now.slice(0, 7), minute:Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16))};
+  }
+  function chip(label, pressed, action) {
+    const button = cardButton(label, action);
+    button.setAttribute('aria-pressed', String(pressed));
+    return button;
+  }
+  function termValue(label, value) {
+    const pair = document.createElement('div');
+    pair.append(libraryText('dt', label), libraryText('dd', value));
+    return pair;
+  }
+  function areaName(id) {
+    return geo?.priceAreas?.find(item => item.priceAreaObjectId === id)?.displayName || '';
+  }
+  // The nearest published kind of electricity use: the changed answer counts most, then the other ones.
+  function nearestClass(wanted, changed) {
+    const score = item => tariffFields.reduce((sum, [key]) =>
+      sum + (wanted?.[key] && item.dimensions?.[key] === wanted[key] ? (key === changed ? 10 : 1) : 0), 0);
+    return tariffItems.reduce((best, item) => !best || score(item) > score(best) ? item : best, null);
+  }
+  function renderClasses() {
+    classes.replaceChildren(...tariffFields.flatMap(([key, label]) => {
+      const values = [...new Set(tariffItems.map(item => item.dimensions?.[key]).filter(Boolean))];
+      if (values.length < 2) return [];
+      const row = document.createElement('div'), chips = document.createElement('div');
+      row.className = 'class-row';
+      chips.className = 'chip-row';
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', label);
+      chips.append(...values.map(value => chip(value, tariffChoice?.dimensions?.[key] === value, () => {
+        const place = chips.scrollLeft;
+        tariffChoice = nearestClass({...tariffChoice?.dimensions, [key]:value}, key);
+        remember(classKey, tariffChoice.dimensions);
+        renderTariff();
+        const redrawn = [...classes.querySelectorAll('.chip-row')].find(node => node.getAttribute('aria-label') === label);
+        if (redrawn) redrawn.scrollLeft = place;
+      })));
+      row.append(libraryText('span', label), chips);
+      return [row];
+    }));
+  }
+  function renderTariff() {
+    renderClasses();
+    const rates = new Map((tariffChoice?.record?.data?.rates || []).map(rate => [rate.tierCode, rate.energyPrice]));
+    const price = code => rates.has(code) ? Number(rates.get(code)).toFixed(4) : '';
+    const days = byId('day-types'), bar = byId('day-bar'), nowLine = byId('now');
+    days.hidden = periodGroups.size < 2;
+    days.replaceChildren(...[...periodGroups.keys()].map(day => chip(dayNames[day] || '其他日期', day === dayType, () => {
+      dayType = day;
+      renderTariff();
+    })));
+    const ranges = periodGroups.get(dayType) || [];
+    byId('day').hidden = !ranges.length;
+    bar.replaceChildren(...ranges.map(range => {
+      const part = document.createElement('span');
+      part.dataset.tier = range.tierCode;
+      part.style.flexGrow = String(range.endMinute - range.startMinute);
+      return part;
+    }));
+    bar.setAttribute('aria-label', ranges.map(range => (tierNames[range.tierCode] || '未标注') + ' ' + hour(range.startMinute) + '–' + hour(range.endMinute)).join('，'));
+    // "Now" is shown only where the periods are not split by kind of day.
+    const now = beijing();
+    const current = month.value === now.month && dayType === 'ALL_DAYS'
+      ? ranges.find(range => range.startMinute <= now.minute && now.minute < range.endMinute) : null;
+    nowLine.hidden = !current;
+    if (current) {
+      const mark = document.createElement('i');
+      mark.style.left = now.minute / 14.4 + '%';
+      bar.append(mark);
+      nowLine.dataset.tier = current.tierCode;
+      nowLine.replaceChildren(libraryText('span', '现在是' + (tierNames[current.tierCode] || '') + '段，到 ' + hour(current.endMinute)),
+        ...(price(current.tierCode) ? [libraryText('strong', price(current.tierCode)), libraryText('span', '元/度')] : []));
+    }
+    byId('tiers').replaceChildren(...Object.entries(tierNames).flatMap(([code, label]) => {
+      const times = ranges.filter(range => range.tierCode === code);
+      if (!times.length && !rates.has(code)) return [];
+      const row = document.createElement('li');
+      row.dataset.tier = code;
+      row.append(libraryText('b', label), libraryText('strong', price(code) || '—'),
+        libraryText('span', times.map(range => hour(range.startMinute) + '–' + hour(range.endMinute)).join('、') || (ranges.length ? '这类日期没有这个时段' : '')));
+      return [row];
+    }));
+    byId('tariff-note').textContent = [
+      rates.size ? '单位：元/度，含税，代理购电价。' : '这个月没有公布代理购电价，只能看时段。',
+      ranges.length ? '' : '这个月没有公布分时时段。',
+      tariffAreas,
+    ].filter(Boolean).join('');
+  }
+  async function query() {
+    if (!province.value || !month.value) return;
+    const ticket = ++generation;
+    const input = {countryCode:country.value, businessMonth:month.value, provinceObjectId:province.value};
+    remember(placeKey, {province:province.value, city:city.value});
+    result.hidden = true;
+    say('正在查询…');
+    try {
+      const scope = {scopeType:'GLOBAL', ownerOemId:null};
+      const geoRequest = {contractVersion:'2.0.0', ...input, cityObjectId:city.value || null, countyObjectId:null, priceAreaObjectId:null, scope};
+      const resolveArea = kind => request(catalog + '/geo-grid/resolve?' + new URLSearchParams({
+        catalogType:kind, projection:'business-1'
+      }), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(geoRequest)});
+      const [resolved, tariffArea] = await Promise.all([resolveArea('tou-plans'), resolveArea('proxy-tariffs')]);
+      if (ticket !== generation) return;
+      if ([resolved, tariffArea].some(value => value.status === 'AMBIGUOUS')) {
+        return say('这里当月有多个电价区域，暂时无法确定用哪一个。');
+      }
+      if ([resolved, tariffArea].every(value => value.status !== 'RESOLVED' || !value.priceAreaObjectId)) {
+        return say('这里当月还没有电价数据。', '看上个月', () => moveMonth(-1));
+      }
+      const lookup = {countryCode:input.countryCode, scopeType:'GLOBAL', projection:'business-1'};
+      const [plan, prices] = await Promise.all([
+        resolved.status === 'RESOLVED' && resolved.priceAreaObjectId
+          ? request(catalog + '/tou-plans/effective?' + new URLSearchParams({...lookup,
+              priceAreaObjectId:resolved.priceAreaObjectId, simulationMonth:input.businessMonth}))
+          : null,
+        tariffArea.status === 'RESOLVED' && tariffArea.priceAreaObjectId
+          ? request(catalog + '/proxy-tariffs/current?' + new URLSearchParams({...lookup,
+              priceAreaObjectId:tariffArea.priceAreaObjectId, businessMonth:input.businessMonth,
+              priceComponent:'TOTAL_RETAIL_TOU', taxIncluded:'true'}))
+          : null
+      ]);
+      if (ticket !== generation) return;
+      periodGroups = new Map();
+      const periods = plan?.status === 'RESOLVED'
+        ? (plan.record?.data?.periods || []).filter(period => period.month === Number(input.businessMonth.slice(-2)))
+        : [];
+      for (const period of periods.sort((left, right) => left.startMinute - right.startMinute)) {
+        if (!periodGroups.has(period.dayTypeCode)) periodGroups.set(period.dayTypeCode, []);
+        periodGroups.get(period.dayTypeCode).push(period);
+      }
+      dayType = periodGroups.keys().next().value;
+      tariffItems = (prices?.items || []).filter(item =>
+        item.status === 'RESOLVED' && item.record?.data?.billingPeriod === input.businessMonth);
+      // Most business users are supplied at 10 kV, so that is shown until they choose.
+      const usual = tariffItems.map(item => item.dimensions?.voltageLevel).find(value => /^(1\D+)?10(\D|$)/.test(value ?? ''));
+      tariffChoice = nearestClass(remembered(classKey) || {voltageLevel:usual});
+      if (!periods.length && !tariffItems.length) {
+        return say('这里当月还没有电价数据。', '看上个月', () => moveMonth(-1));
+      }
+      const area = areaName(tariffArea.priceAreaObjectId || resolved.priceAreaObjectId);
+      tariffAreas = (area ? '电价区域：' + area + '。' : '')
+        + (plan?.dataScope === 'STANDARD_DAY_BASE' ? '节假日等特殊日期的时段可能不同。' : '');
+      renderTariff();
+      say('');
+      result.hidden = false;
+      history.replaceState(null, '', '/workspace?' + new URLSearchParams({...input, ...(city.value ? {cityObjectId:city.value} : {})}));
+    } catch (error) {
+      if (ticket !== generation) return;
+      if (error.message === '403') say('当前账号不能查看电价。');
+      else if (error.message === '409') say('这个月的电价暂时无法确定，请换个月份或城市。');
+      else say('暂时读取不了，请检查网络。', '重试', query);
+    }
+  }
+
+  byId('filters').addEventListener('submit', event => event.preventDefault());
+  byId('month-before').addEventListener('click', () => moveMonth(-1));
+  byId('month-after').addEventListener('click', () => moveMonth(1));
+  month.addEventListener('change', () => loadGeo(province.value, city.value));
+  province.addEventListener('change', () => {
+    generation++;
+    result.hidden = true;
+    cities();
+    if (province.value) return query();
+    say('选择省份，马上看到电价。');
+  });
+  city.addEventListener('change', query);
+  byId('edit-account-name').addEventListener('click', () => {
+    if (!currentAccount) return;
+    byId('account-status').textContent = '';
+    byId('account-name-input').value = currentAccount.displayName;
+    byId('account-name-form').hidden = false;
+    byId('edit-account-name').hidden = true;
+    byId('account-name-input').focus();
+  });
+  byId('cancel-account-name').addEventListener('click', () => {
+    closeNameEditor();
+    byId('edit-account-name').focus();
+  });
+  byId('account-name-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = byId('account-name-input'), displayName = input.value.trim();
+    if (!displayName || !currentAccount || savingName) return;
+    const readId = ++sessionReadId;
+    const buttons = [...event.currentTarget.querySelectorAll('button'), byId('logout')];
+    savingName = input.readOnly = true;
+    for (const button of buttons) button.disabled = true;
+    byId('account-status').textContent = '';
+    try {
+      const account = await request(sessionPath, {method:'PATCH', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({displayName})});
+      if (readId !== sessionReadId) return;
+      showAccount(account);
+      closeNameEditor();
+      byId('edit-account-name').focus();
+      byId('account-status').textContent = '用户名已保存。';
+    } catch {
+      if (readId === sessionReadId) byId('account-status').textContent = '暂时无法保存用户名，请重试。';
+    } finally {
+      savingName = input.readOnly = false;
+      for (const button of buttons) button.disabled = false;
+    }
+  });
+  byId('logout').addEventListener('click', async () => {
+    try { await request(sessionPath, {method:'DELETE'}); resetSession(); }
+    catch { byId('account-status').textContent = '暂时无法退出登录，请重试。'; }
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload();
+  });
+  month.value = saved.get('businessMonth') || new Date().toLocaleDateString('sv-SE').slice(0, 7);
+  const views = {knowledge:'knowledge-panel', tariff:'tariff-panel', products:'product-panel', account:'account-panel', projects:'projects-panel'};
+  checkSession().then(() => {
+    if (currentAccount && miniEntry && saved.get('return') === '1') {
+      // This page was opened only to sign in; the page that asked is one step back.
+      const back = cardButton('登录成功，返回继续', () => {
+        const fail = () => { back.textContent = '登录成功，请点左上角返回'; };
+        if (window.wx?.miniProgram) window.wx.miniProgram.navigateBack({delta:1, fail});
+        else fail();
+      });
+      byId('returning').replaceChildren(back);
+      byId('returning').hidden = false;
+    }
+    const wanted = saved.get('article') ? 'knowledge-panel'
+      : views[saved.get('view')] || (saved.get('provinceObjectId') ? 'tariff-panel' : 'knowledge-panel');
+    // Articles are open to everyone, so they stay underneath a drawer or a sign-in prompt.
+    if (!currentAccount || byId(wanted).matches('.drawer')) openPanel('knowledge-panel');
+    if (wanted !== 'knowledge-panel') withSession(() => openPanel(wanted));
+    else if (currentAccount) openPanel(wanted);
+  }).catch(() => openPanel('knowledge-panel'));
+</script>
+</body>
+</html>

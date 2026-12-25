@@ -1,0 +1,1 @@
+var e={MEMBER:`会员精选`,GUEST:`游客可见`,LOGIN:`登录可见`,OEM:`OEM 付费会员可见`};function t(e){return e&&e.length<=65559&&/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(e)?e:null}export{e as n,t};

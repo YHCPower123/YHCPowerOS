@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录源和储</title>
+<style nonce="__NONCE__">
+  body{margin:0;background:#f1f6fa;color:#13314a;font:16px/1.55 system-ui,sans-serif}
+  main{box-sizing:border-box;width:min(28rem,calc(100% - 2rem));margin:3rem auto;padding:2rem;background:#fff;border:1px solid #dce8f1;border-radius:1rem}
+  h1{margin:0;font-size:1.5rem} img{width:min(100%,13rem);height:auto;margin:1rem auto}
+  img:not([hidden]){display:block} button{font:inherit;color:#fff;background:#155b93;border:0;border-radius:.5rem;padding:.65rem 1rem;cursor:pointer}
+  button:disabled{opacity:.6} :focus-visible{outline:2px solid #155b93;outline-offset:3px}
+</style>
+<main>
+  <h1>登录源和储</h1>
+  <p id="status" role="status">正在检查登录状态…</p>
+  <img id="qr" alt="源和储网页用户登录二维码" hidden>
+  <button id="start" type="button" hidden>获取登录二维码</button>
+  <a id="simulate" target="_blank" rel="noopener noreferrer" hidden>打开本机模拟的小程序</a>
+  <button id="mini-relogin" type="button" hidden>在小程序中重新登录</button>
+</main>
+<script nonce="__NONCE__">
+  const status = document.getElementById('status');
+  const qr = document.getElementById('qr');
+  const start = document.getElementById('start');
+  const simulate = document.getElementById('simulate');
+  const miniRelogin = document.getElementById('mini-relogin');
+  const params = new URLSearchParams(location.search);
+  const inline = params.get('inline') === '1' && window.parent !== window;
+  const binding = params.get('bind') === '1';
+  const miniEntry = !binding && sessionStorage.getItem('mini-entry') === '1';
+  const base = '/api/v2/account/web-login';
+  const request = (path, method) => fetch(base + path, {method, credentials:'same-origin', cache:'no-store', redirect:'error'});
+  function signedOut(message = '使用微信扫一扫登录。') {
+    status.textContent = message;
+    qr.hidden = true;
+    qr.removeAttribute('src');
+    simulate.hidden = true;
+    simulate.removeAttribute('href');
+    start.hidden = miniEntry;
+    start.disabled = false;
+    miniRelogin.hidden = !miniEntry;
+    if (miniEntry) status.textContent = '当前会话已退出或到期，请在小程序中重新登录。';
+  }
+  if (miniEntry) {
+    const sdk = document.createElement('script');
+    sdk.nonce = document.currentScript.nonce;
+    sdk.src = 'https://res.wx.qq.com/open/js/jweixin-1.6.0.js';
+    document.head.append(sdk);
+    miniRelogin.addEventListener('click', () => {
+      const native = window.wx?.miniProgram;
+      if (native) native.reLaunch({url:'/pages/workspace/index', fail: reopenMini});
+      else reopenMini();
+    });
+  }
+  function reopenMini() {
+    status.textContent = '请返回微信，重新打开源和储小程序。';
+  }
+  function signedIn() {
+    if (inline) {
+      window.parent.postMessage({type:'yhcpower-signed-in'}, location.origin);
+      return;
+    }
+    location.replace(sessionStorage.getItem('mini-link') ? '/mini-login' : miniEntry ? '/workspace' : '/');
+  }
+  async function poll() {
+    try {
+      const response = await request('/poll', 'POST');
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      if (value.state === 'confirmed') return signedIn();
+      if (value.state === 'expired') return signedOut('二维码已过期，请重新获取。');
+      if (value.state === 'scanned') status.textContent = simulate.hidden ? '已扫码，请在微信确认登录。' : '已模拟扫码，请在模拟的小程序确认登录。';
+      setTimeout(poll, 1500);
+    } catch {
+      signedOut('暂时无法确认登录，请重新获取二维码。');
+    }
+  }
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    try {
+      const response = await request('/start', 'POST');
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      const mini = value.mode === 'mini-program';
+      const allowed = mini ? /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/ : /^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/;
+      if (typeof value.qrImage !== 'string' || value.qrImage.length>262144 || !allowed.test(value.qrImage)) throw new Error();
+      qr.src = value.qrImage;
+      qr.hidden = false;
+      if (/^\/api\/v2\/account\/wechat-demo\/mobile\/[a-f0-9]{32}$/.test(value.simulationPath || '')) {
+        simulate.href = value.simulationPath;
+        simulate.hidden = false;
+      }
+      status.textContent = mini ? '微信扫一扫，在源和储小程序确认网页登录。' : simulate.hidden ? '请用微信扫一扫，并在手机上确认登录。' : '本机预览不连接微信，请打开模拟的小程序并确认登录。';
+      setTimeout(poll, 1500);
+    } catch {
+      signedOut('暂时无法获取二维码，请重试。');
+    }
+  });
+  request('/session', 'GET').then(async response => {
+    if (response.ok) signedIn();
+    else if (response.status === 401) signedOut();
+    else signedOut('暂时无法检查登录状态，请重试。');
+  }).catch(() => signedOut('暂时无法连接，请重试。'));
+</script>
+</html>
