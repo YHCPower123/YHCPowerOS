@@ -68,7 +68,7 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <dl v-if="!changing">
           <dt>授权码</dt><dd>{{ own.hint ? `末四位 ${own.hint}` : '没有填写，使用示例数据' }}</dd>
           <template v-if="own.grant"><dt>可以下载</dt><dd>{{ kinds }}</dd><dt>国家和地区</dt><dd>{{ places }}</dd>
-            <template v-if="!own.grant.sample"><dt>到期日</dt><dd>{{ own.grant.expiresOn ?? '长期有效' }}</dd></template></template>
+            <template v-if="!own.grant.sample"><dt>更新服务到期日</dt><dd>{{ own.grant.expiresOn ? `${own.grant.expiresOn}，到期后已有数据照常使用` : '长期有效' }}</dd></template></template>
           <dt>数据来源</dt><dd>{{ own.address }}</dd>
         </dl>
         <p v-if="!changing && !own.hint">需要其他国家、省份和每月的新电价时，请联系数据提供方开通，再填写对方给的授权码。</p>

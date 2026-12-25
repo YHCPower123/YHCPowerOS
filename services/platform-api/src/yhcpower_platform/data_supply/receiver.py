@@ -43,7 +43,7 @@ DAY = timedelta(hours=24)
 MESSAGES = {
     "DATA_CODE_UNKNOWN": "授权码不对，请核对后重新填写。",
     "DATA_GRANT_STOPPED": "这个授权已经停用，请联系数据提供方。现有的数据照常使用。",
-    "DATA_GRANT_EXPIRED": "授权已经到期，请联系数据提供方续期。现有的数据照常使用。",
+    "DATA_GRANT_EXPIRED": "更新服务已经到期，请联系数据提供方续期。现有的数据照常使用。",
     "DATA_LIMIT_TODAY": "今天的下载次数或流量已经用完，请明天再试。已经下载的部分会保留。",
     "DATA_NOT_READY": "对方正在准备数据，请过十分钟再试。",
     "DATA_NOT_IN_GRANT": "下载过程中对方更新了数据，请再点一次更新。",

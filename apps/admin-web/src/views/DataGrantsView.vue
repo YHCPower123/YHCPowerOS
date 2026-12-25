@@ -15,7 +15,7 @@ const places = (row: DataGrant) => placeNames(saved.value!.countries.flatMap(cou
   const some = country.provinces.filter(item => row.provinces.includes(item.code)).map(item => item.name);
   return row.provinces.includes(country.code) ? [{ name: `${country.name}（全国）`, provinces: [] }] : some.length ? [{ name: country.name, provinces: some }] : [];
 }));
-const state = (row: DataGrant) => !row.active ? '已停用' : row.expired ? '已到期' : '可以下载';
+const state = (row: DataGrant) => !row.active ? '已停用' : row.expired ? '更新服务已到期' : '可以下载';
 
 async function run(work: () => Promise<DataGrants>, name = '') {
   if (busy.value) return;
@@ -73,7 +73,7 @@ onMounted(() => run(dataGrants.load));
             </div>
           </div>
         </fieldset>
-        <label class="field">到期日<input v-model="form.expiresOn" type="date"><small>到这一天为止可以下载，不填就长期有效</small></label>
+        <label class="field">更新服务到期日<input v-model="form.expiresOn" type="date"><small>到这一天为止可以下载和更新，不填就长期有效。到期后，对方已有的数据照常使用</small></label>
         <label class="field">备注<input v-model="form.note" maxlength="500" placeholder="只有您能看到"></label>
         <label v-if="editing !== 'NEW'" class="choice"><input v-model="form.active" type="checkbox">允许下载</label>
         <div class="actions"><button :disabled="busy || !form.name.trim() || !form.kinds.length || !complete" data-save>{{ editing === 'NEW' ? '生成授权码' : '保存' }}</button>
@@ -88,7 +88,7 @@ onMounted(() => run(dataGrants.load));
         <dl>
           <dt>数据</dt><dd>{{ kindNames(row) }}</dd>
           <dt>国家和地区</dt><dd>{{ places(row) }}</dd>
-          <template v-if="!row.sample"><dt>到期日</dt><dd>{{ row.expiresOn ?? '长期有效' }}</dd><dt>授权码</dt><dd>末四位 {{ row.hint }}</dd></template>
+          <template v-if="!row.sample"><dt>更新服务到期日</dt><dd>{{ row.expiresOn ?? '长期有效' }}</dd><dt>授权码</dt><dd>末四位 {{ row.hint }}</dd></template>
           <template v-if="row.bytes !== null"><dt>全部下载</dt><dd>约 {{ size(row.bytes) }}</dd></template>
           <dt>最近下载</dt><dd>{{ row.last ? `${beijing(row.last.at)}${row.sample ? '' : `，${row.last.site || row.last.address}`}，30 天内共 ${size(row.monthBytes)}` : '还没有下载过' }}</dd>
           <template v-if="row.note"><dt>备注</dt><dd>{{ row.note }}</dd></template>
