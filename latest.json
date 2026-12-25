@@ -3,14 +3,15 @@
  "product": "yhcpoweros-site",
  "channel": "testing",
  "version": "0.1.93",
- "release": "475c75b",
- "builtAt": "2026-12-25T12:51:32Z",
- "publishedAt": "2026-12-25T12:52:26Z",
+ "release": "f9ebf82",
+ "builtAt": "2026-12-25T13:08:45Z",
+ "publishedAt": "2026-12-25T13:09:04Z",
  "notes": [
   "可以在总后台「品牌设置」修改网站的名称和 LOGO",
-  "系统更新可以选择从 GitHub 或 Gitee 下载，自动选快的线路"
+  "系统更新可以选择从 GitHub 或 Gitee 下载，自动选快的线路",
+  "检测线路更快，GitHub 连不上时十几秒内改用 Gitee，不再误报更新助手没有运行"
  ],
- "files": "0481aef99c49c0df867fa99735395000daae35204eaa63f8a6e95e6b001e5881",
+ "files": "08ab885630bfb54bf0fb27e5899fbcdcef10d49e3311e18b913240020ec930e5",
  "runtime": {
   "id": "5728ea3eb14c",
   "parts": [

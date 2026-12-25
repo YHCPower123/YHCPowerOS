@@ -12,12 +12,13 @@
 /srv/yhcpower/data/updater   status.json 由助手写、网站只读；requests/ 由总后台写
 
 仓库里的分支：site-testing（测试服）和 site（正式服）是做好的程序，latest.json 写明版本并签名；
-site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
+site-testing-info 和 site-info 只有这份发布信息，检查新版本时只取它，几 KB；site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
 """
 import hashlib
 import json
 import os
 import re
+import select
 import shutil
 import signal
 import stat
@@ -36,6 +37,8 @@ NAMES = {"gitee": "Gitee", "github": "GitHub"}
 BRANCH = {"testing": "site-testing", "stable": "site"}
 SPEED_KEPT = 1800
 CHECK_EVERY = 3600
+LOOK = 12  # 秒。连接、测速各最多等这么久，两条线路同时进行
+STALLED = 45  # 秒。下载时这么久没有任何进展就换线路
 POLL = 2
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 RELEASE = re.compile(r"[0-9a-f]{7,40}\Z")
@@ -86,11 +89,11 @@ class Unreachable(Exception):
 
 
 def git(*arguments, folder=None, tree=None, limit=60, progress=None):
-    """不读服务器上别的 git 设置，不询问密码；30 秒内几乎没有数据就放弃，好换另一条线路。"""
+    """不读服务器上别的 git 设置，不询问密码；15 秒内几乎没有数据就放弃，好换另一条线路。"""
     environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": HOME, "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
                    "GIT_CONFIG_GLOBAL": "/dev/null"}
     environment.update({key: value for key, value in os.environ.items() if key.lower() in ("https_proxy", "no_proxy", "git_ssl_cainfo")})
-    command = ["git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "http.lowSpeedLimit=5000", "-c", "http.lowSpeedTime=30",
+    command = ["git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "http.lowSpeedLimit=5000", "-c", "http.lowSpeedTime=15",
                "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0"]
     if folder:
         command += ["--git-dir", folder]
@@ -98,12 +101,20 @@ def git(*arguments, folder=None, tree=None, limit=60, progress=None):
         command += ["--work-tree", tree]
     process = subprocess.Popen(command + list(arguments), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=environment,
                                cwd=tree or HOME, start_new_session=True)
-    timer = threading.Timer(limit, lambda: os.killpg(process.pid, signal.SIGKILL))
+
+    def stop():
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    timer = threading.Timer(limit, stop)
     timer.start()
     try:
         tail = b""
         if progress:
             while True:
+                if not select.select([process.stderr], [], [], STALLED)[0]:
+                    stop()
                 piece = os.read(process.stderr.fileno(), 4096)
                 if not piece:
                     break
@@ -192,12 +203,12 @@ class Updater:
         saved = load(SHARED + "/status.json", {})
         self.job = saved.get("job")
         self.history = saved.get("history", [])[:10]
-        self.checked, self.error, self.offer, self.commit = saved.get("checkedAt"), None, None, None
+        self.checked, self.error, self.offer, self.commit, self.head = saved.get("checkedAt"), None, None, None, None
         self.route = load(HOME + "/route.json", {}).get("route", "auto")
         self.lines = {key: {"key": key, "name": NAMES[key], "state": "UNKNOWN", "speed": None, "measuredAt": None} for key in LINES}
         self.heads, self.measured, self.using, self.checking = {}, 0, None, False
         self.next_check = 0
-        self.written = 0
+        self.written, self.status, self.writing = 0, None, threading.Lock()
 
     # 页面看到的内容
     def installed(self, name):
@@ -219,12 +230,27 @@ class Updater:
             offer = None
         self.current = current
         self.newer = offer
-        status = {"format": 1, "agentAt": now(), "channel": self.channel, "current": current, "previous": self.installed("yhc-site-previous"),
+        status = {"format": 1, "channel": self.channel, "current": current, "previous": self.installed("yhc-site-previous"),
                   "available": offer and {key: offer[key] for key in ("version", "release", "builtAt", "publishedAt", "notes")},
                   "lines": [self.lines[key] for key in LINES], "route": self.route, "using": self.using, "checking": self.checking,
                   "checkedAt": self.checked, "checkError": self.error, "job": self.job, "history": self.history}
-        write(SHARED + "/status.json", json.dumps(status, ensure_ascii=False), 0o644)
-        self.written = time.time()
+        self.say(status)
+
+    def say(self, status):
+        with self.writing:
+            self.status = status or self.status
+            write(SHARED + "/status.json", json.dumps({**self.status, "agentAt": now()}, ensure_ascii=False), 0o644)
+            self.written = time.time()
+
+    def alive(self):
+        """下载和检查可能要等很久。这期间也按时报到，页面才不会以为助手没有运行。"""
+        while True:
+            time.sleep(5)
+            if self.status and time.time() - self.written > 25:
+                try:
+                    self.say(None)
+                except OSError:
+                    pass
 
     # 线路
     def store(self):
@@ -233,38 +259,50 @@ class Updater:
         if not os.path.isfile(folder + "/HEAD"):
             shutil.rmtree(folder, ignore_errors=True)
             git("init", "-q", "--bare", folder)
+        # 中途停掉的下载会留下锁文件，不清掉以后都下载不了。只有助手使用这个文件夹，一次只做一件事
+        for place, _, names in os.walk(folder):
+            for name in names:
+                if name.endswith(".lock"):
+                    os.unlink(place + "/" + name)
         return folder
 
     def look(self, key):
         """这条线路上最新的版本是哪一个，顺便知道通不通。"""
         line, branch = self.lines[key], "refs/heads/" + BRANCH[self.channel]
         try:
-            answer = git("ls-remote", self.addresses[key], branch, limit=25).decode().split()
+            answer = dict(reversed(row.split("\t")) for row in git("ls-remote", self.addresses[key], branch, branch + "-info", limit=LOOK).decode().splitlines())
         except (Unreachable, OSError):
             line.update(state="DOWN", speed=None)
             self.heads.pop(key, None)
             return
         line["state"] = "READY"
-        self.heads[key] = answer[0] if answer and COMMIT.match(answer[0]) else None
+        # 有发布信息分支就只看它
+        self.heads[key] = next(((name, answer[name]) for name in (branch + "-info", branch) if COMMIT.match(answer.get(name, ""))), None)
 
-    def measure(self):
-        """各下载同一个 1 MB 的文件，比较速度。"""
-        for key in LINES:
-            if self.lines[key]["state"] != "READY":
-                continue
-            folder = WORK + "/speed.git"
-            shutil.rmtree(folder, ignore_errors=True)
-            speed = None
-            try:
-                git("init", "-q", "--bare", folder)
-                started = time.time()
-                git("fetch", "-q", "--depth", "1", self.addresses[key], "refs/heads/site-speed", folder=folder, limit=25)
-                speed = int(1048576 / max(time.time() - started, 0.01))
-            except (Unreachable, OSError):
-                pass
-            shutil.rmtree(folder, ignore_errors=True)
-            self.lines[key].update(speed=speed, measuredAt=now())
-        self.measured = time.time()
+    def measure(self, key):
+        """下载 1 MB 的文件，看速度。0 是在限定的时间里没有下载完。"""
+        if self.lines[key]["state"] != "READY":
+            return
+        folder = WORK + "/speed-%s.git" % key
+        shutil.rmtree(folder, ignore_errors=True)
+        started, speed = time.time(), None
+        try:
+            git("init", "-q", "--bare", folder)
+            git("fetch", "-q", "--depth", "1", self.addresses[key], "refs/heads/site-speed", folder=folder, limit=LOOK)
+            speed = int(1048576 / max(time.time() - started, 0.01))
+        except (Unreachable, OSError):
+            speed = 0 if time.time() - started >= LOOK else None
+        shutil.rmtree(folder, ignore_errors=True)
+        self.lines[key].update(speed=speed, measuredAt=now())
+
+    def both(self, work):
+        """两条线路同时进行，一条不通不耽误另一条。"""
+        threads = [threading.Thread(target=work, args=(key,), daemon=True) for key in LINES]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.publish()
 
     def order(self):
         """先走哪一条。选了自动就按速度；选定一条时先走它，不通仍会换另一条。"""
@@ -272,13 +310,13 @@ class Updater:
         keys.sort(key=lambda key: (key != self.route, -(self.lines[key]["speed"] or 0)))
         return keys
 
-    def fetch(self, folder, keys, branch, commit=None, progress=None):
+    def fetch(self, folder, keys, branch, commit=None, progress=None, limit=3600):
         """依次试各条线路，返回取到的提交。"""
         for key in keys:
             self.using = key
             try:
                 git("fetch", "--progress", "--depth", "1", "--no-tags", "--force", self.addresses[key], "refs/heads/%s:refs/heads/%s" % (branch, branch),
-                    folder=folder, limit=3600, progress=progress or (lambda percent: None))
+                    folder=folder, limit=limit, progress=progress or (lambda percent: None))
                 found = git("rev-parse", "refs/heads/" + branch, folder=folder).decode().strip()
             except (Unreachable, OSError):
                 self.lines[key]["state"] = "DOWN"
@@ -290,14 +328,14 @@ class Updater:
     # 检查新版本
     def check(self, measure=False):
         self.next_check = time.time() + CHECK_EVERY
-        self.error = None
+        self.error, self.checked = None, now()
         if not ensure_git():
             self.error = "服务器上没有 git，也没有装上，请联系维护人员"
             return
-        for key in LINES:
-            self.look(key)
-        if measure or time.time() - self.measured > SPEED_KEPT and len(set(self.heads.values()) - {None, self.commit}) > 0:
-            self.measure()
+        self.both(self.look)
+        if measure or time.time() - self.measured > SPEED_KEPT and set(self.heads.values()) - {None, self.head}:
+            self.both(self.measure)
+            self.measured = time.time()
         keys = self.order()
         if not keys:
             self.error = "GitHub 和 Gitee 都暂时连不上"
@@ -316,23 +354,29 @@ class Updater:
         if not found:
             self.error = reasons[0] if reasons else "还没有发布版本"
             return
-        value, head = max(found, key=lambda pair: pair[0]["publishedAt"])
-        self.offer, self.commit, self.checked = value, head, now()
+        (value, self.commit), self.head = max(found, key=lambda pair: pair[0][0]["publishedAt"])
+        self.offer = value
         seen = load(HOME + "/accepted.json", {})
         write(HOME + "/accepted.json", json.dumps({**seen, self.channel: max(value["publishedAt"], seen.get(self.channel, ""))}), 0o600)
 
     def read(self, head, keys):
-        folder = self.store()
-        if head != self.commit or not self.offer:
-            self.fetch(folder, keys, BRANCH[self.channel], head)
-        data, signature = (git("cat-file", "blob", "%s:%s" % (head, name), folder=folder) for name in ("latest.json", "latest.json.sig"))
+        """读这条线路给出的发布信息，核对签名。没有单独的信息分支时，要取下整个版本才能读到。"""
+        folder, (branch, commit) = self.store(), head
+        info = branch.endswith("-info")
+        if head != self.head or not self.offer:
+            self.fetch(folder, keys, branch[len("refs/heads/"):], commit, limit=30 if info else 3600)
+        data, signature = (git("cat-file", "blob", "%s:%s" % (commit, name), folder=folder) for name in ("latest.json", "latest.json.sig"))
         if not signed(data, signature):
             raise Refused("签名不对，没有采用")
         value = descriptor(data, self.channel)
         current = self.installed("yhc-site")
         if value["publishedAt"] < load(HOME + "/accepted.json", {}).get(self.channel, "") and not (current and current["release"] == value["release"]):
             raise Refused("给出的版本比以前见过的旧，没有采用")
-        return value
+        if info:  # 内容是不是这个版本，由签名里的清单决定，不由这个编号决定
+            commit = git("cat-file", "blob", commit + ":commit", folder=folder).decode("ascii", "replace").strip()
+            if not COMMIT.match(commit):
+                raise Refused("发布信息不正常，没有采用")
+        return value, commit
 
     # 执行
     def step(self, name, percent=None):
@@ -343,8 +387,13 @@ class Updater:
         """取出这个版本的文件，逐个和签名里的清单核对。"""
         if shutil.disk_usage(ROOT).free < 2 * 1024 ** 3:
             raise Refused("服务器硬盘空间不够，什么都没有改动")
-        self.step("VERIFY")
         store, folder = self.store(), WORK + "/unpacked"
+        try:
+            git("cat-file", "-e", self.commit + "^{tree}", folder=store)
+        except Unreachable:
+            self.step("DOWNLOAD", 0)
+            self.fetch(store, self.order(), BRANCH[self.channel], self.commit, progress=self.percent)
+        self.step("VERIFY")
         names = contents(store, self.commit)
         os.mkdir(folder, 0o700)
         if os.path.exists(store + "/index"):
@@ -376,7 +425,7 @@ class Updater:
         self.step("DOWNLOAD", 0)
         store, whole = WORK + "/runtime.git", WORK + "/runtime.tar.gz"
         git("init", "-q", "--bare", store)
-        self.fetch(store, self.order(), "site-runtime", progress=lambda percent: self.percent(percent))
+        self.fetch(store, self.order(), "site-runtime", progress=self.percent)
         with open(whole, "wb") as file:
             for part in runtime["parts"]:
                 path = WORK + "/part"
@@ -523,6 +572,7 @@ class Updater:
     def serve(self):
         os.makedirs(WORK, 0o700, exist_ok=True)
         self.publish()
+        threading.Thread(target=self.alive, daemon=True).start()
         if self.job and self.job["state"] == "RUNNING":
             # 上次没有做完服务器就重启了。site.sh 自己会等还在运行的那一次结束。
             self.site(ROOT + "/current/site.sh", "recover")
