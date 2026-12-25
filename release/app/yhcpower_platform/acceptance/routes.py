@@ -15,7 +15,7 @@ def create_acceptance_router(access: AcceptanceAccess | None, admin_entry=None):
     async def entry(request: Request, response: Response):
         response.headers['Cache-Control'] = 'no-store'
         if access is None:
-            return admin_entry(request) if admin_entry is not None else {'mode': 'DISABLED'}
+            return await admin_entry(request) if admin_entry is not None else {'mode': 'DISABLED'}
         access.network(request)
         access.read_registry()
         return {'mode': MODE, 'environment': access.profile.environment, 'origin': access.profile.origin,

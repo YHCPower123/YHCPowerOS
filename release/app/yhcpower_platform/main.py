@@ -173,6 +173,9 @@ def create_app(
         app.include_router(create_admin_staff_router(staff_repository))
     from .system_update import create_system_update_router
     app.include_router(create_system_update_router(os.environ.get("YHCPOWER_UPDATER_DIR")))
+    from .site_config_routes import create_site_config_router, create_verification_router
+    app.include_router(create_site_config_router())
+    app.include_router(create_verification_router())
     from .publication.routes import create_publication_router
     from .publication.service import PostgresPublicationRepository, PublicationService
     if publication_repository is None and resolved_settings.database_url is not None:
@@ -212,7 +215,8 @@ def create_app(
             sms=AliyunSms(directory=credentials_dir),
             origin=resolved_settings.wechat_login_origin or ORIGIN,
             admin_identity=(load_platform_admin_wechat(resolved_settings.platform_admin_wechat_file)
-                            if resolved_settings.platform_admin_wechat_file else None),
+                            # A site that was set up without WeChat has no such file; its owner signs in with a password.
+                            if resolved_settings.platform_admin_wechat_file and os.path.lexists(resolved_settings.platform_admin_wechat_file) else None),
         )
         # The admin site shares the address of the website, so its scans need paths of their own.
         shared_admin = (resolved_settings.platform_admin_origin is not None
@@ -256,9 +260,11 @@ def create_app(
             catalog_access_provider = product_access
 
             if resolved_settings.platform_admin_origin is not None:
+                from .identity_oem.admin_password import AdminPassword
                 from .identity_oem.platform_admin_access import PlatformAdminAccess
                 admin_access = PlatformAdminAccess(account_service, official, resolved_settings.environment,
-                                                  resolved_settings.platform_admin_origin, separate_mobile=shared_admin, staff=staff_repository)
+                                                  resolved_settings.platform_admin_origin, separate_mobile=shared_admin, staff=staff_repository,
+                                                  password=AdminPassword(resolved_settings.database_url.get_secret_value(), os.environ.get("YHCPOWER_SETUP_CODE_FILE")))
                 official.admin_staff = staff_repository.member
                 app.include_router(admin_access.router())
 

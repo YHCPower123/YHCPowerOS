@@ -6,6 +6,7 @@
 #   site.sh climate                补齐气候数据缺的小时；更新时会自动做，后来才放入气候文件时再运行一次
 #   site.sh status                 列出正在运行的程序、版本和内存
 #   site.sh recover                更新中途断电或中断后，恢复到能用的版本
+#   site.sh setup-code             显示一次性的安装码，用来在总后台设置或重设管理员密码
 #   site.sh updater                安装或重新启动更新助手（见 在线更新.md）
 #   site.sh oem-key [create]       显示专属安装包的品牌公钥；没有密钥时测试服自动新建，正式服写明 create 才新建
 #   site.sh oem-apply              放好或换掉专属安装包的文件后，重新启动网站使它生效
@@ -18,6 +19,7 @@ NET=yhc-net PG=yhc-postgres IMAGE=yhc-platform
 . "$ROOT/site.env"   # YHC_ENVIRONMENT YHC_ORIGIN YHC_UID YHC_GID，以及可选的 YHC_PROCESSES
 # 网关也随版本更换时再填 YHC_GATEWAY_FILE（正在用的配置）、YHC_GATEWAY_BIN（caddy 程序）、YHC_GATEWAY_RESTART（重启命令）
 umask 077
+[ -e "$ROOT/api.env" ] || : >"$ROOT/api.env"  # 可选：需要改动程序默认做法时才填写
 
 # 同一时间只做一件会改动版本的事，不管是总后台点的还是粘贴命令运行的。
 alone() {
@@ -63,14 +65,23 @@ CONNECT='
   export DATABASE_URL="postgresql://yhcpower_runtime:$password@postgres/yhcpower"
 '
 
+# 新装的网站不用填写 api.env；填写过的以 api.env 为准。
+api_defaults() {
+  local item
+  for item in YHCPOWER_PRODUCT_WECHAT_OFFICIAL=true YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR=/srv/secrets/wechat YHCPOWER_TEMPORARY_PROJECTS=1; do
+    grep -q "^${item%%=*}=" "$ROOT/api.env" || printf -- '-e %s ' "$item"
+  done
+}
+
 # 用法：start_api <容器名> <端口> <版本文件夹> [docker 参数…]
 start_api() {
   local name=$1 port=$2 folder=$3 release; shift 3; release=$(basename "$folder")
   docker run -d --name "$name" --network $NET --restart unless-stopped --user "$YHC_UID:$YHC_GID" \
     --label "yhc.release=$release" --log-opt max-size=20m --log-opt max-file=3 -p "127.0.0.1:$port:8000" \
-    --env-file "$ROOT/api.env" -e "YHCPOWER_ENVIRONMENT=$YHC_ENVIRONMENT" -e YHCPOWER_VERSION_MANIFEST=/srv/release/manifest.json \
+    --env-file "$ROOT/api.env" $(api_defaults) -e "YHCPOWER_ENVIRONMENT=$YHC_ENVIRONMENT" -e YHCPOWER_VERSION_MANIFEST=/srv/release/manifest.json \
     -e "YHCPOWER_WECHAT_LOGIN_ORIGIN=$YHC_ORIGIN" -e "YHCPOWER_PRODUCT_WEB_ORIGIN=$YHC_ORIGIN" \
     -e YHCPOWER_KNOWLEDGE_MEDIA_ROOT=/srv/release/knowledge-v2 -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
+    -e YHCPOWER_SITE_CONFIG_DIR=/srv/data/site-config -e YHCPOWER_SITE_CONFIG_KEY_FILE=/srv/secrets/site-config.key \
     -e YHCPOWER_CLOUD_PROJECT_DIR=/srv/data/cloud-projects -e YHCPOWER_DATABASE_POOL_SIZE=8 -e YHCPOWER_TRUSTED_PROXY=1 \
     $([ ! -d "$folder/app" ] || printf -- '-e PYTHONPATH=/srv/release/app') \
     -v "$ROOT/secrets:/srv/secrets:ro" -v "$ROOT/data:/srv/data" -v "$folder:/srv/release:ro" \
@@ -159,16 +170,44 @@ start_site() {
   local folder=$ROOT/releases/$1
   if [ "${OEM_OFF:-}" = 1 ]; then OEM=(); else oem_options; fi
   start_api yhc-site 18401 "$folder" ${OEM[@]+"${OEM[@]}"} -e "YHCPOWER_PROCESSES=${YHC_PROCESSES:-1}" -e YHCPOWER_PRODUCT_WEB_CLIENT_DIR=/srv/release/web \
-    --tmpfs /srv/data/updater:ro,size=4k  # 只有总后台能向更新助手提出申请
+    -v "$ROOT/data/site-config:/srv/data/site-config:ro" \
+    --tmpfs /srv/data/updater:ro,size=4k  # 只有总后台能修改系统配置，能向更新助手提出申请
+}
+
+# 总后台「系统配置」里填写的内容加密保存在 data/site-config。密钥单独放在 secrets，丢了就要重新填写，所以绝不覆盖。
+site_config_folder() {
+  local key=$ROOT/secrets/site-config.key folder=$ROOT/data/site-config
+  mkdir -p "$folder"; chown "$YHC_UID:$YHC_GID" "$folder"; chmod 700 "$folder"
+  [ ! -s "$key" ] || return 0
+  [ ! -e "$folder/store.json" ] || { say "系统配置的密钥不见了：请放回 $key。没有它，总后台填写的配置不能使用"; return 0; }
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$key.new"
+  chown "$YHC_UID:$YHC_GID" "$key.new"; chmod 400 "$key.new"; mv "$key.new" "$key"
+}
+
+# 安装码只能用一次。能在服务器上运行这个命令的人，才能设置管理员密码。
+setup_code() {
+  local file=$ROOT/secrets/setup-code code
+  code=$(LC_ALL=C tr -dc 'a-hjkmnp-z2-9' </dev/urandom 2>/dev/null | head -c 20 | sed 's/.\{5\}/&-/g; s/-$//') || true
+  [ ${#code} = 23 ] || { say "没有生成安装码"; return 1; }
+  echo "$code" >"$file.new"; chown "$YHC_UID:$YHC_GID" "$file.new"; chmod 400 "$file.new"; mv "$file.new" "$file"
+  say "打开 ${YHC_ADMIN_ORIGIN:-$YHC_ORIGIN}/admin/ ，用这个安装码设置管理员密码（只能用一次，不要发给别人）"
+  echo "   $code"
+}
+
+# 新装的网站还没有人能登录总后台时，自动给出安装码。
+first_sign_in() {
+  [ ! -f "$ROOT/secrets/admin-identity.json" ] && [ "$(sql -c 'select count(*) from admin_password')" = 0 ] || return 0
+  setup_code
 }
 
 start_release() {
   local folder=$ROOT/releases/$1
   updater_folder
+  site_config_folder
   start_site "$1"
   start_api yhc-admin 18402 "$folder" -e "YHCPOWER_PLATFORM_ADMIN_ORIGIN=${YHC_ADMIN_ORIGIN:-$YHC_ORIGIN}" \
     -e YHCPOWER_PLATFORM_ADMIN_WECHAT_FILE=/srv/secrets/admin-identity.json \
-    -e YHCPOWER_UPDATER_DIR=/srv/data/updater
+    -e YHCPOWER_UPDATER_DIR=/srv/data/updater -e YHCPOWER_SETUP_CODE_FILE=/srv/secrets/setup-code
   ln -sfn "releases/$1" "$ROOT/current"
 }
 
@@ -398,7 +437,7 @@ update() {
   [ "$YHC_ENVIRONMENT" != staging ] || oem_key || true
   keep_gateway; park; say "旧版本已停"
   if migrate "$folder" && seed "$package" && start_release "$release" && check "$release" && gateway "$release"; then
-    rm -f "$ROOT/.switching"; prune; say "更新完成"; sheets "$release"; climate; oem_install "$package" || true; status
+    rm -f "$ROOT/.switching"; prune; say "更新完成"; sheets "$release"; climate; oem_install "$package" || true; status; first_sign_in || true
   else
     say "新版本检查没有通过"; docker logs --tail 30 yhc-site 2>&1 | cut -c1-300 || true
     if exists yhc-site-previous; then restore; else docker rm -f yhc-site yhc-admin >/dev/null 2>&1 || true; fi
@@ -415,5 +454,6 @@ case ${1:-} in
   climate) climate ;;
   oem-key) oem_key "${2:-}" ;;
   oem-apply) oem_apply ;;
-  *) sed -n '2,14p' "$0"; exit 64 ;;
+  setup-code) setup_code ;;
+  *) sed -n '2,15p' "$0"; exit 64 ;;
 esac

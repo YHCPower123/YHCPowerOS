@@ -4,13 +4,18 @@ One process answers one request at a time on one core. With YHCPOWER_PROCESSES=4
 The first one is the main process: it runs the timed jobs and answers everything. The others answer only the
 frequent read requests listed in LOCAL_READS, which depend on nothing but the database, and hand every other
 request to the main process, so sign-in steps and changes always meet in one place.
-With YHCPOWER_PROCESSES unset or 1 this is the same single process as before.
+With YHCPOWER_PROCESSES unset or 1 there is only the main process.
+
+The settings made in the admin (site_config.py) are handed over when a process starts. After a change of them the
+processes are started again one by one; requests wait meanwhile, because the port stays open.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -114,6 +119,27 @@ def child(role: str, descriptor: int, main_socket: str, app: str) -> None:
     uvicorn.Server(config).run(sockets=sockets)
 
 
+def site_config_state(folder: str | None):
+    """Changes with every saved setting."""
+    try:
+        info = os.stat(os.path.join(folder or "", "store.json"))
+        return info.st_ino, info.st_mtime_ns, info.st_size
+    except OSError:
+        return None
+
+
+def site_config() -> tuple[str | None, dict[str, str]]:
+    """(folder with the credential files in memory, variables that name them); nothing when it cannot be read."""
+    if not os.environ.get("YHCPOWER_SITE_CONFIG_DIR"):
+        return None, {}
+    folder = tempfile.mkdtemp(prefix="yhcpower-config-", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
+    done = subprocess.run([sys.executable, "-m", "yhcpower_platform.site_config", folder], stdout=subprocess.PIPE, text=True)
+    if done.returncode == 0:
+        return folder, json.loads(done.stdout)
+    shutil.rmtree(folder, ignore_errors=True)
+    return None, {}
+
+
 def supervise(host: str, port: int, processes: int, app: str) -> int:
     public = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     public.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -127,11 +153,15 @@ def supervise(host: str, port: int, processes: int, app: str) -> int:
     roles = ["main"] + ["reader"] * (processes - 1)
     running: dict[int, subprocess.Popen] = {}
     stopping = False
+    watched = os.environ.get("YHCPOWER_SITE_CONFIG_DIR")
+    seen = site_config_state(watched)
+    config_folder, config = site_config()
 
     def start(index):
         running[index] = subprocess.Popen(
             [sys.executable, "-m", "yhcpower_platform.serve", "--child", roles[index],
-             "--descriptor", str(public.fileno()), "--main-socket", main_socket, "--app", app], pass_fds=[public.fileno()])
+             "--descriptor", str(public.fileno()), "--main-socket", main_socket, "--app", app],
+            pass_fds=[public.fileno()], env={**os.environ, **config})
 
     def stop(*_):
         nonlocal stopping
@@ -150,11 +180,33 @@ def supervise(host: str, port: int, processes: int, app: str) -> int:
             if process.poll() is not None and not stopping:
                 print(f"yhcpower.serve: {roles[index]} process ended with {process.returncode}, starting it again", flush=True)
                 start(index)
+        state = site_config_state(watched) if watched and not stopping else seen
+        if state != seen:
+            seen = state
+            folder, changed = site_config()
+            if folder is None:
+                print("yhcpower.serve: the site settings cannot be read, everything stays as it is", flush=True)
+                continue
+            old, config_folder, config = config_folder, folder, changed
+            print("yhcpower.serve: the site settings have changed, starting again", flush=True)
+            for index, process in list(running.items()):
+                process.terminate()
+                try:
+                    process.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                if not stopping:
+                    start(index)
+            if old:
+                shutil.rmtree(old, ignore_errors=True)
     for process in running.values():
         try:
             process.wait(timeout=30)
         except subprocess.TimeoutExpired:
             process.kill()
+    if config_folder:
+        shutil.rmtree(config_folder, ignore_errors=True)
     return 0
 
 
@@ -171,9 +223,9 @@ def main(argv=None) -> int:
     if options.child:
         child(options.child, options.descriptor, options.main_socket, options.app)
         return 0
-    if options.processes <= 1:
+    if options.processes <= 1 and not os.environ.get("YHCPOWER_SITE_CONFIG_DIR"):
         os.execvp(sys.executable, [sys.executable, "-m", "uvicorn", options.app, "--factory", "--host", options.host, "--port", str(options.port)])
-    return supervise(options.host, options.port, min(options.processes, 16), options.app)
+    return supervise(options.host, options.port, max(1, min(options.processes, 16)), options.app)
 
 
 if __name__ == "__main__":

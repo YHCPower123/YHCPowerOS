@@ -1,14 +1,14 @@
 """The name and logo of this site, set by its owner in the admin (系统管理 → 品牌设置).
 
 Without a setting everything stays as it comes with the program. With one, the name takes the place of 源和储 in
-every page this server sends and in its messages, and the logo is served at the addresses of the shipped pictures,
-so pages and the web edition need no logic of their own.
+every page this server sends and in its messages. The logo is served at OWN_LOGO and pages point there: a gateway may
+answer the addresses of the shipped pictures itself. <meta> tags tell the web edition both.
 """
 import asyncio
 from base64 import b64encode
 import re
 from typing import Annotated
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -19,6 +19,7 @@ from .database import connect
 SHIPPED = "源和储"
 SHIPPED_NAME = re.compile(SHIPPED + "(?!_注册商标)")  # not in the file name of the shipped logo
 LOGO_PATHS = frozenset({"/workspace/brand.png", "/brand/源和储_注册商标_用户提供原图.png", "/brand/proposal-logo.jpg"})
+OWN_LOGO = "/workspace/brand.png"
 MAX_LOGO = 2 * 1024 * 1024
 REFRESH_SECONDS = 20  # Each process keeps its own copy.
 # The name is put into pages and their scripts, so it has no characters with a meaning there.
@@ -139,7 +140,7 @@ class BrandedPages:
             nonlocal start
             if message["type"] == "http.response.start":
                 kinds = {key.lower(): value for key, value in message["headers"]}
-                if kinds.get(b"content-type", b"").startswith(b"text/html") and b"content-encoding" not in kinds and self.brand.name:
+                if kinds.get(b"content-type", b"").startswith(b"text/html") and b"content-encoding" not in kinds:
                     start = message
                     return
             if start is None:
@@ -150,7 +151,14 @@ class BrandedPages:
             page = b"".join(body)
             headers = [(key, value) for key, value in start["headers"] if key.lower() not in (b"etag", b"last-modified")]
             if page:  # The answer to HEAD has none.
-                page = self.brand.text(page.decode("utf-8")).replace("<head>", f'<head><meta name="site-brand" content="{self.brand.name}">', 1).encode()
+                text, tags = self.brand.text(page.decode("utf-8")), ""
+                if self.brand.name:
+                    tags += f'<meta name="site-brand" content="{self.brand.name}">'
+                if self.brand.logo:
+                    tags += f'<meta name="site-logo" content="{OWN_LOGO}">'
+                    for shipped in LOGO_PATHS:
+                        text = text.replace(shipped, OWN_LOGO).replace(quote(shipped), OWN_LOGO)
+                page = text.replace("<head>", "<head>" + tags, 1).encode()
                 headers = [(key, value) for key, value in headers if key.lower() != b"content-length"] + [(b"content-length", str(len(page)).encode())]
             await send({**start, "headers": headers})
             await send({"type": "http.response.body", "body": page})

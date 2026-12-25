@@ -155,6 +155,13 @@ class WechatIdentityClient:
     def from_staging_credentials(cls, directory: Path = STAGING_WECHAT_CREDENTIALS_DIR, *, mini_version: str = "trial"):
         return cls(lambda provider: _staging_credential(directory, provider), mini_version=mini_version)
 
+    def configured(self, provider: str) -> bool:
+        try:
+            self._credential(provider)
+        except WechatIdentityError:
+            return False
+        return True
+
     def official_account_identity(self, code: str) -> WechatIdentity:
         app_id, secret = self._credential("official-account")
         token = _request("/sns/oauth2/access_token", query={

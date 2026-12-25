@@ -138,7 +138,8 @@ class StagingWechatLogin:
             raise ValueError("Trial mini-program origin mismatch")
         self.mini_product = mini_product
         self.mini_release = mini_release
-        self.admin_mini = admin_identity is not None and admin_identity.app_id == MINI_APP
+        # Without an owner in WeChat the scan is for the staff, who are known by the mini program.
+        self.admin_mini = admin_identity.app_id == MINI_APP if admin_identity else mini_product
         if self.admin_mini and not mini_product:
             raise ValueError("A mini-program administrator requires the mini-program sign-in")
 
@@ -155,12 +156,18 @@ class StagingWechatLogin:
                 and isinstance(open_id, str) and open_id.isascii()
                 and secrets.compare_digest(self.admin_identity.open_id, open_id))
 
+    def admin_ready(self):
+        """Whether a scan can lead into the admin: someone may use it and WeChat is set up."""
+        if self.admin_identity is None and not (self.admin_mini and self.admin_staff):
+            return False
+        return self.identity.configured("mini-program" if self.admin_mini else "official-account")
+
     async def may_open_admin(self, identity):
         return (self.is_admin_identity(identity.app_id,identity.open_id)
                 or self.admin_staff is not None and await self.admin_staff(identity.app_id,identity.open_id))
 
     async def start(self, *, admin=False, separate_mobile=False, web=False):
-        if admin and self.admin_identity is None:
+        if admin and self.admin_identity is None and not (self.admin_mini and self.admin_staff):
             raise DemoError(404, "WECHAT_LOGIN_UNAVAILABLE")
         challenge_id = secrets.token_hex(16)
         if admin:
