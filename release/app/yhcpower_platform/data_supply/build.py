@@ -1,7 +1,7 @@
 """Packs the published data of this site for others: python -m yhcpower_platform.data_supply.build
 
 Runs as a process of its own, because it holds a lot in memory for a few minutes. The result is a folder with one file
-per kind and province, named after its content, and index.json, which is replaced last.
+per kind and scope (kinds.py), named after its content, and index.json, which is replaced last.
 """
 from __future__ import annotations
 
@@ -18,9 +18,10 @@ import time
 import asyncpg
 
 from .content import ALLOWED
-from .kinds import CLIMATE_TABLE, KINDS, NATIONAL, Places, dumps, read_units
+from .kinds import CLIMATE_TABLE, EVERYONE, KINDS, Places, dumps, read_units
 
 FOLDER = "YHCPOWER_DATA_SUPPLY_DIR"
+FORMAT = 2  # 1 knew only one country
 KEEP_SECONDS = 2 * 86400  # A site may still be loading the parts of the index before this one.
 CLIMATE_FOLDER = "climate"
 
@@ -80,8 +81,8 @@ async def build(connection, folder: Path, roots: dict[str, Path], climate: Path)
         schema = await connection.fetchval("SELECT max(version) FROM public.schema_migration")
         places = await Places.read(connection)
         for kind in KINDS:
-            for province in (sorted(places.names) if kind.regional else [NATIONAL]):
-                units = await read_units(connection, kind, places, province if kind.regional else None)
+            for scope in (*places.countries, *(sorted(places.names) if kind.regional else [EVERYONE])):
+                units = await read_units(connection, kind, places, scope)
                 listed = []
                 if kind.key == "climate":
                     for unit, tables in list(units.items()):
@@ -93,7 +94,7 @@ async def build(connection, folder: Path, roots: dict[str, Path], climate: Path)
                         value, size = hashes.of(f"{CLIMATE_FOLDER}/{path.name}", path)
                         listed.append({"path": f"{CLIMATE_FOLDER}/{path.name}", "sha256": value, "bytes": size})
                         files[value] = [str(path), size]
-                for prefix in kind.files:
+                for prefix in kind.files if scope == EVERYONE else ():
                     root = roots[prefix]
                     for path in sorted(item for item in root.rglob("*") if item.is_file()) if root.is_dir() else ():
                         name = f"{prefix}/{path.relative_to(root).as_posix()}"
@@ -104,15 +105,15 @@ async def build(connection, folder: Path, roots: dict[str, Path], climate: Path)
                         files[value] = [str(path), size]
                 if not units and not listed:
                     continue
-                body = dumps({"kind": kind.key, "province": province, "units": units, "files": listed}, sort_keys=True, separators=(",", ":")).encode()
+                body = dumps({"kind": kind.key, "province": scope, "units": units, "files": listed}, sort_keys=True, separators=(",", ":")).encode()
                 packed = await asyncio.to_thread(gzip.compress, body, 6, mtime=0)
                 name = hashlib.sha256(packed).hexdigest()
                 if not (folder / f"{name}.gz").is_file():
                     write(folder / f"{name}.gz", packed)
-                parts[f"{kind.key}/{province}"] = {"sha256": name, "bytes": len(packed), "units": len(units), "files": sorted({row["sha256"] for row in listed}),
+                parts[f"{kind.key}/{scope}"] = {"sha256": name, "bytes": len(packed), "units": len(units), "files": sorted({row["sha256"] for row in listed}),
                                                    "fileBytes": sum(row["bytes"] for row in listed)}
-    index = {"format": 1, "schema": schema, "sequence": sequence, "program": program(), "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-             "provinces": places.names, "parts": parts, "files": files}
+    index = {"format": FORMAT, "schema": schema, "sequence": sequence, "program": program(), "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "provinces": places.names, "countries": places.countries, "country": places.country, "parts": parts, "files": files}
     write(folder / "hashes.json", json.dumps(hashes.now).encode())
     write(folder / "index.json", json.dumps(index, ensure_ascii=False).encode())
     used = {part["sha256"] for part in parts.values()}

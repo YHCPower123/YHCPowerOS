@@ -13,8 +13,11 @@ import re
 
 from ..weather_resource.reference_hours import with_reference
 
-NATIONAL = "CN"
-COUNTRY = "CN"
+# Data is given out by scope: a province (its region code), a country (two letters: what holds for all of it), or
+# EVERYONE: what has no country, such as products and articles.
+EVERYONE = "ALL"
+FIRST = "CN"  # The country of licences and data that were made before there was a choice.
+SCOPE = r"(?:ALL|[A-Z]{2}(?:_[A-Za-z0-9_-]{1,60})?)"
 CLIMATE_TABLE = "weather_resource_current"
 EXPERIENCE_TABLE = "weather_resource_experience"  # not a table: two parts of a climate row
 EXPERIENCE = ("pvGenerationReference", "pvIrradianceCorrection")
@@ -32,6 +35,7 @@ class Releases:
     unit: str              # SQL: names the unit; p = payload, m = month row, o = object
     place: str = "NULL"    # SQL: the region or price area it is about
     tables: tuple[str, ...] = ()
+    country: str = "NULL"  # SQL: the country, where there is no place
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,7 @@ class Rows:
     # The receiving site reads its own drafts, so that an update never overwrites one.
     blank: dict[tuple[str, str], str | None] = field(default_factory=dict)
     clock: str | None = None
+    countries: bool = False  # the key includes a country
 
 
 @dataclass(frozen=True)
@@ -52,7 +57,7 @@ class Kind:
     title: str
     text: str
     parts: tuple = ()
-    regional: bool = False         # licensed per province
+    regional: bool = False         # licensed per province or country
     always: bool = False           # every site needs it, licensed or not
     published: tuple[str, ...] = ()  # names in the publication clock
     files: tuple[str, ...] = ()    # folders of the site content that belong to it
@@ -68,11 +73,11 @@ def _rules(name: str) -> Rows:
 
 KINDS: tuple[Kind, ...] = (
     Kind("base", "地区和测算规则", "行政区、电价区域、测算规则和默认参数。每个网站都需要，授权时自动包含。", always=True, parts=(
-        Releases("ADMIN_REGION", "admin_region", "r.object_id"),
-        Releases("PRICE_AREA", "price_area", "r.object_id", tables=()),
+        Releases("ADMIN_REGION", "admin_region", "r.object_id", "r.object_id"),
+        Releases("PRICE_AREA", "price_area", "r.object_id", "r.object_id"),
         Rows("area-country", (("catalog_price_area_country", "price_area_object_id"),)),
-        Releases("REGION_PRICE_AREA_BINDING", "region_price_area_binding_v2", "r.object_id"),
-        Releases("PROXY_TARIFF_RULE", "proxy_tariff_rule", "p.payload->>'areaKey'"),
+        Releases("REGION_PRICE_AREA_BINDING", "region_price_area_binding_v2", "r.object_id", "p.region_object_id"),
+        Releases("PROXY_TARIFF_RULE", "proxy_tariff_rule", "p.payload->>'areaKey'", country="p.country_code"),
         _presets("preset"),
         _rules("rule"),
         Rows("load", (("load_policy_state", "policy_id"),), blank={("load_policy_state", "draft_payload"): None}),
@@ -95,7 +100,7 @@ KINDS: tuple[Kind, ...] = (
     ), published=("TOU_PLAN", "PROXY_TARIFF", "RETAIL_TOU_TARIFF", "REALTIME_TARIFF")),
     Kind("market", "上网与收益参考", "机制电价、上网参考价、碳排放因子和储能收益参考", regional=True, parts=(
         Releases("MECHANISM_PRICE", "mechanism_price", "p.payload->>'regionObjectId'", "(p.payload->>'regionObjectId')::uuid"),
-        Releases("ESG_MARKET_REFERENCE", "esg_market_reference", "r.object_id", "p.region_object_id"),
+        Releases("ESG_MARKET_REFERENCE", "esg_market_reference", "r.object_id", "p.region_object_id", country="p.country_code"),
         Releases("PROVINCE_CARBON_REFERENCE", "province_carbon_reference", "r.object_id", "p.region_object_id"),
         Releases("STORAGE_REVENUE_REFERENCE", "storage_revenue_reference", "r.object_id", "p.region_object_id"),
     ), published=("MECHANISM_PRICE", "ESG_MARKET_REFERENCE", "PROVINCE_CARBON_REFERENCE", "STORAGE_REVENUE_REFERENCE")),
@@ -109,9 +114,9 @@ KINDS: tuple[Kind, ...] = (
              blank={("product_scene_state", "draft_record"): "current_record"}, clock="scene"),
         Rows("scene-configuration", (("product_scene_configuration_state", "configuration_id"),),
              blank={("product_scene_configuration_state", "draft_record"): "current_record"}, clock="configuration"),
-        Rows("scene-method", (("scene_method_state", "scene_id"),), blank={("scene_method_state", "draft"): None}, clock="method"),
+        Rows("scene-method", (("scene_method_state", "scene_id"),), blank={("scene_method_state", "draft"): None}, clock="method", countries=True),
         Rows("wind", (("wind_parameter_state", "parameter_id"), ("wind_regional_parameter", "parameter_id"), ("wind_product_curve", "parameter_id"),
-                      ("wind_product_profile", "parameter_id")), clock="wind"),
+                      ("wind_product_profile", "parameter_id")), clock="wind", countries=True),
         _rules("rule-3d"),
         Rows("model-file", (("model3d_file", "file_id"),)),
     ), published=("CALCULATION_RULE", "MODELS_3D"), files=("web/models3d", "web/visual-v62", "interior")),
@@ -145,24 +150,37 @@ def digest(unit: dict) -> str:
 
 
 class Places:
-    """Which provinces a region or a price area lies in."""
+    """Which provinces a region or a price area lies in. What belongs to a country as a whole has the country instead."""
 
-    def __init__(self, regions, areas):
+    def __init__(self, regions, areas, countries=()):
         by_release = {row["release_id"]: row for row in regions}
 
-        def province(row):
+        def above(row, level):
             for _ in range(8):
-                if row is None or row["region_level"] == "PROVINCE":
+                if row is None or row["region_level"] == level:
                     break
                 row = by_release.get(row["parent"])
             return row["region_code"] if row else None
-        self.of = {}
+        self.of, self.country = {}, {}
         for row in regions:
-            if found := province(row):
+            country = above(row, "COUNTRY")
+            if found := above(row, "PROVINCE") or country:
                 self.of[row["object_id"]] = {found}
+                self.country[found] = country or found[:2]
         for row in areas:
             self.of.setdefault(row["area"], set()).update(self.of.get(row["region"], ()))
+        for row in countries:  # An area that no region uses yet.
+            if not self.of.get(row["area"]):
+                self.of[row["area"]] = {row["country"]}
         self.names = {row["region_code"]: row["display_name"] for row in regions if row["region_level"] == "PROVINCE"}
+        self.countries = {row["region_code"]: row["display_name"] for row in regions if row["region_level"] == "COUNTRY"}
+
+    def scopes(self, place: str | None, country: str | None, regional: bool) -> set[str]:
+        """Where something is given out. Regional data whose place cannot be named is given to nobody."""
+        found = self.of.get(place, set()) if place else {country} if country else set()
+        if regional:
+            return found
+        return {self.country.get(item, item) for item in found} or {EVERYONE}
 
     @classmethod
     async def read(cls, connection) -> "Places":
@@ -172,7 +190,8 @@ class Places:
         areas = await connection.fetch(
             "SELECT b.price_area_object_id::text AS area,b.region_object_id::text AS region FROM public.region_price_area_binding_v2 b "
             "JOIN public.catalog_release r USING(release_id) WHERE r.status='PUBLISHED'")
-        return cls(regions, areas)
+        countries = await connection.fetch("SELECT price_area_object_id::text AS area,country_code AS country FROM public.catalog_price_area_country")
+        return cls(regions, areas, countries)
 
 
 async def table_rows(connection, table: str, column: str, ids) -> list[dict]:
@@ -182,19 +201,17 @@ async def table_rows(connection, table: str, column: str, ids) -> list[dict]:
     return [loads(row["row"]) for row in found]
 
 
-async def _releases(connection, part: Releases, places: Places, province: str | None) -> dict[str, tuple[str, set]]:
-    """release id -> (unit, provinces)"""
+async def _releases(connection, part: Releases, places: Places, scope: str | None, regional: bool) -> dict[str, str]:
+    """release id -> unit"""
     rows = await connection.fetch(
-        f"SELECT r.release_id::text AS id,({part.unit})::text AS unit,({part.place})::text AS place "
+        f"SELECT r.release_id::text AS id,({part.unit})::text AS unit,({part.place})::text AS place,({part.country})::text AS country "
         "FROM public.catalog_release r JOIN public.catalog_object o USING(object_id) "
         f"JOIN public.{part.payload} p USING(release_id) LEFT JOIN public.catalog_release_business_month m USING(release_id) "
         "WHERE o.category_code=$1 AND o.scope_type='GLOBAL' AND r.status='PUBLISHED'", part.category)
     found = {}
     for row in rows:
-        where = places.of.get(row["place"], set()) if row["place"] else {NATIONAL}
-        # Something without a place, or with one we cannot name, is not sold as part of a province.
-        if province is None or province in where:
-            found[row["id"]] = (f"{part.category}:{row['unit']}", where)
+        if scope is None or scope in places.scopes(row["place"], row["country"], regional):
+            found[row["id"]] = f"{part.category}:{row['unit']}"
     return found
 
 
@@ -202,12 +219,12 @@ def _add(units: dict, unit: str, table: str, rows) -> None:
     units.setdefault(unit, {}).setdefault(table, []).extend(rows)
 
 
-async def _climate(connection, places: Places, province: str | None, experience: bool) -> dict[str, dict]:
+async def _climate(connection, places: Places, scope: str | None, experience: bool) -> dict[str, dict]:
     rows = await connection.fetch(
-        "SELECT region_object_id::text AS region,metadata FROM public.weather_resource_current WHERE country_code=$1", COUNTRY)
+        "SELECT region_object_id::text AS region,metadata FROM public.weather_resource_current")
     units = {}
     for row in rows:
-        if province is not None and province not in places.of.get(row["region"], set()):
+        if scope is not None and scope not in places.of.get(row["region"], set()):
             continue
         value = json.loads(row["metadata"]) if isinstance(row["metadata"], str) else row["metadata"]
         unit = f"{row['region']}|{value['year']}"
@@ -218,20 +235,20 @@ async def _climate(connection, places: Places, province: str | None, experience:
     return units
 
 
-async def read_units(connection, kind: Kind, places: Places, province: str | None = None, *, own: bool = False) -> dict[str, dict]:
-    """unit -> {table: rows}. With a province only what lies in it; `own` includes this site's unpublished work."""
+async def read_units(connection, kind: Kind, places: Places, scope: str | None = None, *, own: bool = False) -> dict[str, dict]:
+    """unit -> {table: rows}. With a scope only what is given out for it; `own` includes this site's unpublished work."""
     if kind.key in ("climate", "experience"):
-        return await _climate(connection, places, province, kind.key == "experience")
+        return await _climate(connection, places, scope, kind.key == "experience")
     units: dict[str, dict] = {}
     for part in kind.parts:
         if isinstance(part, Releases):
-            chosen = await _releases(connection, part, places, province)
+            chosen = await _releases(connection, part, places, scope, kind.regional)
             objects: dict[str, set] = {}
             points: dict[str, set] = {}
             for table in (*RELEASE_TABLES, part.payload, *part.tables, *(("catalog_tou_monthly_stop",) if part.category == "TOU_PLAN" else ())):
                 column = "target_release_id" if table == "catalog_tou_monthly_stop" else "release_id"
                 for row in await table_rows(connection, table, column, chosen):
-                    unit = chosen[row[column]][0]
+                    unit = chosen[row[column]]
                     _add(units, unit, table, [row])
                     if table == "catalog_release":
                         objects.setdefault(row["object_id"], set()).add(unit)
@@ -241,7 +258,7 @@ async def read_units(connection, kind: Kind, places: Places, province: str | Non
                             points.setdefault(row[name], set()).add(unit)
             await _anchors(connection, units, objects, points)
         else:
-            await _keyed(connection, part, places, province, units, own)
+            await _keyed(connection, part, places, scope, units, own, kind.regional)
     return units
 
 
@@ -253,32 +270,37 @@ async def _anchors(connection, units, objects, points) -> None:
                 _add(units, unit, table, [row])
 
 
-async def _keyed(connection, part: Rows, places: Places, province: str | None, units: dict, own: bool) -> None:
-    rows = await connection.fetch("SELECT id,place FROM public.data_supply_keys($1)", part.name)
-    ids = [row["id"] for row in rows if province is None or row["place"] is None or province in places.of.get(row["place"], set())]
+async def _keyed(connection, part: Rows, places: Places, scope: str | None, units: dict, own: bool, regional: bool) -> None:
+    rows = await connection.fetch("SELECT id,place,country FROM public.data_supply_keys($1)", part.name)
+    # Two countries may use the same name for a rule, so the country is part of the key.
+    wanted = {(row["country"], row["id"]) for row in rows if scope is None or scope in places.scopes(row["place"], row["country"], regional)}
+    ids = {key for _, key in wanted}
     for table, key in part.tables:
         for row in await table_rows(connection, table, key, ids):
-            if row.get("country_code", COUNTRY) != COUNTRY or row.get("projection", "PUBLISHED") != "PUBLISHED":
+            name = str(row[key]).lower() if isinstance(row[key], bool) else str(row[key])
+            country = row.get("country_code")
+            if (country, name) not in wanted or row.get("projection", "PUBLISHED") != "PUBLISHED":
                 continue
+            unit = f"{part.name}:{country}:{name}" if country else f"{part.name}:{name}"
             for (blank_table, column), source in part.blank.items():
                 if blank_table == table and not own:
                     row[column] = row[source] if source else None
             if table == "scene_method_state":
                 row["distribution_revision"] = None  # Each site counts its own changes.
             if table == "platform_knowledge_version":
-                article = units.get(f"{part.name}:{row[key]}", {}).get("platform_knowledge_article", [{}])[0]
+                article = units.get(unit, {}).get("platform_knowledge_article", [{}])[0]
                 if article.get("active_version") != row["version"]:
                     continue
                 if not own:
                     article["draft"] = row["content"]
             if table == "simulation_preset_key":
-                await _preset(connection, units, part, row)
-            _add(units, f"{part.name}:{str(row[key]).lower() if isinstance(row[key], bool) else row[key]}", table, [row])
+                await _preset(connection, units, unit, row)
+            _add(units, unit, table, [row])
 
 
-async def _preset(connection, units, part, row) -> None:
+async def _preset(connection, units, unit, row) -> None:
     """A parameter set is a key, its current release and the values of that release."""
-    unit, release = f"{part.name}:{row['object_id']}", row["current_release_id"]
+    release = row["current_release_id"]
     for table in (*RELEASE_TABLES, "simulation_preset_value", "coupled_parameter_suite"):
         _add(units, unit, table, await table_rows(connection, table, "release_id", [release]))
     await _anchors(connection, units, {row["object_id"]: {unit}}, {release: {unit}})

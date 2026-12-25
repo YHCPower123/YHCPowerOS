@@ -26,8 +26,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..admin_staff.routes import person_of
 from ..database import connect
 from ..request_guard import request_address
-from .build import FOLDER, clock, program
-from .kinds import BY_KEY, CHOICES, KINDS, NATIONAL
+from .build import FOLDER, FORMAT, clock, program
+from .kinds import BY_KEY, CHOICES, EVERYONE, FIRST, KINDS, SCOPE, Places
 
 LOG = logging.getLogger(__name__)
 PREFIX = "/api/v2/data-supply"
@@ -74,16 +74,19 @@ class Index:
                 self.value, self.stamp = json.loads((self.folder / "index.json").read_text(encoding="utf-8")), stamp
         except (OSError, ValueError):
             return None
-        return self.value
+        return self.value if self.value["format"] == FORMAT else None  # Another program version packed it; it is packed again soon.
 
 
 def granted_parts(index: dict, kinds, provinces) -> dict[str, dict]:
     """The parts of the index this licence covers. What every site needs is always included."""
     chosen = {kind.key for kind in KINDS if kind.always} | set(kinds)
+    provinces = set(provinces) or {FIRST}
+    countries = {index["country"].get(item, item[:2]) for item in provinces}
     result = {}
     for name, part in index["parts"].items():
-        kind, province = name.split("/")
-        if kind in chosen and kind in BY_KEY and (province == NATIONAL or province in provinces or NATIONAL in provinces):
+        kind, scope = name.split("/")
+        # A site with one province also needs what holds for the whole country.
+        if kind in chosen and kind in BY_KEY and (scope == EVERYONE or scope in countries or scope in provinces or index["country"].get(scope) in provinces):
             result[name] = part
     return result
 
@@ -158,7 +161,8 @@ def create_supply_router(url: str, folder: Path) -> APIRouter:
         parts = granted_parts(current, row["kinds"], row["provinces"])
         return {"format": current["format"], "schema": current["schema"], "builtAt": current["builtAt"], "sample": row["sample"], "name": row["name"],
                 "expiresOn": row["expires_on"].isoformat() if row["expires_on"] else None,
-                "kinds": [key for key in row["kinds"] if key in BY_KEY], "provinces": row["provinces"], "names": current["provinces"],
+                "kinds": [key for key in row["kinds"] if key in BY_KEY], "provinces": row["provinces"], "names": {**current["countries"], **current["provinces"]},
+                "country": {code: country for code, country in current["country"].items() if code != country},
                 "parts": [{"kind": name.split("/")[0], "province": name.split("/")[1], **{key: part[key] for key in ("sha256", "bytes", "units", "fileBytes")}}
                           for name, part in parts.items()]}
 
@@ -196,7 +200,7 @@ class GrantBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Annotated[str, Field(min_length=1, max_length=80)]
     kinds: Annotated[list[str], Field(max_length=20)]
-    provinces: Annotated[list[Annotated[str, Field(pattern=r"^CN(_P_[0-9]{2})?$")]], Field(max_length=40)]
+    provinces: Annotated[list[Annotated[str, Field(pattern=f"^{SCOPE}$")]], Field(min_length=1, max_length=400)]
     expiresOn: date | None = None
     active: bool = True
     note: Annotated[str, Field(max_length=500)] = ""
@@ -218,14 +222,16 @@ def create_grant_router(url: str | None, folder: Path | None, *, issuing: bool) 
             "LEFT JOIN LATERAL (SELECT sum(bytes) AS bytes FROM public.data_grant_use u WHERE u.grant_id=g.grant_id AND u.day>$1) m ON true "
             "ORDER BY g.sample DESC,g.created_at DESC", today() - timedelta(days=30))
         current = Index(folder).read()
-        provinces = await connection.fetch("SELECT DISTINCT a.region_code,a.display_name FROM public.admin_region a JOIN public.catalog_release r USING(release_id) "
-                                           "WHERE a.region_level='PROVINCE' AND r.status='PUBLISHED' ORDER BY a.region_code")
+        places = await Places.read(connection)
+        holds = {(current["country"].get(scope, scope)) for name in current["parts"] for kind, scope in [name.split("/")] if BY_KEY[kind].regional} if current else set()
         size = lambda row: sum(part["bytes"] + part["fileBytes"] for part in granted_parts(current, row["kinds"], row["provinces"]).values()) if current else None
         return {"builtAt": current["builtAt"] if current else None,
                 "kinds": [{"key": kind.key, "title": kind.title, "text": kind.text, "regional": kind.regional} for kind in CHOICES],
-                "provinces": [{"code": row["region_code"], "name": row["display_name"]} for row in provinces],
+                "countries": [{"code": code, "name": name, "ready": current is None or code in holds,
+                               "provinces": [{"code": item, "name": places.names[item]} for item in sorted(places.names) if places.country[item] == code]}
+                              for code, name in sorted(places.countries.items(), key=lambda row: (row[0] != FIRST, row[0]))],
                 "grants": [{
-                    "id": str(row["grant_id"]), "name": row["name"], "sample": row["sample"], "hint": row["code_hint"], "kinds": row["kinds"], "provinces": row["provinces"],
+                    "id": str(row["grant_id"]), "name": row["name"], "sample": row["sample"], "hint": row["code_hint"], "kinds": row["kinds"], "provinces": row["provinces"] or [FIRST],
                     "expiresOn": row["expires_on"].isoformat() if row["expires_on"] else None, "active": row["active"], "note": row["note"], "revision": row["revision"],
                     "expired": row["expires_on"] is not None and row["expires_on"] < today(), "bytes": size(row), "monthBytes": row["month_bytes"],
                     "last": {"at": row["last_at"].isoformat(), "site": row["site"], "address": row["address"]} if row["last_at"] else None,
@@ -235,13 +241,13 @@ def create_grant_router(url: str | None, folder: Path | None, *, issuing: bool) 
         known = {kind.key for kind in CHOICES}
         if not body.name.strip() or not body.kinds or set(body.kinds) - known or len(set(body.kinds)) != len(body.kinds):
             raise HTTPException(422, "DATA_GRANT_INPUT")
-        if any(BY_KEY[key].regional for key in body.kinds) and not body.provinces:
+        if EVERYONE in body.provinces:
             raise HTTPException(422, "DATA_GRANT_PROVINCE")
         return body
 
     def values(body: GrantBody):
         kinds = {*body.kinds, *(("climate",) if "experience" in body.kinds else ())}  # The values belong to weather rows.
-        return (body.name.strip(), [kind.key for kind in CHOICES if kind.key in kinds], [NATIONAL] if NATIONAL in body.provinces else sorted(set(body.provinces)),
+        return (body.name.strip(), [kind.key for kind in CHOICES if kind.key in kinds], sorted(set(body.provinces)),
                 body.expiresOn, body.active, body.note.strip())
 
     async def run(response: Response, action):
