@@ -33,7 +33,7 @@ def test_a_licence_covers_its_kinds_and_provinces():
     index = {"parts": {name: name for name in ("base/CN", "prices/CN_P_37", "prices/CN_P_44", "climate/CN_P_37", "experience/CN_P_37", "products/CN", "knowledge/CN")}}
     assert set(granted_parts(index, ["prices", "products"], ["CN_P_37"])) == {"base/CN", "prices/CN_P_37", "products/CN"}
     assert set(granted_parts(index, ["prices"], ["CN"])) == {"base/CN", "prices/CN_P_37", "prices/CN_P_44"}
-    # The sample: weather, but not the values from real projects.
+    # Weather may be given without the values from real projects.
     assert "experience/CN_P_37" not in granted_parts(index, ["prices", "market", "climate", "products"], ["CN_P_37"])
 
 
