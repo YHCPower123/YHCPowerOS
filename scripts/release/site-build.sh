@@ -10,6 +10,10 @@ mkdir -p "$out/release/app" "$out/release/admin"
 cp -rL "$web" "$out/release/web"
 cp -rL "$admin/assets" "$admin/index.html" "$out/release/admin/"
 cp -r "$repo/services/platform-api/src/yhcpower_platform" "$out/release/app/"
+# 太阳位置和斜面辐照的计算与桌面版是同一份，后台用它算新地区的参考倾角和资源计算值；其余测算程序不上服务器。
+mkdir -p "$out/release/app/yhc_load/yhc_pv"
+touch "$out/release/app/yhc_load/__init__.py" "$out/release/app/yhc_load/yhc_pv/__init__.py"
+cp "$repo/apps/desktop/load-engine/yhc_load/yhc_pv/solar.py" "$out/release/app/yhc_load/yhc_pv/"
 find "$out/release/app" -name __pycache__ -prune -exec rm -rf {} +
 cp "$repo/deploy/postgres/bootstrap-runtime-role.sh" "$repo"/deploy/site/{site.sh,updater.py} "$out/release/"
 cp -r "$repo/database/postgres/migrations" "$out/release/migrations"
