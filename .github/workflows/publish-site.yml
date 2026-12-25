@@ -36,7 +36,7 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: npm install --global pnpm@11.18.0
-      - run: pnpm install --frozen-lockfile --filter ./apps/desktop/frontend... --filter ./apps/admin-web...
+      - run: pnpm install --frozen-lockfile
       - run: node scripts/web.mjs build
         working-directory: apps/desktop/frontend
       - run: npx vite build --base=/admin/ --outDir dist --emptyOutDir
