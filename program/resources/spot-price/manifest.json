@@ -1,0 +1,20 @@
+{
+  "contractVersion": "1.0.0",
+  "files": {
+    "spot_banding.py": "f2024d3cf61ee2fa3ec4fed77705602ea0f5b5b9021c3b2ab742ab87cdd8d7e5",
+    "spot_worker.py": "cb3b18e8fad26c3223014076321fc7bcfc51da7ce0c36f16336ddb68230ab8f8",
+    "spot_xlsx.py": "b633581ebc015a0c687f433ac50ac181f5bbf403f461e59ee6081c1718a723aa"
+  },
+  "policyVersion": "SPOT_BANDING_V1",
+  "rounding": "HALF_UP_6",
+  "runtimeFiles": {
+    "_decimal.pyd": "eeb278dfbdb305bb5af916ed79e878943e25dc4bd6e99ec17abb7b3fd9f935d5",
+    "_elementtree.pyd": "34968e3aebdb3e89cb1472b75b04986ce1bbf27d290f4154d77649cc17c41fab",
+    "pyexpat.pyd": "3865fae84ff0f274c049e737731cd8aa184fae208af5b4c0d0cfc42a38f79cea",
+    "python.exe": "31fe10b4ed82a2f960af0ef9931f46a4b84ff286f8b6ffd9dee098cf4f10f17f",
+    "python3.dll": "a1a32b2475675e784d9b34d33d3a8f3e4afaa563da1feb784b0dd69fc4d8f9dc",
+    "python313._pth": "40805b05923af0bbfba04844b1455d600d8dec9180c0a13bc3ad5c3c41fd1f54",
+    "python313.dll": "3b29bf9ff39bed8f660f5b935f19657f7ce7f145009851741b11364f6ebcb862",
+    "python313.zip": "33c48dd2c3031d27784950aaee96d3d65f916e3c43dd3637ace333a7b9e8021a"
+  }
+}
