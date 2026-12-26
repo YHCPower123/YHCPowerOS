@@ -507,8 +507,17 @@ class Updater:
         self.publish()
         folder, new = WORK + "/desktop", SHARED + "/desktop.new"
         try:
-            if not offer or offer["release"] != request["release"]:
-                raise Refused("可选的桌面程序刚有变化，请刷新页面再试")
+            # 发布分支只留最新的一份。页面打开以后可能又发布了新版本，所以先看一次，下载现在最新的
+            self.both(self.look)
+            keys = self.order()
+            before = {key: dict(self.lines[key]) for key in keys}
+            self.check_desktop(keys)
+            for key in keys:
+                self.lines[key].update(before[key])
+            offer = self.desktop_offer
+            if not offer:
+                raise Refused("还没有可用的桌面程序，请先点“检查新版本”")
+            job["release"] = offer["release"]
             if shutil.disk_usage(ROOT).free < 3 * 1024 ** 3:
                 raise Refused("服务器硬盘空间不够，至少要留出 3 GB")
             store, branch = self.desktop_store(), DESKTOP[self.channel]
