@@ -17,7 +17,7 @@ import time
 
 import asyncpg
 
-from .content import ALLOWED
+from .content import ALLOWED, RETIRED
 from .kinds import CLIMATE_TABLE, EVERYONE, KINDS, Places, dumps, read_units
 
 FOLDER = "YHCPOWER_DATA_SUPPLY_DIR"
@@ -98,7 +98,7 @@ async def build(connection, folder: Path, roots: dict[str, Path], climate: Path)
                     root = roots[prefix]
                     for path in sorted(item for item in root.rglob("*") if item.is_file()) if root.is_dir() else ():
                         name = f"{prefix}/{path.relative_to(root).as_posix()}"
-                        if not ALLOWED.fullmatch(name):
+                        if not ALLOWED.fullmatch(name) or RETIRED.match(name):
                             continue
                         value, size = hashes.of(name, path)
                         listed.append({"path": name, "sha256": value, "bytes": size})

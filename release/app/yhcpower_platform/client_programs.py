@@ -32,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import site_identity
 from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
+from .desktop_content import shares
 from .desktop_package import Problem, pack, update_files
 from .mini_program import MiniProgram
 from .site_brand import BRAND, SHIPPED
@@ -50,6 +51,8 @@ LANGUAGES = ({"code": "zh-CN", "name": "中文", "ready": True}, {"code": "en", 
              {"code": "vi", "name": "越南语", "ready": False})  # Only the ones that the desktop program speaks are ready.
 HOLDINGS_SECONDS = 60
 SAMPLE_BYTES = 1 << 20
+# Belongs to "全部" only. Neither exists yet. What only members may open is never packed.
+ADVANCED = ({"code": "KNOWLEDGE", "name": "高级知识库", "ready": False}, {"code": "SCENES", "name": "高级 3D 场景", "ready": False})
 LINK_SECONDS = 2 * 60 * 60
 RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download settings that describes the installer
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
@@ -259,7 +262,7 @@ class DesktopWork:
             data = {f"energy-sample/{name}": path for name, path in self.packages.sample().items()} if options.simulator else {}
             if options.data != "NONE":
                 self.job.update(step="DATA", percent=None, received=None)
-                data |= {f"catalog/{name}": path for name, path in (await self._data(options)).items()}
+                data |= await self._data(options)
             self.job.update(step="PACK", percent=None, received=None)
             await asyncio.to_thread(self._pack, by, options, data)
         except Problem as problem:
@@ -269,7 +272,7 @@ class DesktopWork:
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
 
     async def _data(self, options: Options) -> dict[str, Path]:
-        """The published base data of this site, written by a process of its own (desktop_data.py)."""
+        """The published base data of this site and what its pages show, written by a process of its own (desktop_data.py)."""
         folder = self.packages.base / "data"
         process = await asyncio.create_subprocess_exec("nice", "-n", "10", sys.executable, "-m", "yhcpower_platform.desktop_data",
                                                        str(folder), options.data, *options.countries, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
@@ -355,17 +358,17 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
     work = DesktopWork(updater, packages, environment)
     mini = MiniProgram(mini_folder, environment)
 
-    held: list = [0.0, []]
+    held: list = [0.0, [], []]
 
     async def countries(fresh: bool = False) -> list[dict]:
         """What this site has; the page asks every few seconds while it is open."""
         if holdings and (fresh or held[0] < monotonic()):
-            held[:] = monotonic() + HOLDINGS_SECONDS, await holdings()
+            held[:] = monotonic() + HOLDINGS_SECONDS, await holdings(), await asyncio.to_thread(shares)
         return held[1]
 
     async def whole() -> dict:
         value = await asyncio.to_thread(lambda: {**work.view(), "mini": mini.view()})
-        value["desktop"] |= {"countries": await countries(), "languages": LANGUAGES}
+        value["desktop"] |= {"countries": await countries(), "languages": LANGUAGES, "contents": held[2], "advanced": ADVANCED}
         return value
 
     async def offer(user_id: str, state: dict, release: dict) -> None:

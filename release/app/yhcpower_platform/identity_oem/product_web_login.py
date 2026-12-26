@@ -237,9 +237,6 @@ class WebLogin:
         def html(name, *, embedded=False, workspace=False):
             nonce = secrets.token_urlsafe(18)
             source = Path(__file__).with_name(name).read_text(encoding="utf-8")
-            if workspace:
-                visual = Path(__file__).with_name("product_visual.js").read_text(encoding="utf-8")
-                source = source.replace("__PRODUCT_VISUAL__", visual.replace("export function ", "function ").replace("export async function ", "async function "))
             ancestors = "'self'" if embedded else "'none'"
             frames = "frame-src 'self'; " if workspace else ""
             source=source.replace("__MINI_PRODUCT_ENABLED__", "true" if self.mini_product else "false")

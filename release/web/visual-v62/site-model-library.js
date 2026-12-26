@@ -1,6 +1,5 @@
 // Product models for the site design. The page around the editor offers the one 3D library of the
-// application as `yhcModels3d`; without it, or for a product without a model, the simple outline
-// saved with the design is drawn instead.
+// application as `yhcModels3d`. Until a model has arrived a plain box of its size is drawn.
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/libs/meshopt-decoder.js';
@@ -39,30 +38,31 @@ export function createSiteModels(ready) {
         entry.parts = partsOf(root); entry.box = boundsOf(entry.parts);
         for (const {geometry, material} of entry.parts) for (const item of [geometry, material].flat()) shared.add(item);
         ready();
-      }).catch(() => { /* The outline stays. */ });
+      }).catch(() => { /* The plain box stays. */ });
     }
     return entry.parts?.length ? entry : null;
   }
   /**
    * The parts of a product, scaled to the size that the design keeps for it (millimetres: width, height, depth).
+   * `natural` keeps the size of the model itself, `uniform` scales it as a whole to the height.
    * `flat` models such as PV modules lie on their lowest point; devices keep a foundation below ground level.
    */
-  function fit(productId, [width, height, depth], {flat = false, uniform = false} = {}) {
+  function fit(productId, [width, height, depth], {flat = false, uniform = false, natural = false} = {}) {
     const entry = loaded(productId);
     if (!entry) return null;
-    const key = [width, height, depth, flat, uniform].join();
+    const key = natural ? 'natural' : [width, height, depth, flat, uniform].join();
     if (!entry.fits.has(key)) {
       const size = entry.box.getSize(new T.Vector3()), centre = entry.box.getCenter(new T.Vector3());
       const [w, h, d] = [width, height, depth].map(value => value / 1000),
         // Ground level of a device is its zero; a foundation stays below it.
         base = flat ? entry.box.min.y : Math.max(0, entry.box.min.y);
       const miss = (a, b) => Math.abs(Math.log(w / a)) + Math.abs(Math.log(d / b));
-      const turned = !uniform && miss(size.z, size.x) < miss(size.x, size.z) - .02;
+      const turned = !uniform && !natural && miss(size.z, size.x) < miss(size.x, size.z) - .02;
       const tall = h / Math.max(1e-6, entry.box.max.y - base);
       const place = new T.Matrix4().makeTranslation(-centre.x, -base, -centre.z);
       if (turned) place.premultiply(new T.Matrix4().makeRotationY(Math.PI / 2));
       const [x, z] = turned ? [size.z, size.x] : [size.x, size.z];
-      place.premultiply(uniform ? new T.Matrix4().makeScale(tall, tall, tall) : new T.Matrix4().makeScale(w / x, tall, d / z));
+      if (!natural) place.premultiply(uniform ? new T.Matrix4().makeScale(tall, tall, tall) : new T.Matrix4().makeScale(w / x, tall, d / z));
       entry.fits.set(key, entry.parts.map(part => ({geometry: part.geometry, material: part.material, matrix: new T.Matrix4().multiplyMatrices(place, part.matrix)})));
     }
     return entry.fits.get(key);

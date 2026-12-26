@@ -1,11 +1,14 @@
-import {layers} from './v47-systems-core.js';
 import {siteProductModel,roofHeight,siteZoneOutline,siteBuildingFootprint,environmentProfile} from './site-workbench-core.js';
 import {shapeOutline} from './site-canvas-shapes.js';
-import {buildStorageEnclosure} from './storage-enclosure.js';
-import {buildChargeModel} from './v47-charge-models.js';
-import {buildLocalModel} from './v47-local-models.js';
 import {addSitePvRacks} from './site-pv-rack-geometry.js';
 import {buildingModel,siteModel,treeModel} from './site-kit.js';
+const layers={ac:{color:'#258bb1'},dc:{color:'#bd513b',negative:'#434958'}};
+/** Devices that belong to no product yet look like a usual one from the model library. Metres: width, height, depth. */
+export const usualDevices=Object.freeze({
+ storage:{model:'ESS-C-233',size:[1.387,2.05,1.02]},pcs:{model:'INV-OFF-100',size:[1.2,2.05,.8]},
+ inverter:{model:'INV-G-320',size:[1.136,.87,.361]},bus:{model:'MAT-OTHER-0028',size:[.8,2,.776]},
+ grid:{model:'BX-D-0800',size:[4.8,2.54,2.394]},charger:{model:'DC-F-H-120',size:[1.29,1.8,.815]},
+});
 /** Metre-scale teaching scene, bottom-origin buildings. Angles in degrees.
  * Gable ridge along local X; +Z south. Explicit links are conceptual, never engineering cable routing.
  * Caller owns GLB references; this module owns and disposes only its generated resources. */
@@ -473,29 +476,16 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
  }
  // One buffer geometry per frozen geometry, shared even on large arrays.
  const shells=new Map();
- const shellMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.12});
+ const shellMaterial=new T.MeshStandardMaterial({color:0xd5dee3,roughness:.62,metalness:.12});
  const identity=m=>({productId:m.productId,configurationVersion:m.configurationVersion,modelVersion:m.version,
   ...(m.part?{cabinet:m.part}:{}),...(m.approximateDepth?{approximateDepth:true}:{}),
   ...(m.basis?{illustrationBasis:m.basis}:{}),
   ...(m.kind==='wind'?{rotorMm:m.rotorMm,hubMm:m.hubMm}:{}),
   ...(['diesel','auxiliary','wind','charging','terminal'].includes(m.kind)?{referenceOnly:true}:{})});
+ /** A plain box of the size, shown until the model has arrived. */
  function shell(m){
-  const key=JSON.stringify(m);
-  if(!shells.has(key)){
-   const [w,h,d]=m.sizeMm.map(mm=>mm/1000);
-   const xyz=[],colors=[];
-   for(const q of m.quads){
-    const rgb=new T.Color(q[0]);
-    for(const i of [1,4,7,1,7,10]){
-     xyz.push((q[i]-.5)*w,q[i+1]*h,(q[i+2]-.5)*d);
-     colors.push(rgb.r,rgb.g,rgb.b);
-    }
-   }
-   const geo=new T.BufferGeometry();
-   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
-   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-   geo.computeVertexNormals();shells.set(key,geo);
-  }
+  const key=m.sizeMm.join();
+  if(!shells.has(key)){const [w,h,d]=m.sizeMm.map(mm=>mm/1000),geo=new T.BoxGeometry(w,h,d);geo.translate(0,h/2,0);shells.set(key,geo);}
   return shells.get(key);
  }
  const spec=scene.settings?.moduleVisual;
@@ -516,7 +506,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
   const rotated=pv&&!portrait&&pv.sizeMm[0]/1000===d&&pv.sizeMm[2]/1000===w;
   const matched=portrait||rotated,turn=new T.Matrix4();
   if(rotated)turn.makeRotationY(Math.PI/2);
-  const drawn=matched?library?.fit(pv.productId,pv.sizeMm,{flat:true})??[{geometry:shell(pv),material:shellMaterial}]
+  const drawn=matched?library?.fit(pv.productId,pv.sizeMm,{flat:true})??[{geometry:pvSurface(pv.sizeMm[0]/1000,pv.sizeMm[2]/1000),material:pvMaterials}]
    :[{geometry:pvSurface(w,d),material:pvMaterials}];
   const group=new T.Group();group.name='modules:'+zoneId;
   group.userData={zoneId,count:modules.length,...(matched?identity(pv):{})};
@@ -548,27 +538,26 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
   if(model){
    const wrap=new T.Group();wrap.name='device:'+d.id;
    wrap.userData={deviceId:d.id,kind:d.kind,...identity(model),engineeringDesign:false};
-   const parts=library?.fit(model.productId,model.sizeMm,{uniform:model.kind==='wind'});
+   // Older designs hold two cabinets of one product. The library has them as one model, drawn at the main cabinet.
+   const parts=['auxiliary','terminal'].includes(model.part)?null:library?.fit(model.productId,model.sizeMm,{uniform:model.kind==='wind',natural:model.part==='main'});
    if(parts)for(const {geometry,material,matrix} of parts){
     const mesh=add(wrap,'产品外形 '+model.productId,geometry,material);matrix.decompose(mesh.position,mesh.quaternion,mesh.scale);
-   }else add(wrap,'比例参考外形 '+model.productId,shell(model),shellMaterial);
+   }else add(wrap,'设备外形 '+model.productId,shell(model),shellMaterial);
    wrap.position.set(d.x||0,d.y||0,d.z||0);wrap.rotation.y=angle(d.yaw);root.add(wrap);
    // Existing conceptual links retain the centre fallback; no inferred terminals.
    positions.set(d.id,new T.Vector3(d.x||0,(d.y||0)+model.sizeMm[1]/2000,d.z||0));
    continue;
   }
-  let body;
-  if(editor&&d.kind==='bus'){
-   body=new T.Group();box(body,'并网柜底座',[0,.08,0],[1.42,.16,1.02],mats.base);
-   box(body,'并网柜柜体',[0,1.17,0],[1.22,2.04,.76]);box(body,'并网柜门',[0,1.18,.397],[1.12,1.94,.038],mats.trim);
-   box(body,'观察窗',[-.18,1.76,.423],[.43,.25,.018],mats.glass);box(body,'柜门把手',[.45,1.10,.435],[.038,.27,.034],mats.dark);
-   for(let i=0;i<5;i++)box(body,'下部通风槽',[0,.56-i*.06,.424],[.65,.026,.018],mats.dark);
-  }else if(editor&&d.kind==='pcc'){
-   body=new T.Group();box(body,'拟定位置地标',[0,.025,0],[.62,.05,.62],mats.base);
+  const body=new T.Group(),usual=usualDevices[d.kind]??(/storage|battery|container/.test(d.kind)?usualDevices.storage:null);
+  if(d.kind==='pcc'){
+   box(body,'拟定位置地标',[0,.025,0],[.62,.05,.62],mats.base);
    box(body,'接入点示意标记',[0,.35,0],[.15,.65,.15],mats.zone);box(body,'接入点顶标',[0,.71,0],[.26,.12,.26],mats.dark);
-  }else if(['storage','battery','container','storage-container','storage-cabinet'].includes(d.kind))body=buildStorageEnclosure({variant:d.kind.includes('container')?'container':'cabinet'}).root;
-  else body=buildChargeModel(T,d.kind==='charging'?'charger':d.kind)||buildLocalModel(T,d.kind);
-  if(!body){body=new T.Group();box(body,'未指定设备外形',[0,.55,0],[.8,1.1,.65],mats.wall);box(body,'设备门面',[0,.6,.335],[.65,.8,.035],mats.dark);warnings.push('设备 '+d.id+' 使用通用外形：'+d.kind);}
+  }else{
+   const [w,h,depth]=usual?.size??[1,1.4,1],parts=usual&&library?.fit(usual.model,[w*1000,h*1000,depth*1000],{natural:true});
+   if(parts)for(const {geometry,material,matrix} of parts){const mesh=add(body,'设备外形',geometry,material);matrix.decompose(mesh.position,mesh.quaternion,mesh.scale);}
+   else box(body,'设备外形',[0,h/2,0],[w,h,depth]);
+   if(!usual)warnings.push('设备 '+d.id+' 使用通用外形：'+d.kind);
+  }
   body.updateMatrixWorld(true);const bb=new T.Box3().setFromObject(body),size=bb.getSize(new T.Vector3()),center=bb.getCenter(new T.Vector3());
   const wrap=new T.Group();wrap.name='device:'+d.id;wrap.userData={deviceId:d.id,kind:d.kind,productId:d.productId,zoneId:d.zoneId};
   body.position.x-=center.x;body.position.z-=center.z;body.position.y-=bb.min.y;wrap.add(body);
@@ -579,16 +568,10 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
     const clr=key==='dc+'?mats.wire:key==='dc-'?mats.dark:mats.glass;
     box(body,'示意出线端 '+key,pos,[dim,dim,dim],clr);anchor(body,d.id,key,[pos[0],pos[1],pos[2]+dim/2]);
    };
-   if(d.kind==='inverter'||d.kind==='pcs'){
-    const feet=body.children.filter(o=>o.name==='分区出线接头').sort((a,b)=>a.position.x-b.position.x);
-    const keys=['dc-','dc+',null,'ac'];
-    feet.forEach((n,i)=>{if(keys[i])anchor(body,d.id,keys[i],[n.position.x,n.position.y,n.position.z+.047]);});
-   }else if(d.kind==='storage'){
-    const z=bb.max.z+.025;connector('dc+',[-.10,.16,z]);connector('dc-',[.10,.16,z]);
-   }else{
-    const z=d.kind==='bus'?.415:bb.max.z+.025;
-    connector('ac',[0,d.kind==='pcc'?.42:d.kind==='grid'?1.84:.24,z]);
-   }
+   const z=bb.max.z+.025,dc=[['dc+',[-.10,.16,z]],['dc-',[.10,.16,z]]];
+   if(d.kind==='inverter'||d.kind==='pcs'){for(const [key,pos] of dc)connector(key,pos);connector('ac',[.3,.16,z]);}
+   else if(d.kind==='storage')for(const [key,pos] of dc)connector(key,pos);
+   else connector('ac',[0,d.kind==='pcc'?.42:.24,z]);
    wrap.userData.portKeys=[...(ports.get(d.id)?.keys()||[])];
   }
  }

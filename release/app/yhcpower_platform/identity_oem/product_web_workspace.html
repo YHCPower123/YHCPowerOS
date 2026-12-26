@@ -5,15 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>源和储</title>
 <style nonce="__NONCE__">
-.sku-stage{box-sizing:border-box;position:relative;padding:16px;border-radius:14px;background:linear-gradient(135deg,#f6fafb,#e1ebf0);border:1px solid #dbe6eb;margin:10px 0;color:#214152}
-.sku-stage p{font-size:14px;font-weight:600;margin:0;overflow-wrap:anywhere}
-.sku-stage svg{display:block;width:100%;height:clamp(215px,32vh,365px);cursor:grab;touch-action:none;filter:drop-shadow(0 12px 9px #284c6424)}
-.sku-stage svg:active{cursor:grabbing}
-.sku-stage div{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:5px 0 10px}
-.sku-stage div button{font:inherit;font-size:13px;color:#174458;background:white;border:1px solid #bfd0da;border-radius:7px;padding:7px 11px;cursor:pointer}
-.sku-stage div button:hover{color:white;background:#145675}
-.sku-stage small{display:block;text-align:center;line-height:1.55;font-size:12px;color:#496578}
-.sku-cover{float:right;width:58px;height:60px}
+.sku-cover{float:right;width:80px;height:60px;object-fit:contain}.sku-picture{display:block;width:100%;max-width:320px;height:auto;margin:0 auto}
   :root{font:16px/1.55 "Microsoft YaHei",system-ui,sans-serif;color:#142d46;background:#f4f8fb}
   body{margin:0;min-height:100dvh;background-image:linear-gradient(#d7e3ef32 1px,transparent 1px),linear-gradient(90deg,#d7e3ef32 1px,transparent 1px);background-size:32px 32px}
   main{margin:auto;padding:1rem}
@@ -293,9 +285,6 @@
     </div>
   </section>
 </main>
-<script nonce="__NONCE__">
-__PRODUCT_VISUAL__
-</script>
 <dialog id="login-dialog" aria-labelledby="login-title">
   <div class="drawer-heading"><h2 id="login-title">登录后继续</h2><button class="back" type="button" id="cancel-login">关闭</button></div>
   <iframe id="login-frame" title="微信扫码登录" hidden></iframe>
@@ -329,11 +318,6 @@ __PRODUCT_VISUAL__
   const cloudPath = '/api/v2/projects/cloud';
 
   const sceneDialog = byId('knowledge-visual-dialog');
-  const visualPages = new Set(['/visual-v62/pv-systems.html','/visual-v62/pv-asset-guide.html',
-    '/visual-v62/storage-systems.html','/visual-v62/storage-interior.html','/visual-v62/energy-systems.html',
-    '/visual-v62/pv-china-grid-guide.html','/visual-v62/application.html','/visual-v62/viewer.html',
-    '/visual-v62/index.html','/visual-v62/foundations.html','/visual-v62/charging.html','/visual-v62/charging-application.html',
-    '/visual-v62/wind.html','/visual-v62/wind-application.html','/visual-v62/storage-flow.html']);
   let sceneFrame;
   let demoCatalogue, stopKnowledgeRotation, stopKnowledgePlayer, viewedKnowledgeCard;
   function visualLinks(references, citations) {
@@ -344,7 +328,7 @@ __PRODUCT_VISUAL__
           || typeof reference.assetId !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(reference.assetId)
           || !citations.some(item => item.articleId === reference.articleId && item.version === reference.articleVersion)) return false;
       const target = new URL(reference.path, location.origin);
-      return target.origin === location.origin && visualPages.has(target.pathname) && !target.hash;
+      return target.origin === location.origin && target.pathname === '/visual-v62/typical-scenes.html' && !target.hash;
     });
   }
   function openVisualReference(reference, choices = []) {
@@ -1179,6 +1163,32 @@ __PRODUCT_VISUAL__
     parent.append(libraryText('h4', title), list);
   }
   byId('product-category').replaceChildren(new Option('全部类别', ''), ...Object.entries(productCategories).map(([key, label]) => new Option(label, key)));
+  let modelPictures;
+  /** Where the picture of a product's 3D model is found: what was published later wins over what came with the site. */
+  function productPicture(productId) {
+    modelPictures ??= (async () => {
+      const read = async path => { const answer = await fetch(path, {credentials:'same-origin'}); if (!answer.ok) throw new Error(); return (await answer.json()).models; };
+      const [shipped, changes] = await Promise.all([read('/models3d/library.json'), read('/api/v2/models-3d').catch(() => [])]);
+      const own = new Map(shipped.map(model => [model.id, {picture:'/models3d/thumbs/' + model.file + '.webp', products:model.products}])), found = new Map();
+      for (const {picture, products} of own.values()) for (const id of products) found.set(id, picture);
+      for (const change of changes) {
+        const before = own.get(change.id), picture = change.thumb ? '/api/v2/models-3d/files/' + change.thumb : before?.picture;
+        if (change.products || change.hidden) for (const id of before?.products || []) if (found.get(id) === before.picture) found.delete(id);
+        if (picture && !change.hidden) for (const id of change.products || before?.products || []) found.set(id, picture);
+      }
+      return found;
+    })();
+    return modelPictures.then(found => found.get(productId), () => { modelPictures = undefined; });
+  }
+  async function showProductPicture(parent, productId, className, name = '') {
+    const source = await productPicture(productId);
+    if (!source) return;
+    const picture = document.createElement('img');
+    picture.className = className; picture.alt = name;
+    picture.addEventListener('error', () => picture.remove());
+    picture.src = source;
+    parent.prepend(picture);
+  }
   let productSearchTicket = 0;
   async function loadProducts(offset = 0) {
     const ticket = ++productSearchTicket;
@@ -1200,15 +1210,7 @@ __PRODUCT_VISUAL__
         const card = libraryCard(draft.name || draft.model || '查看产品',
           event => productDetail(item, event.currentTarget), productIdentity(draft), '', specs.join(' · '));
         list.append(card);
-        const model = productVisual(item);
-        if (model) {
-          try {
-            const cover = document.createElementNS('http://www.w3.org/2000/svg','svg');
-            cover.setAttribute('class','sku-cover'); cover.setAttribute('aria-hidden','true');
-            drawProductVisual(cover,model,false);
-            card.prepend(cover);
-          } catch { card.append(libraryText('span','3D 预览暂不可用','catalog-meta')); }
-        } else card.append(libraryText('span','暂无 3D 模型','catalog-meta'));
+        void showProductPicture(card, item.productId, 'sku-cover');
       }
       if (!list.childElementCount) list.textContent = '未找到匹配的已发布产品。';
     } catch {
@@ -1226,12 +1228,9 @@ __PRODUCT_VISUAL__
       const draft = row.draft, specs = productSpecs(draft);
       detail.querySelector('h3').textContent = draft.name || draft.model || '产品详情';
       content.replaceChildren(libraryText('p', productIdentity(draft), 'catalog-meta'));
-      const model = row.productId === item.productId ? productVisual(row) : null;
-      if (model) {
-        const stage = document.createElement('div');
-        try { mountProductVisual(stage,model); content.append(stage); }
-        catch { content.append(libraryText('p','3D 预览暂不可用，可继续查看参数。','catalog-meta')); }
-      } else content.append(libraryText('p','暂无 3D 模型','catalog-meta'));
+      const stage = document.createElement('div');
+      content.append(stage);
+      void showProductPicture(stage, item.productId, 'sku-picture', draft.name || draft.model || '');
       if (draft.description) content.append(libraryText('p', draft.description));
       productSpecSection(content, '技术参数', specs);
       if (!specs.length) content.append(libraryText('p', '该产品暂无可展示的技术参数。', 'catalog-meta'));
