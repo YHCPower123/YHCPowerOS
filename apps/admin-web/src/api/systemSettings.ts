@@ -655,7 +655,7 @@ function parse(value: unknown): UpdateSettings {
 
 export async function fetchSystemSettings(): Promise<UpdateSettings> {
   const response = await catalogFetch('/api/v2/admin/system/update-settings');
-  if (!response.ok) throw new Error('无法读取系统设置，请重试。');
+  if (!response.ok) throw new Error('无法读取检查更新的时间，请重试。');
   return parse(await response.json());
 }
 

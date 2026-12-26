@@ -3,36 +3,38 @@ import type { CheckResult, SectionKey } from '../api/siteConfig';
 /** What the owner reads on the page 系统配置. The server knows the same fields (site_config.py) and checks them. */
 export type ConfigField = Readonly<{ name: string; label: string; hint?: string; secret?: boolean; optional?: boolean; long?: boolean;
   choices?: readonly (readonly [value: string, label: string])[] }>;
-export type ConfigSection = Readonly<{ key: Exclude<SectionKey, 'verification'>; title: string; use: string; where: string; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
+/** Where the section stands on the page. */
+export type ConfigGroup = 'login' | 'payment' | 'ai';
+export type ConfigSection = Readonly<{ group: ConfigGroup; key: Exclude<SectionKey, 'verification'>; title: string; use: string; where: string; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
 
 export const configSections: readonly ConfigSection[] = [
-  { key: 'mini', title: '微信小程序', use: '用户扫码登录和注册，业务人员登录总后台。', where: '微信公众平台，小程序的“开发管理”里。', check: true, fields: [
+  { group: 'login', key: 'mini', title: '微信小程序', use: '用户扫码登录和注册，业务人员登录总后台。', where: '微信公众平台，小程序的“开发管理”里。', check: true, fields: [
     { name: 'appId', label: '小程序编号（AppID）', hint: '以 wx 开头' }, { name: 'appSecret', label: '小程序密钥（AppSecret）', secret: true }] },
-  { key: 'miniUpload', title: '小程序上传密钥', use: '在“多端管理”里直接把小程序上传到微信。', where: '微信公众平台，小程序的“开发管理”，“小程序代码上传”。生成密钥后，把这台服务器的公网 IP 加入那里的 IP 白名单。', fields: [
+  { group: 'login', key: 'miniUpload', title: '小程序上传密钥', use: '在“多端生成管理”里直接把小程序上传到微信。', where: '微信公众平台，小程序的“开发管理”，“小程序代码上传”。生成密钥后，把这台服务器的公网 IP 加入那里的 IP 白名单。', fields: [
     { name: 'privateKey', label: '代码上传密钥', secret: true, long: true, hint: '用记事本打开下载的 private.….key 文件，复制全部内容' }] },
-  { key: 'official', title: '微信公众号', use: '关注后自动回复，公众号通知。', where: '微信公众平台，公众号的“设置与开发”里。', address: '消息推送地址', check: true, fields: [
+  { group: 'login', key: 'official', title: '微信公众号', use: '关注后自动回复，公众号通知。', where: '微信公众平台，公众号的“设置与开发”里。', address: '消息推送地址', check: true, fields: [
     { name: 'appId', label: '公众号编号（AppID）', hint: '以 wx 开头' }, { name: 'appSecret', label: '公众号密钥（AppSecret）', secret: true },
     { name: 'token', label: '消息推送的 Token', secret: true, optional: true, hint: '需要自动回复时填写，和下一项一起填' },
     { name: 'encodingAesKey', label: '消息加解密密钥（EncodingAESKey）', secret: true, optional: true },
     { name: 'profileUrl', label: '公众号主页地址', optional: true, hint: '以 https://mp.weixin.qq.com/ 开头' }] },
-  { key: 'sms', title: '短信验证码', use: '验证用户的手机号。', where: '阿里云“号码认证服务”的“短信认证”。', fields: [
+  { group: 'login', key: 'sms', title: '短信验证码', use: '验证用户的手机号。', where: '阿里云“号码认证服务”的“短信认证”。', fields: [
     { name: 'accessKeyId', label: 'AccessKey ID' }, { name: 'accessKeySecret', label: 'AccessKey Secret', secret: true },
     { name: 'signName', label: '短信签名' }, { name: 'templateCode', label: '模板编号' }] },
-  { key: 'wechatPay', title: '微信支付', use: '用户用微信扫码付款。', where: '微信支付商户平台的“API 安全”。', address: '付款结果通知地址', fields: [
+  { group: 'payment', key: 'wechatPay', title: '微信支付', use: '用户用微信扫码付款。', where: '微信支付商户平台的“API 安全”。', address: '付款结果通知地址', fields: [
     { name: 'mchid', label: '商户号' }, { name: 'appid', label: '绑定的公众号或小程序编号', hint: '以 wx 开头' }, { name: 'merchantSerial', label: '商户证书序列号' },
     { name: 'platformPublicKeyId', label: '微信支付公钥编号', hint: '以 PUB_KEY_ID_ 开头' }, { name: 'apiV3Key', label: 'APIv3 密钥', secret: true, hint: '32 个字符' },
     { name: 'merchantPrivateKey', label: '商户私钥', secret: true, long: true, hint: '打开 apiclient_key.pem，复制全部内容' },
     { name: 'platformPublicKey', label: '微信支付公钥', secret: true, long: true, hint: '打开 pub_key.pem，复制全部内容' }] },
-  { key: 'alipay', title: '支付宝', use: '用户用支付宝付款。', where: '支付宝开放平台的应用详情。', address: '付款结果通知地址', fields: [
+  { group: 'payment', key: 'alipay', title: '支付宝', use: '用户用支付宝付款。', where: '支付宝开放平台的应用详情。', address: '付款结果通知地址', fields: [
     { name: 'appId', label: '应用编号（APPID）' }, { name: 'sellerId', label: '商家编号（PID）', hint: '以 2088 开头' },
     { name: 'appPrivateKey', label: '应用私钥', secret: true, long: true },
     { name: 'alipayPublicKey', label: '支付宝公钥', secret: true, long: true, hint: '支付宝显示的那一个，不是应用公钥' }] },
-  { key: 'virtualPay', title: '小程序内付款', use: '用户在小程序里充值。', where: '微信公众平台，小程序的“虚拟支付”。', fields: [
+  { group: 'payment', key: 'virtualPay', title: '小程序内付款', use: '用户在小程序里充值。', where: '微信公众平台，小程序的“虚拟支付”。', fields: [
     { name: 'offerId', label: '应用编号（OfferID）' }, { name: 'appKey', label: '应用密钥（AppKey）', secret: true },
     { name: 'environment', label: '使用环境', choices: [['live', '正式收款'], ['sandbox', '沙箱测试']] }] },
-  { key: 'voice', title: '语音输入', use: '把说的话变成文字。', where: '腾讯云“访问管理”的 API 密钥，需要开通语音识别。', fields: [
+  { group: 'ai', key: 'voice', title: '语音输入', use: '把说的话变成文字。', where: '腾讯云“访问管理”的 API 密钥，需要开通语音识别。', fields: [
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true }] },
-  { key: 'render', title: 'AI 效果图', use: '把摆好的 3D 场景变成写实图片。', where: '火山引擎“火山方舟”的 API Key。', fields: [
+  { group: 'ai', key: 'render', title: 'AI 效果图', use: '把摆好的 3D 场景变成写实图片。', where: '火山引擎“火山方舟”的 API Key。', fields: [
     { name: 'apiKey', label: 'API Key', secret: true }] },
 ];
 

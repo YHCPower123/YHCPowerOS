@@ -4,7 +4,7 @@ import { fetchAdminProfile, type AdminProfile } from './api/adminStaff';
 import AdminPageLoadState from './components/AdminPageLoadState.vue';
 import PageHelp from './components/PageHelp.vue';
 import { chooseTrialIdentity, tryingIdentity } from './lib/trialIdentity';
-import { adminMenu, adminPages, groupKey, importedPages, mayOpen, savesDirectly } from './lib/adminMenu';
+import { adminMenu, adminPages, groupKey, importedPages, mayOpen, movedPages, savesDirectly } from './lib/adminMenu';
 import GroupView from './views/GroupView.vue';
 import { loadSiteName, siteName } from './lib/siteBrand';
 import { moduleIcons } from '../../../packages/ui-components/src/moduleIcons';
@@ -65,7 +65,6 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'energy-users': page(() => import('./views/EnergyUsersView.vue')),
   staff: page(() => import('./views/StaffView.vue')),
   logs: page(() => import('./views/LogsView.vue')),
-  settings: page(settings, { section: 'system' }),
   brand: page(() => import('./views/SiteBrandSettings.vue')),
   'site-config': page(() => import('./views/SiteConfigView.vue')),
   'data-update': page(() => import('./views/DataUpdateView.vue')),
@@ -80,7 +79,7 @@ const blocked = ref(false);
 const menu = computed(() => adminMenu.map(group => ({ group, pages: group.pages.filter(item => mayOpen(profile.value, item)) })).filter(row => row.pages.length));
 /** A page, or a group's own address, which shows its pages as cards. */
 const known = (key: string) => adminPages.has(key) || adminMenu.some(group => groupKey(group) === key);
-const fromHash = () => { const key = location.hash.replace(/^#\/?/, ''); return known(key) ? key : 'home'; };
+const fromHash = () => { const address = location.hash.replace(/^#\/?/, ''), key = movedPages[address] ?? address; return known(key) ? key : 'home'; };
 const current = ref(fromHash());
 /** The page that 表格导入 was opened from, so that it starts with that page's data. */
 const importFor = ref('');

@@ -50,7 +50,7 @@ async function save() {
       <button type="button" :disabled="busy" @click="request()">重新读取</button>
     </p>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
-      <p class="span">公告的版本：<strong>{{ draft.version || '还没有填写' }}</strong>，在“系统管理”的“多端管理”里修改。</p>
+      <p class="span">公告的版本：<strong>{{ draft.version || '还没有填写' }}</strong>，在左侧“多端生成管理”里修改。</p>
       <label class="span notice-toggle"><input v-model="draft.enabled" type="checkbox" :disabled="busy" /> 有新版本时提醒用户</label>
       <label class="span">{{ draft.version }} 更新了什么（一行写一条，可以不填）
         <textarea v-model="draft.notes" name="updateNotes" rows="6" maxlength="2000" :disabled="busy" />

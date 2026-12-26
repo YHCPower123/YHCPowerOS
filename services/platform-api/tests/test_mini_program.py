@@ -1,4 +1,4 @@
-"""多端管理: the mini program of this site, as a project and uploaded with WeChat's tool."""
+"""多端生成管理: the mini program of this site, as a project and uploaded with WeChat's tool."""
 from base64 import b64encode
 import hashlib
 from io import BytesIO

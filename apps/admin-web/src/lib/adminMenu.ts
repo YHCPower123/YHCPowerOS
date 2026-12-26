@@ -124,7 +124,7 @@ export const adminMenu: readonly MenuGroup[] = [
   { key: 'messages', title: '消息管理', icon: 'message', pages: [
     { key: 'notices', role: 'OPERATIONS', icon: 'notice', text: '用户端首页信息、更新公告、服务号自动回复、登录公告和联系方式',
       title: '首页与公告', help: ['用户端首页信息、更新公告、服务号自动回复、登录公告和平台联系方式。',
-        '更新公告跟着桌面端下载页的版本号走，版本号在“系统管理”的“多端管理”里：换了新版本，旧版软件启动时自动弹出新公告，用户点“立即更新”开始更新。', '登录公告由您自己写，用户每次登录后弹出，适合活动和通知，不用再写版本更新。'] },
+        '更新公告跟着桌面端下载页的版本号走，版本号在左侧“多端生成管理”里：换了新版本，旧版软件启动时自动弹出新公告，用户点“立即更新”开始更新。', '登录公告由您自己写，用户每次登录后弹出，适合活动和通知，不用再写版本更新。'] },
     { key: 'user-messages', role: 'OPERATIONS', icon: 'message', text: '到账、项目到期、文章和告警怎么发给用户',
       title: '用户消息', help: ['注册用户会收到四类消息：账户到账、云端临时项目到期、文章和平台通知、能碳告警。每位用户在小程序里自己选择用小程序还是公众号接收，默认是小程序。',
         '所有消息都会留在小程序的“消息”里。要弹出微信通知，需要先在微信公众平台申请模板，再在这里选择。小程序通知每次都要用户同意，用户同意一次，微信只允许发一条。',
@@ -139,6 +139,10 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'energy', role: 'OPERATIONS', icon: 'company', text: '桌面端展示的示例项目和数据更新', tools: ['iot'],
       title: '示例项目', help: ['所有用户在桌面端都能看到的示例项目，以及它们的计量点和数据更新情况。示例和用户自己的企业分开。'] },
   ] },
+  { key: 'clients', title: '多端生成管理', icon: 'product', pages: [
+    { key: 'clients', role: 'OWNER', icon: 'product', text: '生成桌面端安装包，生成和上传小程序',
+      title: '多端生成管理', help: ['网页端、桌面端和小程序都在这里管理，名称和 LOGO 用“品牌设置”里的。', '桌面端：点“生成安装包”，系统会放入本站的网址、名称和 LOGO。先下载试装，没有问题再发布到下载页。', '安装包里没有基础数据，用户登录后从本站获取。', '发布后，已经装了旧版的用户启动软件时会看到更新公告。', '小程序：按“小程序”一栏里的“上传步骤”做。前期设置只做一次，以后点“上传到微信”，再到微信公众平台设为体验版。'] },
+  ] },
   { key: 'system', title: '系统管理', icon: 'settings', pages: [
     { key: 'publications', role: null, icon: 'release', text: '每类内容发布了多少、还有哪些草稿',
       title: '发布与同步', help: ['每类内容现在发布了多少、还有没有草稿没发布、最近一次更新是什么时候。', '发布后桌面端会自动更新，不需要用户操作。已保存的项目保持原来的结果。'] },
@@ -146,19 +150,15 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '后台人员', help: ['添加业务人员，选择他们能打开哪些菜单。', '业务人员可以修改和试算，发布、停用、删除需要负责人操作。'] },
     { key: 'logs', role: 'OWNER', icon: 'table', text: '谁在什么时候修改、发布或登录过',
       title: '操作与登录日志', help: ['谁在什么时候修改、发布或登录过。日志只能查看，不能修改。'] },
-    { key: 'site-config', role: 'OWNER', icon: 'coupling', text: '微信登录、短信、收款等账号，管理员密码',
-      title: '系统配置', help: ['网站使用的微信、短信、收款、语音和效果图账号都在这里填写。没有填的功能不会出现，不影响其他功能。',
-        '密钥保存后不再显示。需要更换时直接填新的，留空就保留原来的。', '保存后网站会自动换上新的配置，大约半分钟，期间可能有几秒打不开。'] },
+    { key: 'site-config', role: 'OWNER', icon: 'coupling', text: '管理员密码，微信、短信、收款账号，AI 模型，检查更新和文章同步',
+      title: '系统配置', help: ['管理员密码、微信、短信、收款账号、AI 模型、检查更新的时间和公众号文章同步都在这里设置。没有填的功能不会出现，不影响其他功能。',
+        '密钥保存后不再显示。需要更换时直接填新的，留空就保留原来的。', '保存微信、短信、收款、语音和效果图的账号后，网站会自动换上新的配置，大约半分钟，期间可能有几秒打不开。'] },
     { key: 'brand', role: 'OWNER', icon: 'company', text: '网站显示的名称和 LOGO',
       title: '品牌设置', help: ['网页、登录页、下载页、方案和通知里显示的名称和 LOGO。没有设置时用程序自带的。'] },
-    { key: 'settings', role: 'OWNER', icon: 'settings', text: '检查更新的时间、AI 模型和文章同步',
-      title: '系统设置', help: ['软件检查更新的时间、AI 模型和公众号文章同步。'] },
     { key: 'data-update', role: 'OWNER', icon: 'price', text: '下载最新的电价、气候、产品和知识库',
       title: '数据更新', help: ['从数据提供方下载基础数据。先全部下载并比对，没有问题才装入。', '您自己改过或新增的内容不会被换掉。想换回发放的数据时，在这里点“恢复”。', '没有授权码时只能下载一个省的示例数据。'] },
     { key: 'data-grants', role: 'OWNER', icon: 'table', text: '给其他网站开通电价、气候等数据',
       title: '数据授权', help: ['给部署了开源版的网站开通数据：选择类别、国家和地区、更新服务到期日，生成授权码发给对方。', '以后增加的国家不会自动加进已有的授权，需要时在“修改”里勾选。', '停用或更新服务到期后，对方不能再下载和更新，已有的数据照常使用。', '光伏参考值、修正系数和上调比例单独一项，不想给某个网站时可以取消。'] },
-    { key: 'clients', role: 'OWNER', icon: 'product', text: '生成桌面端安装包，查看网页端和小程序',
-      title: '多端管理', help: ['网页端、桌面端和小程序都在这里管理，名称和 LOGO 用“品牌设置”里的。', '桌面端：点“生成安装包”，系统会放入本站的网址、名称和 LOGO。先下载试装，没有问题再发布到下载页。', '安装包里没有基础数据，用户登录后从本站获取。', '发布后，已经装了旧版的用户启动软件时会看到更新公告。', '小程序：按“小程序”一栏里的“上传步骤”做。前期设置只做一次，以后点“上传到微信”，再到微信公众平台设为体验版。'] },
     { key: 'system-update', role: 'OWNER', icon: 'release', text: '更新到新版本，或退回上一个版本',
       title: '系统更新', help: ['有新版本时在这里更新。先下载并逐个比对文件，全部一致才更换版本；更换前自动备份数据，新版本检查不通过会自动换回原来的版本。', '退回只换程序，录入的数据都保留。只能退回到上一个版本。'] },
     { key: 'versions', role: 'OWNER', icon: 'release', text: '桌面端版本和后台服务情况',
@@ -166,6 +166,8 @@ export const adminMenu: readonly MenuGroup[] = [
   ] },
 ];
 
+/** Pages that moved into another one; their old addresses still open. */
+export const movedPages: Readonly<Record<string, string>> = { settings: 'site-config' };
 export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(page => [page.key, { ...page, group }] as const)));
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */

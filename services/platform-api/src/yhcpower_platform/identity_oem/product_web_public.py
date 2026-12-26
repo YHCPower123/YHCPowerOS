@@ -68,7 +68,7 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
                        for script in re.findall(rb'<script>(.*?)</script>', about, re.S))
 
     def own_package():
-        """The installer made in 多端管理, which this server hands out itself."""
+        """The installer made in 多端生成管理, which this server hands out itself."""
         return packages.offered() if packages is not None else None
 
     async def settings():

@@ -106,13 +106,22 @@ describe("Admin menu", () => {
     expect(desktopModules.filter(tool => !linked.has(tool.id)).map(tool => tool.title)).toEqual([]);
   });
 
+  it("still opens the old address of a page that moved into another one", async () => {
+    history.replaceState(null, "", "#/settings");
+    const wrapper = await renderWithFetch(admin(OWNER).mock);
+    await flushPromises();
+    expect(wrapper.get("h1").text()).toBe("系统配置");
+    wrapper.unmount();
+    history.replaceState(null, "", "#/");
+  });
+
   it("opens a page from its card, shows its title and leads back to the cards", async () => {
     const { mock, paths } = admin(OWNER, path => path.endsWith("/system/software-update-settings") ? { revision: 1, startupDelayMinutes: 10, checkMode: "EVERY_STARTUP", intervalDays: null } : undefined);
     const wrapper = await renderWithFetch(mock);
-    await openPage(wrapper, "system", "settings");
+    await openPage(wrapper, "system", "site-config");
     await flushPromises();
     expect(wrapper.findAll("nav button[aria-current=page]").map(button => button.text())).toEqual(["系统管理"]);
-    expect(wrapper.get("h1").text()).toBe("系统设置");
+    expect(wrapper.get("h1").text()).toBe("系统配置");
     expect(paths.filter(path => path.endsWith("/storage-threshold-settings"))).toEqual([]);
     await wrapper.get("[data-back]").trigger("click");
     expect(wrapper.find('[data-group-cards] [data-page="staff"]').exists()).toBe(true);

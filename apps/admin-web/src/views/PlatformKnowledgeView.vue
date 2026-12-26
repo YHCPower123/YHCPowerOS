@@ -404,7 +404,7 @@ onMounted(() => void run(fetchRecords));
           <label>发布状态<select v-model="statusFilter"><option value="">全部状态</option><option value="published">已发布</option><option value="draft">未发布</option></select></label>
           <button type="button"  class="primary list-toolbar-end" :disabled="busy || !categories.length" @click="editArticle()">{{ panel === 'wechat' ? '收录文章' : '新建知识' }}</button>
         </div>
-        <p v-if="panel === 'wechat'">在「系统设置」同步公众号文章，或手工填写自有公众号的原文链接和授权正文。收录后由管理员选择发布渠道。</p>
+        <p v-if="panel === 'wechat'">在「系统配置」同步公众号文章，或手工填写自有公众号的原文链接和授权正文。收录后由管理员选择发布渠道。</p>
         <p v-if="!categories.length">请先在「分类管理」新建分类。</p>
         <ul class="knowledge-rows">
           <li v-for="row in pageRows" :key="row.id">

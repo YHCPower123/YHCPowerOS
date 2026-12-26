@@ -1,4 +1,4 @@
-"""多端管理: the installer of this site is packed here and offered on its download page."""
+"""多端生成管理: the installer of this site is packed here and offered on its download page."""
 import asyncio
 import hashlib
 from io import BytesIO
@@ -193,7 +193,7 @@ def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatc
     assert TestClient(client).get(DOWNLOAD + "x?until=1&key=1").status_code == 404
     staff = Person("2", "小王", roles=("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"))
     assert refusal(staff, "GET", PREFIX) == refusal(staff, "POST", PREFIX + "/desktop/generate") == "ADMIN_OWNER_REQUIRED"
-    assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端管理", "生成安装包")
+    assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端生成管理", "生成安装包")
 
 
 def test_newer_versions_reach_the_download_page_by_themselves(site, monkeypatch):

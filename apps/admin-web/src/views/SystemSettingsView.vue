@@ -14,8 +14,8 @@ import { fetchSystemSettings, saveSystemSettings,
   fetchPlatformContactSettings, savePlatformContactSettings, platformContactImageMaxBytes,
   type UpdateSettings, type PlatformContactSettings } from '../api/systemSettings';
 
-/** The menu shows these settings as three pages. */
-const props = defineProps<{ section: 'billing' | 'notices' | 'system' }>();
+/** 套餐与收费 and 首页与公告 are pages of their own; 系统配置 shows the other two parts. */
+const props = defineProps<{ section: 'billing' | 'notices' | 'system' | 'ai' }>();
 
 const settings = ref<UpdateSettings | null>(null);
 const delay = ref<number | string>('');
@@ -35,7 +35,7 @@ function adopt(value: UpdateSettings) {
 async function load() {
   busy.value = true; error.value = ''; message.value = '';
   try { adopt(await fetchSystemSettings()); }
-  catch (reason) { error.value = reason instanceof Error ? reason.message : '无法读取系统设置，请重试。'; }
+  catch (reason) { error.value = reason instanceof Error ? reason.message : '无法读取检查更新的时间，请重试。'; }
   finally { busy.value = false; }
 }
 async function save() {
@@ -123,8 +123,8 @@ onMounted(() => { if (props.section === 'system') void load(); if (props.section
 
 <template>
   <section class="catalog-view settings-view" :aria-busy="busy">
-    <details v-if="section === 'system'" class="settings-panel" open>
-      <summary>软件更新设置</summary>
+    <details v-if="section === 'system'" class="settings-panel">
+      <summary>桌面软件检查更新的时间</summary>
       <p v-if="busy && !settings" role="status">正在读取设置…</p>
       <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="load">重新读取</button></p>
       <form v-if="settings" class="editor" data-update-settings @submit.prevent="save">
@@ -154,9 +154,9 @@ onMounted(() => { if (props.section === 'system') void load(); if (props.section
       <ReferralRewardSettings v-if="acceptanceProfile?.environment === 'local'" />
     </template>
     <template v-if="section === 'system'">
-      <AiModelSettings />
       <KnowledgeWechatSyncSettings />
     </template>
+    <AiModelSettings v-if="section === 'ai'" />
     <template v-if="section === 'notices'">
       <HomeInfoSettings />
       <UpdateNoticeSettings />
