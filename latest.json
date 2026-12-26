@@ -1,0 +1,26 @@
+{
+ "format": 2,
+ "product": "yhcpoweros-site",
+ "channel": "testing",
+ "version": "0.2.25",
+ "release": "116f58e",
+ "builtAt": "2026-12-26T18:27:16Z",
+ "publishedAt": "2026-12-26T18:27:45Z",
+ "notes": [
+  "桌面端默认安装到以软件名称命名的文件夹，不再是一串编号；已安装的软件仍在原位置升级"
+ ],
+ "files": "1f29d88df6bd2843c38dc156a114409fe6897fdeeeeeaf4cabe19c93a53b1781",
+ "runtime": {
+  "id": "5728ea3eb14c",
+  "parts": [
+   {
+    "file": "runtime-5728ea3eb14c.00",
+    "sha256": "13f7fdd5f1725bd5e4cae8fc07877107d147a00b11cdf2081a740440f05cfccf"
+   },
+   {
+    "file": "runtime-5728ea3eb14c.01",
+    "sha256": "e4ee7bb5f28aea5e631686b8a4302f8681980da6bc8208559c03e2d6bf74a4c5"
+   }
+  ]
+ }
+}
