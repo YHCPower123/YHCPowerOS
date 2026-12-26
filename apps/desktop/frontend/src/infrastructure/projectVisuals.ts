@@ -20,15 +20,15 @@ export interface SiteDesign {
   };
 }
 
-import type {ProductVisual} from '../application/productVisual';
+import type {ProductPlacement} from '../application/productPlacement';
 export interface SiteEditor {
-  placeProduct?(model: ProductVisual): void;
+  placeProduct?(model: ProductPlacement): void;
   loadDesign(input: { scope: string; design?: SiteDesign | null; fallbackDesign?: SiteDesign | undefined }): Promise<void>;
   getDesign(options?: { outputs?: boolean }): Promise<SiteDesign>;
   flushDraft?(): Promise<void>;
   setReferenceImage(file: File): Promise<void>;
   isRendering?(): boolean;
-  setModuleProduct?(spec: { widthMm: number; lengthMm: number; watts: number; visual?: ProductVisual }): Promise<void>;
+  setModuleProduct?(spec: { widthMm: number; lengthMm: number; watts: number; visual?: ProductPlacement }): Promise<void>;
 }
 
 export function drawingCapacityForProject(capacity?: VisualCapacity): string | null {

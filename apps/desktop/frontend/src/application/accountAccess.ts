@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue';
-import { expertScreens, type ScreenId } from '../app/screen';
+import { assetScreens, expertScreens, type ScreenId } from '../app/screen';
 import { isWebEdition, simulationScreens, usableOnWeb } from './webEdition';
 
 export type AccessTier = 'VISITOR' | 'REGISTERED' | 'OEM' | 'TEAM_OEM';
@@ -22,9 +22,11 @@ export const accountAccessKey: InjectionKey<ComputedRef<AccountAccess | null>> =
 
 /** Pages that everyone needs: the start page, the tool list and the account itself. */
 const always = new Set<ScreenId>(['start', 'tools', 'account', 'team-plan', 'local']);
+/** Models belong to the products and scenes to the knowledge base; they open for the same users. */
+const shared: Partial<Record<ScreenId, string>> = { 'models-3d': 'products', 'scenes-3d': 'knowledge' };
 export function moduleOf(screen: ScreenId): string | null {
   if (always.has(screen)) return null;
-  return screen === 'project-workspace' || screen === 'project-ai' || expertScreens.has(screen) ? 'project' : screen;
+  return screen === 'project-workspace' || screen === 'project-ai' || expertScreens.has(screen) ? 'project' : shared[screen] ?? screen;
 }
 
 /** Without an answer nothing changes: desktop pages stay open, the browser shows what it can run. */
@@ -32,6 +34,14 @@ export function accessTo(access: AccountAccess | null, screen: ScreenId): Module
   const module = moduleOf(screen), level = module ? access?.modules[module] : undefined;
   if (level) return { level, need: access!.need[module!] ?? null };
   return { level: isWebEdition() && !usableOnWeb(screen) ? 'VIEW' : 'USE', need: null };
+}
+
+/** The parts of 3D资产 that this person sees; the tool opens the first one. */
+export const shownAssets = (access: AccountAccess | null): ScreenId[] => assetScreens.filter(screen => accessTo(access, screen).level !== 'HIDE');
+/** Whether a tool has an entry, and the page it opens. */
+export function toolEntry(access: AccountAccess | null, screen: ScreenId): ScreenId | null {
+  if (screen === 'rooftop-visual') return shownAssets(access)[0] ?? null;
+  return accessTo(access, screen).level === 'HIDE' ? null : screen;
 }
 
 /** These pages ask for the sign-in themselves, at the step that needs it, and keep what was typed. */

@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 DATA, DATA_LIST = "site-data/", ".oem/data.txt"  # StandardPortablePayload.cs
 INSTALLER, README, ARCHIVE = "双击绿色安装.exe", "安装前阅读.txt", "程序压缩包.zip"
-PACKED = (".zip", ".gz", ".png", ".jpg", ".webp")  # Packing these again only costs time.
+PACKED = (".zip", ".gz", ".png", ".jpg", ".webp", ".glbz")  # Packing these again only costs time.
 
 
 class Problem(Exception):

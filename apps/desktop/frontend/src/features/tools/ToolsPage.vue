@@ -8,7 +8,7 @@ import ProposalCatalogTools from "../proposals/ProposalCatalogTools.vue";
 import type { AiRuleRelease } from "../../application/aiRules";
 import type { RecognitionPort } from "../../application/dataRecognitionPlugin";
 import type { ScreenId } from "../../app/screen";
-import { accessTo, accountAccessKey } from "../../application/accountAccess";
+import { accountAccessKey, toolEntry } from "../../application/accountAccess";
 
 import type { LocalProject } from "../../infrastructure/desktopBridge";
 import type { ProposalEntry } from "../proposals/proposalModels";
@@ -24,7 +24,7 @@ const emit = defineEmits<{
   checkAiRules: []; tryAiRuleQuestion: [question: string];
 }>();
 const access = inject(accountAccessKey, computed(() => null));
-const shown = (screen: ScreenId) => accessTo(access.value, screen).level !== "HIDE";
+const shown = (screen: ScreenId) => toolEntry(access.value, screen) !== null;
 const modules = computed(() => desktopModules.filter(module => shown(moduleScreen(module))));
 const localPanel = ref<ToolPanel|null>(null);
 const current = computed(() => props.panel === undefined ? localPanel.value : props.panel);
@@ -33,7 +33,7 @@ function openModule(target: ScreenId) {
     localPanel.value = target === "tools" ? null : target;
     return;
   }
-  emit("navigate",target);
+  emit("navigate",toolEntry(access.value, target) ?? target);
 }
 </script>
 

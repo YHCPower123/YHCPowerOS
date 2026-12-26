@@ -18,10 +18,10 @@ it("shows tool cards without version numbers and keeps existing tool entry point
   expect(wrapper.findComponent({ name: "DataRecognitionPluginPanel" }).exists()).toBe(true);
 });
 
-it("opens the rooftop editor from the standalone capability card", async () => {
+it("opens 3D资产 with the renderings first", async () => {
   const wrapper = mount(ToolsPage);
   const card = wrapper.get('[data-tool="rooftop-visual"]');
-  expect(card.text()).toContain("AI效果图");
+  expect(card.text()).toContain("3D资产");
   await card.trigger("click");
   expect(wrapper.emitted("navigate")).toEqual([["rooftop-visual"]]);
 });

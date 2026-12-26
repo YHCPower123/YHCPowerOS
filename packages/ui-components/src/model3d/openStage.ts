@@ -3,10 +3,11 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './meshoptDecoder.js';
-import { readModel } from './modelFile.js';
+import { blades, readModel } from './modelFile.js';
 import { createModelStage } from './modelStage.js';
 
 export type { ModelStage } from './modelStage.js';
+export { T as three, blades };
 export const readLibraryModel = (data: ArrayBuffer | Uint8Array) => readModel(T, GLTFLoader, MeshoptDecoder, data);
 export const openStage = (canvas: HTMLCanvasElement) =>
   createModelStage(T, canvas, { OrbitControls, pixelRatio: Math.min(window.devicePixelRatio, 2) });

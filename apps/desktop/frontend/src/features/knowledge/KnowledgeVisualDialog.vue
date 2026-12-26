@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, ref, useId, watch, onBeforeUnmount } from "vue";
-import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
+import { computed, ref, useId, watch } from "vue";
 import { isValidKnowledgeVisualReference, type KnowledgeVisualReference } from "../../../../../../packages/domain/src/platformKnowledge";
-
-import { answerInsides } from '../../../../../../packages/ui-components/src/model3d/insideAnswers';
-import { membershipKey, needsMembership } from '../../application/membership';
-import { models3d } from '../../infrastructure/models3dBridge';
+import SceneFrame from '../assets3d/SceneFrame.vue';
 
 const props = defineProps<{ references: readonly KnowledgeVisualReference[]; accountEpoch?:number|undefined }>();
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -14,26 +10,6 @@ const activeKey = ref("");
 const available = computed(() => props.references.filter(isValidKnowledgeVisualReference));
 const referenceKey = (reference: KnowledgeVisualReference) => `${reference.articleId}/${reference.articleVersion}/${reference.assetId}`;
 const active = computed(() => available.value.find(reference => referenceKey(reference) === activeKey.value));
-const memberBase=ref(''),memberStatus=ref(''),memberBusy=ref(false);
-const askMembership=inject(membershipKey,null);
-let memberRequest=0,memberTimer:ReturnType<typeof setTimeout>|undefined;
-function resetMember(){memberRequest++;memberBase.value='';memberStatus.value='';memberBusy.value=false;if(memberTimer)clearTimeout(memberTimer);}
-async function fullVisual(again=false){
-  if(props.accountEpoch===undefined)return;
-  const ticket=++memberRequest;memberBusy.value=true;memberStatus.value='';
-  try{
-    const value=await invokeDesktopCommand<{baseUrl:string;validUntilEpochSeconds:number}>('begin_member_knowledge_visual',{accountEpoch:props.accountEpoch});
-    if(ticket!==memberRequest)return;
-    if(!/^http:\/\/knowledge-member\.localhost\/[a-f0-9]{64}\/$/.test(value.baseUrl)||!Number.isSafeInteger(value.validUntilEpochSeconds)||value.validUntilEpochSeconds*1000<=Date.now())throw Error('INVALID');
-    memberBase.value=value.baseUrl;
-    memberTimer=setTimeout(()=>{resetMember();memberStatus.value='会员 3D 查看已过期，可以重新打开；普通预览仍可使用。';},Math.min(60000,value.validUntilEpochSeconds*1000-Date.now()));
-  }catch(error){
-    if(ticket!==memberRequest)return;
-    if(!again&&askMembership&&String(error).includes('MEMBERSHIP_REQUIRED'))askMembership({feature:'精细 3D',done:()=>void fullVisual(true)});
-    else memberStatus.value=String(error)==='KNOWLEDGE_MEMBERSHIP_REQUIRED'?'精细 3D 仅会员可看，普通预览免费。':'暂时无法确认会员权益，请联网后重试。';}
-  finally{if(ticket===memberRequest)memberBusy.value=false;}
-}
-const frameSource=computed(()=>active.value&&(memberBase.value?memberBase.value+active.value.path.replace('/visual-v62/',''):active.value.path));
 
 function open(assetId?: string, articleId?: string) {
   const target = available.value.find(reference =>
@@ -44,36 +20,14 @@ function open(assetId?: string, articleId?: string) {
 }
 
 function close() {
-  resetMember();
   if (dialog.value?.open) dialog.value.close();
   activeKey.value = "";
 }
 
 watch(active, current => {
-  resetMember();
   if (!current) close();
 });
 watch(()=>props.accountEpoch,close);
-onBeforeUnmount(resetMember);
-// Members also see the inside of the devices in the scenes.
-const frame=ref<HTMLIFrameElement|null>(null);
-// Asked about once more after the membership was opened, never in a circle.
-let sceneOpened=false;
-watch(()=>props.accountEpoch,()=>{sceneOpened=false;});
-onBeforeUnmount(answerInsides(()=>frame.value,async product=>{
-  await models3d.start();
-  const file=models3d.library.value.find(model=>model.id===product)?.interior;
-  if(!file)return null;
-  try{return await models3d.interior(file);}
-  catch(error){
-    if(!sceneOpened&&needsMembership(error))askMembership?.({feature:'内部结构',done:()=>{
-      sceneOpened=true;
-      frame.value?.contentWindow?.postMessage({type:'yhc-membership'},location.origin);
-    }});
-    return null;
-  }
-}));
-
 defineExpose({ open, close });
 </script>
 
@@ -87,9 +41,7 @@ defineExpose({ open, close });
       <button v-for="reference in available" :key="referenceKey(reference)" type="button"
         :aria-pressed="activeKey === referenceKey(reference)" @click="activeKey = referenceKey(reference)">{{ reference.label }}</button>
     </nav>
-    <div v-if="active && accountEpoch!==undefined && !active.path.includes('/typical-scenes.html')"><button type="button" :disabled="memberBusy" @click="memberBase ? resetMember() : fullVisual()">{{ memberBase?'返回轻量预览':'完整精细 3D（会员）' }}</button><p v-if="memberStatus" role="status">{{ memberStatus }}</p></div>
-    <iframe v-if="active" ref="frame" :key="frameSource" :src="frameSource" :title="active.label"
-      sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
+    <SceneFrame v-if="active" :path="active.path" :label="active.label" :account-epoch="accountEpoch" />
   </dialog>
 </template>
 
@@ -107,5 +59,5 @@ defineExpose({ open, close });
 .knowledge-visual-dialog button:focus-visible{outline:3px solid #195f87;outline-offset:2px}
 .knowledge-visual-dialog button:disabled{opacity:.55;cursor:not-allowed}
 .knowledge-visual-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.knowledge-visual-dialog iframe { flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid var(--approved-line); border-radius: 8px; }
+.knowledge-visual-dialog :deep(iframe) { flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid var(--approved-line); border-radius: 8px; }
 </style>

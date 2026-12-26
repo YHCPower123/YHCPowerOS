@@ -114,6 +114,7 @@ mod catalog_update;
 mod catalog_query_cache;
 mod loopback_access;
 mod site;
+mod site_content;
 mod site_software_update;
 mod loopback_credential_store;
 mod product_catalog;
@@ -2207,6 +2208,7 @@ fn run_normal() {
     if site::edition() {
         let Some(site) = site::current() else { return site::explain_missing_files() };
         context.config_mut().identifier = site.identifier.to_owned();
+        site_content::Overlay::install(&mut context);
     }
     desktop_builder()
         .setup(move |app| {
@@ -2258,6 +2260,7 @@ fn run_normal() {
                 }
                 let access = std::sync::Arc::new(access);
                 access.configure_weather(&path).map_err(std::io::Error::other)?;
+                site_content::keep_current(app.handle(), &directory, access.clone());
                 app.manage(CatalogAccess(Some(access.clone())));
                 app.manage(access);
             } else {

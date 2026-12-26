@@ -11,7 +11,7 @@ export const workbench = globalNavigation.find(item => item.id === "start")!;
 const adjustable = (item: {id: ScreenId}) => item.id !== "start" && item.id !== "account";
 export const defaultOrder: readonly ScreenId[] = globalNavigation.filter(adjustable).map(item => item.id);
 const shortcuts: Record<Tool["id"], [string, string]> = {
-  "rooftop-visual":["效果图","▱"], recognition:["账单识别","▤"], optimization:["寻优分析","↗"],
+  "rooftop-visual":["3D资产","▱"], recognition:["账单识别","▤"], optimization:["寻优分析","↗"],
   iot:["能碳管理","⌁"], finance:["财务测算","¥"], coupling:["耦合测算","∞"], esg:["碳与ESG","◉"],
   climate:["气候资源","☀"], price:["电价库","￥"], load:["负荷模拟","∿"], scene:["应用场景","▦"],
   pv:["光伏仿真","☼"], storage:["储能仿真","▥"], wind:["风电仿真","✧"], charging:["充电仿真","ϟ"],

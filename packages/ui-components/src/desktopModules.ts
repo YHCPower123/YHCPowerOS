@@ -14,7 +14,7 @@ type DesktopModule = Readonly<{
 // Load uses its runtime algorithm version. Tools without a separate module
 // release are identified by the accepted desktop stage they shipped with.
 export const desktopModules = [
-  { id: "rooftop-visual", target: "rooftop-visual", title: "AI效果图", description: "摆好建筑和光伏，生成写实效果图", version: "0.1.0", versionLabel: "开发预览", releaseNotes: "支持场地设计、多视角图片和从设计新建项目。" },
+  { id: "rooftop-visual", target: "rooftop-visual", title: "3D资产", description: "生成效果图，查看 3D 模型和典型场景", version: "0.1.0", versionLabel: "开发预览", releaseNotes: "支持场地设计、多视角图片和从设计新建项目，可查看 3D模型库 和 3D场景。" },
   { id: "recognition", target: null, title: "负荷与电费单识别", description: "查看可以识别哪些负荷表和电费单", version: "1.0.0", versionLabel: "合同版本", releaseNotes: "负荷数据和电费单共用已发布识别规则，支持按国家查看配置。" },
   { id: "optimization", target: "optimization-tool", title: "寻优&敏感性分析", description: "选择项目，分析装机、用电和投资变化对收益的影响", version: "1.0.0", versionLabel: "合同版本", releaseNotes: "可从已保存项目或方案选取基准，对比参数变化对收益的影响。" },
   { id: "iot", target: "iot-operations", title: "能碳管理", description: "查看能耗及碳排放演示、系统看板和电表历史明细", version: "1.0.0", versionLabel: "演示版本", releaseNotes: "可离线切换电表、日期和测点指标。" },

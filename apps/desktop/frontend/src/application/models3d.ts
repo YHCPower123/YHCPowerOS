@@ -7,11 +7,12 @@
  */
 import { computed, ref, shallowRef } from 'vue';
 import { mergeLibrary, type LibraryModel, type ModelChange, type OwnModel } from '../../../../../packages/ui-components/src/model3d/library';
+import type { SceneChange } from '../../../../../packages/ui-components/src/model3d/scenes';
 import type { ProductRecord } from './productCatalog';
 
 export type { LibraryModel, OwnModel };
 export interface VisualSettings { generate: boolean; hour: number; surroundings: 'NONE' | 'BLOCKS' }
-interface Published { revision: string; models: ModelChange[]; visual: VisualSettings }
+interface Published { revision: string; models: ModelChange[]; visual: VisualSettings; scenes?: SceneChange[] }
 export interface OwnModelInput { name: string; products: string[]; file?: { model: string; thumb: string; size: number[]; floor: number } }
 export interface Models3dPort {
   shipped(): Promise<LibraryModel[]>;
@@ -29,7 +30,7 @@ export interface ModelAccount { userId: string; epoch: number }
 /** What a page needs to show the model of one product. */
 export interface ProductModel {
   key: string; id: string; name: string; own: boolean; size: readonly number[]; floor: number;
-  body?: readonly number[]; interior?: string; topology?: string; section?: { cores: readonly number[]; armoured?: boolean }; shipped: boolean; file: string; thumb?: string;
+  body?: readonly number[]; products?: readonly string[]; interior?: string; topology?: string; section?: { cores: readonly number[]; armoured?: boolean }; shipped: boolean; file: string; thumb?: string;
 }
 export type ProductOfModel = Pick<ProductRecord, 'productId'> & { draft?: { model?: string } };
 
@@ -48,7 +49,7 @@ export function toBase64(data: Uint8Array): string {
 function parsePublished(value: unknown): Published {
   const answer = value as Partial<Published> | null;
   if (!answer || typeof answer.revision !== 'string' || !Array.isArray(answer.models)) throw new Error('MODELS_3D_INVALID');
-  return { revision: answer.revision, models: answer.models, visual: { ...defaults, ...answer.visual } };
+  return { revision: answer.revision, models: answer.models, visual: { ...defaults, ...answer.visual }, ...(Array.isArray(answer.scenes) && { scenes: answer.scenes }) };
 }
 
 export function createModels3d(port: Models3dPort, store: Models3dStore) {
@@ -56,6 +57,7 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
   const own = shallowRef<OwnModel[]>([]), account = shallowRef<ModelAccount | null>(null), ready = ref(false);
   const library = computed(() => mergeLibrary(shipped.value, published.value?.models ?? []).filter(model => !model.hidden));
   const visual = computed(() => published.value?.visual ?? defaults);
+  const scenes = computed(() => published.value?.scenes);
   const shippedFiles = computed(() => new Set(shipped.value.map(model => model.file)));
   const byProduct = computed(() => new Map(library.value.flatMap(model => model.products.map(id => [id, model] as const))));
   const ownByProduct = computed(() => new Map(own.value.flatMap(model => model.products.map(id => [id, model] as const))));
@@ -63,12 +65,12 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
   let starting: Promise<void> | null = null;
 
   const fromLibrary = (model: LibraryModel): ProductModel => ({
-    key: model.file, id: model.id, name: model.name, own: false, size: model.size, floor: model.floor, file: model.file,
+    key: model.file, id: model.id, name: model.name, own: false, size: model.size, floor: model.floor, file: model.file, products: model.products,
     shipped: shippedFiles.value.has(model.file), ...(model.body && { body: model.body }),
     ...(model.interior && { interior: model.interior }), ...(model.topology && { topology: model.topology }), ...(model.section && { section: model.section }), ...(model.thumb && { thumb: model.thumb }),
   });
   const fromOwn = (model: OwnModel): ProductModel => ({
-    key: `own-${model.file}`, id: model.id, name: model.name, own: true, size: model.size, floor: model.floor, file: model.file,
+    key: `own-${model.file}`, id: model.id, name: model.name, own: true, size: model.size, floor: model.floor, file: model.file, products: model.products,
     shipped: false, thumb: model.thumb,
   });
   /** The user's own model first, then the platform's; a copied product keeps the look of its original. */
@@ -134,7 +136,8 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
   async function refresh(): Promise<boolean> {
     try {
       const next = parsePublished(await port.published());
-      if (next.revision !== published.value?.revision) {
+      // An answer kept by an earlier version has no scenes yet.
+      if (next.revision !== published.value?.revision || next.scenes && !published.value.scenes) {
         published.value = next;
         await store.set('published', next).catch(() => undefined);
         await store.keep('file:', new Set(next.models.flatMap(model => [model.file, model.thumb].filter(Boolean) as string[]))).catch(() => undefined);
@@ -182,7 +185,7 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
     await refreshOwn();
   }
 
-  return { ready, library, own, account, visual, find, fromLibrary, fromOwn, load, picture, interior, start, refresh, useAccount, refreshOwn, saveOwn, removeOwn };
+  return { ready, library, own, account, visual, scenes, find, fromLibrary, fromOwn, load, picture, interior, start, refresh, useAccount, refreshOwn, saveOwn, removeOwn };
 }
 export type Models3d = ReturnType<typeof createModels3d>;
 

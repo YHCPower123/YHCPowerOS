@@ -32,8 +32,8 @@ export default defineConfig({
    if(['/qa-fixture/image.jpg','/knowledge-v2/assets/thumbs/qa-landscape.jpg','/knowledge-v2/assets/covers/qa-landscape.jpg'].includes(requested)){
     if(!image){res.statusCode=404;res.end();return;}res.setHeader('Content-Type','image/jpeg');res.end(readFileSync(image));return;
    }
-   if(requested==='/visual-v62/storage-systems.html'){
-    res.setHeader('Content-Type','text/html;charset=utf-8');res.end('<!doctype html><html lang="zh-CN"><body><h2>合成 3D 路由占位</h2><p>只验证真实图解对话框的路径与返回；未加载完整资产，不代表实际3D渲染或会员授权。</p></body></html>');return;
+   if(requested==='/visual-v62/typical-scenes.html'){
+    res.setHeader('Content-Type','text/html;charset=utf-8');res.end('<!doctype html><html lang="zh-CN"><body><!-- typical-scenes.js --><h2>合成 3D 路由占位</h2><p>只验证真实图解对话框的路径与返回；未加载完整资产，不代表实际3D渲染或会员授权。</p></body></html>');return;
    }
    if(/^\/(?:api(?:\/|$)|knowledge-member|public(?:\/|$)|knowledge-v2(?:\/|$)|visual-v62(?:\/|$))/i.test(requested)){
     res.statusCode=403;res.end('No real services or publication assets in fixture sandbox');return;

@@ -11,6 +11,9 @@ _NAME = r"(?:/[A-Za-z0-9_-][A-Za-z0-9._-]{0,150})"
 ALLOWED = re.compile(rf"(?:(?:web/models3d|web/visual-v62|interior){_NAME}{{1,6}}\.(?:glb|glbz|png|webp|jpg)"
                      rf"|knowledge-v2(?:{_NAME}{{1,5}}\.(?:jpg|png|webp|html)|/runtime/runtime\.(?:js|css)))")
 
+# Pages of before 0.2.1 had models and pictures of their own. A server may still have them; nothing shows them any more.
+RETIRED = re.compile(r"web/visual-v62/(?!previews/|assets/typical-scenes/)")
+
 
 def content_root(prefix: str) -> Path | None:
     folder = os.environ.get(FOLDER)

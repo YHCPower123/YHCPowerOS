@@ -1,15 +1,16 @@
-import {models,colors} from './campusModels';
+import {colors,type DeviceKind} from './campusModels';
 
-// The public site editor ships Three as an ES module. Keep the runtime import local
-// and lazy, including its own loader, so other dashboards do not allocate a GL context.
 type XYZ=[number,number,number];
+/** One mesh of a library model; `hub` marks blades that turn around that height. */
+export interface DevicePart{geometry:any;material:any;matrix:any;hub?:number}
+export type DeviceParts=Partial<Record<DeviceKind,DevicePart[]>>;
 type Placement={p:XYZ;size:XYZ;rotation:number;id:number};
 // Coordinates in metres. The layout and equipment counts are illustrative only.
 export const pins:XYZ[]=[
  [-34,5,12],[-33,9,-14],[-7,10,-15],[29,3,13],[0,3,15],[37,31,-16],
  [-46,6,-13],[46,5,11],[47,5,-3],[12,7,-20],[15,5,12],[22,7,-17]
 ];
-export function campusScene(T:any,buildLocalModel:(T:any,kind:string)=>any){
+export function campusScene(T:any,parts:DeviceParts){
  const scene=new T.Scene(),objects=new T.Group(),rotors:any[]=[],tracks:any[]=[];
  const sun=new T.DirectionalLight(0xfff4e5,2.45);
  sun.position.set(24,68,42);
@@ -64,48 +65,25 @@ export function campusScene(T:any,buildLocalModel:(T:any,kind:string)=>any){
   box(1,light,x,10,-16,3,1.6,6);
   for(const z of [-17,-15])part(1,navy,[x,10.85,z],[1.65,.15,1.65],'tank');
  }
- const geomCache=new Map<string,any>();
- const skin=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.64,metalness:.16});
- function catalog(id:number,n:number,positions:XYZ[],angle=0){
-  const m=models.find(v=>v.productId===['PV-L-650','INV-C-110','ESS-C-233','DC-F-H-120','WT-M-100'][n]);
-  if(!m)return;
-  const [w,h,d]=m.sizeMm.map(v=>v/1000) as XYZ;
-  const hub=(m.hubMm??0)/1000;
-  const split=m.kind==='wind'&&hub>0&&m.quads.length===38;
-  for(const spin of (split?[false,true]:[false])){
-   const key=m.productId+spin;
-   if(!geomCache.has(key)){
-    const pts:number[]=[],rgb:number[]=[];
-    for(const q of split?(spin?m.quads.slice(20):m.quads.slice(0,20)):m.quads){
-     const c=new T.Color(q[0]);
-     for(const i of [1,4,7,1,7,10]){
-      pts.push((q[i]!-.5)*w,q[i+1]!*h-(spin?hub:0),(q[i+2]!-.5)*d);
-      rgb.push(c.r,c.g,c.b);
-     }
-    }
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
-    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-    g.computeVertexNormals();geomCache.set(key,g);
-   }
-   const mesh=new T.InstancedMesh(geomCache.get(key),skin,positions.length);
-   mesh.userData={id,sku:m.productId,revision:m.configurationVersion,version:m.version};
-   positions.forEach(([x,y,z],i)=>{
-    const mat=new T.Matrix4().makeRotationX(angle);
-    if(spin){mesh.position.set(x,hub+y,z);rotors.push(mesh)}
-    else mat.setPosition(x,y,z);
-    mesh.setMatrixAt(i,mat);
-   });
+ /** Places a device of the library; one whose model could not be read is left out. */
+ function device(id:number,kind:DeviceKind,positions:XYZ[],angle=0){
+  for(const {geometry,material,matrix,hub} of parts[kind]??[]){
+   const mesh=new T.InstancedMesh(geometry,material,positions.length);
+   mesh.userData.id=id;
+   if(hub!==undefined){
+    const [x,y,z]=positions[0]!;
+    mesh.position.set(x,y+hub,z);mesh.setMatrixAt(0,matrix);rotors.push(mesh);
+   }else positions.forEach(([x,y,z],i)=>mesh.setMatrixAt(i,new T.Matrix4().makeRotationX(angle).setPosition(x,y,z).multiply(matrix)));
    objects.add(mesh);
   }
  }
  const panels:XYZ[]=[],battery:XYZ[]=[],piles:XYZ[]=[];
  for(let k=0;k<6;k++)for(let j=0;j<20;j++)panels.push([-19.45+j*1.2+(j<10?0:1),6.76,-21+k*2.77]);
- catalog(2,0,panels,.23);
- catalog(2,1,[-15,-12,-9,-6].map(x=>[x,1.75,-4.57]));
+ device(2,'panel',panels,.23);
+ device(2,'inverter',[-15,-12,-9,-6].map(x=>[x,1.75,-4.57]));
  for(let j=0;j<3;j++)for(let k=0;k<7;k++)battery.push([26.9+k*1.81,.34,9+j*4.6]);
  box(3,'#7597a5',32,.17,14,14,.34,16);
- catalog(3,2,battery);
+ device(3,'battery',battery);
  for(let j=0;j<7;j++){
   const x=-19+j*4.4;
   piles.push([x,0,12]);
@@ -117,14 +95,12 @@ export function campusScene(T:any,buildLocalModel:(T:any,kind:string)=>any){
   box(4,light,x,1.51,16.55,1.73,.12,2);
   for(const dx of [-.98,.98])for(const dz of [15.4,18])box(4,navy,x+dx,.35,dz,.21,.65,.61);
  }
- catalog(4,3,piles);
- catalog(5,4,[[37,0,-16]]);
+ device(4,'charger',piles);
+ device(5,'turbine',[[37,0,-16]]);
  box(0,'#6b8398',-35,.16,14,21,.32,15);
  hall(0,-39,16,10,8,5);
- for(const [kind,x,z] of [['transformer',-31,14],['transformer',-28,14],['switch',-38,9],['switch',-34,9]] as const){
-  const mesh=buildLocalModel(T,kind);if(!mesh)continue;
-  mesh.userData.id=0;mesh.position.set(x,.32,z);objects.add(mesh);
- }
+ device(0,'transformer',[[-31,.32,14],[-28,.32,14]]);
+ device(0,'switchgear',[-38,-37.2,-36.4,-34,-33.2].map(x=>[x,.32,9]));
  for(const id of [6,7,8,9,10,11]){
   const [x,h,z]=pins[id]!;
   box(id,'#7896a5',x,.14,z,6.7,.28,10);

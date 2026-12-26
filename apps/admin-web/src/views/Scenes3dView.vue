@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { answerInsides } from '../../../../packages/ui-components/src/model3d/insideAnswers';
+import { scenePage, scenePicture } from '../../../../packages/ui-components/src/model3d/scenes';
 import { fetchModelInterior } from '../api/models3d';
 import type { SceneRule } from '../api/models3d';
 import RuleActions from '../components/tools/RuleActions.vue';
@@ -8,25 +9,6 @@ import RuleStatus from '../components/tools/RuleStatus.vue';
 import { useCalculationRule } from '../lib/calculationRuleDraft';
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
-/** Where each scene opens. The scenes themselves are part of the applications. */
-const pages: Readonly<Record<string, string>> = {
-  'typical-house': 'typical-scenes.html?scene=house',
-  'typical-house-storage': 'typical-scenes.html?scene=house-storage',
-  'commercial-lv': 'typical-scenes.html?scene=roof',
-  'storage-ci-cabinet': 'typical-scenes.html?scene=ci-storage',
-  'charge-depot': 'typical-scenes.html?scene=charge',
-  'pv-assets': 'typical-scenes.html?scene=field',
-  'storage-flow': 'typical-scenes.html?scene=big-storage',
-  'wind-farm': 'typical-scenes.html?scene=wind',
-  'microgrid-grid-pv-storage-ev': 'typical-scenes.html?scene=grid-solar',
-  'microgrid-grid-wind-pv-storage': 'typical-scenes.html?scene=grid-wind',
-  'typical-island': 'typical-scenes.html?scene=island',
-  'microgrid-grid-wind-pv-storage-ev': 'typical-scenes.html?scene=smart',
-  'ci-cabinet-interior': 'typical-scenes.html?scene=cabinet',
-  'ev-vehicle-dc': 'typical-scenes.html?scene=charging',
-  'wind-exterior': 'typical-scenes.html?scene=turbine',
-  'pv-grid-guide': 'typical-scenes.html?scene=connect',
-};
 const copy = (value: SceneRule): SceneRule => ({ scenes: value.scenes.map(row => ({ ...row })) });
 const rule = useCalculationRule('SCENES_3D', copy, copy, value => emit('guard', value),
   { drafted: '发布后用户才能看到。', published: '用户下次打开知识库时按新的显示。' });
@@ -46,12 +28,12 @@ function move(index: number, by: number) { const list = scenes.value, [row] = li
     <template v-if="rule.state && rule.form">
       <section v-if="open" class="card">
         <div class="stage-head"><h3>{{ scenes.find(row => row.id === open)?.name }}</h3><button type="button" class="quiet" @click="open = ''">关闭</button></div>
-        <iframe ref="frame" :key="open" :src="`/visual-v62/${pages[open]}`" :title="scenes.find(row => row.id === open)?.name" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" />
+        <iframe ref="frame" :key="open" :src="scenePage(open)" :title="scenes.find(row => row.id === open)?.name" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" />
       </section>
       <fieldset class="card" :disabled="rule.busy">
         <ul class="scenes">
           <li v-for="(row, index) in scenes" :key="row.id" :data-scene="row.id" :class="{ off: row.hidden }">
-            <button type="button" class="picture" :aria-label="`打开${row.name}`" @click="open = row.id"><img :src="`/visual-v62/previews/${row.id}.webp`" alt="" width="256" height="160" loading="lazy"></button>
+            <button type="button" class="picture" :aria-label="`打开${row.name}`" @click="open = row.id"><img :src="scenePicture(row.id)" alt="" width="256" height="160" loading="lazy"></button>
             <input v-model="row.name" maxlength="60" required :aria-label="`第 ${index + 1} 个场景的名称`">
             <div class="line"><label class="check"><input type="checkbox" :checked="!row.hidden" @change="row.hidden = !($event.target as HTMLInputElement).checked">给用户看</label>
               <span><button type="button" class="quiet" :disabled="index === 0" :aria-label="`${row.name}往前移`" @click="move(index, -1)">前移</button>

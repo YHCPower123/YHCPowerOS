@@ -3,7 +3,7 @@ import {readingText} from './energyDisplay'
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue';
 import type {Frame} from './energyLab';
 import {campusView,type Marker} from './campusView';
-import {readings,labels,colors,units,models} from './campusModels';
+import {readings,labels,colors,units} from './campusModels';
 const props=defineProps<{frame:Frame|undefined;live:boolean;big:boolean}>();
 const emit=defineEmits<{open:[number]}>();
 const canvas=ref<HTMLCanvasElement>(),ready=ref(false),unavailable=ref(false),hover=ref(-1);
@@ -30,7 +30,6 @@ const fmt=(i:number)=>{
  if(n==null)return '缺测';
  return (i===3?(n<0?'充 ':n>0?'放 ':''):'')+readingText(Math.abs(n));
 };
-const catalog=computed(()=>models.map(m=>m.productId+' · v'+m.version).join('　'));
 </script>
 <template>
  <canvas v-show="!unavailable" ref="canvas" class="city" :data-scene="ready?'ready':'loading'" aria-label="三维园区设备，拖动旋转，滚轮缩放，点设备进入分屏"/>
@@ -57,7 +56,7 @@ const catalog=computed(()=>models.map(m=>m.productId+' · v'+m.version).join('�
     @mouseenter="hover=i" @mouseleave="hover=-1" @click="open(i)">
     <span>{{title(i)}}</span>
   </button>
-  <div class="note" :title="catalog">{{frame?.metering?'产品库示意模型':'气汽为辅助估算 · 产品库示意模型 · 风机尺寸部分估算'}}<span v-if="big">　{{catalog}}</span></div>
+  <div v-if="!frame?.metering" class="note">燃气、压缩空气和蒸汽为估算值</div>
  </template>
 </template>
 <style scoped>
@@ -81,6 +80,6 @@ const catalog=computed(()=>models.map(m=>m.productId+' · v'+m.version).join('�
 .pin3d:after{content:"";height:clamp(9px,2.1cqh,23px);width:2px;background:var(--c)}
 .pin3d.chosen{z-index:2}
 .pin3d.chosen span{background:var(--c);color:#082338}
-@container (max-width:860px){.bank,.note span{display:none}}
+@container (max-width:860px){.bank{display:none}}
 @container (max-width:540px){.hint{display:none}.pin3d span{padding:2px}.note{font-size:10px}}
 </style>

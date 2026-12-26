@@ -3,7 +3,8 @@ import { invokeDesktopCommand } from './desktopBridge';
 
 async function shippedAsset(path: string): Promise<Response> {
   const response = await fetch(`/models3d/${path}`);
-  if (!response.ok) throw new Error('MODEL_3D_NOT_FOUND');
+  // The desktop answers with its start page when a file is not there.
+  if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error('MODEL_3D_NOT_FOUND');
   return response;
 }
 const port: Models3dPort = {

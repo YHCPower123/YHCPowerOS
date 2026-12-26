@@ -1282,12 +1282,14 @@ impl LoopbackAccess {
  pub(crate) async fn read_knowledge_image(&self,path:&std::path::Path,article_id:&str,article_version:u64,size:&str)->Result<Vec<u8>,String>{
   let public=self.read_public_platform_knowledge(path,false).await?;
   if let Some((image,true))=public.as_ref().and_then(|snapshot|crate::knowledge_images::declared(snapshot,article_id,article_version,size).ok()){
+   if let Some(bytes)=crate::site_content::read(&image[1..]){return Ok(bytes);}
    return crate::knowledge_images::fetch(Self::anonymous_client()?.get(format!("{}{}",self.profile.origin,image))).await;
   }
   let generation=self.knowledge_generation();
   let snapshot=self.read_platform_knowledge(path,false).await?.ok_or("KNOWLEDGE_IMAGE_AUTHORIZATION_REQUIRED")?;
   let (image,public)=crate::knowledge_images::declared(&snapshot,article_id,article_version,size)?;
-  if let Some(bytes)=crate::knowledge_basic_media::image(&snapshot,article_id,article_version,&image)?{
+  let kept=match crate::site_content::read(&image[1..]){Some(bytes)=>Some(bytes),None=>crate::knowledge_basic_media::image(&snapshot,article_id,article_version,&image)?};
+  if let Some(bytes)=kept{
    let confirmed=self.read_platform_knowledge(path,false).await?.ok_or("KNOWLEDGE_IMAGE_AUTHORIZATION_REQUIRED")?;
    if self.knowledge_generation()!=generation||crate::knowledge_images::declared(&confirmed,article_id,article_version,size)?.0!=image{return Err("LOOPBACK_STALE_OPERATION".into());}
    return Ok(bytes);
@@ -1327,8 +1329,38 @@ impl LoopbackAccess {
   let url = format!("{}/api/v2/sync/heads", self.profile.origin);
   update_http_json(client.get(url), 16_384).await
  }
+ /// Names, sizes and digests of the pictures, 3D files and lessons of the website (`site_content.rs`).
+ pub(crate) async fn site_content_list(&self)->Result<Vec<crate::site_content::Listed>,String>{
+  let(ticket,client)=self.lease()?;
+  let response=update_http_json(client.get(format!("{}{}",self.profile.origin,crate::site_content::PATH)),8*1024*1024).await;
+  let mut value=self.result(ticket,response)?;
+  serde_json::from_value(value["files"].take()).map_err(|_|"SITE_CONTENT_INVALID".into())
+ }
+ pub(crate) async fn site_content_files(&self,files:&[crate::site_content::Listed])->Result<Vec<u8>,String>{
+  let(ticket,client)=self.lease()?;
+  let size=files.iter().map(|file|file.size_bytes as usize).sum::<usize>();
+  let body=json!({"files":files.iter().map(|file|file.sha256.as_str()).collect::<Vec<_>>()});
+  let response=async{
+   let mut response=client.post(format!("{}{}",self.profile.origin,crate::site_content::PATH)).json(&body).timeout(Duration::from_secs(900)).send().await.map_err(|_|"LOOPBACK_NETWORK_FAILED")?;
+   if !response.status().is_success(){return Err(format!("LOOPBACK_HTTP_{}",response.status().as_u16()));}
+   let mut bytes=Vec::with_capacity(size);
+   while let Some(chunk)=response.chunk().await.map_err(|_|"LOOPBACK_RESPONSE_FAILED")?{
+    if bytes.len()+chunk.len()>size{return Err("SITE_CONTENT_INVALID".into());}
+    bytes.extend_from_slice(&chunk);
+   }
+   Ok(bytes)
+  }.await;
+  self.result(ticket,response)
+ }
  /// The published 3D models, scene names and rendering settings; the same for everybody.
  pub(crate) async fn read_models_3d(&self) -> Result<Value, String> {
+  let answer = self.fetch_models_3d().await;
+  if answer.is_err() {
+   if let Some(value) = crate::site_content::installed_file("models-3d/current.json").and_then(|bytes| serde_json::from_slice(&bytes).ok()) { return Ok(value); }
+  }
+  answer
+ }
+ async fn fetch_models_3d(&self) -> Result<Value, String> {
   let client = Self::anonymous_client()?;
   let url = format!("{}/api/v2/models-3d", self.profile.origin);
   update_http_json(client.get(url), 4 * 1024 * 1024).await
@@ -1338,6 +1370,7 @@ impl LoopbackAccess {
   if file.len() != 32 || !file.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
    return Err("MODEL_3D_FILE_INVALID".into());
   }
+  if let Some(bytes) = crate::site_content::read(&format!("models-3d/files/{file}")) { return Ok(bytes); }
   let url = format!("{}/api/v2/models-3d/files/{file}", self.profile.origin);
   let mut response = Self::anonymous_client()?.get(url).timeout(Duration::from_secs(90)).send().await
    .map_err(|_| "LOOPBACK_NETWORK_FAILED")?;

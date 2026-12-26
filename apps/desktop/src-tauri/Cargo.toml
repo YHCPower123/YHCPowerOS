@@ -1,6 +1,6 @@
 [package]
 name = "yhcpower-desktop-rebuild"
-version = "0.1.99"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 build = "build.rs"
@@ -36,7 +36,7 @@ flate2 = "=1.1.10"
 jsonschema = { version = "=0.37.4", default-features = false }
 image = { version = "=0.25.10", default-features = false, features = ["png", "ico"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "rustls", "stream"] }
-tokio = { version = "=1.53.1", features = ["fs"] }
+tokio = { version = "=1.53.1", features = ["fs", "time"] }
 tokio-util = { version = "=0.7.19", features = ["io"] }
 rusqlite = { version = "=0.39.0", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

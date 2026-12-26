@@ -262,7 +262,7 @@ def test_the_owner_chooses_data_and_simulator_from_what_this_site_has(site, monk
 
     async def exported(work, options):
         assert (options.data, options.countries) == ("PROVINCE", ["CN"])
-        return {"tariff/CN/prices.json": tmp_path / "prices.json"}
+        return {"catalog/tariff/CN/prices.json": tmp_path / "prices.json"}
     monkeypatch.setattr(client_programs.DesktopWork, "_data", exported)
     options = {"data": "PROVINCE", "countries": ["CN"], "language": "zh-CN", "simulator": True}
     assert site.generate(**options)["job"]["message"] == "DESKTOP_PROGRAM_TOO_OLD"

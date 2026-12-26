@@ -1,10 +1,16 @@
 use serde_json::{Value,json};
-const BYTES:&[u8]=include_bytes!(concat!(env!("OUT_DIR"),"/knowledge-basic.json"));
-pub(crate) fn enabled()->bool{!BYTES.is_empty()}
-pub(crate) fn source_sha()->Option<String>{use sha2::{Digest,Sha256};enabled().then(||format!("{:x}",Sha256::digest(BYTES)))}
+/// The free articles: compiled in, or brought by the installer of a website.
+fn bytes()->&'static [u8]{
+ static BYTES:std::sync::OnceLock<Vec<u8>>=std::sync::OnceLock::new();
+ BYTES.get_or_init(||crate::site_content::installed_file("knowledge-basic.json")
+  .filter(|bytes|serde_json::from_slice(bytes).is_ok_and(|value|crate::knowledge_bundle_contract::validate(&value).is_ok()))
+  .unwrap_or_else(||include_bytes!(concat!(env!("OUT_DIR"),"/knowledge-basic.json")).to_vec()))
+}
+pub(crate) fn enabled()->bool{!bytes().is_empty()}
+pub(crate) fn source_sha()->Option<String>{use sha2::{Digest,Sha256};enabled().then(||format!("{:x}",Sha256::digest(bytes())))}
 pub(crate) fn basic()->Result<Option<Value>,String>{
  if !enabled(){return Ok(None);}
- let value:Value=serde_json::from_slice(BYTES).map_err(|_|"KNOWLEDGE_BUNDLE_INVALID")?;
+ let value:Value=serde_json::from_slice(bytes()).map_err(|_|"KNOWLEDGE_BUNDLE_INVALID")?;
  crate::knowledge_bundle_contract::validate(&value)?;Ok(Some(value))
 }
 fn public_projection(mut snapshot:Value)->Value{

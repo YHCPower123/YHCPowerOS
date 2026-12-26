@@ -2,20 +2,13 @@
 import ListPager from '../components/ListPager.vue';
 import {computed,nextTick,onUnmounted,ref,shallowRef,watch} from 'vue';import {categories,newDraft,productApi,type DeletePreview,type ProductCategory,type ProductDraft,type ProductRecord,type ProductAdminRow,type SceneEntry} from '../api/products';
 import ProductEditor from '../components/products/ProductEditor.vue';import SceneProductEditor from '../components/products/SceneProductEditor.vue';
-import {mountProductVisual,productVisual} from '../../../../services/platform-api/src/yhcpower_platform/identity_oem/product_visual.js';
 import ModelSides from '../../../../packages/ui-components/src/model3d/ModelSides.vue';
 import type {LibraryModel} from '../../../../packages/ui-components/src/model3d/library';
 import {fetchModelFile,fetchModelInterior,fetchProductModels,thumbUrl} from '../api/models3d';
-/** The same models as in 3D模型库; products without one keep their simple drawing. */
+/** The same models as in 3D模型库. */
 const models=shallowRef<Map<string,LibraryModel>|null>(null);
 void fetchProductModels().then(found=>{models.value=found;}).catch(()=>{models.value=new Map();});
 const modelOf=(row:{productId:string}|null)=>row?models.value?.get(row.productId):undefined;
-function renderProductModel(node:unknown) {
- if (!(node instanceof HTMLElement) || !details.value) return;
- const model=productVisual({...details.value, ownership:'PLATFORM'});
- if(model){try{mountProductVisual(node,model);return;}catch{/* Keep all fields usable. */}}
- node.textContent='暂无 3D 模型';
-}
 // Display-only entries; never persist these navigation keys as product categories.
 const productSections:Array<{key:string;label:string;category:ProductCategory;subcategory?:string}>=[
  ...categories.map(([category,label])=>({key:category,label,category})),
@@ -65,7 +58,7 @@ onUnmounted(()=>{alive=false;epoch++;emit('guard',false);});
  <section ref="simpleDialog" class="dialog source platform-product-details" tabindex="-1" @keydown="modalKeys" role="dialog" aria-modal="true" aria-label="产品详情">
   <header><h2>{{details.draft.name}}</h2><button type="button" aria-label="关闭产品详情" @click="details=null">关闭</button></header>
   <ModelSides v-if="modelOf(details)" :load="()=>fetchModelFile(modelOf(details)!)" :model-key="modelOf(details)!.file" :label="details.draft.name" :interior="modelOf(details)!.interior" :load-interior="fetchModelInterior" :topology="modelOf(details)!.topology" :section="modelOf(details)!.section" />
-  <div v-else-if="models" :ref="renderProductModel" class="admin-product-shape"></div>
+  <p v-else-if="models" class="empty">这个产品没有 3D 模型。</p>
   <h3>基本资料</h3>
   <dl><dt>类别</dt><dd>{{categories.find(row=>row[0]===details?.draft.category)?.[1]}}</dd>
    <dt>子类</dt><dd>{{details.draft.subcategory||'—'}}</dd>
@@ -84,9 +77,4 @@ onUnmounted(()=>{alive=false;epoch++;emit('guard',false);});
 .platform-product-details dl{display:grid;grid-template-columns:minmax(5rem,1fr) minmax(0,3fr);margin:0}
 .platform-product-details dt,.platform-product-details dd{margin:0;padding:.55rem .4rem;border-bottom:1px solid var(--yhc-line);overflow-wrap:anywhere}
 .platform-product-details dt{color:var(--yhc-text-muted)}
-</style>
-
-<style>
-.admin-product-shape .sku-stage svg { display:block; max-height:300px; width:100%; cursor:grab; touch-action:none }
-.admin-product-shape .sku-stage div { display:flex; flex-wrap:wrap; gap:.5rem }
 </style>

@@ -318,18 +318,21 @@ describe("knowledge library", () => {
 });
 
 
+const scenePageText = readFileSync("public/visual-v62/typical-scenes.html", "utf8");
 it("opens the linked V62 resource from the article header and unloads it on close", async () => {
   const resource = { articleId: identity.id, articleVersion: identity.version, assetId: "commercial-lv",
-    assetVersion: "V62", label: "工商业光伏并网", path: "/visual-v62/pv-systems.html?scene=commercial-lv" };
-  const alternate = { ...resource, assetId: "pv-assets", label: "光伏资产导览", path: "/visual-v62/pv-asset-guide.html" };
+    assetVersion: "V62", label: "工商业光伏并网", path: "/visual-v62/typical-scenes.html?scene=roof" };
+  const alternate = { ...resource, assetId: "pv-assets", label: "光伏资产导览", path: "/visual-v62/typical-scenes.html?scene=field" };
   const guest = { ...snapshot, audience: "GUEST",
     cards: [{ ...snapshot.cards[0]!, visibility: "GUEST", visualReferences: [
       { ...resource, articleVersion: identity.version - 1 },
       { ...resource, path: "https://example.com/foreign.html" },
       { ...resource, path: "/visual-v62/site-canvas.html" },
+      { ...resource, path: "/visual-v62/pv-systems.html?scene=commercial-lv" },
       resource, alternate,
     ] }, { ...snapshot.cards[0]!, id: "plain", title: "没有互动资源", visibility: "GUEST" }] };
   invoke.mockReset().mockImplementation((command: string) => Promise.resolve(command === "read_public_platform_knowledge" ? guest : null));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(scenePageText)));
   const wrapper = mount(KnowledgeWorkspace, { props: { category: "", connected: false, available: true } });
   try {
     await flushPromises();
@@ -342,10 +345,12 @@ it("opens the linked V62 resource from the article header and unloads it on clos
     dialog.element.close = () => { dialog.element.open = false; };
     await wrapper.get(".knowledge-reader-title button[aria-haspopup=dialog]").trigger("click");
     expect(dialog.element.open).toBe(true);
+    await flushPromises();
     expect(dialog.get("iframe").attributes("src")).toBe(resource.path);
     const choices = dialog.findAll('[aria-pressed]');
     expect(choices.map(button => button.text())).toEqual([resource.label, alternate.label]);
     await choices[1]!.trigger("click");
+    await flushPromises();
     expect(dialog.get("iframe").attributes("src")).toBe(alternate.path);
     await dialog.get('[aria-label="关闭互动图解"]').trigger("click");
     expect(dialog.element.open).toBe(false);
@@ -362,7 +367,7 @@ it("loops five scene previews every three seconds and opens the visible scene", 
     cards: [{ ...snapshot.cards[0]!, id: "plain", title: "没有互动资源", visibility: "GUEST" }] };
   invoke.mockReset().mockImplementation((command: string) => Promise.resolve(command === "read_public_platform_knowledge" ? guest : null));
   const assets = readFileSync("public/visual-v62/knowledge-demo-groups.json", "utf8");
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(assets)));
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => new Response(path.includes("typical-scenes.html") ? scenePageText : assets)));
   const wrapper = mount(KnowledgeWorkspace, { props: { category: "", connected: false, available: true } });
   try {
     await flushPromises();
@@ -388,6 +393,7 @@ it("loops five scene previews every three seconds and opens the visible scene", 
     const dialog = wrapper.get<HTMLDialogElement>(".knowledge-visual-dialog");
     dialog.element.showModal = () => { dialog.element.open = true; };
     await entry().trigger("click");
+    await flushPromises();
     expect(dialog.get("iframe").attributes("src")).toBe("/visual-v62/typical-scenes.html?scene=charging");
   } finally {
     wrapper.unmount();

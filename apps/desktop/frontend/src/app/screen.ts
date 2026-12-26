@@ -11,6 +11,8 @@ export type ScreenId =
   | "ai-rules"
   | "data-recognition"
   | "rooftop-visual"
+  | "models-3d"
+  | "scenes-3d"
   | "proposal-templates"
   | "proposal-companies"
   | "finance-tool"
@@ -67,12 +69,17 @@ export const globalNavigation: ReadonlyArray<{ id: ScreenId; icon: string; label
   { id: "tools", icon: "⊞", label: "工具库" },
 ];
 
+/** The three parts of the tool 3D资产, in the order of the admin. */
+export const assetScreens: readonly ScreenId[] = ["rooftop-visual", "models-3d", "scenes-3d"];
+
 export function screenLabel(screen: ScreenId): string {
   if (screen === "ai-rules") return "AI 问答规则";
   if (screen === "data-recognition") return "负荷与电费单识别";
   if (screen === "proposal-templates") return "方案输出模板";
   if (screen === "proposal-companies") return "企业信息及名片管理";
   if (screen === "rooftop-visual") return "AI效果图";
+  if (screen === "models-3d") return "3D模型库";
+  if (screen === "scenes-3d") return "3D场景";
   if (screen === 'ai-chat') return 'AI 对话';
   if(screen==='optimization-tool')return '寻优&敏感性分析';
   if(screen==='iot-operations')return '能碳管理';

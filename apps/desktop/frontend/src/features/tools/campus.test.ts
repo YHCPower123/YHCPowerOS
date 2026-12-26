@@ -1,11 +1,9 @@
+import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
-import {models,flowDirection,readings} from './campusModels';
-it('uses pinned catalogue shells and preserves size and version',()=>{
- expect(models.map(m=>m.productId)).toEqual(['PV-L-650','INV-C-110','ESS-C-233','DC-F-H-120','WT-M-100']);
- expect(models.map(m=>m.version)).toEqual([1,1,1,2,2]);
- expect(models[0]!.sizeMm).toEqual([1134,30,2382]);
- expect(models[4]!.rotorMm).toBe(25000);
- expect(models.every(m=>m.quads.length>0)).toBe(true);
+import {devices,flowDirection,readings} from './campusModels';
+it('shows devices that are in the 3D model library',()=>{
+ const ids=new Set((JSON.parse(readFileSync('public/models3d/library.json','utf8')) as {models:{id:string}[]}).models.map(model=>model.id));
+ expect(Object.values(devices).filter(id=>!ids.has(id))).toEqual([]);
 });
 it('follows signed EMS and stops on gaps, stale or zero',()=>{
  expect(flowDirection(3,30,true)).toBe(1);

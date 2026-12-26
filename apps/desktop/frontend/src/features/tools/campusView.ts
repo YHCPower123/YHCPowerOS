@@ -1,14 +1,39 @@
-import {campusScene,pins} from './campusScene';
-import {flowDirection} from './campusModels';
+import {models3d} from '../../infrastructure/models3dBridge';
+import {campusScene,pins,type DeviceParts} from './campusScene';
+import {devices,flowDirection,type DeviceKind} from './campusModels';
 
 export type Marker={x:number;y:number};
 export interface ViewState{live:boolean;data:(number|null)[];big:boolean;highlight:number}
+type Library=typeof import('../../../../../../packages/ui-components/src/model3d/openStage');
+/** The models of the devices, standing with their ground level at zero. */
+async function deviceParts({three,blades,readLibraryModel}:Library){
+ const T:any=three;
+ await models3d.start();
+ const found:DeviceParts={};
+ await Promise.all((Object.entries(devices) as [DeviceKind,string][]).map(async([kind,id])=>{
+  const model=models3d.library.value.find(item=>item.id===id);
+  if(!model)return;
+  try{
+   const root=await readLibraryModel(await models3d.load(models3d.fromLibrary(model))),size=model.body??model.size,list=found[kind]=[] as NonNullable<DeviceParts[DeviceKind]>;
+   // The library's main transformer belongs to a power station; the one of a factory is much smaller.
+   const fit=new T.Matrix4().makeScale(...(kind==='transformer'?[.26,.38,.26]:[1,1,1]));
+   root.traverse((mesh:any)=>{
+    // Cables that lead away from a device have nothing to connect to here.
+    if(!mesh.isMesh||mesh.userData.part==='lead')return;
+    const matrix=fit.clone().multiply(mesh.matrixWorld),turning=kind==='turbine'&&mesh.material.name==='snow'?blades(mesh,size):null;
+    list.push({geometry:turning?.still??mesh.geometry,material:mesh.material,matrix});
+    if(turning)list.push({geometry:turning.moving,material:mesh.material,matrix,hub:turning.hub});
+   });
+  }catch{/* The map is still useful without this device. */}
+ }));
+ return found;
+}
 export async function campusView(canvas:HTMLCanvasElement,state:()=>ViewState,open:(id:number)=>void,
  project:(a:Marker[])=>void,hover:(id:number)=>void,failed:()=>void){
- const load=(p:string)=>import(/* @vite-ignore */p);
- const [T,lib]=await Promise.all([load('/visual-v62/vendor/three.module.js'),load('/visual-v62/v47-local-models.js')]);
+ const library=await import('../../../../../../packages/ui-components/src/model3d/openStage'),T:any=library.three;
+ const parts=await deviceParts(library);
  if(!canvas.isConnected)return;
- const {scene,objects,tracks,rotors,ids}=campusScene(T,lib.buildLocalModel);
+ const {scene,objects,tracks,rotors,ids}=campusScene(T,parts);
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
  const camera=new T.OrthographicCamera(-60,60,35,-35,.1,500),pointer=new T.Vector2(),caster=new T.Raycaster();

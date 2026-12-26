@@ -19,7 +19,8 @@ import ProjectInputExportDialog from './ProjectInputExportDialog.vue';
 import {pvClassificationAxis} from '../../application/pvGenerationClassification';
 import type {ProjectInputExportPoints,ProjectInputPackageExport,ProjectInputWorkbookData} from '../../application/projectInputWorkbook';
 import {fitImplicitPvTier,pvAreaForCapacity,pvAreaShortfall} from '../../application/freshPvArea';
-import {productVisual} from '../../application/productVisual';
+import {productPlacement} from '../../application/productPlacement';
+import {models3d} from '../../infrastructure/models3dBridge';
 import { couplingProductChoices } from '../../application/couplingCatalog';
 import { normaliseProductNumber } from '../../application/couplingValidation';
 import {scheduleDayValue,spotBillBandLabels,type BillDetails,type BillDetailKind} from '../../application/couplingBillDetails';
@@ -330,7 +331,7 @@ async function readRooftopProducts(){
  return {selectedKey:selection.selectedKey,products:selection.products.flatMap(record=>{
   const {draft}=record;
   return draft.parameters.kind==='PV_MODULE'?[{
-   visual:productVisual(record),key:couplingProductKey(record),label:[draft.name,draft.model].filter(Boolean).join(' '),model:draft.model||draft.name,
+   visual:productPlacement(record,models3d.find(record)),key:couplingProductKey(record),label:[draft.name,draft.model].filter(Boolean).join(' '),model:draft.model||draft.name,
    widthMm:draft.dimensions.widthMm??'',lengthMm:draft.dimensions.lengthMm??'',watts:draft.parameters.ratedPowerWp??'',
   }]:[];
  })};

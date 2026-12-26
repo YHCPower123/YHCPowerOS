@@ -73,7 +73,7 @@ it('shows parameters without the retired product gallery',async()=>{
  await w.get('[data-platform-product-details]').trigger('click');await flushPromises();
  const dialog=w.get('[aria-label="产品详情"]');
  expect(dialog.findComponent({name:'ProductImageGallery'}).exists()).toBe(false);
- expect(dialog.find('img').exists()).toBe(false);expect(dialog.text()).toContain('暂无 3D 模型');
+ expect(dialog.find('img').exists()).toBe(false);expect(dialog.text()).toContain('没有 3D 模型');
  expect(dialog.text()).toContain('基本资料');expect(dialog.find('form').exists()).toBe(false);
  await dialog.trigger('keydown',{key:'Escape'});expect(w.find('[aria-label="产品详情"]').exists()).toBe(false);w.unmount();
 });

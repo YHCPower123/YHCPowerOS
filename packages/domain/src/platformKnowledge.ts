@@ -129,19 +129,6 @@ export interface KnowledgeSnapshot {
 }
 
 const knowledgeVisualPaths = new Set([
-  "/visual-v62/pv-systems.html?scene=commercial-lv",
-  "/visual-v62/pv-asset-guide.html",
-  "/visual-v62/pv-china-grid-guide.html",
-  "/visual-v62/storage-systems.html?scene=storage-ci-cabinet",
-  "/visual-v62/storage-interior.html?asset=cabinet",
-  "/visual-v62/storage-flow.html",
-  "/visual-v62/energy-systems.html?scene=charge-depot",
-  "/visual-v62/charging.html?asset=ev-vehicle-dc",
-  "/visual-v62/energy-systems.html?scene=wind-farm",
-  "/visual-v62/wind.html?asset=wind-exterior",
-  "/visual-v62/energy-systems.html?scene=microgrid-grid-pv-storage-ev",
-  "/visual-v62/energy-systems.html?scene=microgrid-grid-wind-pv-storage",
-  "/visual-v62/energy-systems.html?scene=microgrid-grid-wind-pv-storage-ev",
   "/visual-v62/typical-scenes.html?scene=house",
   "/visual-v62/typical-scenes.html?scene=house-storage",
   "/visual-v62/typical-scenes.html?scene=roof",

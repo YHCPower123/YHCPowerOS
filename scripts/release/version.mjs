@@ -1,9 +1,10 @@
 // 产品版本号只在这里改，桌面端、网页端、接口和总后台共用一个号。
 //   node scripts/release/version.mjs          查看并核对各处是否一致
-//   node scripts/release/version.mjs next     升到下一个号（0.1.88 变 0.1.89）
-//   node scripts/release/version.mjs 0.2.0    指定版本号，只能升不能降
+//   node scripts/release/version.mjs next     升到下一个号（0.2.1 变 0.2.2）
+//   node scripts/release/version.mjs 0.3.0    指定版本号，只能升不能降
 // 规则：开发分支的号总是比已发布的大。每次发布后，先升号再继续开发；
 // 同一个号下的多次测试版用源码提交号区分。
+// 最后一段到 99 就进位：0.2.99 之后是 0.3.0，0.9.99 之后是 1.0.0。各处的程序不接受 0.2.01 这种带 0 的写法。
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -33,9 +34,12 @@ export function currentVersion(root) {
   return found[0].version;
 }
 
+const following = ([first, second, third]) =>
+  third < 99 ? [first, second, third + 1] : second < 9 ? [first, second + 1, 0] : [first + 1, 0, 0];
+
 export function setVersion(root, wanted) {
   const now = parse(currentVersion(root));
-  const next = wanted === "next" ? now && [now[0], now[1], now[2] + 1] : parse(wanted);
+  const next = wanted === "next" ? now && following(now) : parse(wanted);
   if (!now || !next) throw new Error("版本号要写成 0.1.88 这样的三段数字");
   const step = next.map((part, index) => part - now[index]).find((difference) => difference !== 0);
   if (!(step > 0)) throw new Error(`新版本号要大于现在的 ${now.join(".")}`);

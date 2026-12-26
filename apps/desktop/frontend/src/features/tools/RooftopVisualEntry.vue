@@ -10,7 +10,7 @@ import type { RooftopProduct } from "../../../../../../packages/ui-components/sr
 
 import {models3d} from '../../infrastructure/models3dBridge';
 import type {ProductModel} from '../../application/models3d';
-import {placeCatalogProduct,visualCatalog} from '../../application/productVisual';
+import {placementProblem,productPlacement,visualCatalog} from '../../application/productPlacement';
 import type {ProductRecord} from '../../application/productCatalog';
 import ProductLibraryPage from '../products/ProductLibraryPage.vue';
 const catalog=inject(visualCatalog,undefined);
@@ -28,9 +28,17 @@ async function openCatalog(){
 async function chooseModel(record:ProductRecord) {
   if(!editor || !active || !ready.value || recoveryRequired.value || !idle() ||
      !browsing.value || record.draft.category!==category.value) return;
+  const placement=productPlacement(record,models3d.find(record)),name=record.draft.model||record.draft.name;
+  if(!placement){message.value=placementProblem;picker.value?.close();return;}
   try {
-    message.value=await placeCatalogProduct(editor,record);
-    if(record.draft.category==='PV_MODULE')productKey.value='';
+    if(placement.kind==='pv'){
+      await editor.setModuleProduct!({widthMm:placement.sizeMm[0],lengthMm:placement.sizeMm[2],
+        watts:Number((record.draft.parameters as {ratedPowerWp?:unknown}).ratedPowerWp),visual:placement});
+      productKey.value='';message.value='已换成 '+name+'。';
+    }else{
+      editor.placeProduct!(placement);
+      message.value=name+'：请在画面里点一下要放的位置，按 Esc 取消。';
+    }
   } catch { message.value='没有放进去。请先完成正在画的内容，再选一次。'; }
   picker.value?.close();
 }

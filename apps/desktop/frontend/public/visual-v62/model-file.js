@@ -68,6 +68,21 @@ export async function readModel(T, GLTFLoader, decoder, data) {
   return root;
 }
 
+/** Takes the blades out of the white parts of a wind turbine: the pieces far from the hub that do not stand on the ground. */
+export function blades(mesh, [width, top]) {
+  const reach = width / 2 / Math.cos(Math.PI / 6), hub = top - reach, geometry = mesh.geometry, at = geometry.getAttribute('position'), index = geometry.index, parent = Array.from({length: at.count}, (_, i) => i);
+  const root = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; }, seen = new Map();
+  for (let i = 0; i < at.count; i++) { const key = [at.getX(i), at.getY(i), at.getZ(i)].map(value => Math.round(value / width * 2e4)).join(); if (seen.has(key)) parent[root(i)] = root(seen.get(key)); else seen.set(key, i); }
+  for (let i = 0; i < index.count; i += 3) { const a = root(index.getX(i)); for (const k of [1, 2]) parent[root(index.getX(i + k))] = a; }
+  const parts = new Map();
+  for (let i = 0; i < at.count; i++) { const id = root(i), r = Math.hypot(at.getX(i), at.getY(i) - hub), item = parts.get(id) ?? parts.set(id, {far: 0, low: Infinity}).get(id); item.far = Math.max(item.far, r); item.low = Math.min(item.low, at.getY(i)); }
+  const lists = [[], []];
+  for (let i = 0; i < index.count; i += 3) { const item = parts.get(root(index.getX(i))), moves = item.far > reach * .5 && item.low > hub - reach * 1.02 && item.low > top * .02; lists[+moves].push(index.getX(i), index.getX(i + 1), index.getX(i + 2)); }
+  if (!lists[1].length) return null;
+  const take = list => { const copy = geometry.clone(); copy.setIndex(list); return copy; };
+  return {still: take(lists[0]), moving: take(lists[1]).translate(0, -hub, 0), hub};
+}
+
 export function disposeModel(root) {
   root?.traverse(object => {
     object.geometry?.dispose();

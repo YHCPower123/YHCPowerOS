@@ -3,6 +3,7 @@
 Runs as a process of its own, because it holds a lot in memory for a minute. It writes the small files into the folder
 and `files.json`, the list of everything that belongs into the package; the climate files are listed where they lie.
 The desktop reads them at its first start (`portable_catalog.rs`, `weather_resource.rs`), later it only fetches changes.
+Pictures, 3D files and lessons come along as well (`desktop_content.py`, `site_content.rs`).
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import sys
 
 import asyncpg
 
+from .calculation_rules.repository import PostgresCalculationRuleRepository
 from .catalog_distribution.artifacts import ArtifactStore
 from .catalog_distribution.cli import DESKTOP_FEATURES, build as build_prices
 from .catalog_runtime.repository import PostgresCatalogRepository
@@ -26,6 +28,7 @@ from .catalog_runtime.spot_models import compact_spot_record
 from .data_recognition.models import PROJECTS
 from .data_recognition.repository import PostgresRecognitionRepository
 from .data_recognition.service import RecognitionService
+from .desktop_content import lesson_files, models_files, published_models
 from .financial_capability.repository import PostgresFinancialRepository
 from .financial_capability.service import FinancialService
 from .knowledge.repository import PostgresKnowledgeRepository
@@ -33,6 +36,8 @@ from .knowledge.service import KnowledgeService
 from .load_policy.calendar_presets import anchors
 from .load_policy.repository import PostgresLoadPolicyRepository
 from .load_policy.service import LoadPolicyService
+from .models3d.repository import PostgresModelRepository
+from .models3d.service import Models3dService
 from .optimization_plugin.repository import PostgresOptimizationRepository
 from .optimization_plugin.service import OptimizationService
 from .product_catalog.distribution import configuration_changes, product_changes, scene_changes
@@ -268,7 +273,7 @@ def digest(content: bytes) -> str:
 
 
 async def export(settings: Settings, origin: str, folder: Path, level: str, countries: list[str], progress=lambda done, total: None) -> dict[str, Path]:
-    """Every file of the package by its name there."""
+    """Every file of the base data by its name below `catalog`."""
     database, artifacts = settings.database_url.get_secret_value(), settings.catalog_artifact_dir
     month = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m")
     files, digests, described, hours = {}, {}, [], {}
@@ -302,12 +307,31 @@ async def export(settings: Settings, origin: str, folder: Path, level: str, coun
     return files
 
 
+async def content(settings: Settings, folder: Path) -> dict[str, Path]:
+    """What the pages show, by its name below `content`: product pictures, 3D files, and the free articles with theirs."""
+    database = settings.database_url.get_secret_value()
+    models3d = Models3dService(PostgresCalculationRuleRepository(database), PostgresModelRepository(database))
+    knowledge = KnowledgeService(PostgresKnowledgeRepository(database))
+    knowledge.models3d = models3d
+    snapshot = await knowledge.snapshot(True)
+    current, published = await published_models(models3d)
+    written = {"models-3d/current.json": json.dumps(current, ensure_ascii=False).encode(), **published}
+    if snapshot["cards"]:
+        written["knowledge-basic.json"] = json.dumps(snapshot, ensure_ascii=False).encode()
+    for name, data in written.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+    return {**models_files(), **lesson_files(snapshot), **{name: folder / name for name in written}}
+
+
 async def main(folder: Path, level: str, countries: list[str]) -> None:
     from . import site_identity
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    files = await export(Settings.from_environment(), site_identity.ORIGIN, folder, level, countries,
-                         lambda done, total: print(done, total, flush=True))
+    settings = Settings.from_environment()
+    data = await export(settings, site_identity.ORIGIN, folder / "catalog", level, countries, lambda done, total: print(done, total, flush=True))
+    files = {**{f"catalog/{name}": path for name, path in data.items()},
+             **{f"content/{name}": path for name, path in (await content(settings, folder / "content")).items()}}
     (folder / "files.json").write_text(json.dumps({name: str(path) for name, path in files.items()}), encoding="utf-8")
 
 

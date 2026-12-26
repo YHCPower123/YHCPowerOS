@@ -8,4 +8,4 @@ export interface RooftopDesign {
 }
 
 export type RooftopView = "plan" | "three";
-export type RooftopProduct = { visual?: import('../../../../services/platform-api/src/yhcpower_platform/identity_oem/product_visual.js').ProductVisual | null; key: string; label: string; model: string; widthMm: string; lengthMm: string; watts: string };
+export type RooftopProduct = { /** What the site design keeps about the product; see the desktop's productPlacement. */ visual?: any; key: string; label: string; model: string; widthMm: string; lengthMm: string; watts: string };

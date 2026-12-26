@@ -3,7 +3,7 @@ import type {KnowledgeSnapshot,KnowledgeVisualReference} from '../../../../../pa
 // In-process synthetic UI fixtures only. These IDs are not real account or publication grants.
 export const ratio:AiCitation={articleId:'QA-PV-RATIO',version:1,title:'〔合成〕自用率与用电覆盖率',sourceVersion:'fixture-only',excerptId:'ratio-definitions',section:'两个不同的分母',text:'光伏自用率＝现场使用的光伏电量÷光伏发电量；用电覆盖率＝光伏供给负荷的电量÷总负荷。',sources:[]};
 export const units:AiCitation={articleId:'QA-ENERGY-UNITS',version:3,title:'〔合成〕功率与电量单位',sourceVersion:'fixture-only',excerptId:'units',section:'MWh 是电量单位',text:'MWh 是电量单位，不能与功率单位 MW 混用。',sources:[]};
-export const visual:KnowledgeVisualReference={articleId:'QA-STORAGE-VISUAL',articleVersion:2,assetVersion:'V62',assetId:'storage-ci-cabinet',label:'〔合成〕储能接入图解路由',path:'/visual-v62/storage-systems.html?scene=storage-ci-cabinet'};
+export const visual:KnowledgeVisualReference={articleId:'QA-STORAGE-VISUAL',articleVersion:2,assetVersion:'V62',assetId:'storage-ci-cabinet',label:'〔合成〕储能接入图解路由',path:'/visual-v62/typical-scenes.html?scene=ci-storage'};
 export const visualCitation:AiCitation={...ratio,articleId:visual.articleId,version:2,title:'〔合成〕储能接入说明',excerptId:'storage',section:'接入边界',text:'这里仅验证图解入口与引用身份。',sources:[]};
 export const question='只按知识库回答：工厂用电 100 MWh，光伏发电 40 MWh，其中厂内用了 30 MWh，消纳率和覆盖全厂用电的比例分别是多少？';
 export const ratioAnswer:HomeAiAnswer={kind:'KNOWLEDGE',text:'按现场自用口径，消纳率为 **75%**（30÷40）；覆盖全厂用电的比例为 **30%**（30÷100）。两项分母不同，不能互换。\n\n[查看两种比例的定义](knowledge:QA-PV-RATIO) · [核对电量单位](knowledge:QA-ENERGY-UNITS)',citations:[ratio,units],relatedQuestions:[]};

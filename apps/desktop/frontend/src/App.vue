@@ -61,7 +61,7 @@ import ProductPayment from './features/account/ProductPayment.vue';
 import ProjectInputExportDialog,{projectInputExportAccountKey} from './features/coupling/ProjectInputExportDialog.vue';
 import {billMaterialInputExport} from './application/billMaterialInputExport';
 import {ProductWorkflow} from './application/productWorkflow';
-import {visualCatalog} from './application/productVisual';
+import {visualCatalog} from './application/productPlacement';
 import {ProductAccountWorkflow,type ProductAccountStatus} from './application/productAccount';
 import {type ProductCategory} from './application/productCatalog';
 import {productLibrarySections} from './features/products/productLibraryFilters';
@@ -223,6 +223,8 @@ desktopBrand.value=startBrand??null;
 /** What the installed program shows without an account brand: that of its OEM package, or none. */
 let installedBrand: DesktopBrand | null = null;
 const desktopBrandName = computed(() => desktopBrand.value?.name.trim() || defaultDesktopBrandName);
+const ModelLibraryPage = defineAsyncComponent(() => import("./features/assets3d/ModelLibraryPage.vue"));
+const ScenesPage = defineAsyncComponent(() => import("./features/assets3d/ScenesPage.vue"));
 const RooftopVisualEntry = defineAsyncComponent(() => import("./features/tools/RooftopVisualEntry.vue"));
 import { inspectReceivedSiteDesign,readSiteDesign,receiveSiteDesign,saveSiteDesign, visualScope, type SiteDesign } from "./infrastructure/projectVisuals";
 import {decodeCloudSiteDesign,encodeCloudSiteDesign} from './infrastructure/cloudVisualTransfer';
@@ -4595,6 +4597,8 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     <RooftopVisualEntry v-else-if="screen === 'rooftop-visual'" :key="productAccountState.epoch" ref="rooftopVisualEntry"
       :account-id="productAccountState.user?.userId" :account-epoch="productAccountState.user ? productAccountState.epoch : undefined"
       @create-project="createProjectFromVisual" @back="navigate('tools')" />
+    <ModelLibraryPage v-else-if="screen === 'models-3d'" />
+    <ScenesPage v-else-if="screen === 'scenes-3d'" :account-epoch="productAccountState.epoch" />
     <CouplingWorkspace v-else-if="screen === 'coupling-workspace'" :ports="couplingWorkspacePorts" :parameter-revision="coupledParameterRevision" :countries="priceCountries" :country-code="priceCountryCode" :context-key="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @country-change="changePriceCountry" @back="navigate('tools')" />
     <StorageSimulationToolPage v-else-if="screen === 'storage-simulation-tool'" :ports="couplingWorkspacePorts" :country-code="priceCountryCode" :parameter-revision="coupledParameterRevision" :countries="priceCountries" :context-key="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @country-change="changePriceCountry" @back="navigate('tools')" />
     <PvSimulationToolPage v-else-if="screen === 'pv-simulation-tool'" :input-export="saveInputPackage" :ports="couplingWorkspacePorts" :country-code="priceCountryCode" :parameter-revision="coupledParameterRevision" :countries="priceCountries" :context-key="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @country-change="changePriceCountry" @back="navigate('tools')" />

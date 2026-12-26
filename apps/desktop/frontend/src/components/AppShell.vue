@@ -11,9 +11,9 @@ import { workbench, availableNavigation, savedOrder, isToolPanel, fontPreference
 import WorkspaceSplitter from "./WorkspaceSplitter.vue";
 import PlatformContactDialog from "./PlatformContactDialog.vue";
 import { guardDesktopOnly, guardPreview, isWebEdition, webGuideKey } from "../application/webEdition";
-import { accessNotice, accessTo, accountAccessKey, missingAccess, type PaidTier } from "../application/accountAccess";
+import { accessNotice, accountAccessKey, missingAccess, shownAssets, toolEntry, type PaidTier } from "../application/accountAccess";
 import WebPreviewNotice from "./WebPreviewNotice.vue";
-import { expertNavigation, expertScreens, screenLabel, type ScreenId, type WorkMode } from "../app/screen";
+import { assetScreens, expertNavigation, expertScreens, screenLabel, type ScreenId, type WorkMode } from "../app/screen";
 import { projectLibraryFilters, type ProjectLibraryFilter } from "../application/projectLibrary";
 import {siteLogo,siteName,type DesktopBrand} from '../application/desktopBrand';
 
@@ -87,16 +87,20 @@ function saveSettings(order: ScreenId[], size: FontSize) {
 async function returnToDesktop(target?: ScreenId) {
   surface.value = "desktop";
   await nextTick();
-  if (target && target !== props.screen) navigate(target);
+  if (target && target !== props.screen) openTool(target);
   else settingsButton.value?.focus({preventScroll:true});
 }
-const shownDestinations = computed(() => destinations.filter(item => accessTo(access.value, item.id).level !== "HIDE"));
+const shownDestinations = computed(() => destinations.filter(item => toolEntry(access.value, item.id) !== null));
 const railItems = computed(() => navOrder.value.flatMap(id => shownDestinations.value.filter(item => item.id === id)));
 function isCurrent(id: ScreenId) {
   if (id === "start") return inWorkbench.value;
   if (id === "tools" && isToolPanel(props.screen) && !navOrder.value.includes(props.screen)) return true;
+  if (id === "rooftop-visual") return onAssets.value;
   return props.screen === id;
 }
+/** 3D资产 is one tool with three pages. */
+const onAssets = computed(() => assetScreens.includes(props.screen));
+const assetPages = computed(() => shownAssets(access.value));
 const parkSidebar = shallowRef<HTMLElement | null>(null);
 provide(parkNavigationHost, parkSidebar);
 const energyPage = computed(() => props.screen === "iot-operations");
@@ -186,6 +190,7 @@ const workspaceLayoutStyle = computed(() => ({
 const label = computed(() => screenLabel(props.screen));
 const sidebarTitle = computed(() => {
   if (energyPage.value) return "园区与企业";
+  if (onAssets.value) return "3D资产";
   return props.screen === 'project-workspace' || props.screen === 'project-ai' ? (props.activeProjectName || '项目测算') : props.screen === "start" ? "AI智能工作台" : props.screen === "price-library" ? "地区列表" : props.mode === "expert" && expertScreens.has(props.screen) ? "项目对话" : label.value;
 });
 const isExpertPage = computed(() => props.mode === "expert" && expertScreens.has(props.screen));
@@ -196,6 +201,10 @@ watch(brandUrl,()=>{logoFailed.value=false;});
 
 function navigate(screen: ScreenId) {
   emit("navigate", screen);
+}
+/** An entry of the navigation; a tool with several pages stays where it is when it is open already. */
+function openTool(screen: ScreenId) {
+  if (screen !== "rooftop-visual" || !onAssets.value) navigate(toolEntry(access.value, screen) ?? screen);
 }
 async function selectPriceCountry(event: Event) {
   const selector = event.target as HTMLSelectElement;
@@ -275,7 +284,7 @@ async function selectPriceCountry(event: Event) {
         <div class="approved-rail-shortcuts">
           <button v-for="item in railItems" :title="railMode==='icons'?undefined:item.label" :aria-label="item.label" :key="item.id" type="button" :data-screen="item.id"
             :class="{ active: isCurrent(item.id) }" :aria-current="isCurrent(item.id) ? 'page' : undefined"
-            @click="navigate(item.id)">
+            @click="openTool(item.id)">
             <span class="approved-rail-icon" aria-hidden="true">{{ item.icon }}</span><span>{{ item.short }}</span>
           </button>
         </div>
@@ -291,6 +300,9 @@ async function selectPriceCountry(event: Event) {
     <aside v-if="!inSettings && sidebarOpen" id="approved-context-sidebar" class="approved-context-sidebar" :aria-label="`${sidebarTitle}侧栏`">
       <header><h2 :title="sidebarTitle">{{ sidebarTitle }}</h2></header>
       <div v-if="energyPage" ref="parkSidebar" class="approved-side-scroll" data-park-directory />
+      <nav v-if="onAssets" class="price-region-list" aria-label="3D资产" data-assets-navigation>
+        <button v-for="page in assetPages" :key="page" type="button" :aria-pressed="screen === page" :aria-current="screen === page ? 'page' : undefined" :data-asset-page="page" @click="navigate(page)">{{ screenLabel(page) }}</button>
+      </nav>
       <slot v-if="screen === 'products'" name="product-categories" />
       <slot v-if="screen === 'account'" name="account-navigation" />
       <slot v-if="screen === 'knowledge'" name="knowledge-navigation" />

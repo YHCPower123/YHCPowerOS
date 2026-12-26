@@ -5,6 +5,7 @@ import { knowledgeBrandText, knowledgeSourceTitle } from "../../application/know
 import { knowledgeReaderImage, type KnowledgeVisualReference } from "../../../../../../packages/domain/src/platformKnowledge";
 import KnowledgeMarkdown from "./KnowledgeMarkdown.vue";
 import NativeKnowledgeImage from "./NativeKnowledgeImage.vue";
+import ScenePicture from '../assets3d/ScenePicture.vue';
 
 const props = withDefaults(defineProps<{ answer: HomeAiAnswer; brandName: string; visuals: KnowledgeVisualReference[];
   available?: boolean; connected?: boolean; accountEpoch?: number | undefined }>(), {available:false,connected:false});
@@ -73,7 +74,7 @@ function follow(id: string) {
           <span>查看原文总览图</span>
         </button>
         <button v-else-if="visual" type="button" class="knowledge-answer-media" aria-haspopup="dialog" @click="emit('openVisual', visual)">
-          <img :src="'/visual-v62/previews/' + visual.assetId + '.webp'" alt="" loading="lazy" />
+          <ScenePicture :scene="visual.assetId" />
           <span>查看 3D · {{ visual.label }}</span>
         </button>
       </aside>
@@ -101,7 +102,7 @@ h4 { margin: 12px 0 6px; font-size: var(--desktop-font-body); font-weight:500; l
 summary { color: #275574; cursor: pointer; padding-block:6px; }
 aside { display: grid; gap: 10px; align-content: start; }
 .knowledge-answer-media { display: grid; gap: 6px; text-align: start; padding: 8px; background: white; border: 1px solid #d2dfe9; border-radius: 8px; }
-.knowledge-answer-media img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #f0f5f8; }
+.knowledge-answer-media :deep(img) { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #f0f5f8; }
 dialog { max-width: 96vw; max-height: 95vh; border: 0; border-radius: 10px; }
 dialog img { display: block; width: min(88vw, 1600px); }
 @media (max-width: 800px) { .knowledge-answer-grid.has-media { grid-template-columns: minmax(0, 1fr); } }

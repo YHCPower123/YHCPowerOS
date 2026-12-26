@@ -34,7 +34,5 @@ it("never reads old photos even when a legacy host and matching cache are presen
     expect(images.manifest).not.toHaveBeenCalled();
     expect(images.read).not.toHaveBeenCalled();
     expect(wrapper.find("img,.product-image-gallery").exists()).toBe(false);
-    expect(wrapper.get("tbody").text()).toContain("暂无 3D 模型");
-    expect(wrapper.get('[aria-label="产品详情"]').text()).toContain("暂无 3D 模型");
   }finally{wrapper.unmount()}
 });

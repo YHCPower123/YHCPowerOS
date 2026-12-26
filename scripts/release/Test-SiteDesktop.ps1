@@ -29,10 +29,10 @@ logo = Path(sys.argv[2]).read_bytes()
 site = {"schemaVersion": 1, "origin": sys.argv[5], "environment": sys.argv[6], "name": sys.argv[7]}
 site = {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": logo}
 work = Path(sys.argv[4])
-# 第一个安装包带数据，更新包不带。这里没有真的基础数据，放两个小文件，看安装和升级是否保留它们。
-for name in ("old.txt", "curves.txt"):
+# 第一个安装包带数据，更新包不带。这里没有真的基础数据，放三个小文件，看安装和升级是否保留它们。
+for name in ("old.txt", "curves.txt", "model.glbz"):
     (work / name).write_text(name, encoding="utf-8")
-print(pack(Path(sys.argv[3]), site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt"}))
+print(pack(Path(sys.argv[3]), site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt", "content/web/models3d/files/model.glbz": work / "model.glbz"}))
 print(pack(Path(sys.argv[3]), site, work / "update.zip"))
 "@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name
 if ($LASTEXITCODE) { throw '没有做成安装包' }
@@ -59,7 +59,7 @@ finally { $payload.Dispose() }
 $installed = Join-Path $work '试装'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'package/双击绿色安装.exe') $installed
 if ($LASTEXITCODE) { throw '没有安装成功' }
-$data = 'site-data/catalog/old.txt', 'site-data/energy-sample/curves.txt' | ForEach-Object { Join-Path $installed $_ }
+$data = 'site-data/catalog/old.txt', 'site-data/energy-sample/curves.txt', 'site-data/content/web/models3d/files/model.glbz' | ForEach-Object { Join-Path $installed $_ }
 if ($data | Where-Object { !(Test-Path -LiteralPath $_) }) { throw '安装包里的数据没有装上' }
 Get-ChildItem -LiteralPath $installed -Recurse -File | ForEach-Object { "$($_.Length) $([IO.Path]::GetRelativePath($installed, $_.FullName))" } | Set-Content (Join-Path $Output 'files.txt')
 

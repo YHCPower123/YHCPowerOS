@@ -26,6 +26,25 @@ it('leaves hidden modules out of the navigation and the tool list', () => {
   expect(tools.text()).toContain('财务测算');
 });
 
+it('opens 3D资产 at the first part this person sees and lists only those parts', async () => {
+  const seen = (modules: AccountAccess['modules']) => ({ [accountAccessKey as symbol]: computed(() => ({ ...access, modules: { ...access.modules, ...modules } })) });
+  const parts = (page: ReturnType<typeof shell>['page']) => page.findAll('[data-asset-page]').map(button => button.text());
+  const open = (modules: AccountAccess['modules'], screen: ScreenId) => mount(AppShell, { props: { screen, mode: 'ai' }, global: { provide: seen(modules) } });
+  const all = open({ products: 'USE', 'rooftop-visual': 'USE' }, 'models-3d');
+  expect(all.get('.approved-context-sidebar h2').text()).toBe('3D资产');
+  expect(parts(all)).toEqual(['AI效果图', '3D模型库', '3D场景']);
+  expect(all.get('[aria-current=page][data-asset-page]').text()).toBe('3D模型库');
+  await all.get('[data-asset-page=scenes-3d]').trigger('click');
+  expect(all.emitted('navigate')).toEqual([['scenes-3d']]);
+
+  const some = { products: 'HIDE', 'rooftop-visual': 'HIDE' } as const;
+  expect(parts(open(some, 'scenes-3d'))).toEqual(['3D场景']);
+  const tools = mount(ToolsPage, { props: { panel: null }, global: { provide: seen(some) } });
+  await tools.get('[data-tool=rooftop-visual]').trigger('click');
+  expect(tools.emitted('navigate')).toEqual([['scenes-3d']]);
+  expect(mount(ToolsPage, { props: { panel: null }, global: { provide: seen({ ...some, knowledge: 'HIDE' }) } }).find('[data-tool=rooftop-visual]').exists()).toBe(false);
+});
+
 it('shows a page that may only be looked at and asks for exactly what is missing', async () => {
   const signIn = shell('knowledge').page;
   expect(signIn.get('[data-access-notice]').text()).toContain('登录后可以使用知识库');

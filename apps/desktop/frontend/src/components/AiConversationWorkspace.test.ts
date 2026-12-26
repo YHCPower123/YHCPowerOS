@@ -456,9 +456,9 @@ it("renders a knowledge answer with its cited table and accepts media only for t
   expect(card.find("aside").exists()).toBe(false);
   const visuals = [
     { articleId:citation.articleId, articleVersion:2, assetId:"ci-cabinet-interior", assetVersion:"V62" as const,
-      label:"一体储能柜内部", path:"/visual-v62/storage-interior.html?asset=cabinet" as const },
+      label:"一体储能柜内部", path:"/visual-v62/typical-scenes.html?scene=cabinet" as const },
     { articleId:citation.articleId, articleVersion:2, assetId:"storage-flow", assetVersion:"V62" as const,
-      label:"储能层级与系统", path:"/visual-v62/storage-flow.html" as const },
+      label:"储能层级与系统", path:"/visual-v62/typical-scenes.html?scene=big-storage" as const },
   ];
   await wrapper.setProps({ conversation:[{id:1,message:"功率单位？",assistant:{
     ...assistant, knowledgeMedia:[{...assistant.knowledgeMedia[0]!,version:2}], visualReferences:visuals,

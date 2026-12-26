@@ -11,6 +11,11 @@ static READER:Mutex<()>=Mutex::new(());
 static MANIFEST:OnceLock<Result<Value,String>>=OnceLock::new();
 fn hash(bytes:&[u8])->String{format!("{:x}",Sha256::digest(bytes))}
 fn lite_asset(app:&tauri::AppHandle,path:&str)->Result<(Vec<u8>,String),String>{
+ // The website's own files are checked by the installer, or when they are fetched; the list below knows the program's.
+ if let Some(bytes)=crate::site_content::read(&format!("web/{path}")){
+  let mime=match path.rsplit('.').next().unwrap_or(""){"glb"|"glbz"=>"model/gltf-binary","webp"=>"image/webp","png"=>"image/png",_=>"image/jpeg"};
+  return Ok((bytes,mime.into()));
+ }
  let policy:Value=serde_json::from_str(include_str!("../../frontend/knowledge-member-tiers.json")).map_err(|_|"KNOWLEDGE_MEDIA_INVALID")?;
  let relative=path.strip_prefix("visual-v62/").ok_or("KNOWLEDGE_MEDIA_INVALID")?;
  let expected=&policy["files"][relative];
@@ -117,6 +122,7 @@ fn deliver(app:&tauri::AppHandle,path:&str)->Result<(Vec<u8>,String),String>{
    Ok(binding)if binding["demo"].as_str()==Some(demo)=>data(relative)?,
    Ok(_)=>None,Err(error)if error=="KNOWLEDGE_MEDIA_VERSION_MISMATCH"=>None,Err(error)=>return Err(error)
   }};
+  let local=local.or_else(||{let mime=declared_demo_media(&snapshot,id,version,relative).ok()?;Some((crate::site_content::read(&format!("knowledge-v2/{relative}"))?,mime))});
   if let Some(value)=local{value}else{tauri::async_runtime::block_on(access.read_declared_knowledge_media(&store.0,id,version,relative))?}
  };
  let confirmed=tauri::async_runtime::block_on(access.read_platform_knowledge(&store.0,false))?.ok_or("KNOWLEDGE_AUTHORIZATION_REQUIRED")?;

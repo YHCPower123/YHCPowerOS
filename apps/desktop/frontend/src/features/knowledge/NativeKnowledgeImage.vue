@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import {onBeforeUnmount, ref, watch} from 'vue';
 import {invokeDesktopCommand} from '../../infrastructure/desktopBridge';
+import {contentArrivals} from '../../infrastructure/siteContent';
 const props=defineProps<{path?:string|undefined;articleId:string;articleVersion:number;size:'thumbs'|'covers';available:boolean;connected:boolean;member?:boolean;privateOriginal?:boolean;accountEpoch?:number|undefined}>();
 const emit=defineEmits<{unavailable:[]}>();
 const source=ref((props.member||props.privateOriginal)?undefined:props.path);
 let epoch=0,attempted=false,ownedUrl:string|undefined;
 function retire(){epoch++;if(ownedUrl)URL.revokeObjectURL(ownedUrl);ownedUrl=undefined;attempted=false;source.value=(props.member||props.privateOriginal)?undefined:props.path;}
 watch(()=>[props.path,props.articleId,props.articleVersion,props.available,props.connected,props.member,props.privateOriginal,props.accountEpoch],()=>{retire();if(props.member||props.privateOriginal)void recover();},{flush:'sync',immediate:true});
+// Read once more when missing pictures have arrived.
+const turn=ref(0);
+watch(contentArrivals,()=>{if(!attempted||ownedUrl)return;retire();turn.value++;if(props.member||props.privateOriginal)void recover();});
 onBeforeUnmount(retire);
 async function recover(){
  if(attempted||!props.available||!props.path||(props.member&&(!props.connected||props.accountEpoch===undefined))){emit('unavailable');return;}
@@ -20,4 +24,4 @@ async function recover(){
  }catch{if(ticket===epoch)emit('unavailable');/* Never turn a denied resource into public content. */}
 }
 </script>
-<template><img :src="source" @error="recover" /></template>
+<template><img :key="turn" :src="source" @error="recover" /></template>

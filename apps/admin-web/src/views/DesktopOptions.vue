@@ -11,6 +11,7 @@ const change = (value: Partial<DesktopOptions>) => { choice.value = { ...choice.
 const why = (country: DesktopCountry) => !country.supported ? '桌面端还不支持' : !country.province ? '服务器上还没有数据' : '';
 const chosen = computed(() => props.desktop.countries.filter(country => choice.value.countries.includes(country.code)));
 const withoutDistricts = computed(() => chosen.value.filter(country => !country.all).map(country => country.name).join('、'));
+const size = (bytes: number) => bytes < 1048576 ? '不到 1 MB' : `约 ${Math.round(bytes / 1048576)} MB`;
 const anything = computed(() => props.desktop.countries.some(country => !why(country)));
 
 function level(data: DesktopOptions['data']) {
@@ -42,10 +43,18 @@ function add(event: Event) {
         @change="country(item.code, ($event.target as HTMLInputElement).checked)" /><span>{{ item.name }}<small v-if="why(item)">（{{ why(item) }}）</small></span></label>
       <p>带到哪一级</p>
       <label><input type="radio" name="desktop-level" :checked="choice.data === 'PROVINCE'" data-level="PROVINCE" @change="change({ data: 'PROVINCE' })" />
-        <span><b>省级</b> 安装包约 220 MB。含省和市，区县用到时再下载。</span></label>
+        <span><b>省级</b> 安装包约 270 MB。含省和市，区县用到时再下载。</span></label>
       <label :class="{ off: withoutDistricts }"><input type="radio" name="desktop-level" :checked="choice.data === 'ALL'" :disabled="!!withoutDistricts" data-level="ALL" @change="change({ data: 'ALL' })" />
-        <span><b>全部</b> 安装包约 530 MB。含省、市和全部区县。<small v-if="withoutDistricts">（{{ withoutDistricts }}还没有区县数据）</small></span></label>
-      <p class="muted">大小按中国的完整数据计算，本站数据较少时安装包也较小。产品图片和 3D 模型在打开时下载。</p>
+        <span><b>全部</b> 安装包约 580 MB。含省、市和全部区县。<small v-if="withoutDistricts">（{{ withoutDistricts }}还没有区县数据）</small></span></label>
+      <p class="muted">大小按中国的完整数据计算，本站数据较少时安装包也较小。</p>
+      <p>一起带上</p>
+      <ul data-contents>
+        <li>产品库和基础知识库文章</li>
+        <li v-for="item in desktop.contents" :key="item.name" :class="{ off: !item.ready }">{{ item.name }}<small>（{{ item.ready ? size(item.sizeBytes) : '服务器上还没有' }}）</small></li>
+      </ul>
+      <p>选“全部”时还可以带上</p>
+      <label v-for="item in desktop.advanced" :key="item.code" class="off"><input type="checkbox" disabled :data-advanced="item.code" /><span>{{ item.name }}<small>（本站还没有这类内容）</small></span></label>
+      <p class="muted">会员才能看的内容不放进安装包，会员打开时从网站读取。</p>
     </div>
   </fieldset>
 
@@ -76,4 +85,5 @@ label b { margin-right: .4rem; }
 .inner { display: grid; gap: .5rem; padding-left: 1.6rem; }
 .inner p { margin: .25rem 0 0; }
 .file { display: grid; }
+ul { display: grid; gap: .25rem; margin: 0; padding-left: 1.2rem; }
 </style>

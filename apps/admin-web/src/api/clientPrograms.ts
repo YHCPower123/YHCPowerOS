@@ -26,7 +26,9 @@ export type DesktopPrograms = Readonly<{
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING';
     /** Chosen last time; new versions that are made by themselves use them too. */
-    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean }>;
+    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean;
+    /** Comes along with base data: product pictures, 3D files, lessons. `advanced` is for ALL only. */
+    contents: readonly Readonly<{ name: string; ready: boolean; sizeBytes: number }>[]; advanced: readonly Readonly<{ code: string; name: string; ready: boolean }>[] }>;
 
 const reasons: Readonly<Record<string, string>> = {
   UPDATER_NOT_RUNNING: '服务器上的更新助手没有运行，请联系维护人员。',

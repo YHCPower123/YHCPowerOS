@@ -13,7 +13,8 @@ const options = { data: 'NONE', countries: [], language: 'zh-CN', simulator: fal
 const countries = [{ code: 'CN', name: '中国', supported: true, province: true, all: true }, { code: 'LA', name: '老挝', supported: true, province: true, all: false },
   { code: 'VN', name: '越南', supported: true, province: false, all: false }];
 const languages = [{ code: 'zh-CN', name: '中文', ready: true }, { code: 'en', name: '英文', ready: false }];
-const none = { options, countries, languages, sampleReady: false, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
+const contents = [{ name: '产品图片、3D 模型和 3D 场景', ready: true, sizeBytes: 17 * 1048576 }, { name: '知识库图片', ready: false, sizeBytes: 0 }];
+const none = { options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
 const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
@@ -135,6 +136,8 @@ it('offers only the data, languages and samples that this site has', async () =>
   await page.get('[data-level=WITH]').trigger('change');
   expect((page.get('[data-country=CN]').element as HTMLInputElement).checked).toBe(true);
   expect(page.get('[data-country=VN]').attributes('disabled')).toBeDefined();
+  expect(page.get('[data-contents]').text()).toContain('3D 场景（约 17 MB）知识库图片（服务器上还没有）');
+  expect(page.get('[data-advanced=SCENES]').attributes('disabled')).toBeDefined();
   await page.get('[data-level=ALL]').trigger('change');
   await page.get('[data-country=LA]').setValue(true);
   expect(page.get('[data-level=ALL]').attributes('disabled')).toBeDefined();

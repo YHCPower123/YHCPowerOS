@@ -347,7 +347,7 @@ it('opens existing previews and defaults to a saved drawing until the user choos
   expect(bridge.setReferenceImage).toHaveBeenCalledWith(expect.objectContaining({name:'原项目底图'}));
   const select=editor.get<HTMLSelectElement>('select[aria-label="选择光伏组件用于设计"]');
   await select.setValue(productKey);
-  expect(bridge.setModuleProduct).toHaveBeenCalledWith({widthMm:1200,lengthMm:2300,watts:600});
+  expect(bridge.setModuleProduct).toHaveBeenCalledWith({widthMm:1200,lengthMm:2300,watts:600,visual:expect.objectContaining({productId:'test-pv',sizeMm:[1200,30,2300]})});
   let completeSave!: (revision:string)=>void;
   vi.mocked(saveSiteDesignIfCurrent).mockImplementationOnce(()=>new Promise<string>(resolve=>{completeSave=resolve;}));
   host.dispatchEvent(new Event('yhc-v62-change'));

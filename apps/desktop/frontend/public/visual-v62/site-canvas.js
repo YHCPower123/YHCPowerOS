@@ -1,6 +1,7 @@
 import {validGuides,validateCanvasDraft} from './site-canvas-draft.js';
 import {inspectFallbackDesign,restoreFallbackMedia,guardFallbackDraft} from './site-cloud-transfer.js';
 import {createSite,siteProductModel,serializeSite,validateSite,computeLayout,siteZoneOutline,siteBuildingFootprint,roofHeight,buildingRoof,buildingFromShape,environmentFromShape,environmentProfile,environmentTypes,makeBuildingProfile,updateBuildingProfile,makePvArray} from './site-workbench-core.js';
+import {usualDevices} from './site-workbench-geometry.js';
 import {makeProposal,transformSelection,boundaryWarnings,autoPlaceRoofPv} from './site-canvas-actions.js';
 import {createShape,normalizeShape,shapeOutline,shapeHandles,editShape,zoneFromShape,shapeEdgeLength,scaleShapeToEdge,scaleShapeBy,constrainDrag} from './site-canvas-shapes.js';
 import {marqueeSelect} from './site-canvas-marquee.js';
@@ -455,27 +456,12 @@ function addPoint(point,surface,screen){
  const p=kind==='guide'?surface:point;if(!p||!Array.isArray(p)||p.some(x=>!Number.isFinite(x)))return;
  if(deviceKinds.includes(kind)){
   const model=tool.visual;
-  // Both positions are explicit. The first click remains transient until the pair is complete.
-  if(tool.companion){
-   if(!tool.mainPoint){
-    tool.mainPoint=[p[0],p[1]];
-    notice(kind==='charging'?'主机位置已选。点选终端位置，Esc 取消整组。':'主柜位置已选。点选附加柜位置，Esc 取消整组。');scheduleDraw();return;
-   }
-   const [x,z]=tool.mainPoint,aux=tool.companion;
-   if(Math.abs(p[0]-x)<(model.sizeMm[0]+aux.sizeMm[0])/2000 && Math.abs(p[1]-z)<(model.sizeMm[2]+aux.sizeMm[2])/2000){
-    notice('两个外形重叠。请为'+(kind==='charging'?'终端':'附加柜')+'另选位置，或 Esc 取消整组。');return;
-   }
-   const pair=copy(scene),mainId=nextId(kind),auxId=nextId(aux.kind),liquid=kind==='charging';
-   pair.devices.push({id:mainId,kind,name:model.productId+(liquid?' 主机':' 主柜'),productId:model.productId,visual:model,x,z,yaw:0},
-    {id:auxId,kind:aux.kind,name:aux.productId+(liquid?' 终端':' 附加柜'),productId:aux.productId,visual:aux,x:p[0],z:p[1],yaw:0});
-   cancelTool();selection=new Set([mainId,auxId]);commit(pair,{message:liquid?'主机和终端已放好。':'主柜和附加柜已放好。'});return;
-  }
   const id=nextId(kind),next=copy(scene);
   const unique=['pcc','grid'].includes(kind)?next.devices.find(d=>d.kind===kind):null;
   if(unique){unique.x=p[0];unique.z=p[1];selection=new Set([unique.id]);}else{next.devices.push({id,name:model?model.productId:names[kind],kind:kind.replace(/-device$/,''),x:p[0],z:p[1],yaw:0,
    ...(model?{visual:model,productId:model.productId}:{})});selection=new Set([id]);}
   if(kind==='pcc')next.settings.pccConfirmed=false;
-  cancelTool();commit(next,{message:'已放置 '+(model?model.productId+' 参考外形'+(model.approximateDepth?'（纵深约 '+model.sizeMm[2]+' mm）':''):names[kind])+'。'});return;
+  cancelTool();commit(next,{message:'已放置 '+(model?model.productId:names[kind])+'。'});return;
  }
  if(isShapeTool(kind)){
   if(shapeKind!=='line'&&tool.points.length){addZone(createShape(shapeKind,tool.points[0],p));return;}
@@ -614,7 +600,7 @@ function screenShapes(){
    }else polys=solid(poly,0,height);
   }else if(deviceKinds.includes(o.kind)||['storage','charger'].includes(o.kind)){
    const d=placements.get(o.id)??o;
-   const dims=o.visual?[o.visual.sizeMm[0]/1000,o.visual.sizeMm[2]/1000,o.visual.sizeMm[1]/1000]:{storage:[1.7,1.4,2.4],pcs:[1.3,.85,2],inverter:[1.2,.7,1.6],bus:[1.42,1.02,2.2],grid:[1.1,.85,2.3],charger:[.83,.74,1.85],pcc:[.62,.62,.8]}[o.kind]??[1,1,1.4];
+   const usual=usualDevices[o.kind]?.size,dims=o.visual?[o.visual.sizeMm[0]/1000,o.visual.sizeMm[2]/1000,o.visual.sizeMm[1]/1000]:usual?[usual[0],usual[2],usual[1]]:o.kind==='pcc'?[.62,.62,.8]:[1,1,1.4];
    polys=solid(rect(o.x,o.z,d.w??dims[0],d.d??dims[1],o.yaw),d.y??0,(d.y??0)+(d.h??dims[2]));
   }
   if(polys?.length)list.push({id:o.id,polygons:polys});
@@ -1272,17 +1258,12 @@ async function buildHostProposal(){
 function placeProduct(input){
  ensureScope();
  const model=siteProductModel(input,input?.kind,input?.productId);
- const liquid=model?.kind==='charging';
- const companion=input?.auxiliary&&siteProductModel(input.auxiliary,liquid?'terminal':'auxiliary',model?.productId);
- if((model?.part==='main' && (!companion||companion.version!==model.version||companion.configurationVersion!==model.configurationVersion))||
-   (input?.auxiliary && model?.part!=='main'))throw Error('请核对配套设备的型号与版本。');
  if(!model||model.kind==='pv'||model.kind==='auxiliary'||model.kind==='terminal'||visionPreview||gesture||shapeDrag||draftScene||tool||renderGallery.isBusy())
   throw Error('请先完成当前编辑。');
  selectStep('devices');
  startTool(model.kind==='storage'?'storage-device':model.kind);
  tool.visual=model;
- tool.companion=companion;
- notice((companion?(liquid?'先选主机，再选终端。Esc 取消整组。':'先选主柜位置，再选附加柜位置。Esc 取消整组。'):'点选放置 '+model.productId+'，右键或 Esc 取消。'));
+ notice('点选放置 '+model.productId+'，右键或 Esc 取消。');
 }
 async function setModuleProduct({widthMm,lengthMm,watts,visual}={}){
  ensureScope();

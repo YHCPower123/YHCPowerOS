@@ -683,6 +683,8 @@ def create_app(
         models3d = knowledge.models3d = Models3dService(
             calculation_rule_repository, PostgresModelRepository(resolved_settings.database_url.get_secret_value()))
         app.include_router(create_models3d_router(models3d, account_service, access_gate, web, commerce.oem_member))
+    from .desktop_content import DesktopContent, create_desktop_content_router
+    app.include_router(create_desktop_content_router(DesktopContent(knowledge, models3d), access_gate))
     app.include_router(create_ai_router(resolved_settings, access_gate, knowledge, billing, trial=trial,
                                         visual_settings=models3d and models3d.visual))
     if background_tasks and wechat_client is not None and resolved_settings.database_url is not None:

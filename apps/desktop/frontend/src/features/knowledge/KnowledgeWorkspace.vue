@@ -15,6 +15,7 @@ import NativeKnowledgeImage from "./NativeKnowledgeImage.vue";
 import KnowledgeMarkdown from "./KnowledgeMarkdown.vue";
 import KnowledgeDemo from "./KnowledgeDemo.vue";
 import KnowledgeVisualDialog from "./KnowledgeVisualDialog.vue";
+import ScenePicture from "../assets3d/ScenePicture.vue";
 import type { KnowledgeNavigationEntry } from "./KnowledgeNavigation.vue";
 import { articleMatches, knowledgeTopics, orderedKnowledgeCards } from "./knowledgeDiscovery";
 import { acceptKnowledgeHome, keepKnowledgeHome, knowledgeHomeOf, readKnowledgeHome, type KnowledgeHome } from "./knowledgeHome";
@@ -528,7 +529,7 @@ onBeforeUnmount(() => {
             @focusin="demoFocused = true" @focusout="demoFocused = false">
             <button type="button" class="knowledge-visual-entry" aria-haspopup="dialog"
               @click="visualDialog?.open(visualPreview.assetId)">
-              <img :src="`/visual-v62/previews/${visualPreview.assetId}.webp`" alt="">
+              <ScenePicture :scene="visualPreview.assetId" />
               <span>{{ visualPreview.label }}{{ demoVisuals.length ? ' · 3D 演示' : '' }}</span>
             </button>
             <div v-if="demoVisuals.length > 1" class="knowledge-visual-controls">
@@ -687,7 +688,7 @@ input { flex: 1; min-width: 130px; }
   position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; padding: 0;
   background: #dce9ee; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 4px 14px #173a6626; text-align: start;
 }
-.knowledge-visual-entry img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.knowledge-visual-entry :deep(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .knowledge-reader-title .knowledge-visual-entry span {
   position: absolute; inset: auto 0 0; padding: 14px 9px 7px; color: #fff;
   background: linear-gradient(transparent, rgb(13 35 53 / 92%)); line-height: 1.35;

@@ -441,7 +441,7 @@ def test_workspace_has_no_assistant_and_keeps_its_security_policy(tmp_path):
     client, _, _ = client_for(tmp_path)
     response = client.get("/workspace")
     assert response.status_code == 200
-    assert "__PRODUCT_VISUAL__" not in response.text and "function productVisual" in response.text
+    assert "/models3d/library.json" in response.text
     # The mini program shows this page, and WeChat requires a filing for AI features.
     assert not re.search(r"/api/v2/ai/|web-login/voice|人工智能|\bAI\b(?!/)", response.text)
     assert "登录后继续" in response.text

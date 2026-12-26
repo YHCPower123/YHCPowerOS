@@ -14,7 +14,7 @@ beforeEach(()=>{
   throw Error('UNEXPECTED_FIXTURE_COMMAND');
  });
 });
-afterEach(()=>vi.restoreAllMocks());
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 const button=(w:any,text:string)=>{const found=w.findAll('button').find((b:any)=>b.text()===text);expect(found,'visible button '+text).toBeTruthy();return found!;};
 it('mounts the real conversation, distinct source cards, reader and return without service or account writes',async()=>{
  const w=mount(Replay);
@@ -52,6 +52,7 @@ it('forwards a denied synthetic reference to the existing login event without sh
  }finally{w.unmount();}
 });
 it('opens the real visual dialog for the bound scene and closes back to the same answer',async()=>{
+ vi.stubGlobal('fetch',async()=>new Response('<script src="./typical-scenes.js"></script>'));
  const w=mount(Replay);
  try{await button(w,'3D入口路由').trigger('click');await flushPromises();await w.get('.knowledge-answer-media').trigger('click');await flushPromises();
   const d=w.get('.knowledge-visual-dialog');expect(d.attributes()).toHaveProperty('open');expect(d.get('iframe').attributes('src')).toBe(visual.path);expect(d.get('iframe').attributes('title')).toBe(visual.label);

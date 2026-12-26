@@ -6,7 +6,6 @@ import {flushPromises} from '@vue/test-utils';
 // The page that the mini program embeds. It is served as one file, so it runs here as the phone gets it.
 const dir=resolve(process.cwd(),'../../../services/platform-api/src/yhcpower_platform/identity_oem');
 const html=readFileSync(resolve(dir,'product_web_workspace.html'),'utf8');
-const visual=readFileSync(resolve(dir,'product_visual.js'),'utf8').replaceAll('export function ','function ').replaceAll('export async function ','async function ');
 const node=(id:string)=>document.getElementById(id)!;
 const account={userId:'synthetic-user',displayName:'合成用户',expiresAt:'invalid'};
 const articles={categories:[{id:'pv',label:'光伏'}],cards:[
@@ -48,7 +47,7 @@ async function open(query:string){
  });
  vi.stubGlobal('fetch',fetcher);
  const source=[...html.matchAll(/<script nonce="__NONCE__">([\s\S]*?)<\/script>/g)].map(match=>match[1]).join('\n')
-  .replace('__PRODUCT_VISUAL__',()=>visual).replace(/__MINI_\w+_ENABLED__/g,'true').replace('document.currentScript.nonce',"''").replace('document.head.append(sdk);','');
+  .replace(/__MINI_\w+_ENABLED__/g,'true').replace('document.currentScript.nonce',"''").replace('document.head.append(sdk);','');
  new Function(source)();
  await flushPromises();await flushPromises();
  return fetcher;

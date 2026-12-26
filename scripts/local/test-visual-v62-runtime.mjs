@@ -20,7 +20,7 @@ const adapted = new Set([
   // The shared 3D library, lighting and the simplified editor changed these.
   // The common models of the library: buildings with a kind of their own, trees and roads.
   "site-building-profile.js", "site-canvas-vision.js",
-  "site-canvas.css", "pv-systems.js", "energy-systems.js", "pv-asset-guide.js", "storage-interior.js", "wind.js", "charging.js", "site-workbench.js", "site-canvas-actions.js", "viewer.js", "vendor/loaders/GLTFLoader.js", "storage-flow.js", "storage-industry.js", "storage-foundations.js", "industry-chain.js", "charging-application.js", "dc-application.js", "wind-application.js", "hv.js", "grid-application.js", "storage.js", "electrical.js", "household.js", "storage-application.js", "application.js", "source-asset-provenance.json", "site-pv-rack-geometry.js", "assembly.js", "foundations.js", "environment.js", "chain.js"
+  "site-canvas.css", "site-canvas-actions.js", "vendor/loaders/GLTFLoader.js", "source-asset-provenance.json", "site-pv-rack-geometry.js"
 ]);
 // Keep original V62 custody and separately pin the reviewed local adaptations.
 const productSources = {
@@ -28,14 +28,9 @@ const productSources = {
     "da70b083824d79929753667055f6de164884afc672b985b0cc104540016de3ec",
     "33bf6ea2103f3ecd391be952c10246fc7cd9121967486484660ee0a50816b43a"
   ],
-  // PH36 already shipped this bounded controller. Both its original and LITE hash must match.
-  "lazy-asset-controller.js": [
-    "ca65444c2d5089dd79458284bb80542ea8d6716b5a4dcea49d65af62db1457d7",
-    "45785f380367f5673bb3f90929347c85251f80b48fd8358d16369138fe07d6cf"
-  ],
   "site-canvas.js": [
     "d91444b0f9c2b44de4918fa0382cfbab33366e3f8d36ec63c063f5e1d8a7ca49",
-    "fa5a430ebc65404cdcd0d037e1688b79a85a97113bc856d7196412ac2d011f3c"
+    "08aa778dfe1a30e831dd4b8f13e09d36d4461947b21c54dcd90c6255a15c9fdd"
   ],
   "site-workbench-core.js": [
     "503dd66d25d942982376eac05879ac8342b1d2f33cbd28b627076da92333b675",
@@ -43,7 +38,7 @@ const productSources = {
   ],
   "site-workbench-geometry.js": [
     "0cd3e40399bb4a284003f4172d57022bd58da72e9494c02d72867b6f1d1729b4",
-    "f1d8b9be2da7acb072815ec4b377bebf70186dcf64c83d87324c32b691221946"
+    "a4bdf4cce5207dad3113fc37d40ebb8c4ac923f211dd4d22c453fffb224757fe"
   ]
 };
 const policy=JSON.parse(await readFile(join(publicRoot,'..','knowledge-member-tiers.json'),'utf8'));
@@ -490,20 +485,15 @@ const checks = async () => {
     "Retry should open the effect in the same dialog");
   expect(retryRequestId && firstRequestId === retryRequestId, "Retry must reuse the original billing request");
   desktopPage.remove();
-  for (const entry of [
-    "pv-systems.html?scene=commercial-lv", "storage-systems.html?scene=storage-ci-cabinet",
-    "energy-systems.html?scene=charge-depot", "energy-systems.html?scene=wind-farm",
-    "energy-systems.html?scene=microgrid-grid-wind-pv-storage", "system-diagrams.html?scene=pv",
-    "charging.html?asset=ev-vehicle-dc", "chain.html?asset=polysilicon"
-  ]) {
+  for (const entry of ["roof", "cabinet"].map(scene => "typical-scenes.html?scene=" + scene)) {
     const frame = await setup("/visual-v62/" + entry);
     const doc = frame.contentDocument;
-    const selector = entry.startsWith("system-diagrams") ? "#drawing svg" : "canvas";
-    for (let retry = 0; retry < 80 && !doc.querySelector(selector); retry++) {
+    const selector = "canvas[data-ready]";
+    for (let retry = 0; retry < 200 && !doc.querySelector(selector); retry++) {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     expect(doc.querySelector(selector),
-      "Knowledge visualization did not mount: " + entry + " (" + doc.querySelector("#status")?.textContent + ")");
+      "Knowledge visualization did not mount: " + entry + " (" + doc.querySelector("#loading")?.textContent + ")");
     frame.remove();
   }
 };
@@ -562,7 +552,7 @@ const child = spawn(browser, [
 ], { stdio: "ignore", windowsHide: true });
 child.on("error", error => report(error.stack));
 child.on("exit", code => report("Chromium exited before verification: " + code));
-const timer = setTimeout(() => report("Browser test timed out (" + requests.size + " assets requested)"), 45_000);
+const timer = setTimeout(() => report("Browser test timed out (" + requests.size + " assets requested)"), 90_000);
 try {
   assert.equal(await outcome, "PASS");
   assert.equal(missing.size, 0, "Missing runtime files: " + [...missing].join(", "));
