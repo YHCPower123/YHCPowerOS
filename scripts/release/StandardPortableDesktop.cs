@@ -312,7 +312,7 @@ internal static class StandardPortableDesktop
             };
             page.Controls.Add(logo);
             AddText(Text, 28, 456, 54, true);
-            AddText("版本 " + InstalledCopy.Shown(payload.Version) + "  ·  " + PortableDesktop.EditionName, 84, 460, 24);
+            AddText("版本 " + payload.Version + "  ·  " + PortableDesktop.EditionName, 84, 460, 24);
             AddText("新能源项目管理\n光伏及储能方案测算\n运行仿真\n投资分析\n方案输出",
                 132, 522, 132);
             if (payload.InvalidBrand)
@@ -341,9 +341,9 @@ internal static class StandardPortableDesktop
             ClearPage();
             int order = InstalledCopy.Compare(payload.Version, copy.Version);
             AddText(order > 0 ? "升级已安装的软件" : order == 0 ? "已安装这个版本" : "已安装更新的版本", 28, 556, 46, true);
-            AddText(order > 0 ? "已安装 " + InstalledCopy.Shown(copy.Version) + "，将升级到 " + InstalledCopy.Shown(payload.Version) + "。原来的桌面图标会打开新版本，项目、设置和登录都会保留。" :
-                order == 0 ? "电脑上已经是 " + InstalledCopy.Shown(copy.Version) + "。如果软件不能正常使用，可以重新安装，项目、设置和登录都会保留。" :
-                "已安装 " + InstalledCopy.Shown(copy.Version) + "，这个安装包是较旧的 " + InstalledCopy.Shown(payload.Version) + "。要换成旧版本吗？", 87, 556, 56);
+            AddText(order > 0 ? "已安装 " + copy.Version + "，将升级到 " + payload.Version + "。原来的桌面图标会打开新版本，项目、设置和登录都会保留。" :
+                order == 0 ? "电脑上已经是 " + copy.Version + "。如果软件不能正常使用，可以重新安装，项目、设置和登录都会保留。" :
+                "已安装 " + copy.Version + "，这个安装包是较旧的 " + payload.Version + "。要换成旧版本吗？", 87, 556, 56);
 
             List<InstalledCopy> copies = installed.Status == TaskStatus.RanToCompletion ? installed.Result : new List<InstalledCopy>();
             if (copies.Count > 1 && copies.Contains(copy))
@@ -351,7 +351,7 @@ internal static class StandardPortableDesktop
                 AddText("电脑上有多份，请选择：", 150, 556, 24);
                 var choice = new ComboBox { Left = 32, Top = 178, Width = 556, DropDownStyle = ComboBoxStyle.DropDownList };
                 foreach (InstalledCopy item in copies)
-                    choice.Items.Add(InstalledCopy.Shown(item.Version) + "　" + item.Folder);
+                    choice.Items.Add(item.Version + "　" + item.Folder);
                 choice.SelectedIndex = copies.IndexOf(copy);
                 choice.SelectionChangeCommitted += delegate {
                     int index = choice.SelectedIndex;
@@ -500,7 +500,7 @@ internal static class StandardPortableDesktop
 #endif
             ClearPage();
             AddText(work + "完成", 28, 556, 46, true);
-            AddText(shortcutCreated && previous != null ? "从桌面图标打开，就是 " + InstalledCopy.Shown(payload.Version) + "。" :
+            AddText(shortcutCreated && previous != null ? "从桌面图标打开，就是 " + payload.Version + "。" :
                 shortcutCreated ? "已创建" + (payload.Brand == null ? OfficialName : payload.Brand.Name) + "桌面快捷方式。" :
                 "桌面快捷方式创建失败，可从下方直接启动软件。", 88, 556, 42);
             AddText("安装位置\n" + destination, 151, 556, 108);

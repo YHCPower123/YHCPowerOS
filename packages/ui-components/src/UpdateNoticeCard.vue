@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { shownVersion } from '../../domain/src/version';
 import { computed } from 'vue';
 
 /** What users see when a newer desktop version is available; the admin preview shows the same card. */
 const props = defineProps<{ productName: string; version: string; notes: string; currentVersion?: string; sizeBytes?: number }>();
 const lines = computed(() => props.notes.split(/\r?\n/).map(line => line.replace(/^\s*(?:[-*•·]|\d+[.、])\s*/, '').trim()).filter(Boolean));
 const facts = computed(() => [
-  props.currentVersion && `当前版本 ${shownVersion(props.currentVersion)}`,
+  props.currentVersion && `当前版本 ${props.currentVersion}`,
   props.sizeBytes && `安装包约 ${Math.max(1, Math.round(props.sizeBytes / 1024 / 1024))} MB`,
 ].filter(Boolean).join('，'));
 </script>
@@ -14,7 +13,7 @@ const facts = computed(() => [
 <template>
   <article class="update-notice">
     <header>
-      <h3>{{ productName }} {{ shownVersion(version) }} 可以更新了</h3>
+      <h3>{{ productName }} {{ version }} 可以更新了</h3>
       <p v-if="facts">{{ facts }}</p>
     </header>
     <section v-if="lines.length">

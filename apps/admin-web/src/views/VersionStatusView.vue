@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { shownVersion } from '@yhcpower/domain/version';
 import { onMounted, ref } from "vue";
 
 import type { VersionInfo } from "@yhcpower/domain/version";
@@ -44,13 +43,13 @@ onMounted(async () => {
       <p v-if="desktopReleaseLoading" role="status">正在读取…</p>
       <p v-else-if="!desktopReleaseStatus" role="status">暂时没有桌面端发布记录。</p>
       <template v-else>
-        <p>当前发布版本 <strong>{{ shownVersion(desktopReleaseStatus.currentVersion) }}</strong>，{{ desktopReleaseStatus.environment === "staging" ? "测试服" : "正式服" }}</p>
+        <p>当前发布版本 <strong>{{ desktopReleaseStatus.currentVersion }}</strong>，{{ desktopReleaseStatus.environment === "staging" ? "测试服" : "正式服" }}</p>
         <table>
           <caption>最近发布记录</caption>
           <thead><tr><th scope="col">版本</th><th scope="col">核对码</th></tr></thead>
           <tbody>
             <tr v-for="release in desktopReleaseStatus.releases" :key="release.version">
-              <th scope="row">{{ shownVersion(release.version) }}</th>
+              <th scope="row">{{ release.version }}</th>
               <td><details><summary>查看</summary>程序 <code>{{ release.applicationSha256.slice(0, 12) }}</code>，资料 <code>{{ release.resourceManifestSha256.slice(0, 12) }}</code></details></td>
             </tr>
           </tbody>
@@ -61,7 +60,7 @@ onMounted(async () => {
     <p v-else-if="state === 'unavailable'" class="status-error" role="alert">后台版本暂时读不到，请稍后刷新页面。</p>
     <section v-else-if="version" class="desktop-release-status" aria-label="后台服务">
       <h2>后台服务</h2>
-      <p>{{ readiness === "ready" ? "运行正常" : "暂时不能使用，请联系维护人员" }}，版本 <strong>{{ shownVersion(version.applicationVersion) }}</strong></p>
+      <p>{{ readiness === "ready" ? "运行正常" : "暂时不能使用，请联系维护人员" }}，版本 <strong>{{ version.applicationVersion }}</strong></p>
       <details><summary>给维护人员看的信息</summary><VersionPanel :version="version" :readiness="readiness" /></details>
     </section>
   </section>

@@ -30,7 +30,6 @@ import httpx
 from . import site_identity
 from .site_brand import BRAND, SHIPPED
 from .site_config import ConfigError, Store
-from .version_text import shown
 
 TOOL = Path(__file__).parent / "mini_upload"
 REGISTRIES = ("https://registry.npmmirror.com/", "https://registry.npmjs.org/")  # The checksums decide, not the place.
@@ -114,9 +113,9 @@ def description(folder: Path, version: str, before: str | None) -> str:
         return tuple(map(int, re.findall(r"[0-9]+", text)))
     listed = [row for row in changes(folder) if number(row[0]) <= number(version)]
     if not listed:
-        return shown(version)
+        return f"{version}"
     new = [row for row in listed if not before or number(row[0]) > number(before)]
-    start = f"{shown(version)} 更新：" if new else f"{shown(version)}，小程序内容与 {shown(listed[0][0])} 相同："
+    start = f"{version} 更新：" if new else f"{version}，小程序内容与 {listed[0][0]} 相同："
     lines = [BRAND.text(line) for _, rows in new or listed[:1] for line in rows]
     text = start + "；".join(f"{index}. {line}" for index, line in enumerate(lines, 1)) if len(lines) > 1 else start + "".join(lines)
     return text if len(text) <= DESCRIPTION_LENGTH else text[:DESCRIPTION_LENGTH - 1] + "…"
@@ -269,7 +268,7 @@ class MiniProgram:
                 target.write_bytes(data)
             (work / "home").mkdir()
             job = {"tool": str(tool), "project": str(work / "project"), "appId": app_ids()[0], "privateKey": key,
-                   "version": shown(version), "description": note}
+                   "version": version, "description": note}
             # The tool is other people's code: it gets none of this program's settings.
             environment = {"PATH": "/usr/bin:/bin", "HOME": str(work / "home"), "TMPDIR": str(work / "home"),
                            **{name: os.environ[name] for name in ("https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY", "NODE_EXTRA_CA_CERTS") if name in os.environ}}

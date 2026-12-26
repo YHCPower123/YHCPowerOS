@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { shownVersion } from '@yhcpower/domain/version';
 import { computed, onMounted, ref } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
@@ -29,11 +28,11 @@ async function request(init?: RequestInit) {
   try {
     const response = await catalogFetch(path, init);
     if (response.status === 409) throw new Error('下载页设置已被别人改过，请重新读取后再保存。');
-    if (response.status === 422) throw new Error('有内容填得不对。链接要从对应网盘的分享里复制，以 https 开头；版本号写成 0.2.01 这样。');
+    if (response.status === 422) throw new Error('有内容填得不对。链接要从对应网盘的分享里复制，以 https 开头；版本号写成 0.2.21 这样。');
     if (!response.ok) throw new Error(init ? '无法保存，请重试。' : '无法读取下载页设置，请重试。');
     const value = await response.json() as DownloadPage | null;
     if (!Array.isArray(value?.channels)) throw new Error('无法读取下载页设置，请重试。');
-    draft.value = { ...value, version: shownVersion(value.version) };
+    draft.value = value;
     if (init) { status.value = '已保存，下载页立即更新。'; emit('saved'); }
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '操作失败，请重试。';
@@ -83,7 +82,7 @@ async function save() {
     </p>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
       <label>版本号
-        <input v-model.trim="draft.version" name="downloadVersion" maxlength="20" placeholder="例如 0.2.01" :disabled="busy" />
+        <input v-model.trim="draft.version" name="downloadVersion" maxlength="20" placeholder="例如 0.2.21" :disabled="busy" />
         <small>换成更新的版本号后，旧版软件启动时会自动提示更新。安装包上传好再填。</small>
       </label>
       <label>选择安装包，自动填写大小和校验码

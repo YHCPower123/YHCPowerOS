@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { shownVersion } from '../../../../../../packages/domain/src/version';
 import { computed, onMounted, ref } from 'vue';
 import type { SoftwareUpdateWorkflow } from '../../application/softwareUpdateWorkflow';
 
@@ -76,8 +75,8 @@ onMounted(() => panel.value?.querySelector<HTMLElement>('button')?.focus());
       </section>
       <section aria-labelledby="software-section-title">
         <h3 id="software-section-title">桌面软件</h3>
-        <p v-if="software?.currentVersion">当前版本 {{ shownVersion(software.currentVersion) }}</p>
-        <p v-if="software?.candidate && software.status !== 'failed'">新版本 {{ shownVersion(software.candidate.version) }}</p>
+        <p v-if="software?.currentVersion">当前版本 {{ software.currentVersion }}</p>
+        <p v-if="software?.candidate && software.status !== 'failed'">新版本 {{ software.candidate.version }}</p>
         <p v-if="softwareMessage" data-software-result role="status">{{ softwareMessage }}</p>
         <p v-if="software?.candidate?.notes && software.status === 'downloaded'" class="release-notes">{{ software.candidate.notes }}</p>
       </section>

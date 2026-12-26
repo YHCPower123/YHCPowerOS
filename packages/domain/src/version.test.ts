@@ -4,7 +4,6 @@ import { test } from "node:test";
 import {
   VersionValidationError,
   parseVersionInfo,
-  shownVersion,
   type VersionInfo,
 } from "./version.ts";
 
@@ -66,8 +65,4 @@ test("rejects extra fields including secrets", () => {
     () => parseVersionInfo({ ...validVersion, databaseUrl: "postgresql://user:secret@db/app" }),
     VersionValidationError,
   );
-});
-
-test("the last part is shown with two digits", () => {
-  assert.deepEqual(["0.2.2", "0.1.99", "1.0.0", "0.2.10", null].map(shownVersion), ["0.2.02", "0.1.99", "1.0.00", "0.2.10", ""]);
 });

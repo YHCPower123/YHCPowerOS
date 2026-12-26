@@ -12,7 +12,6 @@ from fastapi.responses import HTMLResponse
 
 from ..system_settings.downloads import HOSTS, SERVER_HOST, https_link
 from ..system_settings.models import SystemSettingsError
-from ..version_text import shown
 from .account_service import AccountError
 from .product_web_login import HEADERS, PREFIX
 
@@ -49,7 +48,7 @@ def download_content(settings, on_server):
     channels = f'<div class="channels">{"".join(cards)}</div>' if cards else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
     release = []
     if settings['version']:
-        release.append(('版本', shown(settings['version'])))
+        release.append(('版本', settings['version']))
     if settings['sizeBytes']:
         release.append(('大小', f'{settings["sizeBytes"] / 1024 / 1024:.0f} MB'))
     if settings['sha256']:
