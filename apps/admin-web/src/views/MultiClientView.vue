@@ -111,6 +111,7 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
           <p>小程序使用本站的名称“{{ saved.site.name }}”和网址，AppID 是 {{ mini!.appId }}。</p>
           <p v-if="mini!.trialOnly" class="notice" data-mini-trial>这里是测试网站，上传后只能设为体验版试用，请不要提交审核。给用户用的正式版，要在正式网站的总后台上传。</p>
           <dl><dt>当前版本</dt><dd>{{ mini!.version ?? '没有读取到' }}</dd>
+            <template v-if="mini!.description"><dt>上传时的描述</dt><dd data-mini-description>{{ mini!.description }}</dd></template>
             <dt>上次上传</dt><dd data-mini-uploaded>{{ mini!.uploaded ? `${mini!.uploaded.version}，${beijing(mini!.uploaded.uploadedAt)}，${mini!.uploaded.by}` : '还没有从这里上传' }}</dd></dl>
           <p v-if="miniRunning" role="status" data-mini-running>{{ miniProgress }}。可以离开这个页面，不影响上传。</p>
           <progress v-if="miniRunning" :value="mini!.job!.percent ?? undefined" max="100" aria-label="上传进度"></progress>

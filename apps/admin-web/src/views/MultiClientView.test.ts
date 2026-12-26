@@ -8,7 +8,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人' };
 const none = { available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
-const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', changed: false, job: null, uploaded: null };
+const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
 const running = { state: 'RUNNING', step: 'DOWNLOAD', percent: 40, received: '90 MB', message: null };
@@ -80,6 +80,7 @@ it('uploads the mini program and says what comes next at WeChat', async () => {
   const sent = server([idle, { ...idle, mini: { ...small, job } }, { ...idle, mini: { ...small, uploaded, job: { ...job, state: 'DONE', step: null } } }]);
   const page = mount(MultiClientView);
   await flushPromises();
+  expect(page.get('[data-mini-description]').text()).toBe('0.1.96 更新：电价更清楚');
   await page.get('[data-mini-upload]').trigger('click');
   await flushPromises();
   expect(page.get('[data-mini-running]').text()).toContain('30%');

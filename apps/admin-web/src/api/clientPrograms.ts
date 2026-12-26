@@ -5,7 +5,9 @@ export type DesktopPackage = Readonly<{ id: string; version: string; name: strin
 export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'PACK' | null; percent: number | null; received: string | null; message: string | null }>;
 export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
 /** `trialOnly`: made by a test site. `changed`: address, name, app id or program differ from what was uploaded. */
-export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null; changed: boolean; job: MiniJob | null;
+export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null;
+  /** The note WeChat will show with the next upload. */
+  description: string | null; changed: boolean; job: MiniJob | null;
   uploaded: Readonly<{ version: string; appId: string; uploadedAt: string; by: string }> | null }>;
 export type ClientPrograms = Readonly<{
   updater: 'MISSING' | 'SILENT' | 'READY'; checking: boolean; checkedAt: string | null;

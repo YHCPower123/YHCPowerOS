@@ -35,6 +35,7 @@ TOOL = Path(__file__).parent / "mini_upload"
 REGISTRIES = ("https://registry.npmmirror.com/", "https://registry.npmjs.org/")  # The checksums decide, not the place.
 UPLOAD_SECONDS, TOOL_BYTES = 5 * 60, 1024 ** 3
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}")
+CHANGES, DESCRIPTION_LENGTH = "changes.txt", 200  # WeChat does not publish its limit
 GUIDE = """小程序项目使用说明
 
 这个项目已经放入本站的网址、AppID 和名称。
@@ -95,6 +96,31 @@ def site_project(folder: Path, environment: str) -> dict[str, bytes]:
     return files
 
 
+def changes(folder: Path) -> list[tuple[str, list[str]]]:
+    """What each version changed for the users of the mini program, the newest first."""
+    result: list[tuple[str, list[str]]] = []
+    for line in (folder / CHANGES).read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            result.append((line[3:].strip(), []))
+        elif line.strip() and result:
+            result[-1][1].append(line.strip())
+    return result
+
+
+def description(folder: Path, version: str, before: str | None) -> str:
+    """The note WeChat shows with the uploaded version: everything that changed since the last upload."""
+    def number(text: str) -> tuple[int, ...]:
+        return tuple(map(int, re.findall(r"[0-9]+", text)))
+    listed = [row for row in changes(folder) if number(row[0]) <= number(version)]
+    if not listed:
+        return f"{version}"
+    new = [row for row in listed if not before or number(row[0]) > number(before)]
+    start = f"{version} 更新：" if new else f"{version}，小程序内容与 {listed[0][0]} 相同："
+    lines = [BRAND.text(line) for _, rows in new or listed[:1] for line in rows]
+    text = start + "；".join(f"{index}. {line}" for index, line in enumerate(lines, 1)) if len(lines) > 1 else start + "".join(lines)
+    return text if len(text) <= DESCRIPTION_LENGTH else text[:DESCRIPTION_LENGTH - 1] + "…"
+
+
 def _mark(files: dict[str, bytes]) -> str:
     return hashlib.sha256(b"\0".join(name.encode() + b"\0" + files[name] for name in sorted(files))).hexdigest()
 
@@ -153,8 +179,11 @@ class MiniProgram:
         ready, (app_id, _), row = self.source is not None and self.base is not None, app_ids(), self.uploaded()
         changed = bool(ready and app_id and row and row["mark"] != _mark(site_project(self.source, self.environment)))
         return {"ready": ready, "appId": app_id or None, "uploadKey": bool(upload_key()), "trialOnly": self.environment != "production",
-                "version": self.version(), "changed": changed, "job": self.job,
+                "version": self.version(), "description": self.description() if ready and self.version() else None, "changed": changed, "job": self.job,
                 "uploaded": row and {key: row[key] for key in ("version", "appId", "uploadedAt", "by")}}
+
+    def description(self) -> str:
+        return description(self.source, self.version(), (self.uploaded() or {}).get("version"))
 
     def _project(self) -> dict[str, bytes]:
         if self.source is None or self.base is None:
@@ -180,14 +209,14 @@ class MiniProgram:
         if not VERSION.fullmatch(version or ""):
             raise HTTPException(503, "MINI_NOT_AVAILABLE_HERE")
         self.job = {"state": "RUNNING", "step": "TOOL", "percent": None, "message": None}
-        self.task = asyncio.create_task(self._run(files, key, version, person.name))
+        self.task = asyncio.create_task(self._run(files, key, version, self.description(), person.name))
 
-    async def _run(self, files: dict[str, bytes], key: str, version: str, by: str) -> None:
+    async def _run(self, files: dict[str, bytes], key: str, version: str, note: str, by: str) -> None:
         reason = None
         try:
             await asyncio.to_thread(self._tool)
             self.job.update(step="UPLOAD", percent=None)
-            await asyncio.to_thread(self._upload, files, key, version)
+            await asyncio.to_thread(self._upload, files, key, version, note)
             row = {"version": version, "appId": app_ids()[0], "mark": _mark(files), "by": by,
                    "uploadedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
             temporary = self.base / "uploaded.json.new"
@@ -230,7 +259,7 @@ class MiniProgram:
         finally:
             shutil.rmtree(new, ignore_errors=True)
 
-    def _upload(self, files: dict[str, bytes], key: str, version: str) -> None:
+    def _upload(self, files: dict[str, bytes], key: str, version: str, note: str) -> None:
         with tempfile.TemporaryDirectory(prefix="mini-") as name:
             work, tool = Path(name), self.base / "tool"
             for file, data in files.items():
@@ -239,7 +268,7 @@ class MiniProgram:
                 target.write_bytes(data)
             (work / "home").mkdir()
             job = {"tool": str(tool), "project": str(work / "project"), "appId": app_ids()[0], "privateKey": key,
-                   "version": version, "description": f"网站版本 {version}"}
+                   "version": version, "description": note}
             # The tool is other people's code: it gets none of this program's settings.
             environment = {"PATH": "/usr/bin:/bin", "HOME": str(work / "home"), "TMPDIR": str(work / "home"),
                            **{name: os.environ[name] for name in ("https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY", "NODE_EXTRA_CA_CERTS") if name in os.environ}}
