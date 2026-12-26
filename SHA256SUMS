@@ -1,4 +1,4 @@
-1e6b2d9687297c44eebcfa6b33f02750b44a1af432756215114a3476db7a4c3d  ./RELEASE
+04382f97d250801e00cd21ee014f4be1aa4101488d15397fdc730304e83a4d60  ./RELEASE
 3ba683b8260e2af0a6c18437baa17718effbbed98f698e6f9640074df653fdff  ./RUNTIME
 e767ad1ccd3d8c3047272bc42630ae7ca7a18ec054b8f22127bcae5051ffdd13  ./release/admin/assets/2020-DfKDuSuV.js
 b28cb22c25408a834561b026b10caffc1d2d4ddaed629cbcdd22294d496f7235  ./release/admin/assets/AccountAccessView-CHw-YCWr.js
@@ -529,7 +529,7 @@ af65b9373d1315bc90de79c759d64634cfcf1c37c5b7e40e702230d9898ee400  ./release/app/
 b3dc28d5df55e5b83e4d0363c553a4cbe9415f58eff5fe79febcf9fc1f81bf54  ./release/app/yhcpower_platform/weather_resource/source_cache.py
 63d6fe357f30eda9e67aaa51bde7f83b2bddb009ad0e93009f766883c8d5a80e  ./release/app/yhcpower_platform/weather_resource/time_axis.py
 184c9ac356d312c7b3e43e2d604f5a0c841c1c0b98af41b4e0c5eefff25ba8f0  ./release/bootstrap-runtime-role.sh
-b188ac1e3799aaac6bb0acc67fbf63bd5d9388b2fb5316e5501e214de6e94a61  ./release/manifest.json
+6e77b92ad81cdee9a53ea66c5749ac62e43b45c66259d168c2d750c81dd8e508  ./release/manifest.json
 6ac1c36f4e954cb70fba41d97aae439f273c9343c930fef2b03e39f97bb4e9bc  ./release/migrations/000001_catalog_core_initial.down.sql
 afb395420c99b3a41ac135c262cd71805cd2c6a2b6c6edcf56c7e73400ab965e  ./release/migrations/000001_catalog_core_initial.up.sql
 8f0b5ef38e5bcf4f4759745c38817f8da1c00c2ad779163e60534759d844c4c3  ./release/migrations/000002_geo_grid_initial.down.sql
