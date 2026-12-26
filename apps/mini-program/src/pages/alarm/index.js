@@ -1,5 +1,5 @@
 // Existing test mini-program only. No network unless its host enables the matched service.
-const api='https://staging.example.com/api/v2/energy/alarms/mini';
+const api='/api/v2/energy/alarms/mini';
 Page({
   data:{pairing:false,paired:false,pin:'',requested:false,notice:null,template:'',asking:false,busy:false,hint:''},
   onLoad(args){
@@ -16,7 +16,7 @@ Page({
     const fail=()=>this.setData({busy:false,hint:'配对不可用，请检查当前联验窗口、配对码和账号绑定。'});
     wx.login({fail,success:({code})=>{
       if(!code){fail();return}
-      wx.request({url:api,method:'POST',data:{code,pin,op:'pair'},fail,success:({statusCode,data})=>{
+      wx.request({url:getApp().origin+api,method:'POST',data:{code,pin,op:'pair'},fail,success:({statusCode,data})=>{
         if(statusCode===403&&data&&data.detail==='BINDING_REQUIRED'){
           this.setData({busy:false,hint:'本微信未绑定原测试账号，请先核对源和储登录绑定。'});return
         }
@@ -43,7 +43,7 @@ Page({
     // Never accept a recipient, site or operator from the card's query string.
     wx.login({fail,success:({code})=>{
       if(!code){fail();return}
-      wx.request({url:api,method:'POST',data:{code,message,op},fail,success:({statusCode,data})=>{
+      wx.request({url:getApp().origin+api,method:'POST',data:{code,message,op},fail,success:({statusCode,data})=>{
         if(statusCode!==200||!data||!data.notice||message!==this.message){fail();return}
         if(this.data.pairing&&op==='subscribe'){
           this.setData({busy:false,requested:true,template:'',hint:'微信已受理。请从微信「服务通知」点开本条告警，再确认。'});return

@@ -75,7 +75,7 @@ function poll(p,show,action='energy'){
    if(!valid()||!code)return fail();
    const data={action,code};
    if(action!=='energy')data.revision=p.energyRevision;
-   p.energyTask=wx.request({url:'https://staging.example.com/api/v2/account/web-login/mini/choice',
+   p.energyTask=wx.request({url:getApp().origin+'/api/v2/account/web-login/mini/choice',
      method:'POST',timeout:8000,data,success:finish,fail});
  }});
 }

@@ -8,6 +8,8 @@ export type ConfigSection = Readonly<{ key: Exclude<SectionKey, 'verification'>;
 export const configSections: readonly ConfigSection[] = [
   { key: 'mini', title: '微信小程序', use: '用户扫码登录和注册，业务人员登录总后台。', where: '微信公众平台，小程序的“开发管理”里。', check: true, fields: [
     { name: 'appId', label: '小程序编号（AppID）', hint: '以 wx 开头' }, { name: 'appSecret', label: '小程序密钥（AppSecret）', secret: true }] },
+  { key: 'miniUpload', title: '小程序上传密钥', use: '在“多端管理”里直接把小程序上传到微信。', where: '微信公众平台，小程序的“开发管理”，“小程序代码上传”。生成密钥后，把这台服务器的公网 IP 加入那里的 IP 白名单。', fields: [
+    { name: 'privateKey', label: '代码上传密钥', secret: true, long: true, hint: '用记事本打开下载的 private.….key 文件，复制全部内容' }] },
   { key: 'official', title: '微信公众号', use: '关注后自动回复，公众号通知。', where: '微信公众平台，公众号的“设置与开发”里。', address: '消息推送地址', check: true, fields: [
     { name: 'appId', label: '公众号编号（AppID）', hint: '以 wx 开头' }, { name: 'appSecret', label: '公众号密钥（AppSecret）', secret: true },
     { name: 'token', label: '消息推送的 Token', secret: true, optional: true, hint: '需要自动回复时填写，和下一项一起填' },

@@ -14,6 +14,9 @@ cp -r "$repo/services/platform-api/src/yhcpower_platform" "$out/release/app/"
 mkdir -p "$out/release/app/yhc_load/yhc_pv"
 touch "$out/release/app/yhc_load/__init__.py" "$out/release/app/yhc_load/yhc_pv/__init__.py"
 cp "$repo/apps/desktop/load-engine/yhc_load/yhc_pv/solar.py" "$out/release/app/yhc_load/yhc_pv/"
+# 小程序的源码，总后台「多端管理」放入各网站自己的网址、AppID 和名称。
+mkdir "$out/release/app/mini_program"
+cp -r "$repo"/apps/mini-program/{src,project.config.json} "$out/release/app/mini_program/"
 find "$out/release/app" -name __pycache__ -prune -exec rm -rf {} +
 cp "$repo/deploy/postgres/bootstrap-runtime-role.sh" "$repo"/deploy/site/{site.sh,updater.py} "$out/release/"
 cp -r "$repo/database/postgres/migrations" "$out/release/migrations"

@@ -28,6 +28,19 @@ test('the released version signs in at the production site, others at the test s
  launch('release','other');
  assert.equal(app.miniEntryEnabled,false);assert.equal(app.released,false);
 });
+test('without a test site every version belongs to the one site, and without a public address the released version stays closed',()=>{
+ const own=require('../src/site.js'),before={...own};
+ try{
+   Object.assign(own,{appId:'wx00000000000000aa',origin:'https://sun.example',testOrigin:''});
+   for(const env of ['release','trial','develop']){
+     launch(env,'wx00000000000000aa');
+     assert.deepEqual([app.origin,app.released,app.trial,app.energyAlarmEnabled],['https://sun.example',true,false,false]);
+   }
+   Object.assign(own,{origin:'',testOrigin:'https://test.sun.example'});
+   launch('release','wx00000000000000aa');assert.equal(app.miniEntryEnabled,false);
+   launch('trial','wx00000000000000aa');assert.deepEqual([app.origin,app.trial],['https://test.sun.example',true]);
+ }finally{Object.assign(own,before)}
+});
 test('the released version keeps trial features closed and offers messages after registration',()=>{
  const {calls,open}=launch('release');
  assert.equal(app.trial,false);assert.equal(app.energyAlarmEnabled,false);

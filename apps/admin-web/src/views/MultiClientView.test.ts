@@ -8,7 +8,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人' };
 const none = { available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
-const idle = { updater: 'READY', checking: false, checkedAt: null, desktop: none,
+const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', changed: false, job: null, uploaded: null };
+const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
 const running = { state: 'RUNNING', step: 'DOWNLOAD', percent: 40, received: '90 MB', message: null };
 
@@ -71,4 +72,34 @@ it('says from when on new versions arrive by themselves and switches that off', 
   await flushPromises();
   expect(sent).toEqual(['/desktop/automatic/off']);
   expect(page.find('[data-automatic-waiting]').exists()).toBe(false);
+});
+
+it('uploads the mini program and says what comes next at WeChat', async () => {
+  const job = { state: 'RUNNING', step: 'TOOL', percent: 30, message: null };
+  const uploaded = { version: '0.1.96', appId: small.appId, uploadedAt: '2026-12-26T08:00:00Z', by: '负责人' };
+  const sent = server([idle, { ...idle, mini: { ...small, job } }, { ...idle, mini: { ...small, uploaded, job: { ...job, state: 'DONE', step: null } } }]);
+  const page = mount(MultiClientView);
+  await flushPromises();
+  await page.get('[data-mini-upload]').trigger('click');
+  await flushPromises();
+  expect(page.get('[data-mini-running]').text()).toContain('30%');
+  await vi.advanceTimersByTimeAsync(2000);
+  await flushPromises();
+  expect(sent).toEqual(['/mini/upload']);
+  expect(page.get('[data-mini-result]').text()).toContain('把 0.1.96 设为体验版');
+  expect(page.get('[data-mini-result]').text()).toContain('再提交审核');
+});
+
+it('names what is missing for the mini program and warns on a test site', async () => {
+  server([{ ...idle, mini: { ...small, uploadKey: false, trialOnly: true } }]);
+  let page = mount(MultiClientView);
+  await flushPromises();
+  expect(page.get('[data-mini-upload]').attributes('disabled')).toBeDefined();
+  expect(page.find('[data-mini-key]').exists()).toBe(true);
+  expect(page.get('[data-mini-trial]').text()).toContain('不要提交审核');
+  server([{ ...idle, mini: { ...small, appId: null } }]);
+  page = mount(MultiClientView);
+  await flushPromises();
+  expect(page.find('[data-mini-missing]').exists()).toBe(true);
+  expect(page.find('[data-mini-upload]').exists()).toBe(false);
 });

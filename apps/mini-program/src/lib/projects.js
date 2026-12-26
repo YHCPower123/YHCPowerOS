@@ -1,5 +1,5 @@
 // Read-only cloud index. Never keep a login, a project or a snapshot in local storage.
-const origin='https://staging.example.com/api/v2/account/web-login/mini/choice';
+const address='/api/v2/account/web-login/mini/choice';
 const empty={readout:null,resultProject:"",planRows:[],site:null,planDetail:null,planCount:0,siteCount:0,planNote:'',siteNote:'',libNote:''};
 const defaults={...empty,libOpen:false,libStatus:'loading',libQuery:'',libKind:'all',
   libKinds:[{key:'all',name:'全部'},{key:'plans',name:'测算方案'},{key:'energy',name:'能碳管理'}]};
@@ -65,7 +65,7 @@ function load(p,id,selection,page=0){
   if(!getApp().trial||!getApp().miniEntryEnabled)return fail('请从微信体验版打开，登录后查看你的云端项目。');
   wx.login({timeout:6500,fail:offline,success:({code})=>{
     if(!active()||!code)return offline();
-    p.libTask=wx.request({url:origin,method:'POST',timeout:12000,
+    p.libTask=wx.request({url:getApp().origin+address,method:'POST',timeout:12000,
       data:selection?{code,action:'result',projectId:id,resultKey:selection.key,meter:selection.meter}:id?{code,action:'project',projectId:id,...(page?{planPage:page}:{})}:{code,action:'projects'},fail:offline,
       success:({statusCode,data})=>{
         if(!active())return;

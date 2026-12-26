@@ -1,6 +1,6 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 
-export type SectionKey = 'official' | 'mini' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'verification';
+export type SectionKey = 'official' | 'mini' | 'miniUpload' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'verification';
 /** `kept` names the secrets that are saved. Their contents never come back from the server. */
 export type SectionState = Readonly<{ source: 'ADMIN' | 'SERVER' | 'NONE'; values: Readonly<Record<string, string>>; kept: readonly string[] }>;
 export type SiteConfig = Readonly<{ revision: number; applied: boolean; origin: string; addresses: Readonly<Partial<Record<SectionKey, string>>>;

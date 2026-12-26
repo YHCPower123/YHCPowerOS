@@ -1,3 +1,4 @@
+const site=require('../../site.js');
 const base=()=>getApp().origin+'/api/v2/account/web-login/mini/';
 const provider='https://open.weixin.qq.com/connect/oauth2/authorize?';
 function matches(url){
@@ -10,7 +11,7 @@ function matches(url){
       if(!['appid','redirect_uri','response_type','scope','state'].includes(key)||!val||values[key])return false;
       values[key]=decodeURIComponent(val);
     }
-    return chunks.length===5&&values.appid==='wx0000000000000002'&&values.redirect_uri===base()+'notice-callback'&&
+    return chunks.length===5&&values.appid===site.officialAppId&&values.redirect_uri===base()+'notice-callback'&&
       values.scope==='snsapi_base'&&values.response_type==='code'&&/^[a-f0-9]{48}$/.test(values.state);
   }catch(_){return false}
 }

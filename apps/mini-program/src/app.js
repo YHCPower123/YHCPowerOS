@@ -1,3 +1,4 @@
+const site=require('./site.js');
 const homePath='pages/workspace/index';
 const scanScenes=[1011,1012,1013,1017,1047,1048,1049];
 const businessKeys=['scene','login','open','article','verifyPhone','alarmTrial','browse','action',
@@ -26,20 +27,20 @@ function topPage(){
   return pages[pages.length-1];
 }
 App({
-  // The released version works with the production site, trial and development with the test site.
-  origin:'https://staging.example.com',
+  // The released version works with the production site; trial and development with the test site, if there is one.
+  origin:site.testOrigin||site.origin,
   released:false,
   energyAlarmEnabled:false,
   miniEntryEnabled:false,
   onLaunch(options){
     try {
       const mini=wx.getAccountInfoSync().miniProgram;
-      const own=mini.appId==='wx0000000000000001';
-      this.released=own&&mini.envVersion==='release';
-      if(this.released)this.origin='https://yhcpower.com';
-      this.energyAlarmEnabled=own&&(mini.envVersion==='trial'||mini.envVersion==='develop');
+      const own=mini.appId===site.appId,testing=!!site.testOrigin&&['trial','develop'].includes(mini.envVersion);
+      this.released=own&&!testing&&!!site.origin&&['release','trial','develop'].includes(mini.envVersion);
+      this.origin=this.released?site.origin:site.testOrigin||site.origin;
+      this.energyAlarmEnabled=own&&testing;
       this.miniEntryEnabled=this.released||this.energyAlarmEnabled;
-      this.trial=this.miniEntryEnabled&&mini.envVersion==='trial';
+      this.trial=this.energyAlarmEnabled&&mini.envVersion==='trial';
     }catch(e){this.released=this.miniEntryEnabled=this.energyAlarmEnabled=this.trial=false}
     this.cancelHomeCheck();
     this.returning=false;

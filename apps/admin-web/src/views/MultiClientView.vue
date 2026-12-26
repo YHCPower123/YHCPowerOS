@@ -8,17 +8,21 @@ import DownloadPageSettings from './DownloadPageSettings.vue';
 const saved = shallowRef<ClientPrograms | null>(null), busy = ref(false), error = ref(''), followed = ref(false);
 const asking = ref<'publish' | 'withdraw' | null>(null), settings = ref(0), notice = ref('');
 const desktop = computed(() => saved.value?.desktop), job = computed(() => desktop.value?.job ?? null);
+const mini = computed(() => saved.value?.mini), miniRunning = computed(() => mini.value?.job?.state === 'RUNNING');
 const running = computed(() => job.value?.state === 'RUNNING');
 const fresh = computed(() => !!desktop.value?.package && desktop.value.package.id !== desktop.value.published?.id);
 const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${beijing(row.createdAt)} 生成`;
 const progress = computed(() => job.value?.step === 'PACK' ? '正在放入本站的网址、名称和 LOGO，大约一分钟'
   : `正在下载桌面程序${job.value?.percent == null ? '' : ` ${job.value.percent}%`}${job.value?.received ? `，已下载 ${job.value.received}` : ''}`);
 
+const miniProgress = computed(() => mini.value?.job?.step === 'UPLOAD' ? '正在上传到微信，大约一分钟'
+  : `第一次上传，正在准备微信的上传工具${mini.value?.job?.percent == null ? '' : ` ${mini.value.job.percent}%`}`);
+
 let timer: ReturnType<typeof setTimeout> | undefined, open = true;
 function take(value: ClientPrograms) {
   saved.value = value; clearTimeout(timer);
   if (running.value) followed.value = true;
-  if (open && (running.value || value.checking)) timer = setTimeout(follow, 2000);
+  if (open && (running.value || miniRunning.value || value.checking)) timer = setTimeout(follow, 2000);
 }
 async function follow() {
   try { take(await clientPrograms.load()); }
@@ -37,6 +41,16 @@ async function download(row: DesktopPackage) {
   busy.value = true; error.value = '';
   try { location.assign(await clientPrograms.link(row.id)); }
   catch (failure) { error.value = failure instanceof Error ? failure.message : '没有下载成功，请稍后重试。'; }
+  finally { busy.value = false; }
+}
+async function project() {
+  busy.value = true; error.value = '';
+  try {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await clientPrograms.miniProject());
+    link.download = `小程序项目-${mini.value?.version ?? ''}.zip`; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  } catch (failure) { error.value = failure instanceof Error ? failure.message : '没有下载成功，请稍后重试。'; }
   finally { busy.value = false; }
 }
 onMounted(() => run(clientPrograms.load));
@@ -92,7 +106,28 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
 
       <section class="card" data-mini>
         <h3>小程序</h3>
-        <p>在这里生成和上传小程序的功能还在制作，完成后随系统更新提供。小程序的 AppID 和密钥现在就可以在<a href="#/site-config">系统配置</a>里填写。</p>
+        <p v-if="!mini!.appId" data-mini-missing>先到<a href="#/site-config">系统配置</a>填写“微信小程序”的 AppID 和密钥，再回到这里生成。</p>
+        <template v-else>
+          <p>小程序使用本站的名称“{{ saved.site.name }}”和网址，AppID 是 {{ mini!.appId }}。</p>
+          <p v-if="mini!.trialOnly" class="notice" data-mini-trial>这里是测试网站，上传后只能设为体验版试用，请不要提交审核。给用户用的正式版，要在正式网站的总后台上传。</p>
+          <dl><dt>当前版本</dt><dd>{{ mini!.version ?? '没有读取到' }}</dd>
+            <dt>上次上传</dt><dd data-mini-uploaded>{{ mini!.uploaded ? `${mini!.uploaded.version}，${beijing(mini!.uploaded.uploadedAt)}，${mini!.uploaded.by}` : '还没有从这里上传' }}</dd></dl>
+          <p v-if="miniRunning" role="status" data-mini-running>{{ miniProgress }}。可以离开这个页面，不影响上传。</p>
+          <progress v-if="miniRunning" :value="mini!.job!.percent ?? undefined" max="100" aria-label="上传进度"></progress>
+          <p v-else-if="mini!.job?.state === 'FAILED'" class="notice error" role="alert" data-mini-result>{{ reason(mini!.job.message ?? '') }}</p>
+          <p v-else-if="mini!.job" class="notice" role="status" data-mini-result>已上传到微信。请打开<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>的“版本管理”，把 {{ mini!.uploaded?.version }} 设为体验版，用手机试用{{ mini!.trialOnly ? '' : '，没有问题再提交审核' }}。</p>
+          <p v-if="mini!.changed && !miniRunning" data-mini-changed>上次上传后，小程序或本站的名称、网址有变化，可以重新上传。</p>
+          <p v-if="!mini!.uploadKey" data-mini-key>要从这里直接上传，先到<a href="#/site-config">系统配置</a>填写“小程序上传密钥”。也可以下载小程序项目，用微信开发者工具上传。</p>
+          <div class="actions">
+            <button type="button" :disabled="busy || miniRunning || !mini!.ready || !mini!.uploadKey" data-mini-upload @click="run(clientPrograms.miniUpload)">上传到微信</button>
+            <button type="button" class="quiet" :disabled="busy || !mini!.ready" data-mini-project @click="project">下载小程序项目</button>
+          </div>
+          <details><summary>第一次使用前，要在微信公众平台设置什么</summary>
+            <ol><li>小程序要用企业等组织身份注册并认证，个人小程序不能打开网页内容。</li>
+              <li>在“开发管理”里，把 {{ saved.site.origin }} 加入“request 合法域名”和“业务域名”。业务域名的校验文件在<a href="#/site-config">系统配置</a>里填写。</li>
+              <li>在“小程序代码上传”里生成上传密钥，填到系统配置，并把这台服务器的公网 IP 加入白名单。</li>
+              <li>审核和发布都在微信公众平台办理。</li></ol></details>
+        </template>
       </section>
     </template>
   </div>
@@ -107,4 +142,8 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; ma
 dt { color: var(--yhc-text-muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .settings-view :deep(.settings-panel) { margin: 0; }
+.notice + dl { margin-top: .75rem; }
+details { margin-top: 1rem; }
+summary { cursor: pointer; }
+ol { margin: .5rem 0 0; padding-left: 1.3rem; }
 </style>

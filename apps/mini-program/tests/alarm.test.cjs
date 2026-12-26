@@ -8,7 +8,7 @@ require('../src/pages/alarm/index.js');
 function device(){
   const actions=[];
   const data={event:902,state:'new',title:'高于上限',label:'仿真进线',grade:'重要',at:'18:00',reading:'201 kW > 195 kW'};
-  app={energyAlarmEnabled:true};
+  app={energyAlarmEnabled:true,origin:'https://staging.example.com'};
   let writes=0;
   global.wx={
     login:({success})=>success({code:'synthetic'}),

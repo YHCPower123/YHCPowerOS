@@ -3,6 +3,10 @@ import type { SiteVersion } from './systemUpdate';
 
 export type DesktopPackage = Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string }>;
 export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'PACK' | null; percent: number | null; received: string | null; message: string | null }>;
+export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
+/** `trialOnly`: made by a test site. `changed`: address, name, app id or program differ from what was uploaded. */
+export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null; changed: boolean; job: MiniJob | null;
+  uploaded: Readonly<{ version: string; appId: string; uploadedAt: string; by: string }> | null }>;
 export type ClientPrograms = Readonly<{
   updater: 'MISSING' | 'SILENT' | 'READY'; checking: boolean; checkedAt: string | null;
   site: Readonly<{ name: string; origin: string; current: SiteVersion | null; available: SiteVersion | null }>;
@@ -12,6 +16,7 @@ export type ClientPrograms = Readonly<{
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING' }>;
+  mini: MiniProgram;
 }>;
 
 const reasons: Readonly<Record<string, string>> = {
@@ -27,18 +32,33 @@ const reasons: Readonly<Record<string, string>> = {
   DESKTOP_PACK_FAILED: '安装包没有生成成功，请再试一次。',
   DESKTOP_PACKAGE_NOT_FOUND: '这个安装包已经不在了，请重新生成。',
   DESKTOP_NOTHING_PUBLISHED: '下载页上没有本站生成的安装包。',
+  MINI_NOT_AVAILABLE_HERE: '这个环境不能生成小程序，请先更新网站。',
+  MINI_APP_ID_MISSING: '还没有填写小程序的 AppID，请先到系统配置填写。',
+  MINI_UPLOAD_KEY_MISSING: '还没有填写小程序上传密钥，请先到系统配置填写。',
+  MINI_JOB_RUNNING: '正在上传，请等它完成。',
+  MINI_TOOL_NOT_FETCHED: '微信的上传工具没有下载完整，请稍后再试。',
+  MINI_TOOL_OTHER_SERVER: '微信的上传工具不能在这种服务器上运行。请下载小程序项目，用微信开发者工具上传。',
+  MINI_DISK_FULL: '服务器硬盘空间不够，至少要留出 1 GB。',
+  MINI_UPLOAD_TIMEOUT: '五分钟内没有传完，请稍后再试。',
+  MINI_UPLOAD_FAILED: '小程序没有上传成功，请再试一次。',
+  MINI_WECHAT_NOT_REACHED: '服务器暂时连不上微信，请稍后再试。',
   DOWNLOAD_SETTINGS_REVISION_CONFLICT: '下载页设置刚被别人改过，请再试一次。',
 };
 /** Codes of the server in words; the updater sends its reasons as sentences. */
 export const reason = (code: string): string => reasons[code] ?? (/^[A-Z_]+$/.test(code) ? '操作没有完成，请稍后重试。' : code);
 
-async function request<T = ClientPrograms>(path = ''): Promise<T> {
-  let response: Response;
-  try { response = await catalogFetch(`/api/v2/admin/clients${path}`, path ? { method: 'POST' } : undefined); }
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  try { return await catalogFetch(`/api/v2/admin/clients${path}`, init); }
   catch (error) { throw error instanceof TypeError ? new Error('暂时连不上服务器，请稍后再试。') : error; }
-  const value = await response.json().catch(() => null) as (T & { detail?: unknown }) | null;
-  if (response.ok && value) return value;
-  throw new Error(response.status === 401 ? '登录已失效，请重新登录后查看。' : reason(typeof value?.detail === 'string' ? value.detail : 'FAILED'));
+}
+async function refused(response: Response): Promise<Error> {
+  const value = await response.json().catch(() => null) as { detail?: unknown } | null;
+  return new Error(response.status === 401 ? '登录已失效，请重新登录后查看。' : reason(typeof value?.detail === 'string' ? value.detail : 'FAILED'));
+}
+async function request<T = ClientPrograms>(path = ''): Promise<T> {
+  const response = await send(path, path ? { method: 'POST' } : undefined);
+  if (response.ok) return await response.json() as T;
+  throw await refused(response);
 }
 
 export const clientPrograms = {
@@ -49,4 +69,10 @@ export const clientPrograms = {
   publish: (id: string) => request(`/desktop/packages/${id}/publish`),
   automatic: (on: boolean) => request(`/desktop/automatic/${on ? 'on' : 'off'}`),
   withdraw: () => request('/desktop/withdraw'),
+  miniUpload: () => request('/mini/upload'),
+  miniProject: async (): Promise<Blob> => {
+    const response = await send('/mini/project');
+    if (!response.ok) throw await refused(response);
+    return await response.blob();
+  },
 };

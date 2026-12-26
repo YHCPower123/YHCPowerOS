@@ -1,4 +1,4 @@
-"""The admin page "多端管理": the desktop installer of this site.
+"""The admin page "多端管理": the desktop installer of this site, and the addresses for its mini program.
 
 The updater on the host brings one signed program that serves every site and carries no base data. This module adds
 the address, name and logo of this site and packs the installer: no compiling here. A finished package waits for the
@@ -30,6 +30,7 @@ from . import site_identity
 from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
 from .desktop_package import Problem, pack
+from .mini_program import MiniProgram
 from .site_brand import BRAND, SHIPPED
 from .system_settings.models import SystemSettingsError
 from .system_update import Updater
@@ -265,9 +266,13 @@ class DesktopWork:
 
 
 def create_client_programs_router(updater_folder: str | None, desktop_folder: str | None, environment: str, downloads,
-                                  background: bool = False) -> APIRouter:
+                                  background: bool = False, mini_folder: str | None = None) -> APIRouter:
     router, updater, packages = APIRouter(prefix=PREFIX), Updater(updater_folder), DesktopPackages(desktop_folder)
     work = DesktopWork(updater, packages, environment)
+    mini = MiniProgram(mini_folder, environment)
+
+    def whole() -> dict:
+        return {**work.view(), "mini": mini.view()}
 
     async def offer(user_id: str, state: dict, release: dict) -> None:
         """The download page shows version, size and checksum of what it hands out; the desktop announces the version."""
@@ -329,23 +334,23 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
             await action
         except SystemSettingsError as error:
             raise HTTPException(error.status, error.code) from None
-        return work.view()
+        return whole()
 
     @router.get("")
     def view(request: Request, response: Response):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        return work.view()
+        return whole()
 
     @router.post("/check")
     def check(request: Request):
         updater.ask(person_of(request), "check")
-        return work.view()
+        return whole()
 
     @router.post("/desktop/generate")
     async def generate(request: Request):
         work.start(person_of(request))
-        return work.view()
+        return whole()
 
     @router.post("/desktop/packages/{identity}/link")
     def link(request: Request, identity: str):
@@ -361,7 +366,7 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         if not (packages.base and packages.find(state, identity)):
             raise HTTPException(404, "DESKTOP_PACKAGE_NOT_FOUND")
         if (state["published"] or {}).get("package") == identity:
-            return work.view()
+            return whole()
         return await change(put_out(state, identity, person.user_id))
 
     @router.post("/desktop/automatic/{choice}")
@@ -370,7 +375,7 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         if packages.base is None:
             raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
         packages.save({**packages.state(), "automatic": choice == "on"})
-        return work.view()
+        return whole()
 
     @router.post("/desktop/withdraw")
     async def withdraw(request: Request):
@@ -383,6 +388,16 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         # Held: the version that was taken back must not return by itself; the next publication by hand ends this.
         published = {"package": back["id"], "previous": None, "userId": person.user_id, "held": True} if back else None
         return await change(offer(person.user_id, {**state, "published": published}, (row or {}).get("before") or {"version": "", "sizeBytes": 0, "sha256": ""}))
+
+    @router.get("/mini/project")
+    def mini_project(request: Request):
+        person_of(request)
+        return Response(mini.package(), media_type="application/zip", headers={"Cache-Control": "no-store"})
+
+    @router.post("/mini/upload")
+    async def mini_upload(request: Request):
+        mini.start(person_of(request))
+        return whole()
 
     return router
 
