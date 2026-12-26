@@ -1,0 +1,168 @@
+"""Only the approved account and owned-product endpoints use real user sessions."""
+import re
+from datetime import date
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+
+from ..catalog_access import PRODUCT_FEATURE_CODE
+from ..product_catalog.private import PrivateSave
+from ..product_catalog.private_scene import PrivateSceneSave
+from ..product_catalog.service import ProductError
+from ..request_guard import request_address
+from .account_models import ActivationRequest, LoginRequest, ProvisionRequest, RenameAccountRequest
+from .account_service import AccountError
+
+
+def is_account_consumer_request(request, *, local_checkout=False):
+    path,method=request.url.path,request.method
+    uuid=r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+    article=r'[A-Za-z0-9][A-Za-z0-9-]{0,63}'
+    if method=='GET' and re.fullmatch(r'/api/v2/projects/cloud(?:/'+uuid+r')?',path):return True
+    # The desktop reads its own received scene with the same live product
+    # session as the package. The route still authenticates and checks owner.
+    if method=='GET' and re.fullmatch(r'/api/v2/projects/cloud/'+uuid+r'/visual-design',path):return True
+    if method=='POST' and re.fullmatch(r'/api/v2/projects/cloud/'+uuid+r'/temporary-receipt/'+uuid,path):return True
+    if method=='GET' and path=='/api/v2/projects/cloud/temporary/notices':return True
+    if method=='GET' and (re.fullmatch(r'/api/v2/knowledge/export/'+article,path)
+        or path in ('/api/v2/knowledge/member-articles','/api/v2/knowledge/member-assets')
+        or re.fullmatch(r'/api/v2/knowledge/member-image/'+article+r'/[1-9][0-9]{0,15}/(?:thumbs|covers)',path)
+        or re.fullmatch(r'/api/v2/knowledge/member-demo/'+article+r'/[1-9][0-9]{0,15}/(?:access|document|script|style)',path)
+        or re.fullmatch(r'/api/v2/knowledge/member-assets/[a-f0-9]{64}/(?:metadata|content)/[A-Za-z0-9_./-]{1,200}',path)):
+        return True
+    if (method=='GET' and re.fullmatch(r'/api/v2/models-3d/interior/[0-9a-f]{32}',path)
+            or method in ('GET','PUT','DELETE') and re.fullmatch(r'/api/v2/account/models-3d(?:/'+uuid+r'(?:/file)?)?',path)):
+        return True
+    if method=='POST' and re.fullmatch(r'/api/v2/knowledge/export/'+uuid+r'/(?:reserve|settle|cancel)',path):return True
+    entries={('/api/v2/account/login','POST'),('/api/v2/account/activate','POST'),
+             ('/api/v2/account/access','GET'),('/api/v2/account/session','GET'),('/api/v2/account/session','PATCH'),('/api/v2/account/logout','POST'),
+             ('/api/v2/account/payment','GET'),
+             ('/api/v2/account/energy-workspace','GET'),('/api/v2/account/energy-workspace','PUT'),
+             ('/api/v2/products/private','GET'),('/api/v2/product-scenes/private','GET')}
+    if method == 'POST' and re.fullmatch(
+        r'/api/v2/account/payment/project-input-export/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:reserve|settle|cancel)',
+        path,
+    ):
+        return True
+    if local_checkout and method == 'POST' and (
+        path == '/api/v2/account/payment/orders' or re.fullmatch(
+            r'/api/v2/account/payment/orders/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:check|open)',
+            path,
+        )
+    ):
+        return True
+    return (path,method) in entries or (method in ('GET','PUT','DELETE') and bool(re.fullmatch(
+        r'/api/v2/(?:products|product-scenes)/private/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',path)))
+
+
+def create_account_router(accounts,private,gate,private_scenes=None):
+    def no_store(response:Response):
+        response.headers['Cache-Control']='no-store'
+    router=APIRouter(dependencies=[Depends(no_store)])
+
+    async def call(action,*args,**kwargs):
+        try:
+            return await action(*args,**kwargs)
+        except (AccountError,ProductError) as error:
+            raise HTTPException(error.status,error.code) from None
+
+    async def owner(request,allowed=()):
+        if any(key not in allowed for key in request.query_params):
+            raise HTTPException(403,'DENIED_OWNER')
+        return (await call(accounts.authenticate,request))['userId']
+
+    async def scene_owner(request,allowed=()):
+        if len(request.query_params.multi_items()) != len(request.query_params):
+            raise HTTPException(403,'DENIED_OWNER')
+        return await owner(request,allowed)
+
+    def attempt(request):
+        accounts.throttle(request_address(request))
+
+    @router.get('/api/v2/admin/product-accounts')
+    async def public_list(request:Request,country:str=Query(...,alias='countryCode',pattern='^[A-Z]{2}$'),
+                          status:Literal['PENDING_ACTIVATION','ACTIVE']|None=None,
+                          brand:str|None=Query(None,max_length=120),search:str|None=Query(None,max_length=120),
+                          tier:Literal['REGISTERED','OEM','TEAM_OEM']|None=None,registeredFrom:date|None=None,registeredTo:date|None=None,
+                          limit:int=Query(50,ge=1,le=200),offset:int=Query(0,ge=0,le=9223372036854775807)):
+        allowed={'countryCode','status','brand','search','tier','registeredFrom','registeredTo','limit','offset'}
+        if any(key not in allowed for key in request.query_params) or len(request.query_params.multi_items()) != len(request.query_params):
+            raise HTTPException(403,'DENIED_OWNER')
+        await gate.require(request,PRODUCT_FEATURE_CODE,'MAINTAIN',country)
+        await gate.require_platform_administrator(request)
+        return await call(accounts.list_public,status=status,brand=brand,search=search,tier=tier,
+                          registeredFrom=registeredFrom,registeredTo=registeredTo,limit=limit,offset=offset)
+
+    @router.post('/api/v2/admin/product-accounts')
+    async def provision(request:Request,body:ProvisionRequest,country:str=Query(...,alias='countryCode',pattern='^[A-Z]{2}$')):
+        await gate.require(request,PRODUCT_FEATURE_CODE,'MAINTAIN',country)
+        await gate.require_platform_administrator(request)
+        result=await call(accounts.provision,body.loginName,body.displayName)
+        # Activation value is returned once to the authorized administrator, not in logs/history.
+        request.state.account_secret_response=True
+        return result
+
+    @router.post('/api/v2/account/activate')
+    async def activate(request:Request,body:ActivationRequest):
+        try: attempt(request)
+        except AccountError as error: raise HTTPException(error.status,error.code) from None
+        return await call(accounts.activate,body.loginName,body.activationToken.get_secret_value(),body.password.get_secret_value())
+
+    @router.post('/api/v2/account/login')
+    async def login(request:Request,body:LoginRequest):
+        try: attempt(request)
+        except AccountError as error: raise HTTPException(error.status,error.code) from None
+        return await call(accounts.login,body.loginName,body.password.get_secret_value())
+
+    @router.get('/api/v2/account/session')
+    async def session(request:Request):
+        await owner(request)
+        return request.state.product_account
+
+    @router.patch('/api/v2/account/session')
+    async def rename(request:Request,body:RenameAccountRequest):
+        if request.query_params:
+            raise HTTPException(403,'DENIED_OWNER')
+        return await call(accounts.rename,request,body.displayName)
+
+    @router.post('/api/v2/account/logout')
+    async def logout(request:Request):
+        await owner(request)
+        await call(accounts.logout,request.headers['authorization'][7:])
+        return {'loggedOut':True}
+
+    @router.get('/api/v2/products/private')
+    async def changes(request:Request,afterRevision:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=200)):
+        return await call(private.changes,await owner(request,('afterRevision','limit')),afterRevision,limit)
+
+    @router.get('/api/v2/products/private/{identity}')
+    async def get(request:Request,identity:UUID,includeDeleted:bool=Query(False)):
+        return await call(private.get,await owner(request,('includeDeleted',)),str(identity),includeDeleted)
+
+    @router.put('/api/v2/products/private/{identity}')
+    async def save(request:Request,identity:UUID,body:PrivateSave):
+        return await call(private.save,await owner(request),str(identity),body.model_dump(mode='json'))
+
+    @router.delete('/api/v2/products/private/{identity}')
+    async def delete(request:Request,identity:UUID,expectedRevision:int=Query(...,ge=1)):
+        return await call(private.delete,await owner(request,('expectedRevision',)),str(identity),expectedRevision)
+
+    if private_scenes is not None:
+        @router.get('/api/v2/product-scenes/private')
+        async def scene_changes(request:Request,afterRevision:int=Query(0,ge=0,le=9223372036854775807),limit:int=Query(50,ge=1,le=200)):
+            return await call(private_scenes.changes,await scene_owner(request,('afterRevision','limit')),afterRevision,limit)
+
+        @router.get('/api/v2/product-scenes/private/{identity}')
+        async def scene_get(request:Request,identity:UUID,includeDeleted:Literal['true','false']='false'):
+            return await call(private_scenes.get,await scene_owner(request,('includeDeleted',)),str(identity),includeDeleted=='true')
+
+        @router.put('/api/v2/product-scenes/private/{identity}')
+        async def scene_save(request:Request,identity:UUID,body:PrivateSceneSave):
+            return await call(private_scenes.save,await scene_owner(request),str(identity),body.model_dump(mode='json',exclude_unset=True))
+
+        @router.delete('/api/v2/product-scenes/private/{identity}')
+        async def scene_delete(request:Request,identity:UUID,expectedRevision:int=Query(...,ge=1,le=9223372036854775807)):
+            return await call(private_scenes.delete,await scene_owner(request,('expectedRevision',)),str(identity),expectedRevision)
+
+    return router

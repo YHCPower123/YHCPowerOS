@@ -1,0 +1,45 @@
+<view class="wrap">
+  <view class="heading">{{settings?'消息设置':'消息中心'}}</view>
+  <view wx:if="{{notice}}" class="notice" role="status">{{notice}}</view>
+  <view wx:if="{{!accounts.length}}" class="empty">{{busy?'正在读取…':hint}}</view>
+  <block wx:elif="{{settings}}">
+    <view class="intro">选择每类消息用哪里接收，默认是小程序。</view>
+    <view class="rules">
+      <view wx:for="{{accounts}}" wx:key="topic" class="category">
+        <view class="label"><image src="/art/{{item.icon}}.svg"/>{{item.name}}</view>
+        <view class="status">{{item.text}}</view>
+        <view class="choices">
+          <button wx:for="{{item.choices}}" wx:for-item="option" wx:key="id" class="{{item.via===option.id?'picked':''}}"
+            data-topic="{{item.topic}}" data-via="{{option.id}}" bindtap="select" disabled="{{busy}}">{{option.text}}</button>
+        </view>
+        <view class="status">{{item.status}}</view>
+      </view>
+    </view>
+    <block wx:if="{{canAllow}}">
+      <button class="act" bindtap="allow" disabled="{{busy}}">允许微信通知</button>
+      <view class="status">微信规定，每允许一次，每类消息可以通知一条。用完后可以再点。</view>
+    </block>
+    <view class="subhead">公众号</view>
+    <view class="line">
+      <text>{{bound?'已核验关注，可以选择公众号接收':'用公众号接收前，需要先关注并核验'}}</text>
+      <button wx:if="{{!bound}}" bindtap="bindService" disabled="{{busy}}">核验关注</button>
+      <button wx:else bindtap="unbindService" disabled="{{busy}}">不再使用</button>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="tabs">
+      <button wx:for="{{tabs}}" wx:key="key" data-type="{{item.key}}" bindtap="choose" class="{{filter===item.key?'active':''}}">{{item.name}}</button>
+    </view>
+    <view wx:if="{{busy || hint}}" class="empty"><image src="/art/messages.svg"/>{{busy?'正在读取…':hint}}</view>
+    <view wx:for="{{rows}}" wx:key="rowKey" class="row" data-index="{{index}}" bindtap="open">
+      <view class="meta"><view><image src="/art/{{item.icon}}.svg"/>{{item.name}}　{{item.status}}</view><text>{{item.time}}</text></view>
+      <view class="msg-title">{{item.title}}</view>
+      <view wx:if="{{item.detail}}" class="status">{{item.detail}}</view>
+      <view wx:if="{{item.projects}}" class="link">查看项目 ›</view>
+      <view wx:if="{{item.kind==='alarm' && item.message}}" class="link">查看告警 ›</view>
+      <view wx:if="{{item.kind==='article' && item.article}}" class="link">查看原文 ›</view>
+    </view>
+  </block>
+  <button disabled="{{busy}}" class="refresh" bindtap="refreshInbox">刷新</button>
+  <button wx:if="{{!inboxOpen}}" class="refresh" bindtap="backHome">返回首页</button>
+</view>

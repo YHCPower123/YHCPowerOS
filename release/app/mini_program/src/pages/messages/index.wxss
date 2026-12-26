@@ -1,0 +1,35 @@
+page{background:#f4f7f6;color:#152f32;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button{background:none;border:none;line-height:1.45;padding:0;font:inherit;color:inherit;margin:0;border-radius:0}
+button::after{border:none}
+button[disabled]{opacity:.65}
+button.button-hover{opacity:.68}
+.wrap{padding:30rpx 32rpx 62rpx}
+.heading{font-weight:700;font-size:45rpx;letter-spacing:-1rpx;margin-bottom:24rpx}
+.intro,.line,.status,.meta,.notice{font-size:25rpx;line-height:1.6;color:#526b70}
+.subhead{margin:34rpx 0 18rpx;font-size:31rpx;font-weight:600}
+.rules,.row{border-radius:28rpx;background:white;padding:0 28rpx}
+.category{padding:26rpx 0;border-bottom:1rpx solid #e8eeee}
+.category:last-child,.setting:last-child{border:none}
+.label,.line,.tabs,.choices,.setting,.meta,.meta view{display:flex;align-items:center}
+.label{font-size:30rpx;font-weight:600}
+.label image,.meta image{width:40rpx;height:40rpx;margin-right:16rpx}
+.line,.setting,.meta{justify-content:space-between}
+.line{padding:8rpx 4rpx}
+.line button{color:#00695a;font-size:25rpx;line-height:76rpx}
+.setting{font-size:28rpx;height:106rpx;border-bottom:1rpx solid #e8eeee}
+.setting switch{transform:scale(.84);transform-origin:right}
+.status{margin-top:16rpx;font-size:24rpx}
+.warning{color:#8b5719}
+.choices{background:#f0f4f3;border-radius:18rpx;padding:6rpx;margin-top:20rpx}
+.choices button,.tabs button{flex:1;height:72rpx;border-radius:14rpx;font-size:27rpx;line-height:72rpx;color:#556969}
+.choices .picked,.tabs .active{color:#fff;background:#00735e;font-weight:600}
+.tabs{background:white;padding:8rpx;border-radius:20rpx}
+.act{margin-top:20rpx;background:#e1f6ed;color:#006654;font-size:27rpx;line-height:84rpx;border-radius:18rpx}
+.row{margin-top:22rpx;padding:28rpx}
+.meta{font-size:23rpx}
+.msg-title{font-size:31rpx;line-height:1.5;font-weight:600;margin-top:24rpx;word-break:break-all}
+.link,.refresh{font-size:26rpx;color:#006451;margin-top:12rpx}
+.refresh{line-height:84rpx}
+.empty{text-align:center;padding:96rpx 12rpx 30rpx;color:#576d70;font-size:28rpx}
+.empty image{display:block;width:88rpx;height:88rpx;margin:0 auto 32rpx;opacity:.5}
+.notice{background:#fff2da;color:#7a4b14;margin:20rpx 0;padding:18rpx 22rpx;border-radius:18rpx}

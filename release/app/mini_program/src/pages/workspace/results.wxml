@@ -1,0 +1,75 @@
+<view class="lib-hero rr-top">
+  <view class="lib-cap">{{readout.name}} · 方案 {{readout.number}}</view>
+  <view class="lib-title">{{readout.scope}}<text class="rr-basis">{{readout.basis}}</text></view>
+  <view class="lib-fine">保存于 {{readout.at}}<text wx:if="{{readout.revision}}">　修订 {{readout.revision}}</text></view>
+  <view class="rr-head" wx:if="{{readout.verified}}">
+    <view><text>{{readout.irr}}</text>全投资收益率</view>
+    <view><text>{{readout.payback}}</text>全投资{{readout.payLabel}}</view>
+  </view>
+</view>
+<picker wx:if="{{readout.meterNames.length>1}}" range="{{readout.meterNames}}" value="{{readout.meter}}" bindchange="resultMeter">
+  <view class="rr-select">查看范围<text>{{readout.scope}}　⌄</text></view>
+</picker>
+<view wx:if="{{readout.all}}">
+  <view wx:if="{{!readout.verified}}" class="lib-info">此历史方案缺少可核验的合计指标，请切换到各计量点查看独立结果。</view>
+  <view wx:else class="lib-help">仅展示本方案保存的合计财务指标。切换上方范围可查看各计量点的运行数据和财务明细。</view>
+</view>
+<view wx:else class="lib-switch rr-switch">
+  <button class="{{readout.tab===0?'lib-chosen':''}}" data-index="0" bindtap="resultTab">方案概览</button>
+  <button class="{{readout.tab===1?'lib-chosen':''}}" data-index="1" bindtap="resultTab">首年电量</button>
+  <button class="{{readout.tab===2?'lib-chosen':''}}" data-index="2" bindtap="resultTab">财务明细</button>
+</view>
+<block wx:if="{{readout.tab===0}}">
+  <block wx:if="{{!readout.all}}">
+    <view class="lib-group">装机与投资<text>运营期 {{readout.years}} 年</text></view>
+    <view class="lib-card">
+      <view wx:for="{{readout.capacities}}" wx:key="key" class="rr-line"><text>{{item.label}}</text><text>{{item.value}}</text></view>
+      <view class="rr-line"><text>总投资</text><text>{{readout.investment}}</text></view>
+      <view class="rr-line" wx:if="{{readout.basis==='资方口径'}}"><text>折现率</text><text>{{readout.discount}}</text></view>
+    </view>
+  </block>
+  <block wx:if="{{readout.verified}}">
+    <view class="lib-group">收益与回收</view>
+    <view class="lib-card">
+      <view wx:for="{{readout.metrics}}" wx:key="key" class="rr-line"><text>{{item.label}}</text><text>{{item.value}}</text></view>
+    </view>
+  </block>
+</block>
+<block wx:elif="{{readout.tab===1}}">
+  <view class="lib-info" wx:if="{{!readout.months.length}}">该版本没有可读取的首年月度电量。</view>
+  <block wx:else>
+    <view class="lib-group">首年运行电量<text>方案测算值</text></view>
+    <picker range="{{readout.months}}" value="{{readout.month}}" bindchange="resultMonth">
+      <view class="rr-select">运营月份<text>{{readout.monthName}}　⌄</text></view>
+    </picker>
+    <view class="lib-card"><view wx:for="{{readout.energy}}" wx:key="label" class="rr-line"><text>{{item.label}}</text><text>{{item.value}}</text></view></view>
+  </block>
+</block>
+<block wx:else>
+  <view class="lib-info" wx:if="{{!readout.names.length}}">该版本没有可读取的财务明细。</view>
+  <block wx:else>
+    <view class="lib-group">全投资净现金流<text>{{readout.period}}</text></view>
+    <view class="lib-card rr-cash" wx:if="{{readout.chart.length}}">
+      <view class="rr-value">{{readout.net}}</view>
+      <view class="rr-chart">
+        <view wx:for="{{readout.chart}}" wx:key="i" bindtap="resultColumn" data-index="{{item.i}}" class="rr-slot {{readout.year===item.i?'rr-picked':''}}">
+          <view wx:if="{{item.missing}}" class="rr-null">·</view>
+          <view wx:elif="{{item.size}}" class="rr-col {{item.negative?'rr-loss':'rr-gain'}}" style="height:{{item.size}}rpx"></view>
+        </view>
+      </view>
+      <view class="rr-legend">建设期<text>点击柱形切换年份</text>第 {{readout.years}} 年</view>
+    </view>
+    <picker range="{{readout.periods}}" value="{{readout.year}}" bindchange="resultYear">
+      <view class="rr-select">查看年度<text>{{readout.period}}　⌄</text></view>
+    </picker>
+    <picker range="{{readout.names}}" value="{{readout.table}}" bindchange="resultTable">
+      <view class="rr-select">财务报表<text>{{readout.head}}　⌄</text></view>
+    </picker>
+    <view class="lib-card">
+      <view wx:for="{{readout.rows}}" wx:key="code" class="rr-line">
+        <text>{{item.label}}</text><text>{{item.value}}<text wx:if="{{item.value!=='—' && item.unit!=='%'}}"> {{item.unit}}</text></text>
+      </view>
+    </view>
+  </block>
+</block>
+<view class="lib-help">按保存时的测算口径展示，时间为北京时间。金额、电量等保留两位小数，缺失或不适用的数值以「—」表示。</view>

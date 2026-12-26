@@ -1,0 +1,1 @@
+var e=`yhc-admin-province`;function t(t){try{t&&localStorage.setItem(e,t)}catch{}}function n(t){let n=null;try{n=localStorage.getItem(e)}catch{}return t.find(e=>e.regionCode===n)??t[0]}export{t as n,n as t};

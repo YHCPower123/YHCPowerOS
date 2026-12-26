@@ -1,0 +1,10 @@
+BEGIN;
+
+DROP TRIGGER proxy_tariff_v22_detail_immutable_trigger ON proxy_tariff_v22_detail;
+DROP TRIGGER proxy_tariff_v22_component_immutable_trigger ON proxy_tariff_component_v3;
+DROP TRIGGER proxy_tariff_v22_rate_immutable_trigger ON proxy_tariff_rate_v3;
+DROP TRIGGER proxy_tariff_v22_main_immutable_trigger ON proxy_tariff_v3;
+DROP FUNCTION proxy_tariff_v22_immutable_payload();
+
+DELETE FROM schema_migration WHERE version='000016_proxy_tariff_v22_immutable_payload';
+COMMIT;
