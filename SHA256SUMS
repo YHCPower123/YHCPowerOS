@@ -1,4 +1,4 @@
-f9cd3c9f1bc4b0e0a1633ff10dfbcbd757c3d43d0c6d80eb1022f87f23551cbc  ./RELEASE
+22ef41d8569f7e69b94cedd29e5fcbd8d0af71d01e043f05fe21a96839aee408  ./RELEASE
 3ba683b8260e2af0a6c18437baa17718effbbed98f698e6f9640074df653fdff  ./RUNTIME
 e767ad1ccd3d8c3047272bc42630ae7ca7a18ec054b8f22127bcae5051ffdd13  ./release/admin/assets/2020-DfKDuSuV.js
 d6ba1a43565e86442f506040dffe70c485e4b517bd347a1d80b485519866b7dd  ./release/admin/assets/AccountAccessView-Ckt2Qt8F.js
@@ -522,7 +522,7 @@ af65b9373d1315bc90de79c759d64634cfcf1c37c5b7e40e702230d9898ee400  ./release/app/
 b3dc28d5df55e5b83e4d0363c553a4cbe9415f58eff5fe79febcf9fc1f81bf54  ./release/app/yhcpower_platform/weather_resource/source_cache.py
 63d6fe357f30eda9e67aaa51bde7f83b2bddb009ad0e93009f766883c8d5a80e  ./release/app/yhcpower_platform/weather_resource/time_axis.py
 184c9ac356d312c7b3e43e2d604f5a0c841c1c0b98af41b4e0c5eefff25ba8f0  ./release/bootstrap-runtime-role.sh
-9c23c2e5801f2e3f258008e54394c02c46fe1b2ba03977bdd49d7cc6bf96733d  ./release/manifest.json
+88f6cdf338803dc120940260c35a32dfab9e4c53a7f40b7ef72e35188cf4d96b  ./release/manifest.json
 6ac1c36f4e954cb70fba41d97aae439f273c9343c930fef2b03e39f97bb4e9bc  ./release/migrations/000001_catalog_core_initial.down.sql
 afb395420c99b3a41ac135c262cd71805cd2c6a2b6c6edcf56c7e73400ab965e  ./release/migrations/000001_catalog_core_initial.up.sql
 8f0b5ef38e5bcf4f4759745c38817f8da1c00c2ad779163e60534759d844c4c3  ./release/migrations/000002_geo_grid_initial.down.sql
@@ -840,7 +840,7 @@ ab885cddde207b15c56766965e12ee596534a07d43056274f7e80db916b563db  ./release/migr
 999f361f23695f1f27e9bfb7f87211fd311b115d2268d22cfb1e1bde59f7e236  ./release/migrations/wechat-demo-bootstrap.sql
 939e26c29b1b255bd387c11bc1aa23e885db758873694d0bc1cf516bb98c6db7  ./release/release-key.pub
 39fdb99c404563fd8658bb742269773f3887f70bb71a85b76f9b27644c9432b3  ./release/site.sh
-2999c3e281f0e57efce3395d4bfb251c1f5625f44566880efa608a7067ad4486  ./release/updater.py
+0b107165d200cd6ece4383fba36e106f9751c7b867ce3236fff0a6f0cdb1b1c2  ./release/updater.py
 262659fdb0246e476f2e488cd4c86c599bcfbe6e787477ce8062c59448d329cf  ./release/web/assets/OrbitControls-Cpj-EaQd.js
 89e43de6bbc8d83b06d9b0d90b046af19f29d29d8173e92f640f4d04fc5a83ac  ./release/web/assets/RooftopSceneView-CKsfLCNh.css
 e01d53b67873dc65c8896dcf5012263a14e540bbaddcd1502f7f208c876bbad0  ./release/web/assets/RooftopSceneView-DCbou1_4.js
