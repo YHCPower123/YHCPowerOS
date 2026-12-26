@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "module": "yhc_load.yhc_pv",
+  "methodVersion": "NOAA_ISOTROPIC_HOURLY_MIDPOINT_V1",
+  "files": [
+    {
+      "name": "__init__.py",
+      "sizeBytes": 159,
+      "sha256": "944ea68d5facba4512ad214f622469092b750666ddb0842906e16171384d3b80"
+    },
+    {
+      "name": "__main__.py",
+      "sizeBytes": 1903,
+      "sha256": "80b7b183b27f2189c92352dec5066334fb1b4fef9447887505ae6c471d7c7577"
+    },
+    {
+      "name": "contract.py",
+      "sizeBytes": 12620,
+      "sha256": "7b131fa5f1cc33c9ae6fba7d689104ebf7c98b425debb9e3c23538a980644891"
+    },
+    {
+      "name": "core.py",
+      "sizeBytes": 10143,
+      "sha256": "ff476990d134739c4c09e398a22d7ba52489bedee89db42cc7bd08e4394cca83"
+    },
+    {
+      "name": "solar.py",
+      "sizeBytes": 6798,
+      "sha256": "93fe13942590d2a928e29a4ddc14117ab252457ae6eae9dee9755843be07256a"
+    },
+    {
+      "name": "tiers.py",
+      "sizeBytes": 12623,
+      "sha256": "4c320dbeca7bfdba9d4d1fb97709abc44ce717ff9dae26b9b68f035d716ed51a"
+    }
+  ]
+}
