@@ -2,17 +2,18 @@
  "format": 2,
  "product": "yhcpoweros-site",
  "channel": "testing",
- "version": "0.2.1",
- "release": "425ce3d",
- "builtAt": "2026-12-26T08:17:05Z",
- "publishedAt": "2026-12-26T08:17:30Z",
+ "version": "0.2.2",
+ "release": "ea9077c",
+ "builtAt": "2026-12-26T09:22:59Z",
+ "publishedAt": "2026-12-26T09:23:16Z",
  "notes": [
+  "示例数据不再包含会员才能看的产品内部结构，有授权码的网站照常收到",
   "桌面端安装包带上产品图片、3D 模型、3D 场景和基础知识库，打开时不用联网",
   "已安装的软件升级并登录后，会自动补上这些内容，以后平台有更新也自动同步",
   "产品、场地设计和能碳园区图全部换成新的 3D 模型，旧模型已删除",
   "工具库的“AI效果图”换成“3D资产”，里面有 AI效果图、3D模型库和 3D场景"
  ],
- "files": "f546b2d620fc636e64de31ac03a05748f02a7298b569483509a84171ceb4dcdb",
+ "files": "f19ddd5b26e8da70f7eebb72ba3b1919ede1ca6068a6c4c24828cbf6f5117e0d",
  "runtime": {
   "id": "5728ea3eb14c",
   "parts": [

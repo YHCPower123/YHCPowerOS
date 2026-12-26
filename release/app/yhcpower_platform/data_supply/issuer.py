@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..admin_staff.routes import person_of
 from ..database import connect
 from ..request_guard import request_address
-from .build import FOLDER, FORMAT, clock, program
+from .build import FOLDER, LAYOUT, clock, program
 from .kinds import BY_KEY, CHOICES, EVERYONE, FIRST, KINDS, SCOPE, Places
 
 LOG = logging.getLogger(__name__)
@@ -74,11 +74,11 @@ class Index:
                 self.value, self.stamp = json.loads((self.folder / "index.json").read_text(encoding="utf-8")), stamp
         except (OSError, ValueError):
             return None
-        return self.value if self.value["format"] == FORMAT else None  # Another program version packed it; it is packed again soon.
+        return self.value if self.value.get("layout") == LAYOUT else None  # Another program version packed it; it is packed again soon.
 
 
-def granted_parts(index: dict, kinds, provinces) -> dict[str, dict]:
-    """The parts of the index this licence covers. What every site needs is always included."""
+def granted_parts(index: dict, kinds, provinces, sample: bool) -> dict[str, dict]:
+    """The parts of the index this licence covers. What every site needs is always included, what is for members never in the sample."""
     chosen = {kind.key for kind in KINDS if kind.always} | set(kinds)
     provinces = set(provinces) or {FIRST}
     countries = {index["country"].get(item, item[:2]) for item in provinces}
@@ -87,7 +87,7 @@ def granted_parts(index: dict, kinds, provinces) -> dict[str, dict]:
         kind, scope = name.split("/")
         # A site with one province also needs what holds for the whole country.
         if kind in chosen and kind in BY_KEY and (scope == EVERYONE or scope in countries or scope in provinces or index["country"].get(scope) in provinces):
-            result[name] = part
+            result[name] = part.get("sample", part) if sample else part
     return result
 
 
@@ -158,7 +158,7 @@ def create_supply_router(url: str, folder: Path) -> APIRouter:
             await count(connection, row, request, checks=1)
             return row
         row = await with_connection(url, read)
-        parts = granted_parts(current, row["kinds"], row["provinces"])
+        parts = granted_parts(current, row["kinds"], row["provinces"], row["sample"])
         return {"format": current["format"], "schema": current["schema"], "builtAt": current["builtAt"], "sample": row["sample"], "name": row["name"],
                 "expiresOn": row["expires_on"].isoformat() if row["expires_on"] else None,
                 "kinds": [key for key in row["kinds"] if key in BY_KEY], "provinces": row["provinces"], "names": {**current["countries"], **current["provinces"]},
@@ -171,7 +171,7 @@ def create_supply_router(url: str, folder: Path) -> APIRouter:
 
         async def read(connection):
             row = await grant(connection, request)
-            found = find(granted_parts(current, row["kinds"], row["provinces"])) if current else None
+            found = find(granted_parts(current, row["kinds"], row["provinces"], row["sample"])) if current else None
             if found is None:
                 refuse(404, "DATA_NOT_IN_GRANT")
             await count(connection, row, request, files=1, size=found[1])
@@ -224,7 +224,7 @@ def create_grant_router(url: str | None, folder: Path | None, *, issuing: bool) 
         current = Index(folder).read()
         places = await Places.read(connection)
         holds = {(current["country"].get(scope, scope)) for name in current["parts"] for kind, scope in [name.split("/")] if BY_KEY[kind].regional} if current else set()
-        size = lambda row: sum(part["bytes"] + part["fileBytes"] for part in granted_parts(current, row["kinds"], row["provinces"]).values()) if current else None
+        size = lambda row: sum(part["bytes"] + part["fileBytes"] for part in granted_parts(current, row["kinds"], row["provinces"], row["sample"]).values()) if current else None
         return {"builtAt": current["builtAt"] if current else None,
                 "kinds": [{"key": kind.key, "title": kind.title, "text": kind.text, "regional": kind.regional} for kind in CHOICES],
                 "countries": [{"code": code, "name": name, "ready": current is None or code in holds,
