@@ -52,7 +52,7 @@ class BrandInput(BaseModel):
 class PackageInput(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     installer: Base64Bytes = Field(min_length=512, max_length=MAX_INSTALLER)
-    installerSignature: Base64Bytes = Field(min_length=1, max_length=4096)
+    installerSignature: Base64Bytes = Field(b"", max_length=4096)  # empty: an installer that this site made itself
 
 
 def decode_logo(value):
@@ -143,14 +143,21 @@ class ProgramKey:
 
 class PackageSigner(BrandSigner):
     """Signs the brand description of a package. The package itself is made on the user's computer from the
-    installed program; only its small installer is sent here, and only an installer signed by us is accepted."""
+    installed program; only its small installer is sent here, and only one signed by us or handed out by this site is
+    accepted. `issued` answers for the second kind (DesktopPackages.issued)."""
 
-    def __init__(self, environment, key_path, program_key_path):
+    def __init__(self, environment, key_path, program_key_path=None, issued=None):
         super().__init__(environment, key_path)
-        self.program_key = ProgramKey(program_key_path)
+        self.program_key = ProgramKey(program_key_path) if program_key_path else None
+        self.issued = issued
+
+    def _accepted(self, installer, signature):
+        if signature:
+            return self.program_key is not None and self.program_key.signed(installer, signature)
+        return self.issued is not None and self.issued(sha256(installer).hexdigest())
 
     def envelope(self, organization, brand, installer, signature):
-        if not self.program_key.signed(installer, signature):
+        if not self._accepted(installer, signature):
             raise HTTPException(409, "OEM_INSTALLER_REFUSED")
         logo = brand["logo"]
         return self.sign({

@@ -108,7 +108,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
     async def check(request: Request, response: Response, section: str):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        if section not in ("official", "mini"):
+        if section not in ("official", "mini", "storage"):
             raise HTTPException(404, "SITE_CONFIG_SECTION")
         try:
             _, sections = store().read()
@@ -116,6 +116,9 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
             raise failed(error) from None
         if section not in sections:
             raise HTTPException(409, "SITE_CONFIG_NOT_SET")
+        if section == "storage":
+            from .object_storage import ObjectStorage
+            return {"result": await ObjectStorage(sections[section]).check()}
         return {"result": await asyncio.to_thread(ask_wechat, sections[section])}
 
     return router

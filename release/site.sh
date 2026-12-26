@@ -2,7 +2,9 @@
 # 整站部署：一台服务器只运行一个版本。测试服和正式服用同一个脚本，差别只在 site.env。
 #
 #   site.sh update <更新包文件夹>   备份、停旧版本、换新版本、检查；检查不通过就自动换回
-#   site.sh rollback               换回上一个版本
+#   site.sh rollback [版本]         换回上一个版本，或者 versions 列出的另一个版本
+#   site.sh versions               列出留着的旧版本，yes 可以退回，no 不能退回（数据库已改动）
+#   site.sh prune                  按总后台「系统更新」里设定的数量清理旧版本，更新后会自动做
 #   site.sh climate                补齐气候数据缺的小时；更新时会自动做，后来才放入气候文件时再运行一次
 #   site.sh climate-collect [表格]  自己采集气候数据：不写表格先生成地点表，填好坐标后带上它再运行一次
 #   site.sh status                 列出正在运行的程序、版本和内存
@@ -13,7 +15,8 @@
 #   site.sh oem-apply              放好或换掉专属安装包的文件后，重新启动网站使它生效
 #
 # 运行的只有三个程序：yhc-site（网站和接口）、yhc-admin（总后台接口）、yhc-postgres（数据库）。
-# 上一个版本停着留作退回，名字以 -previous 结尾；更早的版本在更新成功后删除。
+# 上一个版本停着留作退回，名字以 -previous 结尾；更早的版本只留程序文件夹，要退回时重新启动。
+# 留几个旧版本在总后台「系统更新」里设定（没有设定时 5 个，最多 100 个），满了才删除最早的。
 set -euo pipefail
 ROOT=${YHC_ROOT:-/srv/yhcpower}
 NET=yhc-net PG=yhc-postgres IMAGE=yhc-platform
@@ -91,7 +94,7 @@ start_api() {
       exec python -m yhcpower_platform.serve --host 0.0.0.0 --port 8000' >/dev/null
 }
 
-# 专属安装包（见 OEM安装包.md）。只有品牌密钥时能显示品牌；还有软件公钥时才能生成安装包。没有这些文件时和以前一样。
+# 专属安装包（见 OEM安装包.md）。有品牌密钥时能显示品牌，也能用本站生成的安装包做专属安装包；软件公钥只有以前统一发布的软件才需要。
 OEM=() OEM_KEY=$ROOT/secrets/oem-signing-key.pem
 # api.env 里已经指定密钥时一直用那一把：换了密钥，发出去的软件就不认新品牌。
 configured=$(sed -n 's|^YHCPOWER_OEM_SIGNING_KEY_FILE=/srv/secrets/||p' "$ROOT/api.env" 2>/dev/null | tail -1 | tr -d '\r') || true
@@ -153,7 +156,7 @@ oem_ready() {
   docker exec yhc-site python -c '
 import os
 from yhcpower_platform.identity_oem.product_oem_brand import PackageSigner
-PackageSigner(*(os.environ["YHCPOWER_" + k] for k in ("ENVIRONMENT", "OEM_SIGNING_KEY_FILE", "OEM_PROGRAM_KEY_FILE")))' >/dev/null 2>&1 ||
+PackageSigner(*(os.environ.get("YHCPOWER_" + k) for k in ("ENVIRONMENT", "OEM_SIGNING_KEY_FILE", "OEM_PROGRAM_KEY_FILE")))' >/dev/null 2>&1 ||
     { say "专属安装包的密钥或公钥不能使用"; return 1; }
   say "专属安装包可以生成"
 }
@@ -163,7 +166,7 @@ oem_apply() {
   local release; release=$(label yhc-site) || { say "网站还没有运行"; return 1; }
   oem_options; [ ${#OEM[@]} -gt 0 ] || { say "还没有品牌密钥，请先运行 site.sh oem-key"; return 1; }
   docker rm -f yhc-site >/dev/null
-  if start_site "$release" && check "$release" && oem_ready; then return 0; fi
+  if start_site "$release" && check "$release" && oem_ready; then docker rm -f yhc-admin >/dev/null 2>&1 || true; start_admin "$release"; return 0; fi
   say "没有正常启动，先恢复为不带专属安装包"; docker logs --tail 30 yhc-site 2>&1 | cut -c1-300 || true
   docker rm -f yhc-site >/dev/null 2>&1 || true; OEM_OFF=1 start_site "$release"; check "$release" || true; return 1
 }
@@ -210,16 +213,19 @@ first_sign_in() {
   setup_code
 }
 
+start_admin() { # 总后台生成安装包时要写入品牌公钥，所以同样需要 OEM
+  start_api yhc-admin 18402 "$ROOT/releases/$1" ${OEM[@]+"${OEM[@]}"} -e "YHCPOWER_PLATFORM_ADMIN_ORIGIN=${YHC_ADMIN_ORIGIN:-$YHC_ORIGIN}" \
+    -e YHCPOWER_PLATFORM_ADMIN_WECHAT_FILE=/srv/secrets/admin-identity.json \
+    -e YHCPOWER_UPDATER_DIR=/srv/data/updater -e YHCPOWER_SETUP_CODE_FILE=/srv/secrets/setup-code \
+    -e YHCPOWER_DATA_SUPPLY_WORKER=1
+}
+
 start_release() {
-  local folder=$ROOT/releases/$1
   updater_folder
   site_config_folder
   data_folders
   start_site "$1"
-  start_api yhc-admin 18402 "$folder" -e "YHCPOWER_PLATFORM_ADMIN_ORIGIN=${YHC_ADMIN_ORIGIN:-$YHC_ORIGIN}" \
-    -e YHCPOWER_PLATFORM_ADMIN_WECHAT_FILE=/srv/secrets/admin-identity.json \
-    -e YHCPOWER_UPDATER_DIR=/srv/data/updater -e YHCPOWER_SETUP_CODE_FILE=/srv/secrets/setup-code \
-    -e YHCPOWER_DATA_SUPPLY_WORKER=1
+  start_admin "$1"
   ln -sfn "releases/$1" "$ROOT/current"
 }
 
@@ -284,6 +290,7 @@ status() {
       "$(docker stats --no-stream --format '{{.MemUsage}}' "$name" | cut -d/ -f1)"
   done
   local old; old=$(label yhc-site-previous || true); say "停着、留作退回的版本：${old:-无}"
+  say "留着的旧版本（yes 可以退回，no 数据库已改动、不能退回）"; versions
   say "逐小时气候文件：需要 $(sql -c 'select count(distinct artifact_sha256) from weather_resource_current') 份，缺 $(comm -23 \
     <(sql -c "select distinct artifact_sha256||'.json.gz' from weather_resource_current" | LC_ALL=C sort) \
     <(ls "$ROOT/data/catalog/weather-resource/annual" 2>/dev/null | LC_ALL=C sort) | wc -l) 份"
@@ -324,7 +331,8 @@ restore() { # 换回停着的版本
     docker rm -f $name >/dev/null 2>&1 || true
     docker rename $name-previous $name; docker update --restart unless-stopped $name >/dev/null; docker start $name >/dev/null
   done
-  ln -sfn "releases/$release" "$ROOT/current"; check "$release"; gateway "$release"; rm -f "$ROOT/.switching"; say "已换回版本 $release"
+  ln -sfn "releases/$release" "$ROOT/current"; check "$release" && gateway "$release" || return 1
+  rm -f "$ROOT/.switching"; say "已换回版本 $release"
 }
 
 # 更新做到一半中断了：新版本已经能用就留着，否则换回中断前记下的版本。
@@ -404,17 +412,60 @@ runtime() {
   docker tag "$IMAGE:runtime-$id" "$IMAGE:$release"
 }
 
-prune() { # 只保留当前和上一个版本
-  local now old item; now=$(label yhc-site); old=$(label yhc-site-previous || true)
-  for item in "$ROOT"/releases/*/; do
-    item=$(basename "$item"); [ "$item" = "$now" ] || [ "$item" = "$old" ] || rm -rf -- "${ROOT:?}/releases/$item"
+# 留着的旧版本，新装的在前。
+old_versions() {
+  local item now; now=$(label yhc-site)
+  ls -1dt "$ROOT"/releases/*/ | while read -r item; do item=$(basename "$item"); [ "$item" = "$now" ] || echo "$item"; done
+}
+
+# 退回只换程序，数据库不退。只保证数据库能配合紧挨着的上一个版本；再往前的，要自带全部已经执行过的数据库改动才能退回。
+safe() {
+  [ "$1" != "$(label yhc-site-previous || true)" ] || return 0
+  docker image inspect "$IMAGE:$1" >/dev/null 2>&1 || return 1
+  local applied own missing
+  applied=$(sql -c 'select version from schema_migration') && [ -n "$applied" ] || return 1
+  own=$(ls "$ROOT/releases/$1/migrations" 2>/dev/null) || return 1
+  missing=$(comm -23 <(LC_ALL=C sort <<<"$applied") <(sed -n 's/\.up\.sql$//p' <<<"$own" | LC_ALL=C sort)); [ -z "$missing" ]
+}
+
+versions() {
+  local item
+  for item in $(old_versions); do if safe "$item"; then echo "$item yes"; else echo "$item no"; fi; done
+}
+
+prune() { # 当前和停着的上一个版本总是保留，其余的旧版本超过设定的数量才删除最早的
+  local now old item left kept images; now=$(label yhc-site); old=$(label yhc-site-previous || true)
+  left=$(cat "$ROOT/updater/keep" 2>/dev/null || true); [[ $left =~ ^([1-9][0-9]?|100)$ ]] || left=5
+  kept=("$now" ${old:+"$old"}); [ -z "$old" ] || left=$((left - 1))
+  for item in $(old_versions); do
+    [ "$item" != "$old" ] || continue
+    if [ $left -gt 0 ]; then kept+=("$item"); left=$((left - 1)); else rm -rf -- "${ROOT:?}/releases/$item"; fi
   done
-  local keep; keep=$(docker image inspect -f '{{.Id}}' "$IMAGE:$now" ${old:+"$IMAGE:$old"} 2>/dev/null || true)
+  images=$(for item in "${kept[@]}"; do docker image inspect -f '{{.Id}}' "$IMAGE:$item" 2>/dev/null || true; done)
   docker images --format '{{.Tag}}' $IMAGE | while read -r item; do
-    [ "$item" != "$now" ] && [ "$item" != "$old" ] || continue
-    case $item in runtime-*) grep -qx "$(docker image inspect -f '{{.Id}}' "$IMAGE:$item")" <<<"$keep" && continue ;; esac
+    [[ " ${kept[*]} " != *" $item "* ]] || continue
+    case $item in runtime-*) grep -qx "$(docker image inspect -f '{{.Id}}' "$IMAGE:$item")" <<<"$images" && continue ;; esac
     docker rmi "$IMAGE:$item" >/dev/null || true
   done
+}
+
+# 退回到指定的旧版本。紧挨着的上一个还停着，直接换回；更早的重新启动，检查不通过就换回现在的版本。
+go_back() {
+  local release=$1 now; now=$(label yhc-site || true)
+  if [ "$release" = "$(label yhc-site-previous || true)" ]; then
+    if restore; then return 0; fi
+    say "新版本检查没有通过"; [ -d "$ROOT/releases/${now:-none}" ] || return 1
+    docker rm -f yhc-site yhc-admin >/dev/null 2>&1 || true
+    start_release "$now" && check "$now" && gateway "$now" && rm -f "$ROOT/.switching" && say "已换回版本 $now"; return 1
+  fi
+  grep -qx "$release" <<<"$(old_versions)" || { say "没有这个版本，什么都没有改动"; return 1; }
+  safe "$release" || { say "数据库已改动，不能退回到 $release。什么都没有改动"; return 1; }
+  keep_gateway; park; say "旧版本已停"
+  if start_release "$release" && check "$release" && gateway "$release"; then
+    rm -f "$ROOT/.switching"; say "已换回版本 $release"
+  else
+    say "新版本检查没有通过"; docker logs --tail 30 yhc-site 2>&1 | cut -c1-300 || true; restore; return 1
+  fi
 }
 
 # 更新包带着数据表格时导入一次。以前导入过的不再导入，后台改过的数据保持不变。没有成功也不影响网站使用。
@@ -482,7 +533,9 @@ update() {
 
 case ${1:-} in
   update) alone; update "${2:?需要更新包文件夹}" ;;
-  rollback) alone; exists yhc-site-previous || { say "没有可以退回的版本"; exit 1; }; restore; status ;;
+  rollback) alone; [ -n "${2:-}" ] || exists yhc-site-previous || { say "没有可以退回的版本"; exit 1; }; go_back "${2:-$(label yhc-site-previous)}"; status ;;
+  versions) versions ;;
+  prune) alone "-w 600"; prune ;;
   status) status ;;
   recover) alone "-w 1800"; recover ;;
   updater) updater ;;
@@ -491,5 +544,5 @@ case ${1:-} in
   oem-key) oem_key "${2:-}" ;;
   oem-apply) oem_apply ;;
   setup-code) setup_code ;;
-  *) sed -n '2,16p' "$0"; exit 64 ;;
+  *) sed -n '2,18p' "$0"; exit 64 ;;
 esac

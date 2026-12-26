@@ -59,6 +59,8 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
                    Field("environment", r"live|sandbox")),
     "voice": (Field("secretId", r"[A-Za-z0-9]{16,128}"), Field("secretKey", r"[A-Za-z0-9]{16,128}", secret=True)),
     "render": (Field("apiKey", r"[A-Za-z0-9_-]{16,512}", secret=True),),
+    "storage": (Field("secretId", r"[A-Za-z0-9]{16,128}"), Field("secretKey", r"[A-Za-z0-9]{16,128}", secret=True),  # read by object_storage.py
+                Field("bucket", r"[a-z0-9][a-z0-9-]{0,48}-[0-9]{8,12}"), Field("region", r"[a-z]{2,12}(-[a-z0-9]{1,20}){1,3}")),
     "verification": (),  # File names and their contents, which are public anyway.
 }
 
@@ -186,7 +188,7 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
         put(folder, "mini-program.json", dict(value))
         switch = "YHCPOWER_PRODUCTION_MINI_PRODUCT" if production else "YHCPOWER_STAGING_MINI_PRODUCT"
         return {} if switch in environment else {switch: "1"}
-    if section == "miniUpload":
+    if section in ("miniUpload", "storage"):
         return {}
     if section == "sms":
         put(folder, "aliyun-sms.json", dict(value))
