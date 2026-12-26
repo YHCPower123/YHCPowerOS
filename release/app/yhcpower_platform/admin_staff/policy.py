@@ -15,7 +15,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"business-summary$", "OPERATIONS", "首页"),
     (r"(staff|operation-logs|system-health)(/|$)", OWNER, "后台人员"),
     (r"system-update(/|$)", OWNER, "系统更新"),
-    (r"clients(/|$)", OWNER, "多端管理"),
+    (r"clients(/|$)", OWNER, "多端生成管理"),
     (r"data-grants(/|$)", OWNER, "数据授权"),
     (r"data-updates(/|$)", OWNER, "数据更新"),
     (r"system/site-brand$", OWNER, "品牌设置"),
@@ -60,7 +60,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"user-messages(/|$)", "OPERATIONS", "用户消息"),
     (r"messages(/|$)", "OPERATIONS", "到期提醒"),
     (r"(energy-workspaces|system/energy-simulators)(/|$)", "OPERATIONS", "能碳管理"),
-    (r"", OWNER, "系统设置"),
+    (r"", OWNER, "系统配置"),
 )]
 
 # Reading these never changes anything, whatever the method.

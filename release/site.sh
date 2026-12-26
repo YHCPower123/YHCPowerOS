@@ -186,7 +186,7 @@ site_config_folder() {
   chown "$YHC_UID:$YHC_GID" "$key.new"; chmod 400 "$key.new"; mv "$key.new" "$key"
 }
 
-# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。data/desktop：在「多端管理」生成的桌面安装包。data/mini-program：微信的小程序上传工具。
+# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。data/desktop：在「多端生成管理」生成的桌面安装包。data/mini-program：微信的小程序上传工具。
 data_folders() {
   local name; chmod 755 "$ROOT/data"
   for name in supply content catalog cloud-projects ai desktop mini-program; do

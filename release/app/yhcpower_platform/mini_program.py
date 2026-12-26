@@ -1,4 +1,4 @@
-"""The admin page "多端管理": the mini program of this site.
+"""The admin page "多端生成管理": the mini program of this site.
 
 Every version brings the source of the mini program. This module puts in the address, app id and name of this site.
 The owner takes the result as a project for WeChat's developer tools, or uploads it from here with WeChat's own

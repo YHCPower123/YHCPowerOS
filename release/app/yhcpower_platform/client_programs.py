@@ -1,4 +1,4 @@
-"""The admin page "多端管理": the desktop installer of this site, and the addresses for its mini program.
+"""The admin page "多端生成管理": the desktop installer of this site, and the addresses for its mini program.
 
 The updater on the host brings one signed program that serves every site and carries no base data. This module adds
 the address, name and logo of this site and packs the installer: no compiling here. A finished package waits for the

@@ -13,7 +13,7 @@
 
 仓库里的分支：site-testing（测试服）和 site（正式服）是做好的程序，latest.json 写明版本并签名；
 site-testing-info 和 site-info 只有这份发布信息和文件清单，检查新版本时只取它，几十 KB；site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
-desktop-testing 和 desktop 是通用的桌面程序，同样各有一个 -info 分支。总后台「多端管理」要用时才下载，放进 data/updater/desktop，由网站程序加上本站的网址、名称和 LOGO 做成安装包。
+desktop-testing 和 desktop 是通用的桌面程序，同样各有一个 -info 分支。总后台「多端生成管理」要用时才下载，放进 data/updater/desktop，由网站程序加上本站的网址、名称和 LOGO 做成安装包。
 """
 import hashlib
 import json
