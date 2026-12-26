@@ -97,6 +97,8 @@ it('names what is missing for the mini program and warns on a test site', async 
   expect(page.get('[data-mini-upload]').attributes('disabled')).toBeDefined();
   expect(page.find('[data-mini-key]').exists()).toBe(true);
   expect(page.get('[data-mini-trial]').text()).toContain('不要提交审核');
+  expect(page.get('[data-mini-steps]').attributes('open')).toBeDefined();
+  expect(page.get('[data-mini-key-state]').text()).toBe('未完成');
   server([{ ...idle, mini: { ...small, appId: null } }]);
   page = mount(MultiClientView);
   await flushPromises();

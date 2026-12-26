@@ -122,11 +122,24 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
             <button type="button" :disabled="busy || miniRunning || !mini!.ready || !mini!.uploadKey" data-mini-upload @click="run(clientPrograms.miniUpload)">上传到微信</button>
             <button type="button" class="quiet" :disabled="busy || !mini!.ready" data-mini-project @click="project">下载小程序项目</button>
           </div>
-          <details><summary>第一次使用前，要在微信公众平台设置什么</summary>
-            <ol><li>小程序要用企业等组织身份注册并认证，个人小程序不能打开网页内容。</li>
-              <li>在“开发管理”里，把 {{ saved.site.origin }} 加入“request 合法域名”和“业务域名”。业务域名的校验文件在<a href="#/site-config">系统配置</a>里填写。</li>
-              <li>在“小程序代码上传”里生成上传密钥，填到系统配置，并把这台服务器的公网 IP 加入白名单。</li>
-              <li>审核和发布都在微信公众平台办理。</li></ol></details>
+          <details :open="!mini!.uploaded" data-mini-steps><summary>上传步骤</summary>
+            <h4>第一次上传前，做一次</h4>
+            <ol>
+              <li>用小程序管理员的微信登录<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>，打开“开发管理”，找到“小程序代码上传”。</li>
+              <li>生成“上传密钥”并下载密钥文件。密钥只在生成时能下载，丢了就重置一次。</li>
+              <li>用记事本打开密钥文件，复制全部内容，填到本站<a href="#/site-config">系统配置</a>的“小程序上传密钥”。<b data-mini-key-state>{{ mini!.uploadKey ? '已完成' : '未完成' }}</b></li>
+              <li>回到“小程序代码上传”，在“IP 白名单”里加入这台服务器的公网 IP。不知道 IP 时，先点一次“上传到微信”，提示里会写出来。</li>
+              <li>在“开发管理”的服务器域名里，把 {{ saved.site.origin }} 加入“request 合法域名”，再加入“业务域名”。业务域名的校验文件填到<a href="#/site-config">系统配置</a>。</li>
+            </ol>
+            <h4>每次上传</h4>
+            <ol>
+              <li>点上面的“上传到微信”，等提示“已上传到微信”。第一次要先准备上传工具，会多等几分钟。</li>
+              <li>到微信公众平台的“版本管理”，在“开发版本”里找到刚上传的版本，选为“体验版”。</li>
+              <li>在“成员管理”里加入试用的人，再用手机微信扫体验版的二维码试用。</li>
+              <li>{{ mini!.trialOnly ? '测试网站到这里结束，不要提交审核。正式版在正式网站的总后台按同样步骤上传。' : '试用没有问题，点“提交审核”。审核通过后，在同一页点“发布”，用户才会用到新版本。' }}</li>
+            </ol>
+            <p class="muted">小程序要用企业等组织身份注册并认证，个人小程序不能打开网页内容。没有上传密钥时，也可以下载小程序项目，用微信开发者工具上传。</p>
+          </details>
         </template>
       </section>
     </template>
@@ -145,5 +158,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .notice + dl { margin-top: .75rem; }
 details { margin-top: 1rem; }
 summary { cursor: pointer; }
-ol { margin: .5rem 0 0; padding-left: 1.3rem; }
+ol + .muted { margin-top: .75rem; }
+h4 { margin: 1rem 0 0; }
+ol { margin: .5rem 0 0; padding-left: 1.3rem; line-height: 1.8; }
 </style>
