@@ -21,6 +21,7 @@ set -euo pipefail
 ROOT=${YHC_ROOT:-/srv/yhcpower}
 NET=yhc-net PG=yhc-postgres IMAGE=yhc-platform
 . "$ROOT/site.env"   # YHC_ENVIRONMENT YHC_ORIGIN YHC_UID YHC_GID，以及可选的 YHC_PROCESSES
+# 可选的 YHC_BACKUP_DIR：每日备份所在的文件夹（里面有 LAST_OK）。填了以后总后台首页显示备份是否按时完成，没按时会发通知。
 # 网关也随版本更换时再填 YHC_GATEWAY_FILE（正在用的配置）、YHC_GATEWAY_BIN（caddy 程序）、YHC_GATEWAY_RESTART（重启命令）
 umask 077
 [ -e "$ROOT/api.env" ] || : >"$ROOT/api.env"  # 可选：需要改动程序默认做法时才填写
@@ -89,6 +90,7 @@ start_api() {
     -e YHCPOWER_SITE_CONFIG_DIR=/srv/data/site-config -e YHCPOWER_SITE_CONFIG_KEY_FILE=/srv/secrets/site-config.key \
     -e YHCPOWER_CLOUD_PROJECT_DIR=/srv/data/cloud-projects -e YHCPOWER_DATABASE_POOL_SIZE=8 -e YHCPOWER_TRUSTED_PROXY=1 \
     $([ ! -d "$folder/app" ] || printf -- '-e PYTHONPATH=/srv/release/app') \
+    $([ ! -d "${YHC_BACKUP_DIR:-}" ] || printf -- '-e YHC_BACKUP_DIR=/srv/backup -v %s:/srv/backup:ro' "$YHC_BACKUP_DIR") \
     -v "$ROOT/secrets:/srv/secrets:ro" -v "$ROOT/data:/srv/data" -v "$folder:/srv/release:ro" \
     "$@" "$IMAGE:$release" /bin/sh -ec "$CONNECT"'
       exec python -m yhcpower_platform.serve --host 0.0.0.0 --port 8000' >/dev/null

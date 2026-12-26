@@ -6,6 +6,7 @@
 只用服务器自带的 python3、openssl 和 git，没有 git 时自动安装。
 
     updater.py run        由系统服务运行
+    updater.py install    第一次安装时由 install.sh 运行：下载并核对最新版本，放在 updater/work/unpacked
     updater.py selftest   更换助手自己以前先试运行
 
 /srv/yhcpower/updater        release-key.pub（签名公钥）、route.json（选用的线路）、keep（旧版本留几个）、config.json（可以没有；lines 可改仓库地址）
@@ -861,10 +862,44 @@ class Updater:
             time.sleep(POLL)
 
 
+class Installer(Updater):
+    """第一次安装：和平时更新用同样的下载和核对，只是把进度写在屏幕上。"""
+    WORDS = {"DOWNLOAD": "正在下载", "VERIFY": "正在逐个核对文件"}
+    shown = None
+
+    def step(self, name, percent=None):
+        super().step(name, percent)
+        words = self.WORDS[name] + ("" if percent is None else " %d%%" % (percent // 10 * 10))
+        if words != self.shown:
+            print("   " + words, flush=True)
+            self.shown = words
+
+    def first(self):
+        os.makedirs(WORK, 0o700, exist_ok=True)
+        self.job = {"id": None, "action": "update", "release": None, "version": None, "from": None, "fromVersion": None, "by": "install.sh", "state": "RUNNING",
+                    "step": "START", "percent": None, "startedAt": now(), "finishedAt": None, "message": None}
+        try:
+            self.check_site(measure=True)
+            if not self.offer:
+                raise Refused(self.error)
+            print("   版本 %s，从 %s 下载" % (self.offer["version"], "、".join(NAMES[key] for key in self.order()[:1])), flush=True)
+            self.runtime(self.offer)
+            self.unpack(self.offer)
+        except Unreachable:
+            sys.exit("文件没有下载完整。请再运行一次安装命令，会接着做")
+        except Refused as reason:
+            sys.exit(str(reason))
+        finally:
+            self.job = None
+            self.publish()
+
+
 if __name__ == "__main__":
     os.umask(0o022)
     if sys.argv[1:] == ["run"]:
         Updater().serve()
+    elif sys.argv[1:] == ["install"]:
+        Installer().first()
     elif sys.argv[1:] == ["selftest"]:
         subprocess.run(["openssl", "version"], check=True)
     else:

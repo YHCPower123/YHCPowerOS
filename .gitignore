@@ -1,3 +1,4 @@
+# 不提交的内容：依赖、构建结果、密钥和本机数据
 # Secrets and local environment
 .env
 .env.*

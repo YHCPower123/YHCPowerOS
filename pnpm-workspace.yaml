@@ -1,3 +1,4 @@
+# pnpm 一起管理的程序包
 packages:
   - "packages/*"
   - "apps/*"

@@ -1,0 +1,52 @@
+# 网关配置（Caddy）。install.sh 会把域名换成您的，放到 /srv/yhcpower/gateway/Caddyfile。证书自动申请和续期。
+# 网站程序在 18401，总后台在 18402，两个端口都只在服务器内部能访问。
+{
+	admin off
+}
+
+www.example.com {
+	encode zstd gzip
+	header {
+		?Cache-Control "no-store"
+		X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# 总后台：页面和接口
+	@admin_page path /admin /admin/ /admin/index.html
+	handle @admin_page {
+		root * /srv/yhcpower/current/admin
+		rewrite * /index.html
+		file_server {
+			disable_canonical_uris
+		}
+	}
+	handle_path /admin/assets/* {
+		root * /srv/yhcpower/current/admin/assets
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	@admin_paths path /admin/auth/wechat/* /api/v1/admin/* /api/v2/admin/* /api/v2/admin-access/* /api/v1/acceptance/entry /api/v2/system/factory-meter-readings
+	handle @admin_paths {
+		reverse_proxy 127.0.0.1:18402
+	}
+	@admin_client {
+		header X-YHCPower-Client-Id platform-admin
+		path /api/*
+	}
+	handle @admin_client {
+		reverse_proxy 127.0.0.1:18402
+	}
+
+	# 网站：页面、全部接口、微信的域名校验文件。其余地址一律不存在。
+	@site {
+		path / /login /workspace /workspace/* /mini-login /download /download/verify /about /auth/* /api/* /model/* /knowledge-v2/* /assets/* /brand/* /visual-v62/* /models3d/* /version /health/ready /*.txt
+	}
+	handle @site {
+		reverse_proxy 127.0.0.1:18401
+	}
+	handle {
+		respond 404
+	}
+}

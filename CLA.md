@@ -12,3 +12,5 @@
 6. **开源版本。** 被合并的贡献会随本项目按 AGPL-3.0 公开。
 
 在 Pull Request 中勾选同意，即表示您接受本协议。
+
+参与方法见 [CONTRIBUTING.md](CONTRIBUTING.md)。

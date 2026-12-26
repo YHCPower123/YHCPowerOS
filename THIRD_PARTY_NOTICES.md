@@ -20,6 +20,7 @@ meshoptimizer 的许可原文：
 
 ## 安装时下载的组件
 
+- **部署网站时**：`deploy/site/install.sh` 从 Docker 仓库下载 PostgreSQL（PostgreSQL License）和 Caddy（Apache-2.0），没有修改。
 - **JavaScript**：主要是 MIT、ISC、Apache-2.0、BSD；lightningcss 是 MPL-2.0；jszip 可选 MIT 或 GPL-3.0，本项目选用 MIT。
 - **Rust**：主要是 MIT、Apache-2.0、BSD、ISC、Zlib、Unicode-3.0；cssparser、cssparser-macros、dtoa-short、option-ext、selectors 是 MPL-2.0；webpki-root-certs 是 CDLA-Permissive-2.0。
 - **Python**：主要是 MIT、BSD、Apache-2.0；certifi 是 MPL-2.0；typing_extensions 是 PSF-2.0；Pillow 是 MIT-CMU。
