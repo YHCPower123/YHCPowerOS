@@ -38,6 +38,7 @@ from .mini_program import MiniProgram
 from .site_brand import BRAND, SHIPPED
 from .system_settings.models import SystemSettingsError
 from .system_update import Updater
+from .version_text import shown
 
 PREFIX = "/api/v2/admin/clients"
 DOWNLOAD = "/api/v2/desktop-installer/"  # every gateway hands /api/ to the site; other addresses each need a rule there
@@ -326,7 +327,7 @@ class DesktopWork:
         state = self.packages.state()
         self.packages.save({**state, "packages": [{
             "id": identity, "version": loaded["version"], "release": loaded["release"], "name": name, "origin": site_identity.ORIGIN, "mark": _mark(site),
-            "fileName": f"{safe}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
+            "fileName": f"{safe}-桌面版-{shown(loaded['version'])}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
             **options.model_dump()}, *state["packages"]]})
 
     def view(self) -> dict:
