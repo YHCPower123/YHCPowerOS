@@ -55,14 +55,14 @@ class Site:
         async def signed_in(request, call_next):
             request.state.admin_person = OWNER
             return await call_next(request)
-        app.include_router(create_client_programs_router(str(self.updater), str(self.desktop), environment, self.settings))
+        app.include_router(create_client_programs_router(str(self.updater), str(self.desktop), environment, self.settings, background=True))
         app.include_router(create_client_download_router(self.packages))
         app.include_router(web.router())
         app.include_router(create_public_pages_router(web, self.settings, None, self.packages))
         self.client = TestClient(app, base_url=ORIGIN)
 
-    def report(self, **desktop):
-        status = {"agentAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "job": None, "desktop": desktop}
+    def report(self, current=None, **desktop):
+        status = {"agentAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "job": None, "desktop": desktop, "current": {"release": "c" * 7, "version": current}}
         (self.updater / "status.json").write_text(json.dumps(status))
 
     def program(self, version="1.2.3", release="a" * 7, damaged=False):
@@ -194,3 +194,43 @@ def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatc
     staff = Person("2", "小王", roles=("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"))
     assert refusal(staff, "GET", PREFIX) == refusal(staff, "POST", PREFIX + "/desktop/generate") == "ADMIN_OWNER_REQUIRED"
     assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端管理", "生成安装包")
+
+
+def test_newer_versions_reach_the_download_page_by_themselves(site, monkeypatch):
+    monkeypatch.setattr(client_programs, "AUTOMATIC_SECONDS", .02)
+    site.report(current="1.2.3")
+    site.program()
+    assert site.view()["desktop"]["automatic"] == "WAITING"
+    first = site.generate()["package"]
+    publish = lambda client, row: client.post(f"{PREFIX}/desktop/packages/{row['id']}/publish").json()["desktop"]
+
+    def settled(client, version):
+        for _ in range(150):
+            value = client.get(PREFIX).json()["desktop"]
+            if (value["published"] or {}).get("version") == version:
+                return value
+            time.sleep(.02)
+        raise AssertionError(value)
+    with site.client as client:
+        site.program("1.3.0", "b" * 7)
+        time.sleep(.2)
+        assert client.get(PREFIX).json()["desktop"]["package"]["id"] == first["id"]  # nobody has published one yet
+        assert publish(client, first)["automatic"] == "ON"
+        time.sleep(.2)
+        assert client.get(PREFIX).json()["desktop"]["published"]["id"] == first["id"]  # the website itself is older
+        site.report(current="1.3.0")
+        assert settled(client, "1.3.0")["previous"]["id"] == first["id"]
+        assert site.settings.value["version"] == "1.3.0"
+        # What the owner takes back stays away until the next publication by hand.
+        assert client.post(PREFIX + "/desktop/withdraw").json()["desktop"]["automatic"] == "WAITING"
+        time.sleep(.2)
+        value = client.get(PREFIX).json()["desktop"]
+        assert value["published"]["id"] == first["id"]
+        assert publish(client, value["package"])["automatic"] == "ON"
+        assert client.post(PREFIX + "/desktop/automatic/off").json()["desktop"]["automatic"] == "OFF"
+        site.program("1.4.0", "d" * 7)
+        site.report(current="1.4.0")
+        time.sleep(.2)
+        assert client.get(PREFIX).json()["desktop"]["published"]["version"] == "1.3.0"
+        client.post(PREFIX + "/desktop/automatic/on")
+        settled(client, "1.4.0")

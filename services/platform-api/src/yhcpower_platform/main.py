@@ -399,7 +399,8 @@ def create_app(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
             'product_download_settings', 'DOWNLOAD_SETTINGS')
     app.include_router(create_client_programs_router(
-        os.environ.get("YHCPOWER_UPDATER_DIR"), os.environ.get("YHCPOWER_DESKTOP_DIR"), resolved_settings.environment, download_settings_repository))
+        os.environ.get("YHCPOWER_UPDATER_DIR"), os.environ.get("YHCPOWER_DESKTOP_DIR"), resolved_settings.environment, download_settings_repository,
+        background_tasks))
     web_demo = None
     web = None
     catalog_constraint = acceptance.enforce_scope if acceptance else enforce_product_scope if product_access else None

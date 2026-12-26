@@ -76,6 +76,8 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
           <button v-if="desktop.published" type="button" class="quiet" :disabled="busy || running" data-withdraw @click="asking = 'withdraw'">{{ desktop.previous ? '退回上一版' : '不再提供' }}</button>
           <button type="button" class="quiet" :disabled="busy || running || saved.checking || saved.updater !== 'READY'" data-check @click="run(clientPrograms.check)">{{ saved.checking ? '正在检查…' : '检查新版本' }}</button>
         </div>
+        <label class="automatic"><input type="checkbox" :checked="desktop.automatic !== 'OFF'" :disabled="busy" data-automatic @change="run(() => clientPrograms.automatic(($event.target as HTMLInputElement).checked))">有新版本时，自动生成安装包并更新下载页</label>
+        <p v-if="desktop.automatic === 'WAITING'" class="muted" data-automatic-waiting>先由您试装并发布一次，之后的新版本才会自动更新。</p>
         <p v-if="desktop.published" class="muted">从本站下载会占用服务器带宽。下载的人多时，请把安装包传到网盘，在下面填写分享链接。</p>
       </section>
       <section class="catalog-view settings-view"><DownloadPageSettings :key="settings" /></section>
@@ -97,7 +99,8 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
 </template>
 
 <style scoped>
-.actions, .confirm, .actions + .muted { margin-top: 1rem; }
+.actions, .confirm, .automatic, .actions + .muted { margin-top: 1rem; }
+.automatic { display: flex; align-items: center; gap: .5rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 progress { width: 100%; max-width: 34rem; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .75rem; }

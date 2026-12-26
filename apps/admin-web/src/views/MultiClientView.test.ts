@@ -7,7 +7,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人' };
-const none = { available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null };
+const none = { available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
 const idle = { updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
 const running = { state: 'RUNNING', step: 'DOWNLOAD', percent: 40, received: '90 MB', message: null };
@@ -60,4 +60,15 @@ it('names a refusal and a server without the updater', async () => {
   await flushPromises();
   expect(page.text()).toContain('还没有安装更新助手');
   expect(page.get('[data-generate]').attributes('disabled')).toBeDefined();
+});
+
+it('says from when on new versions arrive by themselves and switches that off', async () => {
+  const sent = server([idle, { ...idle, desktop: { ...none, automatic: 'OFF' } }]);
+  const page = mount(MultiClientView);
+  await flushPromises();
+  expect(page.find('[data-automatic-waiting]').exists()).toBe(true);
+  await page.get('[data-automatic]').setValue(false);
+  await flushPromises();
+  expect(sent).toEqual(['/desktop/automatic/off']);
+  expect(page.find('[data-automatic-waiting]').exists()).toBe(false);
 });

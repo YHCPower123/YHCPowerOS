@@ -59,8 +59,7 @@ import type {CouplingSizingFacts} from './couplingSizing';
 import {roundedInverterQuantity} from './couplingSizing';
 import {pvAreaFacts,prepareCouplingPvCapacity,savedCouplingPvTier,type CouplingPvTierPlan} from './couplingPvCapacity';
 import {normaliseProductNumber,CouplingInputError,type CouplingInputIssue} from './couplingValidation';
-import {parseCoupledSuiteCurrent,resolveCoupledDefaults,type CoupledParameterSuitePort,type CoupledParameterSuite} from './coupledParameterSuite';
-import {sha256Data} from './projectWorkflow';
+import {parseCoupledSuiteCurrent,resolveCoupledDefaults,suiteAcceptsSource,type CoupledParameterSuitePort,type CoupledParameterSuite} from './coupledParameterSuite';
 import {adoptFinancialRule,materializeFinancialProfile,type FinancialAdoption,type FinancialCapabilityPort} from './financialCapability';
 export interface CouplingCatalogScope{countryCode:string;projectType:ProjectType;models:readonly ModelCode[];contextKey:string}
 export interface CouplingCatalogPorts{optimizationPlugin?:import('./optimizationPlugin').OptimizationPluginPort|undefined;optimization?:import('./couplingOptimizationPort').OptimizationPort|null;financial?:FinancialCapabilityPort|null;resident?:CouplingResidentPort|null;formal:FormalSimulationPort|null;defaults:Partial<Record<ModelCode,SimulationPreviewDefaultsPort|null>>;suites?:CoupledParameterSuitePort|null}
@@ -888,19 +887,14 @@ export class CouplingCatalog{
     for(const model of scope.models){
      value.defaults[model]=current.suite?resolveCoupledDefaults(current.suite,model):null;
      if(!current.suite||current.suite.payload.models[model].availability!=='AVAILABLE')continue;
-     // Original source body is still the original formal admission evidence.
-     // Suite differences become explicit inputs; they never forge that body.
-     const matches=async(source:SimulationPreviewDefaults|null|undefined)=>{
-      if(!source)return false;const scoped=copyFormal(source);
-      for(const field of ['economicProfiles','formalProfiles']){
-       const profiles=scoped.defaults[field];if(profiles&&typeof profiles==='object')scoped.defaults[field]=Object.hasOwn(profiles,scope.projectType)?{[scope.projectType]:(profiles as Record<string,unknown>)[scope.projectType]}:{};
-      }
-      return await sha256Data(scoped as unknown as Record<string,unknown>)===current.suite!.payload.models[model].owner.sha256;
-     };
-     if(!await matches(value.sourceDefaults[model])&&!refresh&&this.ports.defaults[model]){
+     // The suite carries every value it was published with; the model's own record is only quoted as evidence.
+     // Saved again since then, that record is newer: the published suite stays in force until the next publication.
+     const serves=()=>suiteAcceptsSource(current.suite!,model,value.sourceDefaults![model]);
+     if(!await serves()&&!refresh&&this.ports.defaults[model]){
       value.sourceDefaults[model]=parseSimulationPreviewDefaults(await this.ports.defaults[model]!.read(true),model);
+      value.unavailable=value.unavailable.filter(item=>item!==model);
      }
-     if(!await matches(value.sourceDefaults[model]))throw Error('COUPLING_SOURCE_CHANGED');
+     if(!await serves())throw Error('COUPLING_SOURCE_CHANGED');
     }
    }catch{
     value.profileStatus='UNAVAILABLE';value.profile=null;value.suite=null;

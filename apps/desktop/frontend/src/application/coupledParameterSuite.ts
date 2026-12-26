@@ -67,6 +67,20 @@ export function resolveCoupledDefaults(suite:CoupledParameterSuite,model:ModelCo
  const binding=suite.payload.models[model];if(binding.availability!=='AVAILABLE')return null;
  return parseSimulationPreviewDefaults({...binding.source,defaults:mergeSuiteValues(binding.source.defaults,binding.changes)},model);
 }
+/** True for the very record the suite was published with, and for one that was saved after it. */
+export async function suiteAcceptsSource(suite:CoupledParameterSuite,model:ModelCode,source:SimulationPreviewDefaults|null|undefined):Promise<boolean>{
+ if(!source)return false;
+ const {owner,source:published}=suite.payload.models[model],project=suite.payload.projectType;
+ const steps=[source.revision-owner.revision,(source.threshold?.revision??0)-(published.threshold?.revision??0)];
+ if(steps.some(step=>step<0))return false;
+ if(steps.some(step=>step>0))return true;
+ const scoped=copyFormal(source);
+ for(const field of ['economicProfiles','formalProfiles']){
+  const profiles=scoped.defaults[field] as Record<string,unknown>|null|undefined;
+  if(profiles&&typeof profiles==='object')scoped.defaults[field]=Object.hasOwn(profiles,project)?{[project]:profiles[project]}:{};
+ }
+ return await sha256Data(scoped as unknown as Record<string,unknown>)===owner.sha256;
+}
 export async function parseCoupledSuiteCurrent(value:unknown,scope:{countryCode:string;projectType:ProjectType}):Promise<CoupledSuiteCurrent>{
  const v=closed(value,['contractVersion','countryCode','projectType','revision','status','suite']);
  if(v.contractVersion!=='1.0.0'||v.countryCode!==scope.countryCode||v.projectType!==scope.projectType||!Number.isSafeInteger(v.revision)||Number(v.revision)<0

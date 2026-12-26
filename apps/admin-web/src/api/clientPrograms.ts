@@ -9,7 +9,9 @@ export type ClientPrograms = Readonly<{
   desktop: Readonly<{
     /** The general program without this site's name; `outdated`: why the package should be made again. */
     available: Readonly<{ version: string; builtAt: string | null; sizeBytes: number | null }> | null; outdated: 'VERSION' | 'BRAND' | null;
-    package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null }>;
+    package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
+    /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
+    automatic: 'ON' | 'OFF' | 'WAITING' }>;
 }>;
 
 const reasons: Readonly<Record<string, string>> = {
@@ -45,5 +47,6 @@ export const clientPrograms = {
   generate: () => request('/desktop/generate'),
   link: async (id: string) => (await request<{ url: string }>(`/desktop/packages/${id}/link`)).url,
   publish: (id: string) => request(`/desktop/packages/${id}/publish`),
+  automatic: (on: boolean) => request(`/desktop/automatic/${on ? 'on' : 'off'}`),
   withdraw: () => request('/desktop/withdraw'),
 };

@@ -12,12 +12,14 @@ import hashlib
 import hmac
 from io import BytesIO
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
 from time import time
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -25,6 +27,7 @@ from fastapi.responses import FileResponse
 from PIL import Image
 
 from . import site_identity
+from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
 from .desktop_package import Problem, pack
 from .site_brand import BRAND, SHIPPED
@@ -36,6 +39,7 @@ DOWNLOAD = "/api/v2/desktop-installer/"  # every gateway hands /api/ to the site
 LINK_SECONDS = 2 * 60 * 60
 RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download settings that describes the installer
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
+AUTOMATIC_SECONDS, RETRY_SECONDS = 5 * 60, 6 * 60 * 60
 
 
 def moment() -> str:
@@ -58,6 +62,10 @@ def site_files(environment: str, program: Path) -> dict[str, bytes]:
     return {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": _logo(program)}
 
 
+def _number(version: dict | None) -> tuple[int, ...]:
+    return tuple(map(int, re.findall(r"\d+", (version or {}).get("version") or "")))
+
+
 def _mark(files: dict[str, bytes]) -> str:
     return hashlib.sha256(b"\0".join(files.values())).hexdigest()
 
@@ -73,7 +81,7 @@ class DesktopPackages:
             value = json.loads((self.base / "state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
             value = {}
-        return {"packages": value.get("packages", []), "published": value.get("published")}
+        return {"packages": value.get("packages", []), "published": value.get("published"), "automatic": value.get("automatic", True)}
 
     def save(self, state: dict) -> None:
         """Only the newest package, the published one and the one before it stay on the disk."""
@@ -157,6 +165,19 @@ class DesktopWork:
     def _newer(available: dict | None, loaded: dict | None) -> bool:
         return bool(available) and (not loaded or available["release"] != loaded["release"])
 
+    def due(self) -> dict | None:
+        """The newer program that the download page should get by itself: only after the owner published one by hand,
+        and only when the website already runs that version."""
+        state, status = self.packages.state(), self.updater.read()
+        published = state["published"] or {}
+        if not state["automatic"] or not published.get("userId") or published.get("held") or status["state"] != "READY":
+            return None
+        offered = self.packages.find(state, published["package"])
+        available = (status.get("desktop") or {}).get("available") or self.loaded()
+        if not offered or not self._newer(available, offered) or _number(available) < _number(offered):
+            return None
+        return available if _number(status.get("current")) >= _number(available) else None
+
     def start(self, person) -> None:
         if self.task and not self.task.done():
             raise HTTPException(409, "DESKTOP_JOB_RUNNING")
@@ -239,19 +260,69 @@ class DesktopWork:
                 "desktop": {
                     "available": available and {key: available.get(key) for key in ("version", "builtAt", "sizeBytes")}, "outdated": reason,
                     "package": show(package), "published": show(self.packages.find(state, published.get("package"))),
-                    "previous": show(self.packages.find(state, published.get("previous"))), "job": self.job}}
+                    "previous": show(self.packages.find(state, published.get("previous"))), "job": self.job, 
+                    "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
 
 
-def create_client_programs_router(updater_folder: str | None, desktop_folder: str | None, environment: str, downloads) -> APIRouter:
+def create_client_programs_router(updater_folder: str | None, desktop_folder: str | None, environment: str, downloads,
+                                  background: bool = False) -> APIRouter:
     router, updater, packages = APIRouter(prefix=PREFIX), Updater(updater_folder), DesktopPackages(desktop_folder)
     work = DesktopWork(updater, packages, environment)
 
-    async def offer(person, state: dict, release: dict) -> None:
+    async def offer(user_id: str, state: dict, release: dict) -> None:
         """The download page shows version, size and checksum of what it hands out; the desktop announces the version."""
         settings = await downloads.get()
         revision = settings.pop("revision")
-        await downloads.save({**settings, **release}, revision, person.user_id)
+        await downloads.save({**settings, **release}, revision, user_id)
         packages.save(state)
+
+    async def put_out(state: dict, identity: str, user_id: str) -> None:
+        row, before = packages.find(state, identity), state["published"] or {}
+        settings = await downloads.get()
+        row["before"] = {key: settings[key] for key in RELEASE}
+        published = {"package": identity, "previous": before.get("package"), "userId": user_id}
+        await offer(user_id, {**state, "published": published}, {key: row[key] for key in RELEASE})
+
+    async def renew() -> bool:
+        """Make and publish the installer of a newer program without anybody at the page."""
+        if (work.task and not work.task.done()) or not work.due():
+            return False
+        user_id = packages.state()["published"]["userId"]
+        before = packages.state()["packages"][0]["id"]
+        work.start(Person(user_id, "自动更新"))
+        await work.task
+        state = packages.state()
+        # Somebody may have changed the page meanwhile; their choice counts.
+        if work.job["state"] == "DONE" and state["packages"][0]["id"] != before and work.due():
+            await put_out(state, state["packages"][0]["id"], user_id)
+            return True
+        return False
+
+    async def keep_new() -> None:
+        while True:
+            pause = AUTOMATIC_SECONDS
+            try:
+                if work.due():
+                    pause = AUTOMATIC_SECONDS if await renew() else RETRY_SECONDS
+            except asyncio.CancelledError:
+                raise
+            except HTTPException:  # The updater is busy with something else.
+                pass
+            except Exception:
+                logging.getLogger(__name__).exception("The desktop installer could not be renewed")
+                pause = RETRY_SECONDS
+            await asyncio.sleep(pause)
+
+    if background and packages.base is not None and updater.base is not None:
+        keeper: list[asyncio.Task] = []
+
+        @router.on_event("startup")
+        async def begin():
+            keeper.append(asyncio.create_task(keep_new()))
+
+        @router.on_event("shutdown")
+        async def end():
+            keeper.pop().cancel()
 
     async def change(action):
         try:
@@ -287,17 +358,19 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
     @router.post("/desktop/packages/{identity}/publish")
     async def publish(request: Request, identity: str):
         person, state = person_of(request), packages.state()
-        row, before = packages.base and packages.find(state, identity), state["published"] or {}
-        if not row:
+        if not (packages.base and packages.find(state, identity)):
             raise HTTPException(404, "DESKTOP_PACKAGE_NOT_FOUND")
-        if before.get("package") == identity:
+        if (state["published"] or {}).get("package") == identity:
             return work.view()
+        return await change(put_out(state, identity, person.user_id))
 
-        async def act():
-            settings = await downloads.get()
-            row["before"] = {key: settings[key] for key in RELEASE}
-            await offer(person, {**state, "published": {"package": identity, "previous": before.get("package")}}, {key: row[key] for key in RELEASE})
-        return await change(act())
+    @router.post("/desktop/automatic/{choice}")
+    def automatic(request: Request, choice: Literal["on", "off"]):
+        person_of(request)
+        if packages.base is None:
+            raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
+        packages.save({**packages.state(), "automatic": choice == "on"})
+        return work.view()
 
     @router.post("/desktop/withdraw")
     async def withdraw(request: Request):
@@ -307,8 +380,9 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         if not now:
             raise HTTPException(409, "DESKTOP_NOTHING_PUBLISHED")
         row, back = packages.find(state, now["package"]), packages.find(state, now.get("previous"))
-        published = {"package": back["id"], "previous": None} if back else None
-        return await change(offer(person, {**state, "published": published}, (row or {}).get("before") or {"version": "", "sizeBytes": 0, "sha256": ""}))
+        # Held: the version that was taken back must not return by itself; the next publication by hand ends this.
+        published = {"package": back["id"], "previous": None, "userId": person.user_id, "held": True} if back else None
+        return await change(offer(person.user_id, {**state, "published": published}, (row or {}).get("before") or {"version": "", "sizeBytes": 0, "sha256": ""}))
 
     return router
 
