@@ -1,4 +1,5 @@
 import { catalogFetch } from '../lib/acceptanceSession';
+import { uploadTransport } from '../lib/uploadTransport';
 import type { SiteVersion } from './systemUpdate';
 
 /** What the installer carries. PROVINCE: the hours of a district are fetched when it is used. */
@@ -77,8 +78,8 @@ const reasons: Readonly<Record<string, string>> = {
 /** Codes of the server in words; the updater sends its reasons as sentences. */
 export const reason = (code: string): string => reasons[code] ?? (/^[A-Z_]+$/.test(code) ? '操作没有完成，请稍后重试。' : code);
 
-async function send(path: string, init?: RequestInit): Promise<Response> {
-  try { return await catalogFetch(`/api/v2/admin/clients${path}`, init); }
+async function send(path: string, init?: RequestInit, transport?: typeof fetch): Promise<Response> {
+  try { return await catalogFetch(`/api/v2/admin/clients${path}`, init, transport); }
   catch (error) { throw error instanceof TypeError ? new Error('暂时连不上服务器，请稍后再试。') : error; }
 }
 async function refused(response: Response): Promise<Error> {
@@ -95,10 +96,10 @@ export const clientPrograms = {
   load: () => request(),
   check: () => request('/check'),
   generate: (options: DesktopOptions) => request('/desktop/generate', options),
-  async addSample(file: File): Promise<ClientPrograms> {
+  async addSample(file: File, progress: (sent: number) => void, signal: AbortSignal): Promise<ClientPrograms> {
     const name = file.name.endsWith('.sqlite3') ? 'projects.sqlite3' : file.name;
     if (!['public-4.dat.gz', 'reference.gz', 'projects.sqlite3'].includes(name) || file.size > 1 << 25) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));
-    const response = await send(`/desktop/sample/${name}`, { method: 'PUT', body: file });
+    const response = await send(`/desktop/sample/${name}`, { method: 'PUT', body: file, signal }, uploadTransport(progress));
     if (!response.ok) throw await refused(response);
     return await response.json() as ClientPrograms;
   },

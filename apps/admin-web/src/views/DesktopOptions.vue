@@ -1,11 +1,16 @@
+<script lang="ts">
+/** A file on its way to the server, or how that ended. */
+export type UploadState = Readonly<{ kind: 'samples' | 'examples'; running: boolean; sent: number; total: number; message: string; failed?: boolean }>;
+</script>
+
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { DesktopCountry, DesktopOptions, DesktopPrograms } from '../api/clientPrograms';
 
 /** What the next installer carries. What this site does not have is shown, but cannot be chosen. */
-const props = defineProps<{ desktop: DesktopPrograms; disabled: boolean }>();
+const props = defineProps<{ desktop: DesktopPrograms; disabled: boolean; upload: UploadState | null }>();
 const choice = defineModel<DesktopOptions>({ required: true });
-const emit = defineEmits<{ samples: [files: File[]] }>();
+const emit = defineEmits<{ samples: [kind: UploadState['kind'], files: File[]]; cancel: [] }>();
 
 const change = (value: Partial<DesktopOptions>) => {
   const next = { ...choice.value, ...value };
@@ -27,10 +32,12 @@ function country(code: string, on: boolean) {
   const all = props.desktop.countries.filter(item => countries.includes(item.code)).every(item => item.all);
   change({ countries, data: choice.value.data === 'ALL' && !all ? 'PROVINCE' : choice.value.data });
 }
-function add(event: Event) {
+const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
+const percent = computed(() => props.upload?.total ? Math.floor(props.upload.sent * 100 / props.upload.total) : 0);
+function add(kind: UploadState['kind'], event: Event) {
   const input = event.target as HTMLInputElement, files = [...input.files ?? []];
   input.value = '';
-  if (files.length) emit('samples', files);
+  if (files.length) emit('samples', kind, files);
 }
 </script>
 
@@ -68,7 +75,15 @@ function add(event: Event) {
     <label :class="{ off: !desktop.sampleReady }"><input type="radio" name="desktop-simulator" :checked="choice.simulator" :disabled="!desktop.sampleReady" data-simulator="on" @change="change({ simulator: true })" />
       <span><b>带仿真机（含样例仿真数据）</b> 几乎不增加大小。<small v-if="!desktop.sampleReady">（服务器上还没有样例仿真数据）</small></span></label>
     <div v-if="!desktop.sampleReady" class="inner">
-      <label class="file"><span>添加样例仿真数据，只需一次。请同时选择 public-4.dat.gz 和 reference.gz 两个文件。</span><input type="file" accept=".gz" multiple data-samples @change="add" /></label>
+      <label class="file"><span>添加样例仿真数据，只需一次。请同时选择 public-4.dat.gz 和 reference.gz 两个文件。</span><input type="file" accept=".gz" multiple data-samples :disabled="upload?.running" @change="add('samples', $event)" /></label>
+    </div>
+    <div v-if="upload?.kind === 'samples'" class="inner" data-upload>
+      <template v-if="upload.running">
+        <p role="status">{{ upload.sent < upload.total ? `正在上传 ${percent}%，${mb(upload.sent)} / ${mb(upload.total)} MB。请不要关闭或刷新这个页面。` : '已经传完，服务器正在核对。' }}</p>
+        <progress :value="percent" max="100" aria-label="上传进度"></progress>
+        <div><button type="button" class="quiet" data-upload-cancel @click="emit('cancel')">取消上传</button></div>
+      </template>
+      <p v-else class="notice" :class="{ error: upload.failed }" :role="upload.failed ? 'alert' : 'status'">{{ upload.message }}</p>
     </div>
   </fieldset>
 
@@ -78,7 +93,15 @@ function add(event: Event) {
     <label :class="{ off: !desktop.examplesReady || !china }"><input type="radio" name="desktop-projects" :checked="choice.projects" :disabled="!desktop.examplesReady || !china" data-projects="on" @change="change({ projects: true })" />
       <span><b>带四个示例项目</b> 山东储能、浙江光伏、江苏多模型、广东光储，不登录也能打开看。<small v-if="!desktop.examplesReady">（服务器上还没有示例项目）</small><small v-else-if="!china">（要同时带中国的基础数据）</small></span></label>
     <div v-if="!desktop.examplesReady" class="inner">
-      <label class="file"><span>添加示例项目，只需一次。请选择“示例项目.sqlite3”文件。</span><input type="file" accept=".sqlite3" data-examples @change="add" /></label>
+      <label class="file"><span>添加示例项目，只需一次。请选择“示例项目.sqlite3”文件。</span><input type="file" accept=".sqlite3" data-examples :disabled="upload?.running" @change="add('examples', $event)" /></label>
+    </div>
+    <div v-if="upload?.kind === 'examples'" class="inner" data-upload>
+      <template v-if="upload.running">
+        <p role="status">{{ upload.sent < upload.total ? `正在上传 ${percent}%，${mb(upload.sent)} / ${mb(upload.total)} MB。请不要关闭或刷新这个页面。` : '已经传完，服务器正在核对。' }}</p>
+        <progress :value="percent" max="100" aria-label="上传进度"></progress>
+        <div><button type="button" class="quiet" data-upload-cancel @click="emit('cancel')">取消上传</button></div>
+      </template>
+      <p v-else class="notice" :class="{ error: upload.failed }" :role="upload.failed ? 'alert' : 'status'">{{ upload.message }}</p>
     </div>
   </fieldset>
 
@@ -99,5 +122,6 @@ label b { margin-right: .4rem; }
 .inner { display: grid; gap: .5rem; padding-left: 1.6rem; }
 .inner p { margin: .25rem 0 0; }
 .file { display: grid; }
+progress { width: 100%; max-width: 34rem; }
 ul { display: grid; gap: .25rem; margin: 0; padding-left: 1.2rem; }
 </style>

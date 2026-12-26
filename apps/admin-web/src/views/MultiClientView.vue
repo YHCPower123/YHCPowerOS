@@ -6,7 +6,7 @@ import { beijing } from '../api/messages';
 import PageCards from '../components/PageCards.vue';
 import PagePart from '../components/PagePart.vue';
 import { usePageParts } from '../lib/pageParts';
-import DesktopOptions from './DesktopOptions.vue';
+import DesktopOptions, { type UploadState } from './DesktopOptions.vue';
 import DownloadPageSettings from './DownloadPageSettings.vue';
 
 const saved = shallowRef<ClientPrograms | null>(null), busy = ref(false), error = ref(''), followed = ref(false);
@@ -87,11 +87,25 @@ async function download(row: DesktopPackage) {
   catch (failure) { error.value = failure instanceof Error ? failure.message : '没有下载成功，请稍后重试。'; }
   finally { busy.value = false; }
 }
-const addSamples = (files: File[]) => run(async () => {
-  let value = saved.value!;
-  for (const file of files) value = await clientPrograms.addSample(file);
-  return value;
-}, '已添加。');
+/** Beside the rest of the page, which stays usable: a file can take minutes on a slow line. */
+const upload = ref<UploadState | null>(null);
+let sending: AbortController | undefined;
+async function addSamples(kind: UploadState['kind'], files: File[]) {
+  if (upload.value?.running) return;
+  const total = files.reduce((sum, file) => sum + file.size, 0), own = sending = new AbortController();
+  let done = 0;
+  upload.value = { kind, running: true, sent: 0, total, message: '' };
+  try {
+    for (const file of files) {
+      const value = await clientPrograms.addSample(file, sent => { upload.value = { kind, running: true, sent: Math.min(done + sent, total), total, message: '' }; }, own.signal);
+      done += file.size;
+      take(value);
+    }
+    upload.value = { kind, running: false, sent: total, total, message: '已添加，现在可以选择。' };
+  } catch (failure) {
+    upload.value = { kind, running: false, sent: 0, total, failed: true, message: own.signal.aborted ? '已取消，没有添加。' : failure instanceof Error ? failure.message : '没有传成功，请再选一次文件。' };
+  }
+}
 async function project() {
   busy.value = true; error.value = '';
   try {
@@ -103,7 +117,7 @@ async function project() {
   finally { busy.value = false; }
 }
 onMounted(() => run(clientPrograms.load));
-onBeforeUnmount(() => { open = false; clearTimeout(timer); });
+onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
 </script>
 
 <template>
@@ -158,7 +172,7 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
       </section>
       <section v-if="!running && !asking" class="card" data-choices>
         <h3>{{ desktop.package ? '重新生成' : '生成安装包' }}</h3>
-        <DesktopOptions v-model="choice!" :desktop="desktop" :disabled="busy" @samples="addSamples" />
+        <DesktopOptions v-model="choice!" :desktop="desktop" :disabled="busy" :upload="upload" @samples="addSamples" @cancel="sending?.abort()" />
         <div class="actions"><button type="button" :disabled="busy || !desktop.available || choice!.data !== 'NONE' && !choice!.countries.length" data-generate @click="run(() => clientPrograms.generate(choice!))">{{ desktop.package ? '按这些选择重新生成' : '生成安装包' }}</button></div>
         <p class="muted">自动生成的新版本也按最近一次的选择。</p>
       </section>

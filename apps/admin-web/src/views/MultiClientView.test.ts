@@ -4,6 +4,13 @@ import { ref, shallowRef } from 'vue';
 import { pagePartShell } from '../lib/pageParts';
 import MultiClientView from './MultiClientView.vue';
 
+let hold: Promise<void> | null = null;
+vi.mock('../lib/uploadTransport', () => ({ uploadTransport: (progress: (sent: number) => void): typeof fetch => async (input, init) => {
+  progress(1);
+  if (hold) await Promise.race([hold, new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))))]);
+  return fetch(input, init);
+} }));
+
 enableAutoUnmount(afterEach);
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -229,4 +236,26 @@ it('limits the spare download and names the net disks that wait for the new inst
   await page.get('[data-limits] form').trigger('submit'); await flushPromises();
   expect(sent.at(-1)).toBe('/desktop/limits');
   expect(bodies.at(-1)).toEqual({ enabled: true, account: 3, address: 10, gigabytes: 50 });
+});
+
+it('shows how far a file is and leaves the rest of the page usable', async () => {
+  const sent = server([idle, Response.json({ detail: 'DESKTOP_SAMPLE_INVALID' }, { status: 422 })]);
+  const page = show('desktop');
+  await flushPromises();
+  const examples = page.get('[data-examples]');
+  Object.defineProperty(examples.element, 'files', { value: [new File(['xx'], '示例项目.sqlite3')] });
+  hold = new Promise(() => {});
+  await examples.trigger('change');
+  await flushPromises();
+  expect(page.get('[data-upload]').text()).toContain('正在上传 50%');
+  expect(page.get('[data-generate]').attributes('disabled')).toBeUndefined();
+  expect(examples.attributes('disabled')).toBeDefined();
+  await page.get('[data-upload-cancel]').trigger('click');
+  await flushPromises();
+  expect(page.get('[data-upload]').text()).toBe('已取消，没有添加。');
+  expect(sent).toEqual([]);
+  hold = null;
+  await examples.trigger('change');
+  await flushPromises();
+  expect(page.get('[data-upload] [role=alert]').text()).toContain('请重新选择');
 });
