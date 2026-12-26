@@ -3,13 +3,14 @@
  "product": "yhcpoweros-site",
  "channel": "testing",
  "version": "0.1.96",
- "release": "751e711",
- "builtAt": "2026-12-26T03:44:52Z",
- "publishedAt": "2026-12-26T03:45:13Z",
+ "release": "c13ceb9",
+ "builtAt": "2026-12-26T03:56:55Z",
+ "publishedAt": "2026-12-26T03:57:15Z",
  "notes": [
-  "修复：“多端管理”生成安装包时提示“桌面程序没有下载完整”。现在生成前会自动查一次最新版本"
+  "修复：“多端管理”生成安装包时提示“桌面程序没有下载完整”。现在生成前会自动查一次最新版本",
+  "“多端管理”的小程序一栏写明完整的上传步骤，从生成上传密钥到设为体验版"
  ],
- "files": "bd5253d59c6285fb1f753780fab7c753189a7039f15c2145e6a2c201d9b848f4",
+ "files": "1a701ec038393ca9d15fcb0ad09f9bb2931c767751ccf12fd7ef8c02c33ff5c1",
  "runtime": {
   "id": "5728ea3eb14c",
   "parts": [
