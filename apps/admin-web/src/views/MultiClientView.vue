@@ -21,7 +21,15 @@ const contents = (row: Options) => [row.data === 'NONE' ? '不带基础数据' :
 const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${beijing(row.createdAt)} 生成`;
 const progress = computed(() => job.value?.step === 'PACK' ? '正在放入本站的网址、名称和 LOGO，大约一分钟'
   : job.value?.step === 'DATA' ? `正在整理基础数据${job.value.percent == null ? '' : ` ${job.value.percent}%`}`
-  : `正在下载桌面程序${job.value?.percent == null ? '' : ` ${job.value.percent}%`}${job.value?.received ? `，已下载 ${job.value.received}` : ''}`);
+  : `正在下载桌面程序${job.value?.version ? ` ${job.value.version}` : ''}${job.value?.percent == null ? '' : ` ${job.value.percent}%`}${job.value?.received ? `，已下载 ${job.value.received}` : ''}`);
+
+/** The website and its desktop program carry the same number; the program is ready about half an hour later. */
+const behind = computed(() => {
+  const parts = (text: string) => text.split('.').map(Number), site = saved.value?.site.current?.version, made = desktop.value?.available?.version;
+  if (!site || !made) return false;
+  const [left, right] = [parts(made), parts(site)], index = left.findIndex((part, position) => part !== right[position]);
+  return index >= 0 && left[index]! < right[index]!;
+});
 
 const miniProgress = computed(() => mini.value?.job?.step === 'UPLOAD' ? '正在上传到微信，大约一分钟'
   : `第一次上传，正在准备微信的上传工具${mini.value?.job?.percent == null ? '' : ` ${mini.value.job.percent}%`}`);
@@ -35,7 +43,7 @@ const { part, parts, openPart } = usePageParts(() => {
     { key: 'download', title: '桌面端下载页', icon: 'release', text: '用户下载桌面端的页面：版本号、网盘链接和安装包信息。' },
     { key: 'mini', title: '小程序', icon: 'notice', text: '用本站的名称和网址生成微信小程序，上传到微信。',
       ...(miniRunning.value ? { state: '正在上传', todo: true } : !small ? {} : !small.appId ? { state: '还没有填写 AppID', todo: true }
-        : small.uploaded ? { state: small.changed ? '有变化，可以重新上传' : `已上传 ${small.uploaded.version}`, todo: small.changed } : { state: '还没有上传', todo: true }) },
+        : small.uploaded ? { state: small.changed ? '有变化，可以重新上传' : small.uploaded.version === small.version ? `已上传 ${small.uploaded.version}` : `微信上是 ${small.uploaded.version}，系统是 ${small.version}`, todo: small.changed } : { state: '还没有上传', todo: true }) },
     { key: 'web', title: '网页端', icon: 'home', text: '查看网址和版本。网页端随网站程序一起更新。',
       ...(site?.available ? { state: `可以更新到 ${site.available.version}`, todo: true } : site?.current ? { state: `当前 ${site.current.version}` } : {}) },
   ];
@@ -100,6 +108,7 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
           <dt>最近生成</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
           <dt>下载页</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '没有使用本站生成的安装包' }}</dd>
         </dl>
+        <p v-if="behind" class="muted" data-behind>网站已经是 {{ saved.site.current!.version }}。同一版本的桌面程序通常晚半小时左右做好，可以稍后点“检查新版本”。</p>
         <p v-if="running" role="status" data-running>{{ progress }}。可以离开这个页面，不影响生成。</p>
         <progress v-if="running" :value="job!.percent ?? undefined" max="100" aria-label="生成进度"></progress>
         <p v-else-if="job && (followed || job.state === 'FAILED')" class="notice" :class="{ error: job.state === 'FAILED' }" role="status" data-result>
@@ -151,7 +160,11 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
           <progress v-if="miniRunning" :value="mini!.job!.percent ?? undefined" max="100" aria-label="上传进度"></progress>
           <p v-else-if="mini!.job?.state === 'FAILED'" class="notice error" role="alert" data-mini-result>{{ reason(mini!.job.message ?? '') }}</p>
           <p v-else-if="mini!.job" class="notice" role="status" data-mini-result>已上传到微信。请打开<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>的“版本管理”，把 {{ mini!.uploaded?.version }} 设为体验版，用手机试用{{ mini!.trialOnly ? '' : '，没有问题再提交审核' }}。</p>
-          <p v-if="mini!.changed && !miniRunning" data-mini-changed>上次上传后，小程序或本站的名称、网址有变化，可以重新上传。</p>
+          <template v-if="mini!.uploaded && mini!.version && !miniRunning">
+            <p v-if="mini!.changed" data-mini-changed>上次上传后，小程序或本站的名称、网址有变化，请重新上传 {{ mini!.version }}。</p>
+            <p v-else-if="mini!.uploaded.version !== mini!.version" data-mini-behind>系统已经是 {{ mini!.version }}，上传到微信的是 {{ mini!.uploaded.version }}。小程序的内容没有变化，可以继续用。想让版本号一致，点“上传到微信”。</p>
+            <p v-else class="muted" data-mini-same>上传到微信的版本和系统一致。</p>
+          </template>
           <p v-if="!mini!.uploadKey" data-mini-key>要从这里直接上传，先到<a href="#/site-config">系统配置</a>填写“小程序上传密钥”。也可以下载小程序项目，用微信开发者工具上传。</p>
           <div class="actions">
             <button type="button" :disabled="busy || miniRunning || !mini!.ready || !mini!.uploadKey" data-mini-upload @click="run(clientPrograms.miniUpload)">上传到微信</button>

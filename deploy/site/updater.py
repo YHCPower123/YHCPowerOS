@@ -40,6 +40,7 @@ DESKTOP = {"testing": "desktop-testing", "stable": "desktop"}
 DESKTOP_PRODUCT = "yhcpoweros-desktop"
 SPEED_KEPT = 1800
 CHECK_EVERY = 3600
+DESKTOP_EVERY = 600  # 桌面程序比网站晚做好约半小时，所以查得勤一些；没有新版本时只问一下编号
 LOOK = 12  # 秒。连接、测速各最多等这么久，两条线路同时进行
 STALLED = 45  # 秒。下载时这么久没有任何进展就换线路
 POLL = 2
@@ -240,7 +241,7 @@ class Updater:
         self.route = load(HOME + "/route.json", {}).get("route", "auto")
         self.lines = {key: {"key": key, "name": NAMES[key], "state": "UNKNOWN", "speed": None, "measuredAt": None} for key in LINES}
         self.heads, self.measured, self.using, self.checking = {}, 0, None, False
-        self.next_check = 0
+        self.next_check = self.next_desktop = 0
         self.listed, self.plan, self.planned = None, None, None
         self.desktop_heads, self.desktop_head, self.desktop_commit, self.desktop_offer, self.desktop_job = {}, None, None, None, None
         self.written, self.status, self.writing = 0, None, threading.Lock()
@@ -393,12 +394,16 @@ class Updater:
     # 检查新版本
     def check(self, measure=False):
         self.check_site(measure)
+        self.desktop_news()
+
+    def desktop_news(self):
+        """线路看过以后，再看桌面程序有没有新的。"""
+        self.next_desktop = time.time() + DESKTOP_EVERY
         keys = self.order()
-        if keys:
-            before = {key: dict(self.lines[key]) for key in keys}
-            self.check_desktop(keys)
-            for key in keys:
-                self.lines[key].update(before[key])  # 只有桌面程序取不到时，不说这条线路连不上
+        before = {key: dict(self.lines[key]) for key in keys}
+        self.check_desktop(keys)
+        for key in keys:
+            self.lines[key].update(before[key])  # 只有桌面程序取不到时，不说这条线路连不上
 
     def check_site(self, measure=False):
         self.next_check = time.time() + CHECK_EVERY
@@ -498,7 +503,7 @@ class Updater:
     def load_desktop(self, request):
         """下载桌面程序，逐个文件和签名里的清单核对，再整个换上。以后只下载有变化的文件。"""
         offer, message = self.desktop_offer, None
-        self.desktop_job = job = {"id": request["id"], "release": request["release"], "state": "RUNNING", "percent": 0, "received": None, "message": None}
+        self.desktop_job = job = {"id": request["id"], "release": request["release"], "version": None, "state": "RUNNING", "percent": None, "received": None, "message": None}
 
         def progress(percent, size):
             job.update(percent=percent, received=size)
@@ -509,25 +514,30 @@ class Updater:
         try:
             # 发布分支只留最新的一份。页面打开以后可能又发布了新版本，所以先看一次，下载现在最新的
             self.both(self.look)
-            keys = self.order()
-            before = {key: dict(self.lines[key]) for key in keys}
-            self.check_desktop(keys)
-            for key in keys:
-                self.lines[key].update(before[key])
-            offer = self.desktop_offer
-            if not offer:
+            self.desktop_news()
+            if not self.desktop_offer:
                 raise Refused("还没有可用的桌面程序，请先点“检查新版本”")
-            job["release"] = offer["release"]
             if shutil.disk_usage(ROOT).free < 3 * 1024 ** 3:
                 raise Refused("服务器硬盘空间不够，至少要留出 3 GB")
-            store, branch = self.desktop_store(), DESKTOP[self.channel]
-            # 先走已经有这个版本的线路：另一边可能还没有同步到
-            keys, before = sorted(self.order(), key=lambda key: self.desktop_heads.get(key) != self.desktop_head), {key: dict(row) for key, row in self.lines.items()}
-            try:
-                commit = self.fetch(store, keys, branch, self.desktop_commit, progress=progress)
-            finally:
-                for key, row in before.items():
-                    self.lines[key].update(row)
+            store, branch, commit = self.desktop_store(), DESKTOP[self.channel], None
+            while commit is None:
+                offer, wanted = self.desktop_offer, self.desktop_commit
+                job.update(release=offer["release"], version=offer["version"], percent=None, received=None)
+                self.publish()
+                # 先走已经有这个版本的线路：另一边可能还没有同步到
+                keys, before = sorted(self.order(), key=lambda key: self.desktop_heads.get(key) != self.desktop_head), {key: dict(row) for key, row in self.lines.items()}
+                try:
+                    commit = self.fetch(store, keys, branch, wanted, progress=progress)
+                except Unreachable:
+                    # 刚好又发布了新版本时，原来那一份已经取不到，改为下载新的
+                    self.both(self.look)
+                    before = {key: dict(row) for key, row in self.lines.items()}
+                    self.desktop_news()
+                    if self.desktop_commit == wanted:
+                        raise
+                finally:
+                    for key, row in before.items():
+                        self.lines[key].update(row)
             job.update(percent=None, received=None)
             self.publish()
             names = contents(store, commit)
@@ -674,6 +684,7 @@ class Updater:
         self.history = [{**self.job, "files": files and {key: files[key] for key in ("total", "changed", "checked")}}] + self.history[:9]
         shutil.rmtree(WORK, ignore_errors=True)
         os.makedirs(WORK, 0o700, exist_ok=True)
+        self.next_desktop = 0  # 网站换了版本，接着看桌面程序有没有跟上
         if done and self.job["action"] == "update":
             try:
                 git("gc", "-q", "--prune=now", folder=self.store(), limit=600)  # 旧版本的文件不再留着
@@ -787,6 +798,10 @@ class Updater:
                 self.run(request)
             elif time.time() > self.next_check:
                 self.check()
+                self.publish()
+            elif time.time() > self.next_desktop:
+                self.both(self.look)
+                self.desktop_news()
                 self.publish()
             elif time.time() - self.written > 20:
                 self.publish()

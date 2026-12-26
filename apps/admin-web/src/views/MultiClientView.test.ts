@@ -18,7 +18,7 @@ const none = { options, countries, languages, contents, advanced: [{ code: 'SCEN
 const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
-const running = { state: 'RUNNING', step: 'DOWNLOAD', percent: 40, received: '90 MB', message: null };
+const running = { state: 'RUNNING', step: 'DOWNLOAD', version: '0.1.94', percent: 40, received: '90 MB', message: null };
 
 const show = (part: string) => mount(MultiClientView, { global: { provide: { [pagePartShell as symbol]: { part: ref(part), parts: shallowRef([]), open: () => {} } } } });
 const bodies: unknown[] = [];
@@ -43,7 +43,7 @@ it('makes the installer, follows it and publishes it after a confirmation', asyn
   expect(page.find('[data-publish]').exists()).toBe(false);
   await page.get('[data-generate]').trigger('click');
   await flushPromises();
-  expect(page.get('[data-running]').text()).toContain('40%，已下载 90 MB');
+  expect(page.get('[data-running]').text()).toContain('正在下载桌面程序 0.1.94 40%，已下载 90 MB');
   await vi.advanceTimersByTimeAsync(2000);
   await flushPromises();
   expect(page.get('[data-package]').text()).toContain('0.1.94，240 MB');
@@ -154,4 +154,28 @@ it('offers only the data, languages and samples that this site has', async () =>
   await page.get('[data-generate]').trigger('click');
   await flushPromises();
   expect(bodies.at(-1)).toEqual({ data: 'ALL', countries: ['CN'], language: 'zh-CN', simulator: true });
+});
+
+it('says when the desktop program or the mini program is behind the website', async () => {
+  const site = { ...idle.site, current: { ...idle.site.current, version: '0.2.21' } }, uploaded = { version: '0.1.97', appId: small.appId, uploadedAt: '2026-12-26T04:00:00Z', by: '站长' };
+  server([{ ...idle, site, desktop: { ...none, available: { ...none.available, version: '0.2.3' } } }]);
+  let page = show('desktop');
+  await flushPromises();
+  expect(page.get('[data-behind]').text()).toContain('网站已经是 0.2.21');
+  server([{ ...idle, site, desktop: { ...none, available: { ...none.available, version: '0.2.21' } } }]);
+  page = show('desktop');
+  await flushPromises();
+  expect(page.find('[data-behind]').exists()).toBe(false);
+  server([{ ...idle, site, mini: { ...small, version: '0.2.21', uploaded } }]);
+  page = show('mini');
+  await flushPromises();
+  expect(page.get('[data-mini-behind]').text()).toContain('系统已经是 0.2.21，上传到微信的是 0.1.97');
+  server([{ ...idle, site, mini: { ...small, version: '0.2.21', uploaded, changed: true } }]);
+  page = show('mini');
+  await flushPromises();
+  expect(page.get('[data-mini-changed]').text()).toContain('请重新上传 0.2.21');
+  server([{ ...idle, site, mini: { ...small, version: '0.2.21', uploaded: { ...uploaded, version: '0.2.21' } } }]);
+  page = show('mini');
+  await flushPromises();
+  expect(page.find('[data-mini-same]').exists()).toBe(true);
 });
