@@ -15,8 +15,6 @@ it('keeps the existing API key when a setting is saved with both password fields
     .mockResolvedValueOnce(Response.json({ ...saved, revision: 4, chatEnabled: true }));
   vi.stubGlobal('fetch', fetch);
   const wrapper = mount(AiModelSettings);
-  wrapper.get<HTMLDetailsElement>('details').element.open = true;
-  await wrapper.get('details').trigger('toggle');
   await flushPromises();
   expect(wrapper.findAll<HTMLInputElement>('input[type=password]').map(input => input.element.value)).toEqual(['', '']);
   await wrapper.findAll('input[type=checkbox]').find(field => field.element.parentElement?.textContent?.includes('启用工作台对话'))!.setValue(true);

@@ -24,6 +24,11 @@ internal sealed class StandardPortablePayload : IDisposable
     internal readonly bool InvalidBrand;
     // The installed program needs these two to make a package for its user (oem_package.rs).
     private const string KitFolder = "installation-kit";
+#if YHC_SITE
+    // Base data and example curves of the website that made the package, with a list of their own.
+    internal const string DataFolder = "site-data";
+    private const string DataList = ".oem/data.txt";
+#endif
     private readonly string installer;
     private readonly byte[] installerSignature;
     private readonly FileStream stream;
@@ -52,18 +57,21 @@ internal sealed class StandardPortablePayload : IDisposable
             if (manifestEntry == null || manifestEntry.Length < 1 || manifestEntry.Length > MaxManifestBytes)
                 throw InvalidPackage();
 
-            using (var input = manifestEntry.Open())
-            using (var reader = new BinaryReader(input))
-            {
-                manifest = reader.ReadBytes((int)manifestEntry.Length);
-                if (manifest.Length != manifestEntry.Length || input.ReadByte() != -1)
-                    throw InvalidPackage();
-            }
+            manifest = ReadList(manifestEntry);
             using (var sha = SHA256.Create())
                 if (Hex(sha.ComputeHash(manifest)) != manifestSha)
                     throw InvalidPackage();
 
             files = ReadManifest();
+#if YHC_SITE
+            ZipArchiveEntry dataList = archive.GetEntry(DataList);
+            if (dataList != null)
+            {
+                if (dataList.Length > MaxManifestBytes)
+                    throw InvalidPackage();
+                ReadFiles(ReadList(dataList), files, true);
+            }
+#endif
             var brandEntries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
             bool duplicateBrand = false;
             bool foundManifest = false;
@@ -72,6 +80,10 @@ internal sealed class StandardPortablePayload : IDisposable
                 string name = entry.FullName;
                 if (name == ManifestFile && !foundManifest)
                     foundManifest = true;
+#if YHC_SITE
+                else if (entry == dataList)
+                    continue;
+#endif
                 else if (OemDesktopPackage.IsDisplayEntry(name))
                 {
                     if (brandEntries.ContainsKey(name))
@@ -122,11 +134,36 @@ internal sealed class StandardPortablePayload : IDisposable
         }
     }
 
+    private static byte[] ReadList(ZipArchiveEntry entry)
+    {
+        using (var input = entry.Open())
+        using (var reader = new BinaryReader(input))
+        {
+            byte[] list = reader.ReadBytes((int)entry.Length);
+            if (list.Length != entry.Length || input.ReadByte() != -1)
+                throw InvalidPackage();
+            return list;
+        }
+    }
+
     private Dictionary<string, ReleaseFile> ReadManifest()
     {
         var releaseFiles = new Dictionary<string, ReleaseFile>(StringComparer.Ordinal);
+        ReadFiles(manifest, releaseFiles, false);
+        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName))
+            throw InvalidPackage();
+#if !YHC_SITE
+        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName + ".minisig"))
+            throw InvalidPackage();
+#endif
+        return releaseFiles;
+    }
+
+    // Program files and data are kept apart: neither list can name a file of the other.
+    private void ReadFiles(byte[] list, Dictionary<string, ReleaseFile> releaseFiles, bool data)
+    {
         var windowsNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ManifestFile };
-        using (var input = new StringReader(Utf8.GetString(manifest)))
+        using (var input = new StringReader(Utf8.GetString(list)))
         {
             string line;
             while ((line = input.ReadLine()) != null)
@@ -135,20 +172,22 @@ internal sealed class StandardPortablePayload : IDisposable
                 long length;
                 if (parts.Length != 3 || !Regex.IsMatch(parts[0], "^[0-9a-f]{64}$") ||
                     !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out length) ||
-                    !IsSafeRelativePath(parts[2]) || !windowsNames.Add(parts[2]))
+                    !IsSafeRelativePath(parts[2]) || IsData(parts[2]) != data || !windowsNames.Add(parts[2]))
                     throw InvalidPackage();
 
                 totalBytes = checked(totalBytes + length);
                 releaseFiles.Add(parts[2], new ReleaseFile(parts[0], length));
             }
         }
-        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName))
-            throw InvalidPackage();
-#if !YHC_SITE
-        if (!releaseFiles.ContainsKey(PortableDesktop.AppFileName + ".minisig"))
-            throw InvalidPackage();
+    }
+
+    private static bool IsData(string name)
+    {
+#if YHC_SITE
+        return name.StartsWith(DataFolder + "/", StringComparison.OrdinalIgnoreCase);
+#else
+        return false;
 #endif
-        return releaseFiles;
     }
 
     private static bool IsSafeRelativePath(string name)

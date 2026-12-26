@@ -7,7 +7,7 @@ const props = defineProps<{ section: ConfigSection; config: SiteConfig }>();
 const emit = defineEmits<{ saved: [config: SiteConfig] }>();
 const state = computed(() => props.config.sections[props.section.key]);
 const address = computed(() => props.section.address && props.config.addresses[props.section.key]);
-const open = ref(false), busy = ref(false), asking = ref(false);
+const busy = ref(false), asking = ref(false);
 const message = ref(''), error = ref(''), wrong = ref('');
 const draft = reactive<Record<string, string>>({});
 
@@ -41,9 +41,8 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
 </script>
 
 <template>
-  <details class="card" :open="open" :data-section="section.key" @toggle="open = ($event.target as HTMLDetailsElement).open">
-    <summary><b>{{ section.title }}</b><span class="use">{{ section.use }}</span>
-      <span :class="['mark', state.source !== 'NONE' && 'set']">{{ { ADMIN: '已设置', SERVER: '使用服务器上的文件', NONE: '未设置' }[state.source] }}</span></summary>
+  <section class="card" :data-section="section.key">
+    <p>{{ section.use }}</p>
     <form :aria-busy="busy" @submit.prevent="save">
       <p class="hint">在哪里找：{{ section.where }}</p>
       <p v-if="state.source === 'SERVER'" class="hint">现在用的是安装时放在服务器上的文件，可以正常使用。在这里填写并保存后，改用这里的内容。</p>
@@ -71,16 +70,10 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
       </div>
       <p v-if="error" role="alert" class="error">{{ error }}</p><p v-else-if="message" role="status">{{ message }}</p>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>
-summary { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; cursor: pointer; }
-summary b { min-width: 7rem; }
-.use { flex: 1; min-width: 12rem; color: var(--yhc-text-muted); font-size: .9rem; }
-.mark { color: var(--yhc-text-muted); font-size: .9rem; }
-.mark.set { color: var(--yhc-blue-action); font-weight: 600; }
-form { margin-top: 1rem; }
 .hint, small { color: var(--yhc-text-muted); }
 .address code { word-break: break-all; }
 .fields label { align-content: start; }

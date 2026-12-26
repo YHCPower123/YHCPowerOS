@@ -5,6 +5,7 @@ from io import BytesIO
 import json
 from datetime import datetime, timezone
 import time
+import zlib
 from zipfile import ZipFile
 
 from fastapi import FastAPI
@@ -55,11 +56,16 @@ class Site:
         async def signed_in(request, call_next):
             request.state.admin_person = OWNER
             return await call_next(request)
-        app.include_router(create_client_programs_router(str(self.updater), str(self.desktop), environment, self.settings, background=True))
+        app.include_router(create_client_programs_router(str(self.updater), str(self.desktop), environment, self.settings, background=True,
+                                                          holdings=self.holdings))
         app.include_router(create_client_download_router(self.packages))
         app.include_router(web.router())
         app.include_router(create_public_pages_router(web, self.settings, None, self.packages))
         self.client = TestClient(app, base_url=ORIGIN)
+
+    async def holdings(self):
+        return [{"code": "CN", "name": "中国", "supported": True, "province": True, "all": False},
+                {"code": "VN", "name": "越南", "supported": True, "province": False, "all": False}]
 
     def report(self, current=None, **desktop):
         status = {"agentAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "job": None, "desktop": desktop, "current": {"release": "c" * 7, "version": current}}
@@ -81,9 +87,9 @@ class Site:
     def view(self):
         return self.client.get(PREFIX).json()
 
-    def generate(self):
+    def generate(self, **options):
         with self.client as client:  # keeps one event loop, as a running server does
-            assert client.post(PREFIX + "/desktop/generate").status_code == 200
+            assert client.post(PREFIX + "/desktop/generate", json=options or None).status_code == 200
             return self.finished(client)
 
     def finished(self, client):
@@ -141,7 +147,7 @@ def test_failures_are_told_and_leave_nothing_behind(site):
     site.program(damaged=True)
     result = site.generate()
     assert (result["job"]["state"], result["job"]["message"], result["package"]) == ("FAILED", "DESKTOP_PROGRAM_DAMAGED", None)
-    assert list(site.desktop.iterdir()) == []
+    assert [file.name for file in site.desktop.iterdir()] == ["state.json"]
 
 
 def test_publishing_and_going_back(site):
@@ -234,3 +240,65 @@ def test_newer_versions_reach_the_download_page_by_themselves(site, monkeypatch)
         assert client.get(PREFIX).json()["desktop"]["published"]["version"] == "1.3.0"
         client.post(PREFIX + "/desktop/automatic/on")
         settled(client, "1.4.0")
+
+
+def test_the_owner_chooses_data_and_simulator_from_what_this_site_has(site, monkeypatch, tmp_path):
+    site.report()
+    site.program("0.1.98")
+    generate = lambda **options: site.client.post(PREFIX + "/desktop/generate", json=options)
+    assert [row["code"] for row in site.view()["desktop"]["countries"]] == ["CN", "VN"]
+    for options in ({"data": "ALL", "countries": ["CN"]}, {"data": "PROVINCE", "countries": ["CN", "VN"]}, {"data": "PROVINCE"}):
+        assert generate(**options).json()["detail"] == "DESKTOP_DATA_MISSING"
+    assert generate(simulator=True).json()["detail"] == "DESKTOP_SAMPLE_MISSING"
+    assert generate(language="en").status_code == 422
+    assert site.client.put(PREFIX + "/desktop/sample/reference.gz", content=b"other").json()["detail"] == "DESKTOP_SAMPLE_INVALID"
+    assert site.client.put(PREFIX + "/desktop/sample/other.gz", content=b"x").status_code == 422
+    monkeypatch.setattr(client_programs, "SAMPLE", {name: hashlib.sha256(name.encode()).hexdigest() for name in client_programs.SAMPLE})
+    for name in client_programs.SAMPLE:
+        value = site.client.put(f"{PREFIX}/desktop/sample/{name}", content=name.encode()).json()
+    assert value["desktop"]["sampleReady"] is True
+
+    (tmp_path / "prices.json").write_text("prices")
+
+    async def exported(work, options):
+        assert (options.data, options.countries) == ("PROVINCE", ["CN"])
+        return {"tariff/CN/prices.json": tmp_path / "prices.json"}
+    monkeypatch.setattr(client_programs.DesktopWork, "_data", exported)
+    options = {"data": "PROVINCE", "countries": ["CN"], "language": "zh-CN", "simulator": True}
+    assert site.generate(**options)["job"]["message"] == "DESKTOP_PROGRAM_TOO_OLD"
+    site.program("0.1.99", "b" * 7)
+    result = site.generate(**options)
+    assert result["options"] == options and {key: result["package"][key] for key in options} == options
+    link = site.client.post(f"{PREFIX}/desktop/packages/{result['package']['id']}/link").json()["url"]
+    inner = ZipFile(BytesIO(ZipFile(BytesIO(site.client.get(link).content)).read("程序压缩包.zip")))
+    listed = [line.split("\t") for line in inner.read(".oem/data.txt").decode().splitlines()]
+    assert {name for _, _, name in listed} == {"site-data/catalog/tariff/CN/prices.json", "site-data/energy-sample/public-4.dat.gz", "site-data/energy-sample/reference.gz"}
+    for sha, size, name in listed:
+        content = inner.read(name)
+        assert (hashlib.sha256(content).hexdigest(), len(content)) == (sha, int(size))
+    assert site.generate()["package"]["data"] == "PROVINCE"  # the last choice stays, also for renewals
+
+
+def test_installed_programs_get_the_published_files_one_by_one(site):
+    update = client_programs.UPDATE
+    site.report()
+    site.program()
+    package = site.generate()["package"]
+    assert site.client.get(update).json() == {"version": None, "files": []}  # nobody has tried it yet
+    site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish")
+    offered = site.client.get(update).json()
+    assert offered["version"] == "1.2.3" and offered["files"][0]["name"] == "installer.exe"
+    assert {row["name"] for row in offered["files"]} == {"installer.exe", "YHCPowerOS.exe", "resources/model.bin", "SHA256SUMS.txt", ".oem/site.json", ".oem/logo.png"}
+    for row in offered["files"]:
+        assert "start" not in row
+        answer = site.client.get(f"{update}/{row['sha256']}")
+        rest = site.client.get(f"{update}/{row['sha256']}", headers={"Range": "bytes=1-"})
+        assert answer.status_code == 200 and len(answer.content) == row["packedBytes"] == int(answer.headers["content-length"])
+        assert rest.status_code == 206 and rest.content == answer.content[1:]
+        assert rest.headers["content-range"] == f"bytes 1-{row['packedBytes'] - 1}/{row['packedBytes']}"
+        content = zlib.decompress(answer.content, -15) if row["packed"] else answer.content
+        assert (hashlib.sha256(content).hexdigest(), len(content)) == (row["sha256"], row["sizeBytes"])
+    assert site.client.get(f"{update}/{'0' * 64}").status_code == 404
+    site.client.post(PREFIX + "/desktop/withdraw")
+    assert site.client.get(update).json()["version"] is None
+    assert site.client.get(f"{update}/{offered['files'][0]['sha256']}").status_code == 404

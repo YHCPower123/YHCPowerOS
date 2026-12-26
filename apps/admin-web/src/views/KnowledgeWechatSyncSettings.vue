@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { knowledgeVisibilityLabels, type KnowledgeVisibility } from "../../../../packages/domain/src/platformKnowledge";
 import { knowledgeWechatSync, wechatSyncError, type WechatSyncSettings } from "../api/knowledgeWechatSync";
 
@@ -50,15 +50,11 @@ const sync = () => perform(async () => {
   adopt(await knowledgeWechatSync.load());
 });
 
-function openSettings(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !saved.value) void load();
-}
+onMounted(() => void load());
 </script>
 
 <template>
-  <details class="settings-panel wechat-sync-settings" data-wechat-sync @toggle="openSettings">
-    <summary id="wechat-sync-title">公众号文章同步</summary>
-    <section aria-labelledby="wechat-sync-title" :aria-busy="busy">
+  <section class="settings-panel wechat-sync-settings" data-wechat-sync :aria-busy="busy">
     <p>同步公众号已发布的文章。新文章先放在“知识库”的公众号文章里，发布后用户才能看到。</p>
     <p v-if="busy && !saved" role="status">正在读取公众号设置…</p>
     <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="load">重新读取</button></p>
@@ -97,8 +93,7 @@ function openSettings(event: Event) {
         跳过 {{ saved.lastResult.skipped }} 篇。
       </p>
     </template>
-    </section>
-  </details>
+  </section>
 </template>
 
 <style scoped>

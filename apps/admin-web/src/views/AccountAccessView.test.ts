@@ -34,14 +34,16 @@ beforeEach(() => {
     return Response.json(url.includes('/cloud-projects') ? { total: 1, items: [user] } : state);
   });
 });
-async function open() {
+async function open(part: string) {
   const wrapper = mount(AccountAccessView);
+  await flushPromises();
+  await wrapper.get(`[data-part=${part}]`).trigger('click');
   await flushPromises();
   return wrapper;
 }
 
 it('gives every module one of the shared rules for each client and offers only rules that can work', async () => {
-  const wrapper = await open();
+  const wrapper = await open('modules');
   const web = wrapper.get<HTMLSelectElement>('[data-access="finance-tool:web"]');
   expect(web.element.value).toBe('display');
   expect(web.findAll('option').map(option => (option.element as HTMLOptionElement).disabled)).toEqual([true, true, false]);
@@ -57,8 +59,7 @@ it('gives every module one of the shared rules for each client and offers only r
 });
 
 it('adds a rule, and a rule in use cannot be deleted', async () => {
-  const wrapper = await open();
-  await wrapper.findAll('.page-tabs button')[1]!.trigger('click');
+  const wrapper = await open('rules');
   expect(wrapper.get('[data-rule=signed-in] button').attributes('disabled')).toBeDefined();
   await wrapper.get('[data-add-rule]').trigger('click');
   const row = wrapper.get('[data-rule=custom-1]');
@@ -69,8 +70,7 @@ it('adds a rule, and a rule in use cannot be deleted', async () => {
 });
 
 it('sets how many projects are kept and for how long, and one user may have a number of their own', async () => {
-  const wrapper = await open();
-  await wrapper.findAll('.page-tabs button')[2]!.trigger('click'); await flushPromises();
+  const wrapper = await open('projects');
   const free = wrapper.get('[data-tier=REGISTERED]');
   await free.findAll('input')[1]!.setValue('30');
   await wrapper.get('[data-tier=OEM] select').setValue('days');
@@ -91,8 +91,7 @@ it('is declared once in the menu, for the people who look after accounts', () =>
 it('sets how many projects an add-on has and what it costs, also for a version from before add-ons', async () => {
   const { addOn: _none, ...before } = content();
   state = { ...state, published: before };
-  const wrapper = await open();
-  await wrapper.findAll('.page-tabs button')[2]!.trigger('click'); await flushPromises();
+  const wrapper = await open('projects');
   const [size, price] = wrapper.get('[data-add-on]').findAll<HTMLInputElement>('input');
   expect([size!.element.value, price!.element.value]).toEqual(['100', '99']);
   await size!.setValue(50); await price!.setValue('59.9'); await price!.trigger('change');
@@ -103,8 +102,7 @@ it('sets how many projects an add-on has and what it costs, also for a version f
 it('shows bought projects and leaves them out of the limit of one\'s own', async () => {
   Object.assign(user, { tier: 'OEM', limit: 200, added: 100 });
   try {
-    const wrapper = await open();
-    await wrapper.findAll('.page-tabs button')[2]!.trigger('click'); await flushPromises();
+    const wrapper = await open('projects');
     expect(wrapper.get('[data-project-usage]').text()).toContain('4 / 200（含加购 100）');
     await wrapper.get('[data-limit="u-1"]').trigger('click');
     await wrapper.get('[data-limit-editor] input[type=checkbox]').setValue(true);

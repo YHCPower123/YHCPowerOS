@@ -24,9 +24,7 @@ it('opens the home editor in system settings and saves the theme and three cards
   });
   const view = mount(SystemSettingsView, { props: { section: 'notices' } });
   try {
-    const details = view.get<HTMLDetailsElement>('details[data-home-info]');
-    details.element.open = true;
-    await details.trigger('toggle');
+    await view.get('[data-part="home"]').trigger('click');
     await flushPromises();
     await view.get('textarea[name="homeTheme"]').setValue('**新主题**');
     const titles = view.findAll('input[name="homeCardTitle"]');
@@ -37,7 +35,7 @@ it('opens the home editor in system settings and saves the theme and three cards
     expect(saved).toEqual({ expectedRevision: 7, theme: '**新主题**', cards: [
       { title: '第一张', description: '说明' }, ...start.cards.slice(1),
     ] });
-    expect(details.text()).toContain('首页信息已保存');
+    expect(view.get('[data-home-info]').text()).toContain('首页信息已保存');
   } finally {
     view.unmount();
   }

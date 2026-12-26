@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 interface Replies { revision: number; welcome: string; answerEnabled: boolean; answer: string }
@@ -29,9 +29,7 @@ async function request(init?: RequestInit) {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !draft.value && !busy.value) void request();
-}
+onMounted(() => void request());
 
 async function save() {
   if (!draft.value || busy.value) return;
@@ -42,8 +40,7 @@ async function save() {
 </script>
 
 <template>
-  <details open class="settings-panel" data-service-account-replies @toggle="open">
-    <summary>服务号自动回复</summary>
+  <section class="settings-panel" data-service-account-replies>
     <p>每条回复后面会自动加上“了解源和储”和“下载桌面端”两个链接。</p>
     <p v-if="busy && !draft" role="status">正在读取…</p>
     <p v-if="error" class="replies-error" role="alert">{{ error }}
@@ -62,7 +59,7 @@ async function save() {
         <span role="status">{{ status }}</span>
       </div>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>

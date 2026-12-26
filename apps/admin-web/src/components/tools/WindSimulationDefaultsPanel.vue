@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import ModelEconomicDefaultsEditor from './ModelEconomicDefaultsEditor.vue';
+import PageCards from '../PageCards.vue';
+import {usePageParts} from '../../lib/pageParts';
+const {part,parts,openPart}=usePageParts([
+ {key:'basis',title:'工况与计算参数',icon:'wind',text:'发电利用率、每年衰减、运营年限和置信系数'},
+ {key:'finance',title:'运营与财务参数',icon:'finance',text:'收入、运维支出、贷款和税收'},
+]);
 const economic=ref<unknown>(undefined);
 function editEconomic(value:unknown){economic.value=value;edited.add('economicProfiles');message.value='';}
 import {onBeforeUnmount,onMounted,ref,useId,watch} from 'vue';
@@ -52,16 +58,20 @@ async function save(){
  finally{if(alive&&ticket===generation)busy.value=false;}
 }
 watch(acceptanceSession,(value,previous)=>{if(acceptanceProfile.value&&previous&&value!==previous){generation++;busy.value=false;current.value=null;inputs.value={};edited.clear();error.value='登录状态已变化，请重新登录并读取。';}});
+// The parts are read and saved together. Leaving one takes back what was typed and not saved, so that another part never saves it unseen.
+watch(part,()=>{if(current.value&&!busy.value)load(current.value);message.value='';error.value='';});
 onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;generation++;});
 </script>
 <template>
- <section class="wind-defaults" data-wind-default-panel :aria-busy="busy">
+ <div>
+ <PageCards v-if="!part" :parts="parts" @open="openPart"/>
+ <section v-show="part" class="wind-defaults" data-wind-default-panel :aria-busy="busy">
   <p>综合利用率已包含损耗，不再另扣线损。</p>
   <p v-if="busy" role="status">正在处理…</p><p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p>
   <div class="list-toolbar"><button type="button" :disabled="busy" data-wind-default-reload @click="reload()">重新读取</button><button v-if="current" type="button" :disabled="busy" data-wind-default-initialize @click="initialize">补上空着的通用参数</button></div>
   <div v-if="confirmReload" role="group" aria-label="确认放弃未保存修改"><p>重新读取将放弃当前未保存修改。</p><button type="button" @click="reload(true)">放弃修改并读取</button><button type="button" @click="confirmReload=false">继续编辑</button></div>
   <form v-if="current" @submit.prevent="save">
-   <h3>工况与计算参数</h3>
+   <div v-show="part==='basis'">
    <fieldset v-for="profile in profiles" :key="profile.key" :disabled="busy"><legend>{{profile.label}}</legend><div class="fields">
     <div v-for="field in fields" :key="field.key"><label :for="id+profile.key+field.key">{{field.label}}</label><div class="control">
      <input :id="id+profile.key+field.key" :data-wind-default="profile.key+'.'+field.key" :value="inputs[profile.key+'.'+field.key]" :inputmode="field.unit==='年'?'numeric':'decimal'" :aria-describedby="id+profile.key+field.key+'unit'" @input="edit(profile.key+'.'+field.key,$event)">
@@ -69,11 +79,13 @@ onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;generation++;});
     </div></div>
    </div></fieldset>
    <p>从第 2 年起按首年的比例逐年衰减，用户可以修改。</p>
-   <ModelEconomicDefaultsEditor model="WIND" embedded :model-value="economic" :disabled="busy" @update:model-value="editEconomic"/>
-   <p>运营、运维、贷款和税收参数按项目类型分别保存。</p>
+   </div>
+   <div v-show="part==='finance'"><ModelEconomicDefaultsEditor model="WIND" embedded untitled :model-value="economic" :disabled="busy" @update:model-value="editEconomic"/>
+   </div>
    <div class="save-bar"><button type="submit" class="primary" :disabled="busy">保存为默认设置</button></div>
   </form>
  </section>
+ </div>
 </template>
 <style scoped>
 .wind-defaults{background:var(--yhc-surface);color:var(--yhc-text);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);padding:1rem;margin-block:1rem}

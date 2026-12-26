@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import LoginAnnouncementH5 from '../../../../packages/ui-components/src/LoginAnnouncementH5.vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
@@ -41,9 +41,7 @@ async function request(init?: RequestInit) {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !draft.value && !busy.value) void request();
-}
+onMounted(() => void request());
 
 async function save() {
   if (!draft.value || !valid.value || busy.value) return;
@@ -54,8 +52,7 @@ async function save() {
 </script>
 
 <template>
-  <details open class="settings-panel announcement-settings" @toggle="open">
-    <summary>登录公告</summary>
+  <section class="settings-panel announcement-settings">
     <p v-if="busy && !draft" role="status">正在读取登录公告…</p>
     <p v-if="error" role="alert">{{ error }}
       <button type="button" :disabled="busy" @click="request()">重新读取</button>
@@ -87,7 +84,7 @@ async function save() {
         <LoginAnnouncementH5 :title="draft.title" :body="draft.body" />
       </div>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>

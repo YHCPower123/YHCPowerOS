@@ -23,8 +23,15 @@ internal static class StandardPortableDesktop
     [STAThread]
     private static int Main(string[] args)
     {
+#if YHC_SITE
+        // The program itself starts its update: --upgrade <its folder> <its process>.
+        int program = 0;
+        if (args.Length != 0 && (args.Length != 3 || args[0] != "--upgrade" || !int.TryParse(args[2], out program)))
+            return 1;
+#else
         if (args.Length != 0)
             return 1;
+#endif
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -32,7 +39,13 @@ internal static class StandardPortableDesktop
         {
             using (var payload = new StandardPortablePayload(Assembly.GetExecutingAssembly().Location))
             using (var dialog = new Wizard(payload))
+            {
+#if YHC_SITE
+                if (args.Length != 0)
+                    dialog.UpgradeFrom(args[1], program);
+#endif
                 Application.Run(dialog);
+            }
             return 0;
         }
         catch (FileNotFoundException)
@@ -226,6 +239,36 @@ internal static class StandardPortableDesktop
                 selectedPath = first + " (" + number + ")";
             ShowWelcome();
         }
+
+#if YHC_SITE
+        private bool startAfterwards;
+
+        // Without any question: the user has just clicked it in the program.
+        internal void UpgradeFrom(string folder, int program)
+        {
+            InstalledCopy copy = InstalledCopy.Read(folder, payload.Brand);
+            if (copy == null)
+                return;
+            startAfterwards = true;
+            Shown += async delegate {
+                ClearPage();
+                AddText("正在升级", 28, 556, 46, true);
+                AddText("正在等待软件关闭，请稍候。", 88, 556, 37);
+                Buttons("", null, "", null);
+                cancel.Enabled = false;
+                await Task.Run(() => {
+                    try
+                    {
+                        using (Process process = Process.GetProcessById(program))
+                            process.WaitForExit(60 * 1000);
+                    }
+                    catch (ArgumentException) { }
+                    catch (InvalidOperationException) { }
+                });
+                RunInstallation(copy.Folder, copy);
+            };
+        }
+#endif
 
         private void ClearPage()
         {
@@ -447,6 +490,14 @@ internal static class StandardPortableDesktop
             }
             catch (Exception) { }
 
+#if YHC_SITE
+            if (startAfterwards)
+            {
+                TryLaunch(destination);
+                if (IsDisposed || Disposing)
+                    return;
+            }
+#endif
             ClearPage();
             AddText(work + "完成", 28, 556, 46, true);
             AddText(shortcutCreated && previous != null ? "从桌面图标打开，就是 " + payload.Version + "。" :

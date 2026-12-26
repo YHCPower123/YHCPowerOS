@@ -26,6 +26,7 @@ it('saves the robot address once and never shows it again', async () => {
   const sent = server((_, body) => body ? { ...work, revision: 2, enabled: body.enabled, kinds: body.kinds, dailyTime: body.dailyTime, robotConfigured: true } : work);
   const page = mount(WorkNoticesView);
   await flushPromises();
+  await page.get('[data-part=settings]').trigger('click');
   expect(page.get('[data-test]').attributes('disabled')).toBeDefined();
   await page.get('input[name=wecom-address]').setValue(address);
   await page.get('input[name=daily-time]').setValue('18:30');
@@ -44,17 +45,18 @@ it('says when the group did not get the trial message', async () => {
     : { ...work, robotConfigured: true });
   const page = mount(WorkNoticesView);
   await flushPromises();
+  await page.get('[data-part=settings]').trigger('click');
   await page.get('[data-test]').trigger('click');
   await flushPromises();
   expect(page.get('[role=alert]').text()).toContain('核对机器人地址');
 });
 
-it('fills a template from the message and shows why a message was not pushed', async () => {
+it('fills a template from the message', async () => {
   const sent = server(path => path === 'user-messages/templates/mini'
     ? { items: [{ templateId: 'mini-template', title: '到账通知', fields: [{ key: 'thing1', label: '内容' }, { key: 'thing2', label: '备注' }], proposal: { thing1: 'title', thing2: 'detail' } }] } : user);
   const page = mount(UserMessagesView);
   await flushPromises();
-  expect(page.text()).toContain('只在小程序消息里显示：用户没有允许这次通知');
+  await page.get('[data-part=topics]').trigger('click');
   expect(page.find('[data-topic=article] [data-pick=service]').exists()).toBe(false);
   await page.get('[data-topic=account] [data-pick=mini]').trigger('click');
   await flushPromises();
@@ -67,11 +69,20 @@ it('fills a template from the message and shows why a message was not pushed', a
   expect(sent).toEqual([['PUT', 'user-messages/templates/mini/account', { templateId: 'mini-template', fields: { thing1: 'title', thing2: 'text:源和储' } }]]);
 });
 
+it('shows why a message was not pushed', async () => {
+  server(() => user);
+  const page = mount(UserMessagesView);
+  await flushPromises();
+  await page.get('[data-part=records]').trigger('click');
+  expect(page.text()).toContain('只在小程序消息里显示：用户没有允许这次通知');
+});
+
 it('sends an article to everybody only after a second look', async () => {
   const article = { id: 'a1', publishedVersion: 1, desktop: true, draft: { title: '储能政策更新', summary: '要点' } };
   const sent = server(path => path === 'knowledge' ? { categories: [], articles: [article, { ...article, id: 'a2', desktop: false }] } : { ...user, queued: 3 });
   const page = mount(UserMessagesView);
   await flushPromises();
+  await page.get('[data-part=send]').trigger('click');
   await page.get('[data-write]').trigger('click');
   await flushPromises();
   expect(page.findAll('select[name=article] option')).toHaveLength(2);

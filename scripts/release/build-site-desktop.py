@@ -21,7 +21,7 @@ SOURCES = ("PortableDesktop.cs", "OemDesktopPackage.cs", "StandardPortableDeskto
 REFERENCES = ("System.IO.Compression.dll", "System.Windows.Forms.dll", "System.Drawing.dll", "System.Web.Extensions.dll", "System.Security.dll", "System.Management.dll")
 PART = 40 * 1024 * 1024
 # 基础数据、价格和经验数值只由网站在登录后提供，绝不能进入公开的通用程序。
-PRIVATE = ("first-release", "bundled-projects", "weather", "catalog")
+PRIVATE = ("first-release", "bundled-projects", "weather", "catalog", "site-data", "energy-sample")
 
 
 def installer(compiler: str, version: str, manifest: bytes, output: Path) -> None:

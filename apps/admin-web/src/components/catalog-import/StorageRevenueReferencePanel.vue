@@ -110,7 +110,7 @@ watch(acceptanceSession,()=>{epoch++;busy.value=false;publishReady.value=false;c
 onBeforeUnmount(()=>{alive=false;epoch++;unlock.value='';emit('guard-change',false);});
 </script>
 <template><section class="storage-rules" data-storage-rule-panel :aria-busy="busy">
-<h2>储能收益参考</h2><p>没有确定的数字请留空，项目的服务量由用户填写。</p>
+<p>没有确定的数字请留空，项目的服务量由用户填写。</p>
 <p role="status">{{message||(!provinceObjectId?'请选择省份。':busy?'正在处理…':'')}}</p>
 <div class="actions"><button type="button" :disabled="busy||dirty||!!maintenance||!provinceObjectId" @click="reload">重新读取储能收益参数</button>
 <button type="button" data-storage-rule-new :disabled="busy||dirty||!!maintenance||!provinceObjectId" @click="begin">新增储能收益参考</button></div>

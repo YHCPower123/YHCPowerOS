@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 interface HomeInfo {
@@ -42,9 +42,7 @@ async function load() {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !draft.value) void load();
-}
+onMounted(() => void load());
 
 async function save() {
   if (!draft.value || !valid.value || busy.value) return;
@@ -69,8 +67,7 @@ async function save() {
 </script>
 
 <template>
-  <details open class="settings-panel home-info-settings" data-home-info @toggle="open">
-    <summary>首页信息设置</summary>
+  <section class="settings-panel home-info-settings" data-home-info>
     <p>用户打开桌面端时看到的主题语和三张介绍卡片。</p>
     <p v-if="busy && !draft" role="status">正在读取首页信息…</p>
     <p v-if="error" class="home-error" role="alert">{{ error }}
@@ -94,7 +91,7 @@ async function save() {
         <span role="status">{{ status }}</span>
       </div>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>

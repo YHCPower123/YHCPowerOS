@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, shallowRef, type Ref } from 'vue';
+import { computed, inject, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
 import type { AdminProfile } from '../api/adminStaff';
 import { fetchAccessCatalog, fetchProjectUsage, saveProjectLimit, unsuitable, type AccessCatalog, type AccountAccessRule, type Client, type Level, type ProjectUsage, type SavingTier } from '../api/accountAccess';
+import PageCards from '../components/PageCards.vue';
 import ListPager from '../components/ListPager.vue';
 import RuleActions from '../components/tools/RuleActions.vue';
 import RuleStatus from '../components/tools/RuleStatus.vue';
+import { usePageParts } from '../lib/pageParts';
 import { useCalculationRule } from '../lib/calculationRuleDraft';
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
@@ -18,7 +20,11 @@ const form = computed(() => rule.form as AccountAccessRule | null);
 const profile = inject<Ref<AdminProfile | null> | null>('adminProfile', null);
 const owner = computed(() => profile?.value?.owner ?? true);
 
-const tab = ref<'modules' | 'rules' | 'projects'>('modules');
+const { part: tab, parts, openPart } = usePageParts([
+  { key: 'modules', title: '各模块权限', icon: 'coupling', text: '每个模块在桌面端和网页端各用哪条规则' },
+  { key: 'rules', title: '共用规则', icon: 'settings', text: '访客、注册用户和 OEM 用户能打开还是能操作' },
+  { key: 'projects', title: '云端项目', icon: 'proposal', text: '各类用户能保存多少个项目、保存多久，加购价格' },
+]);
 const catalog = shallowRef<AccessCatalog | null>(null), error = ref('');
 const groups = computed(() => {
   const found = new Map<string, AccessCatalog['modules'][number][]>();
@@ -51,20 +57,16 @@ async function saveLimit() {
   finally { reading.value = false; }
 }
 const tierName = (tier: SavingTier) => saving.find(([key]) => key === tier)![1];
-function open(next: typeof tab.value) { tab.value = next; error.value = ''; if (next === 'projects' && !users.value.length) void read(0); }
+watch(tab, now => { error.value = ''; if (now === 'projects' && !users.value.length) void read(0); }, { immediate: true });
 onMounted(async () => { try { catalog.value = await fetchAccessCatalog(); } catch (reason) { error.value = (reason as Error).message; } });
 </script>
 
 <template>
   <div class="rule-panel" data-account-access>
-    <nav class="page-tabs" aria-label="设置内容">
-      <button type="button" :aria-pressed="tab === 'modules'" @click="open('modules')">各模块权限</button>
-      <button type="button" :aria-pressed="tab === 'rules'" @click="open('rules')">共用规则</button>
-      <button type="button" :aria-pressed="tab === 'projects'" @click="open('projects')">云端项目</button>
-    </nav>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <RuleStatus :rule="rule" />
-    <template v-if="rule.state && form">
+    <PageCards v-if="!tab" :parts="parts" @open="openPart" />
+    <template v-if="tab && rule.state && form">
       <fieldset v-if="tab === 'modules' && catalog" class="card" :disabled="rule.busy">
         <div class="table-scroll" tabindex="0"><table>
           <thead><tr><th>模块</th><th v-for="client in catalog.clients" :key="client.key">{{ client.title }}</th></tr></thead>
@@ -132,7 +134,6 @@ onMounted(async () => { try { catalog.value = await fetchAccessCatalog(); } catc
 
 <style scoped>
 fieldset { border: 1px solid var(--yhc-line); }
-.page-tabs { margin-bottom: 0; }
 td { vertical-align: middle; }
 td select { min-width: 9rem; }
 td select[data-access] { width: 14rem; }

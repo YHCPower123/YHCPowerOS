@@ -37,7 +37,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function open() { const wrapper = mount(AccountManagementView, { attachTo: document.body }); await flushPromises(); return wrapper; }
+async function open(part = 'users') {
+  const wrapper = mount(AccountManagementView, { attachTo: document.body });
+  await wrapper.get(`[data-part=${part}]`).trigger('click'); await flushPromises();
+  return wrapper;
+}
 const last = () => new URL(calls('/product-accounts?').at(-1)!, 'http://local').searchParams;
 
 it('lists people with separate points and cash, telling zero from unknown', async () => {
@@ -104,8 +108,7 @@ it('shows the activation code once and keeps it out of browser storage', async (
 });
 
 it('settles a withdrawal and leads from it to the person', async () => {
-  const wrapper = await open();
-  await wrapper.get('[data-tab=withdrawals]').trigger('click'); await flushPromises();
+  const wrapper = await open('withdrawals');
   expect(wrapper.findAll('tbody tr')).toHaveLength(1);
   await wrapper.get('[data-review=w1]').trigger('click'); await flushPromises();
   await wrapper.get('[name=receipt]').setValue('R-2');

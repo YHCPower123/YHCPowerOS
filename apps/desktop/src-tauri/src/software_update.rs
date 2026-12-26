@@ -3,7 +3,7 @@ use std::{path::PathBuf,sync::{Arc,Mutex,OnceLock},time::{Duration,SystemTime,UN
 use serde::{Serialize,Deserialize};
 use serde_json::{json,Value};
 use tauri::Manager;
-use crate::{green_software_update::{self, GreenRelease}, portable::{self,ReleaseMetadata,Artifact}};
+use crate::{site,site_software_update,green_software_update::{self, GreenRelease}, portable::{self,ReleaseMetadata,Artifact}};
 const ENDPOINT:&str="http://127.0.0.1:18205/desktop-updates/local-cn/latest.json";
 
 #[derive(Default)]pub(crate) struct ActivityGate(Mutex<(usize,bool)>);
@@ -21,7 +21,7 @@ pub(crate) fn enter_operation()->Result<Operation<'static>,String>{gate().enter(
 pub(crate) struct Candidate {id:String,current_version:String,version:String,notes:String,size_bytes:u64}
 struct VerifiedDownload {job:tempfile::TempDir,runtime_changed:bool}
 #[derive(Clone,PartialEq)]
-enum UpdateRelease { Local(ReleaseMetadata), Green(GreenRelease) }
+enum UpdateRelease { Local(ReleaseMetadata), Green(GreenRelease), Site(site_software_update::Release) }
 #[derive(Default)]struct Pending{candidate:Option<Candidate>,release:Option<UpdateRelease>,verified:Option<VerifiedDownload>}
 pub(crate) struct GreenApplicationLease { pub(crate) _lease: std::fs::File }
 #[derive(Default)]pub(crate) struct SoftwareUpdates {pending:Mutex<Pending>,flight:tauri::async_runtime::Mutex<()>}
@@ -34,7 +34,7 @@ fn state_path(app:&tauri::AppHandle)->Result<PathBuf,String>{
  Ok(match portable::current_root()?{Some(root)=>root.join("data/software-update-state.json"),None=>app.path().app_local_data_dir().map_err(|_|"SOFTWARE_STATE_PATH_INVALID")?.join("software-update-state.json")})
 }
 fn require_channel()->Result<(),String>{
- if green_software_update::channel().is_some() || cfg!(all(windows,target_arch="x86_64",feature="loopback-acceptance"))&&option_env!("YHC_LOOPBACK_ENVIRONMENT")==Some("local")&&option_env!("YHC_DESKTOP_COUNTRY")==Some("CN"){Ok(())}else{Err("SOFTWARE_CHANNEL_REFUSED".into())}
+ if green_software_update::channel().is_some() || cfg!(windows)&&site::current().is_some() || cfg!(all(windows,target_arch="x86_64",feature="loopback-acceptance"))&&option_env!("YHC_LOOPBACK_ENVIRONMENT")==Some("local")&&option_env!("YHC_DESKTOP_COUNTRY")==Some("CN"){Ok(())}else{Err("SOFTWARE_CHANNEL_REFUSED".into())}
 }
 fn require_epoch(app:&tauri::AppHandle,epoch:u64)->Result<(),String>{require_channel()?;app.state::<Arc<crate::loopback_access::LoopbackAccess>>().require_software_epoch(epoch)}
 fn read_state(app:&tauri::AppHandle)->Result<CheckState,String>{
@@ -80,10 +80,15 @@ pub(crate) fn open_desktop_download_page() -> Result<(), String> {
         .spawn().map(|_| ()).map_err(|_| "SOFTWARE_BROWSER_OPEN_FAILED".into())
 }
 #[tauri::command]
-pub(crate) fn read_software_update_state(app:tauri::AppHandle,session_epoch:u64)->Result<Value,String>{require_epoch(&app,session_epoch)?;serde_json::to_value(read_state(&app)?).map_err(|_|"SOFTWARE_STATE_INVALID".into())}
+pub(crate) fn read_software_update_state(app:tauri::AppHandle,state:tauri::State<'_,SoftwareUpdates>,session_epoch:u64)->Result<Value,String>{require_epoch(&app,session_epoch)?;
+ // What the last update left behind, unless one is waiting for its restart.
+ if site::edition()&&state.flight.try_lock().is_ok()&&state.pending.lock().is_ok_and(|p|p.verified.is_none()){if let Ok(folder)=site_updates(&app){site_software_update::clean(&folder);}}
+ serde_json::to_value(read_state(&app)?).map_err(|_|"SOFTWARE_STATE_INVALID".into())}
 #[tauri::command]
 pub(crate) async fn check_software_updates(app:tauri::AppHandle,state:tauri::State<'_,SoftwareUpdates>,session_epoch:u64)->Result<Value,String>{
- require_epoch(&app,session_epoch)?;let _flight=state.flight.try_lock().map_err(|_|"SOFTWARE_BUSY")?;public_key()?;
+ require_epoch(&app,session_epoch)?;let _flight=state.flight.try_lock().map_err(|_|"SOFTWARE_BUSY")?;
+ if let Some(site)=site::current(){return check_site(&app,&state,session_epoch,site.origin).await;}
+ public_key()?;
  let green=green_software_update::channel();
  let http=client()?;
  let request=match green {
@@ -114,6 +119,37 @@ pub(crate) async fn check_software_updates(app:tauri::AppHandle,state:tauri::Sta
   Some(Candidate{id,current_version:current.clone(),version:target,notes,size_bytes:size})
  }else{None};
  finish_check(&app,&state,session_epoch,current,candidate,Some(release))
+}
+fn site_updates(app:&tauri::AppHandle)->Result<PathBuf,String>{
+ site_software_update::updates_folder(&app.path().app_local_data_dir().map_err(|_|"SOFTWARE_STAGE_UNAVAILABLE")?)
+}
+async fn check_site(app:&tauri::AppHandle,state:&SoftwareUpdates,session_epoch:u64,origin:&str)->Result<Value,String>{
+ let mut response=client()?.get(format!("{origin}{}",site_software_update::PATH)).timeout(Duration::from_secs(20)).send().await.map_err(|_|"SOFTWARE_CHECK_FAILED")?;
+ let current=version(app);
+ // A website that does not hand out installers this way yet.
+ if response.status()==reqwest::StatusCode::NOT_FOUND{return finish_check(app,state,session_epoch,current,None,None);}
+ if response.status()!=reqwest::StatusCode::OK{return Err("SOFTWARE_CHECK_FAILED".into());}
+ let mut bytes=Vec::new();while let Some(chunk)=response.chunk().await.map_err(|_|"SOFTWARE_CHECK_FAILED")?{if bytes.len()+chunk.len()>site_software_update::LIST_LIMIT{return Err("SOFTWARE_METADATA_TOO_LARGE".into());}bytes.extend_from_slice(&chunk);}
+ let release:site_software_update::Release=serde_json::from_slice(&bytes).map_err(|_|"SOFTWARE_METADATA_INVALID")?;
+ let Some(target)=release.newer(&current)? else{return finish_check(app,state,session_epoch,current,None,None);};
+ let held={let pending=state.pending.lock().map_err(|_|"SOFTWARE_BUSY")?;pending.candidate.clone().filter(|_|pending.release.as_ref()==Some(&UpdateRelease::Site(release.clone())))};
+ let candidate=match held{Some(candidate)=>candidate,None=>{
+  let (listed,root)=(release.clone(),green_software_update::root()?);
+  let size=tauri::async_runtime::spawn_blocking(move||site_software_update::Plan::new(listed,&root).map(|plan|plan.download_size())).await.map_err(|_|"SOFTWARE_CHECK_FAILED")??;
+  Candidate{id:uuid::Uuid::new_v4().to_string(),current_version:current.clone(),version:target,notes:String::new(),size_bytes:size}
+ }};
+ finish_check(app,state,session_epoch,current,Some(candidate),Some(UpdateRelease::Site(release)))
+}
+async fn download_site(app:&tauri::AppHandle,epoch:u64,release:site_software_update::Release,progress:&tauri::ipc::Channel<Progress>)->Result<tempfile::TempDir,String>{
+ let origin=site::current().ok_or("SOFTWARE_CHANNEL_REFUSED")?.origin;
+ let (updates,root)=(site_updates(app)?,green_software_update::root()?);
+ site_software_update::clean(&updates);
+ let plan=tauri::async_runtime::spawn_blocking(move||site_software_update::Plan::new(release,&root)).await.map_err(|_|"SOFTWARE_VERIFY_FAILED")??;
+ plan.check_space(&updates)?;
+ let job=tempfile::Builder::new().prefix("job-").tempdir_in(&updates).map_err(|_|"SOFTWARE_STAGE_UNAVAILABLE")?;
+ let (mut received,total)=(0u64,plan.download_size());
+ for artifact in plan.downloads(origin){download_artifact(app,epoch,&artifact,&job.path().join(&artifact.sha256),&mut received,total,progress).await?;}
+ tauri::async_runtime::spawn_blocking(move||plan.assemble(job.path()).map(|_|job)).await.map_err(|_|"SOFTWARE_VERIFY_FAILED")?
 }
 fn finish_check(app:&tauri::AppHandle,state:&SoftwareUpdates,session_epoch:u64,current:String,candidate:Option<Candidate>,release:Option<UpdateRelease>)->Result<Value,String>{
  require_epoch(&app,session_epoch)?;
@@ -200,6 +236,12 @@ pub(crate) async fn download_software_update(app:tauri::AppHandle,state:tauri::S
  let(release,candidate)={let pending=state.pending.lock().map_err(|_|"SOFTWARE_BUSY")?;let c=pending.candidate.as_ref().filter(|c|c.id==candidate_id).ok_or("SOFTWARE_CANDIDATE_STALE")?;(pending.release.clone().ok_or("SOFTWARE_CANDIDATE_STALE")?,c.clone())};
  let release=match release {
   UpdateRelease::Local(release)=>release,
+  UpdateRelease::Site(release)=>{
+   let job=download_site(&app,session_epoch,release,&on_progress).await?;
+   require_epoch(&app,session_epoch)?;let mut pending=state.pending.lock().map_err(|_|"SOFTWARE_BUSY")?;
+   if pending.candidate.as_ref().map(|c|&c.id)!=Some(&candidate_id){return Err("SOFTWARE_CANDIDATE_STALE".into());}
+   pending.verified=Some(VerifiedDownload{job,runtime_changed:false});return Ok(());
+  }
   UpdateRelease::Green(release)=>{
    let root=green_software_update::root()?;
    portable::check_space(&root,candidate.size_bytes.saturating_mul(2))?;
@@ -256,7 +298,14 @@ pub(crate) fn install_software_update(app:tauri::AppHandle,state:tauri::State<'_
   let db=rusqlite::Connection::open_with_flags(&store.0,rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|_|"SOFTWARE_DATABASE_BUSY")?;
   db.busy_timeout(Duration::ZERO).map_err(|_|"SOFTWARE_DATABASE_BUSY")?;db.execute_batch("BEGIN IMMEDIATE").map_err(|_|"SOFTWARE_DATABASE_BUSY")?;
   db.execute_batch("ROLLBACK").map_err(|_|"SOFTWARE_DATABASE_BUSY")?;drop(db);
+  if let UpdateRelease::Site(_)=&release{
+   let mut child=site_software_update::installer_command(verified.job.path(),&green_software_update::root()?).spawn().map_err(|_|"SOFTWARE_WORKER_UNAVAILABLE")?;
+   // It checks its package first and says so itself when something is wrong; then this program stays open.
+   std::thread::sleep(Duration::from_secs(1));
+   return if child.try_wait().map_err(|_|"SOFTWARE_WORKER_UNAVAILABLE")?.is_some(){Err("SOFTWARE_WORKER_FAILED".into())}else{Ok(())};
+  }
   let (worker,copied)=match &release{
+   UpdateRelease::Site(_)=>unreachable!(),
    UpdateRelease::Local(_)=>(root()?.join("app/portable-update-worker.exe"),verified.job.path().join("worker.exe")),
    UpdateRelease::Green(_)=>(green_software_update::root()?.join("YHCPowerOS.exe"),verified.job.path().join("green-worker.exe")),
   };
@@ -265,6 +314,7 @@ pub(crate) fn install_software_update(app:tauri::AppHandle,state:tauri::State<'_
   if portable::hash_file(&copied)?!=portable::hash_file(&worker)?{return Err("SOFTWARE_WORKER_INVALID".into());}
   let request_path=verified.job.path().join("request.json");
   let request=match release{
+   UpdateRelease::Site(_)=>unreachable!(),
    UpdateRelease::Local(release)=>serde_json::to_vec(&portable::ApplyRequest{parent_pid:std::process::id(),current_version:version(&app),release,runtime_changed:verified.runtime_changed}),
    UpdateRelease::Green(release)=>serde_json::to_vec(&json!({"parentPid":std::process::id(),"currentVersion":version(&app),"release":release})),
   }.map_err(|_|"SOFTWARE_REQUEST_INVALID")?;

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {computed,onMounted,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
+import PageCards from '../components/PageCards.vue';
+import {usePageParts} from '../lib/pageParts';
 import RegionCascadeFilter from '../components/catalog-import/RegionCascadeFilter.vue';
 import FilterRow from '../components/filters/FilterRow.vue';
 import WeatherDailyCurves from '../components/weather/WeatherDailyCurves.vue';
@@ -11,6 +13,10 @@ import {calculationRuleApi} from '../api/calculationRules';
 import {openingProvince,rememberProvince} from '../lib/lastProvince';
 import {getOrCreateLocalAuditActor} from '../lib/localAuditActor';
 const actorId=getOrCreateLocalAuditActor();
+const {part,parts,openPart}=usePageParts([
+ {key:'curves',title:'气候资源曲线',icon:'climate',text:'各地太阳辐射、风速、气温每天的变化'},
+ {key:'reference',title:'光伏参考小时与修正系数',icon:'pv',text:'多年实际项目得出的参考值，修正测算和真实发电的偏差'},
+]);
 const country=ref('CN');const relationMonth=ref(new Date().toISOString().slice(0,7));
 const sourceYear=ref<number|null>(null);const month=ref(1);const field=ref<WeatherField>('ghi_w_m2');
 const options=shallowRef<WeatherOptions|null>(null);const series=shallowRef<WeatherMonth|null>(null);
@@ -113,12 +119,15 @@ onMounted(()=>void loadOptions());onBeforeUnmount(()=>{++catalogRequest;++series
 </script>
 <template>
  <section class="weather-resource-page" data-weather-resource-admin>
+  <PageCards v-if="!part" :parts="parts" @open="openPart"/>
+  <div v-show="part">
   <RegionCascadeFilter :key="`${country}:${opened}`" :actor-id="actorId" :country-code="country" :countries="countryChoices" :formal-regions="formalRegions" :provinces="provinces" :external-selection="externalSelection" :load-regions="loadProvinceRegions" :disabled="loading" @country="country=$event" @change="changeRegion">
-   <FilterRow label="实际电价区域" data-weather-price-area :options="[{value:'',label:'全部'},...(navigation?.priceAreas??[]).map(area=>({value:area.objectId,label:area.label,disabled:!area.compatible}))]" :model-value="selectedArea" :disabled="!navigation||loadingNavigation" @update:model-value="selectedArea=$event;chooseArea()"/>
-   <FilterRow label="资源类型" data-weather-field :options="WEATHER_FIELDS.map(item=>({value:item.code,label:item.label}))" :model-value="field" @update:model-value="field=$event as WeatherField"/>
+   <FilterRow v-if="part!=='reference'" label="实际电价区域" data-weather-price-area :options="[{value:'',label:'全部'},...(navigation?.priceAreas??[]).map(area=>({value:area.objectId,label:area.label,disabled:!area.compatible}))]" :model-value="selectedArea" :disabled="!navigation||loadingNavigation" @update:model-value="selectedArea=$event;chooseArea()"/>
+   <FilterRow v-if="part!=='reference'" label="资源类型" data-weather-field :options="WEATHER_FIELDS.map(item=>({value:item.code,label:item.label}))" :model-value="field" @update:model-value="field=$event as WeatherField"/>
    <FilterRow label="数据年份" data-weather-year :options="years.map(year=>({value:String(year),label:String(year)}))" empty="还没有数据" :model-value="String(sourceYear??'')" @update:model-value="sourceYear=Number($event)"/>
-   <FilterRow label="查询月份" data-weather-month :options="Array.from({length:12},(_,i)=>({value:String(i+1),label:`${i+1}月`}))" :model-value="String(month)" @update:model-value="month=Number($event)"/>
+   <FilterRow v-if="part!=='reference'" label="查询月份" data-weather-month :options="Array.from({length:12},(_,i)=>({value:String(i+1),label:`${i+1}月`}))" :model-value="String(month)" @update:model-value="month=Number($event)"/>
   </RegionCascadeFilter>
+  <div v-show="part==='curves'">
   <p v-if="seatCounty" class="weather-message" data-weather-seat>{{['PROVINCE','CITY'].includes(regionById.get(chosenId)?.level??'')?`只选到${regionById.get(chosenId)?.displayName}时`:`${regionById.get(chosenId)?.displayName}没有自己的数据`}}，测算使用政府所在的{{seatCounty.displayName}}的数据。</p>
   <p v-if="navigationError" class="weather-warning" role="alert">{{navigationError}}</p>
   <p v-if="error" class="weather-error" role="alert">{{error}} <button type="button" data-weather-refresh @click="loadOptions()">重新读取</button></p>
@@ -151,7 +160,9 @@ onMounted(()=>void loadOptions());onBeforeUnmount(()=>{++catalogRequest;++series
    <WeatherDailyCurves :key="`${series.resource.regionObjectId}:${series.year}:${series.month}:${series.field}`" :year="series.year" :month="series.month" :field-label="fieldLabel" :unit="unit" :values="series.values" :coverage="series.coverage"/>
    <p class="weather-source" v-if="series.resource.coordinates">坐标 {{series.resource.coordinates.join(', ')}}</p>
   </template>
-  <WeatherReferenceHoursPanel :country-code="country" :source-year="sourceYear" :relation-business-month="relationMonth" :province-id="selectedProvinceId" @published="loadOptions(true)" @open-province="showProvince"/>
+  </div>
+  <WeatherReferenceHoursPanel v-show="part==='reference'" :country-code="country" :source-year="sourceYear" :relation-business-month="relationMonth" :province-id="selectedProvinceId" @published="loadOptions(true)" @open-province="showProvince"/>
+  </div>
  </section>
 </template>
 <style scoped>

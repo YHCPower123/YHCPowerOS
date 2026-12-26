@@ -49,7 +49,7 @@ async function act(action:'save'|'publish'|'delete'){
 watch(()=>[props.countryCode,props.sourceYear,props.relationBusinessMonth,props.provinceId],()=>openProvince(props.provinceId),{immediate:true});onBeforeUnmount(()=>++epoch);
 </script>
 <template><section class="reference-hours" data-weather-reference-hours aria-label="光伏参考小时维护">
- <header><h2>光伏参考小时与修正系数</h2><button type="button" :disabled="busy||sourceYear===null" @click="load">重新读取</button></header>
+ <header><button type="button" :disabled="busy||sourceYear===null" @click="load">重新读取</button></header>
  <p>参考值来自多年实际项目，修正系数 = 参考值 ÷ 按当地气候数据算出的小时数，用来修正测算和真实发电的偏差。市、县没有自己的参考值时，沿用上级，“来自”一列会标明。</p>
  <div v-if="province" class="actions"><button type="button" data-reference-all :disabled="busy" @click="emit('openProvince','')">查看各省</button></div>
  <p v-if="busy" role="status">正在处理参考资料…</p><p v-if="error" role="alert" class="error">{{error}}</p><p v-if="message" role="status">{{message}}</p>

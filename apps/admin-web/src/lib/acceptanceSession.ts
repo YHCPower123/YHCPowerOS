@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue';
+import { computed, shallowRef } from 'vue';
 
 /** How the owner may sign in to this site now. `setup`: a setup code from the server is waiting to be used. */
 export type SignInWays = Readonly<{ wechat: boolean; password: boolean; setup: boolean }>;
@@ -10,6 +10,8 @@ export type AcceptanceProfile =
 export type AcceptanceSession = Readonly<{ mode: AcceptanceProfile['mode']; environment: AcceptanceProfile['environment'];
   clientId: string; userId: string; displayName: string; csrfToken: string; expiresAt: string; credentialExpiresAt?: string }>;
 export const acceptanceProfile = shallowRef<AcceptanceProfile | null>(null);
+/** The administrator has a password besides WeChat. */
+export const passwordSet = computed(() => acceptanceProfile.value?.mode === 'PLATFORM_ADMIN' && acceptanceProfile.value.signIn.password);
 export const acceptanceSession = shallowRef<AcceptanceSession | null>(null);
 
 export function configureAcceptance(profile: AcceptanceProfile | null): void {

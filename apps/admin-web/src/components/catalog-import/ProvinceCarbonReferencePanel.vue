@@ -90,7 +90,7 @@ onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change'
 </script>
 <template>
  <section class="mechanism" data-carbon-panel :aria-busy="busy">
-  <h3>省级碳参考</h3><p>只用于估算可能的碳收入。</p>
+  <p>只用于估算可能的碳收入。</p>
   <p v-if="message" role="status">{{message}}</p>
   <label v-if="!controlled">适用省级区域<select v-model="region" data-carbon-region :disabled="busy||dirty"><option value="">请选择</option><option v-for="p in provinces" :key="p.regionObjectId" :value="p.regionObjectId">{{p.displayName}}</option></select></label>
   <div class="actions"><button type="button" :disabled="busy||dirty||!region" @click="reload">重新读取碳参考记录</button><button type="button" data-carbon-new :disabled="busy||dirty||!region" @click="begin">新增碳参考记录</button></div>

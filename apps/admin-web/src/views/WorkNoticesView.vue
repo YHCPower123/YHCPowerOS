@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import PageCards from '../components/PageCards.vue';
+import PagePart from '../components/PagePart.vue';
+import { usePageParts } from '../lib/pageParts';
 import { beijing, workNotices, type NoticeKind, type WorkNotices, type WorkRecord } from '../api/messages';
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
@@ -18,6 +21,12 @@ const form = ref({ enabled: false, kinds: [] as NoticeKind[], dailyTime: '09:00'
 const changed = computed(() => !!saved.value && (form.value.enabled !== saved.value.enabled || form.value.dailyTime !== saved.value.dailyTime
   || !!form.value.webhook.trim() || [...form.value.kinds].sort().join() !== [...saved.value.kinds].sort().join()));
 watch(changed, value => emit('guard', value), { flush: 'sync' });
+
+const { part, parts, openPart } = usePageParts(() => [
+  { key: 'settings', title: '发送设置', icon: 'settings', text: '企业微信机器人、发送时间和发送哪些内容',
+    ...(saved.value ? saved.value.enabled ? { state: '已开启' } : { state: '没有开启', todo: true } : {}) },
+  { key: 'records', title: '发送记录', icon: 'table', text: '每次发送的时间、内容和结果' },
+]);
 
 function show(value: WorkNotices) {
   saved.value = value;
@@ -47,8 +56,8 @@ onMounted(() => run(async () => show(await workNotices.load())));
   <div class="rule-panel" data-work-notices>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
-    <form v-if="saved" class="card" @submit.prevent="save">
-      <h3>发送设置</h3>
+    <PageCards v-if="!part" :parts="parts" @open="openPart" />
+    <PagePart v-if="saved" :active="part === 'settings'"><form class="card" @submit.prevent="save">
       <div class="fields">
         <label class="wide">企业微信机器人地址<input v-model="form.webhook" type="password" name="wecom-address" autocomplete="off" maxlength="200"
           :placeholder="saved.robotConfigured ? '已保存，更换时再填写' : '从企业微信群里复制机器人地址'"></label>
@@ -62,16 +71,15 @@ onMounted(() => run(async () => show(await workNotices.load())));
         <button type="button" class="quiet" :disabled="busy" data-preview @click="look">查看今天的内容</button>
         <button type="button" class="quiet" :disabled="busy || changed || !saved.robotConfigured" data-test @click="test">发一条试试</button></div>
       <pre v-if="preview" data-preview-text>{{ preview }}</pre>
-    </form>
-    <section v-if="saved" class="card">
-      <h3>发送记录</h3>
+    </form></PagePart>
+    <PagePart v-if="saved" :active="part === 'records'"><section class="card">
       <div v-if="saved.records.length" class="table-scroll" tabindex="0"><table>
         <thead><tr><th>时间</th><th>类型</th><th>内容</th><th>结果</th></tr></thead>
         <tbody><tr v-for="row in saved.records" :key="row.id"><td class="when">{{ beijing(row.at) }}</td><td>{{ kindTitle(row.kind) }}</td>
           <td class="content">{{ row.content }}</td><td>{{ states[row.state] ?? row.state }}</td></tr></tbody>
       </table></div>
       <p v-else class="muted">还没有发送过。</p>
-    </section>
+    </section></PagePart>
   </div>
 </template>
 

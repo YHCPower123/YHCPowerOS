@@ -1,5 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ref, shallowRef } from 'vue';
+import { pagePartShell } from '../../lib/pageParts';
 import CatalogCapabilitiesView from '../../views/CatalogCapabilitiesView.vue';
 
 const rulesPath = '/api/v2/admin/system/ai-rules';
@@ -47,19 +49,24 @@ async function openPanel() {
     }
     return response(state);
   });
-  const wrapper = mount(CatalogCapabilitiesView);
+  const part = ref(''), shell = { part, parts: shallowRef([]), open: (key: string) => { part.value = key; } };
+  const wrapper = mount(CatalogCapabilitiesView, { global: { provide: { [pagePartShell as symbol]: shell } } });
   await flushPromises();
   await wrapper.get('[data-ai-rules-card]').trigger('click');
   await flushPromises();
-  return { wrapper, writes, rejectSave: () => { rejectSave = true; } };
+  const show = async (key: string) => { part.value = key; await flushPromises(); };
+  return { wrapper, writes, show, rejectSave: () => { rejectSave = true; } };
 }
 
 describe('AI rule maintenance from the capability card', () => {
   it('previews working edits and publishes only the saved revision', async () => {
-    const { wrapper, writes } = await openPanel();
+    const { wrapper, writes, show } = await openPanel();
     try {
+      await show('answers');
       await wrapper.get('[data-ai-rule-role]').setValue('项目顾问');
+      await show('bill');
       await wrapper.get('[data-ai-rule-bill]').setValue('保留票面真实零值。');
+      await show('knowledge');
       await wrapper.get('[data-ai-rule-add-knowledge]').trigger('click');
       await wrapper.get('[data-ai-rule-article]').setValue(articleId);
       await wrapper.get('[data-ai-rule-preview]').trigger('click');
@@ -84,8 +91,9 @@ describe('AI rule maintenance from the capability card', () => {
   });
 
   it('requires confirmation of the history version before restoring it as a new release', async () => {
-    const { wrapper, writes } = await openPanel();
+    const { wrapper, writes, show } = await openPanel();
     try {
+      await show('history');
       await wrapper.get('[data-ai-rule-restore="1"]').trigger('click');
       expect(wrapper.get('[data-ai-rule-restore-confirmation]').text()).toContain('重新发布');
       expect(writes).toEqual([]);
@@ -98,7 +106,8 @@ describe('AI rule maintenance from the capability card', () => {
   });
 
   it('saves an expert follow-up against a registered node and project condition', async () => {
-    const { wrapper, writes } = await openPanel();
+    const { wrapper, writes, show } = await openPanel();
+    await show('project');
     const button = (label: string) => wrapper.findAll('button').find(item => item.text() === label)!;
     try {
       await wrapper.get('label:has(> select option[value="project-tariff"]) > select').setValue('project-tariff');
@@ -122,9 +131,10 @@ describe('AI rule maintenance from the capability card', () => {
   });
 
   it('keeps the working edit and prevents publishing after a revision conflict', async () => {
-    const { wrapper, writes, rejectSave } = await openPanel();
+    const { wrapper, writes, show, rejectSave } = await openPanel();
     try {
       rejectSave();
+      await show('answers');
       await wrapper.get('[data-ai-rule-role]').setValue('待核对的角色');
       await wrapper.get('[data-ai-rule-preview]').trigger('click');
       await wrapper.get('[data-ai-rule-save]').trigger('click');

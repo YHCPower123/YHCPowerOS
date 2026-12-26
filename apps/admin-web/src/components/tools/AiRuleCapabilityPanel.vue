@@ -5,6 +5,8 @@ import {
   type AiRuleState, type ExpertPage, type ProjectCondition,
 } from '../../api/aiRules';
 import { knowledgeAdmin, type EditableArticle } from '../../api/platformKnowledge';
+import PageCards from '../PageCards.vue';
+import { usePageParts } from '../../lib/pageParts';
 
 const emit = defineEmits<{ close: [] }>();
 
@@ -26,6 +28,13 @@ const reviewedNodes = [
 
 const state = shallowRef<AiRuleState>();
 const draft = ref<AiRuleConfig>();
+const { part, parts, openPart } = usePageParts(() => [
+  { key: 'answers', title: '回答要求', icon: 'message', text: 'AI 用什么身份、什么语气回答' },
+  { key: 'knowledge', title: '知识索引', icon: 'proposal', text: '知识库文章的别名和推荐问题', ...(draft.value ? { state: `${draft.value.knowledge.length} 篇文章` } : {}) },
+  { key: 'project', title: '专家索引', icon: 'finance', text: '在项目的哪些步骤里推荐问题', ...(draft.value ? { state: `${draft.value.project.length} 个步骤` } : {}) },
+  { key: 'bill', title: '电费单识别要求', icon: 'recognition', text: 'AI 怎样阅读电费单的图片和 PDF' },
+  { key: 'history', title: '历史发布', icon: 'release', text: '查看以前发布的内容，需要时恢复' },
+]);
 const articles = shallowRef<EditableArticle[]>([]);
 const articleStatus = ref<'loading' | 'ready' | 'error'>('loading');
 const busy = ref(false);
@@ -156,7 +165,6 @@ onMounted(refresh);
   <section class="rules-panel" :aria-busy="busy">
     <header class="row heading">
       <div>
-        
         <p>AI 问答和电费单识别都使用这里已发布的规则。</p>
       </div>
       <button type="button" :disabled="busy" @click="leave('reload')">重新读取</button>
@@ -227,17 +235,16 @@ onMounted(refresh);
         </ul>
       </section>
 
-      <div v-else class="stack">
-        <fieldset class="surface stack" :disabled="busy">
-          <legend>规则信息与问答</legend>
+      <PageCards v-else-if="!part" :parts="parts" @open="openPart" />
+      <div v-else-if="part !== 'history'" class="stack">
+        <fieldset v-if="part === 'answers'" class="surface stack" :disabled="busy">
           <label>规则名称<input v-model="draft.name" maxlength="100" required /></label>
           <label>变更说明<textarea v-model="draft.notes" maxlength="1000" rows="2" /></label>
           <label>问答角色<textarea v-model="draft.chat.role" data-ai-rule-role maxlength="300" rows="2" required /></label>
           <label>回答要求<textarea v-model="draft.chat.style" maxlength="1500" rows="4" required /></label>
         </fieldset>
 
-        <fieldset class="surface stack" :disabled="busy">
-          <legend>知识索引与关联</legend>
+        <fieldset v-if="part === 'knowledge'" class="surface stack" :disabled="busy">
           <p>选择知识库里允许 AI 使用的文章。</p>
           <p v-if="articleStatus === 'loading'" role="status">正在读取知识库条目…</p>
           <div v-else-if="articleStatus === 'error'" class="row">
@@ -281,8 +288,7 @@ onMounted(refresh);
           <div><button data-ai-rule-add-knowledge type="button" :disabled="!articleChoices.length || draft.knowledge.length >= 100 || draft.knowledge.some(row => !row.articleId)" @click="addKnowledge">添加知识条目</button></div>
         </fieldset>
 
-        <fieldset class="surface stack" :disabled="busy">
-          <legend>专家索引与关联</legend>
+        <fieldset v-if="part === 'project'" class="surface stack" :disabled="busy">
           <p>选择在哪些步骤里显示推荐问题。</p>
           <fieldset v-for="(row, index) in draft.project" :key="row.id" class="stack rule-entry">
             <legend>{{ projectName(row.id) }}</legend>
@@ -321,21 +327,19 @@ onMounted(refresh);
           </div>
         </fieldset>
 
-        <fieldset class="surface stack" :disabled="busy">
-          <legend>AI 任务规则</legend>
-          <label>电费单识别要求 · 图片与 PDF<textarea v-model="draft.bill.guidance" data-ai-rule-bill maxlength="2000" rows="4" required /></label>
+        <fieldset v-if="part === 'bill'" class="surface stack" :disabled="busy">
+          <label>图片和 PDF 都按这里的要求识别<textarea v-model="draft.bill.guidance" data-ai-rule-bill maxlength="2000" rows="4" required /></label>
           <p>识别结果由用户核对后采用。</p>
         </fieldset>
       </div>
 
-      <div class="row action-row">
+      <div v-if="part !== 'history' || preview === 'draft'" class="row action-row">
         <button data-ai-rule-save type="button" :class="{ primary: dirty }" :disabled="busy || conflict || !dirty" @click="save">保存草稿</button>
         <button v-if="preview === 'draft'" data-ai-rule-publish type="button" :class="{ primary: canPublish }" :disabled="!canPublish" @click="publish">发布已预览草稿</button>
         <button v-else type="button" :disabled="busy" @click="showPreview('draft')">预览并发布</button>
       </div>
 
-      <section class="surface stack" aria-labelledby="ai-rule-history-title">
-        <h3 id="ai-rule-history-title">历史发布</h3>
+      <section v-if="part === 'history' && !preview" class="surface stack">
         <p v-if="!history.length">暂无可恢复的历史版本。</p>
         <p v-else-if="dirty">请保存草稿后恢复历史版本。</p>
         <ul v-if="history.length" class="history-list">

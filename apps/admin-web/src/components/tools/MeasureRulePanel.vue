@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue';
+import PageCards from '../PageCards.vue';
+import PagePart from '../PagePart.vue';
+import { usePageParts } from '../../lib/pageParts';
 import { fetchStorageThresholdSettings, saveStorageThresholdSettings, type StorageThresholdSettings } from '../../api/systemSettings';
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
 const open = inject<(key: string) => void>('openAdminPage', () => undefined);
+const { part, parts, openPart } = usePageParts([
+  { key: 'storage-spread', title: '储能最低价差', icon: 'storage', text: '充放电价差低于多少时，储能不为赚差价而充放电' },
+  { key: 'fixed', title: '固定规则', icon: 'table', text: '容量档位、所得税分档等写在软件里的规则，供查看' },
+]);
 const storageSettings = ref<StorageThresholdSettings | null>(null);
 const storagePercent = ref('');
 const storageBusy = ref(false);
@@ -62,8 +69,8 @@ onMounted(loadStorage);
 
 <template>
   <div class="rule-panel" data-measure-rules>
-    <section class="card" :aria-busy="storageBusy">
-      <h3>储能最低价差</h3>
+    <PageCards v-if="!part" :parts="parts" @open="openPart" />
+    <PagePart :active="part === 'storage-spread'"><section class="card" :aria-busy="storageBusy">
       <p class="formula"><b>计算方法</b>默认的最低价差 =（峰段电价 − 谷段电价）× 下面的比例。充放电价差低于它时，储能不为赚差价而充放电。用户可以修改。</p>
       <p v-if="storageBusy && !storageSettings" role="status">正在读取…</p>
       <p v-if="storageError" class="notice error" role="alert">{{ storageError }} <button type="button" class="quiet" :disabled="storageBusy" @click="loadStorage">重新读取</button></p>
@@ -78,15 +85,14 @@ onMounted(loadStorage);
           <span role="status">{{ storageMessage }}</span>
       </form>
       <p class="muted">保存后立即用于新的测算，已保存的项目不变。</p>
-    </section>
-    <section class="card">
-      <h3>固定规则</h3>
+    </section></PagePart>
+    <PagePart :active="part === 'fixed'"><section class="card">
       <div class="table-scroll" tabindex="0"><table>
         <thead><tr><th>规则</th><th>内容</th><th>在哪里修改</th></tr></thead>
         <tbody><tr v-for="row in fixed" :key="row.name"><td>{{ row.name }}</td><td>{{ row.value }}</td>
           <td><button v-if="row.page" type="button" class="quiet" @click="open(row.page)">{{ row.link }}</button><span v-else class="muted">随软件更新调整</span></td></tr></tbody>
       </table></div>
-    </section>
+    </section></PagePart>
   </div>
 </template>
 

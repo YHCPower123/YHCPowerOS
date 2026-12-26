@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { changePassword } from '../api/acceptance';
-import { acceptanceProfile } from '../lib/acceptanceSession';
+import { passwordSet as isSet } from '../lib/acceptanceSession';
 
-const isSet = computed(() => acceptanceProfile.value?.mode === 'PLATFORM_ADMIN' && acceptanceProfile.value.signIn.password);
 const current = ref(''), password = ref(''), again = ref('');
 const busy = ref(false), message = ref(''), error = ref('');
 async function save() {
@@ -18,8 +17,8 @@ async function save() {
 </script>
 
 <template>
-  <details class="card" data-owner-password>
-    <summary><b>管理员密码</b><span class="use">微信不能用时，负责人也能用密码登录。</span><span :class="['mark', isSet && 'set']">{{ isSet ? '已设置' : '未设置' }}</span></summary>
+  <section class="card" data-owner-password>
+    <p>微信不能用时，负责人也能用密码登录。</p>
     <form :aria-busy="busy" @submit.prevent="save">
       <div class="fields">
         <label v-if="isSet">现在的密码<input v-model="current" name="current" type="password" autocomplete="current-password" maxlength="128" required :disabled="busy" /></label>
@@ -30,17 +29,12 @@ async function save() {
       <div class="actions"><button type="submit" :disabled="busy">{{ busy ? '请稍候…' : '保存密码' }}</button></div>
       <p v-if="error" role="alert" class="error">{{ error }}</p><p v-else-if="message" role="status">{{ message }}</p>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>
-summary { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; cursor: pointer; }
-summary b { min-width: 7rem; }
-.use { flex: 1; min-width: 12rem; }
-.use, .hint, small, .mark { color: var(--yhc-text-muted); font-size: .9rem; }
-.mark.set { color: var(--yhc-blue-action); font-weight: 600; }
+.hint, small { color: var(--yhc-text-muted); font-size: .9rem; }
 .fields label { align-content: start; }
-form { margin-top: 1rem; }
 .error { color: var(--yhc-danger); }
 .hint, .actions { margin: 1rem 0 0; }
 form > p:last-child { margin: 1rem 0 0; }

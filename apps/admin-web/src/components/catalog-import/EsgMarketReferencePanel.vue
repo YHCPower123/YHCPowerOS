@@ -94,7 +94,7 @@ onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change'
 </script>
 <template>
  <section class="mechanism" data-esg-market-panel :aria-busy="busy">
-  <h3>上网交易参考价和碳价</h3><p>测算使用所选月份以前最近一次发布的价格。</p>
+  <p>测算使用所选月份以前最近一次发布的价格。</p>
   <p v-if="message" role="status">{{message}}</p>
   <label v-if="!controlled">适用省级区域<select v-model="region" data-esg-market-region :disabled="busy||dirty"><option value="">全国及所有省</option><option v-for="p in provinces" :key="p.regionObjectId" :value="p.regionObjectId">{{p.displayName}}</option></select></label>
   <div class="actions"><button type="button" :disabled="busy||dirty" @click="reload">重新读取市场参考记录</button><button type="button" data-esg-market-new :disabled="busy||dirty" @click="begin">新增市场参考记录</button></div>

@@ -196,6 +196,13 @@ internal sealed class InstalledCopy
                 throw new IOException("原来的软件文件夹里有指向其他位置的链接，不能直接升级。请安装到其他位置。");
             if ((attributes & FileAttributes.Directory) != 0)
             {
+#if YHC_SITE
+                // Data that comes with this package replaces the same kind of data; the rest stays, as after an
+                // update inside the program, which brings none.
+                if (string.Equals(relative, StandardPortablePayload.DataFolder + "/", StringComparison.OrdinalIgnoreCase) &&
+                    Directory.Exists(Path.Combine(staging, name.Replace('/', Path.DirectorySeparatorChar))))
+                    continue;
+#endif
                 bool own = relative.Length == 0 && Array.Exists(OwnFolders, item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
                 if (!own && !string.Equals(Path.GetFileName(path), "__pycache__", StringComparison.OrdinalIgnoreCase))
                     CopyOtherFiles(path, staging, name + "/", cancellation);

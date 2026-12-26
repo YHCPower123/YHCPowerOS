@@ -398,9 +398,12 @@ def create_app(
         download_settings_repository = PostgresContentRepository(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
             'product_download_settings', 'DOWNLOAD_SETTINGS')
+    from . import desktop_data
+    own_database = resolved_settings.database_url
     app.include_router(create_client_programs_router(
         os.environ.get("YHCPOWER_UPDATER_DIR"), os.environ.get("YHCPOWER_DESKTOP_DIR"), resolved_settings.environment, download_settings_repository,
-        background_tasks, os.environ.get("YHCPOWER_MINI_PROGRAM_DIR")))
+        background_tasks, os.environ.get("YHCPOWER_MINI_PROGRAM_DIR"),
+        (lambda: desktop_data.holdings(own_database.get_secret_value())) if own_database is not None else None))
     web_demo = None
     web = None
     catalog_constraint = acceptance.enforce_scope if acceptance else enforce_product_scope if product_access else None

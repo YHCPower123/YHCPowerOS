@@ -236,17 +236,22 @@ fn portable_weather_update_respects_exact_release_and_actual_manifest() {
     assert!(match_portable_weather_pin("future-pin", slim).is_err());
 }
 
-fn verified_portable_manifest(directory: &Path) -> Result<Option<(Value, &'static str)>, String> {
-    let Some(expected) = option_env!("YHC_PORTABLE_WEATHER_MANIFEST_SHA256") else {
-        return Ok(None);
-    };
+fn read_portable_manifest(path: &Path) -> Result<Vec<u8>, String> {
     let mut raw = Vec::new();
-    fs::File::open(directory.join("manifest.json"))
+    fs::File::open(path)
         .and_then(|file| file.take(64 * 1024 * 1024 + 1).read_to_end(&mut raw))
         .map_err(|_| "WEATHER_BUNDLE_UNAVAILABLE")?;
     if raw.len() > 64 * 1024 * 1024 {
         return Err("WEATHER_MANIFEST_HASH_MISMATCH".into());
     }
+    Ok(raw)
+}
+
+fn verified_portable_manifest(directory: &Path) -> Result<Option<(Value, &'static str)>, String> {
+    let Some(expected) = option_env!("YHC_PORTABLE_WEATHER_MANIFEST_SHA256") else {
+        return Ok(None);
+    };
+    let raw = read_portable_manifest(&directory.join("manifest.json"))?;
     let expected = match_portable_weather_pin(expected, &sha(&raw))?;
     let manifest = serde_json::from_slice(&raw).map_err(|_| "WEATHER_MANIFEST_INVALID")?;
     Ok(Some((manifest, expected)))
@@ -263,8 +268,14 @@ fn portable_annual(directory: &Path, hash: &str) -> Result<Vec<u8>, String> {
 pub(crate) fn portable_source(annual: &Path, country: &str, region: &str, year: i32, version: &str)
     -> Result<Option<(Value, Vec<u8>)>, String> {
     let directory = annual.parent().ok_or("WEATHER_BUNDLE_UNAVAILABLE")?;
-    let Some((manifest, _)) = verified_portable_manifest(directory)? else {
-        return Ok(None);
+    let manifest = if crate::site::edition() {
+        match read_portable_manifest(&directory.join(format!("{country}.json"))) {
+            Ok(raw) => serde_json::from_slice(&raw).map_err(|_| "WEATHER_MANIFEST_INVALID")?,
+            Err(_) => return Ok(None),  // The package holds other countries.
+        }
+    } else {
+        let Some((manifest, _)) = verified_portable_manifest(directory)? else { return Ok(None) };
+        manifest
     };
     let rows = manifest["baseResources"].as_array().ok_or("WEATHER_MANIFEST_INVALID")?;
     let Some(row) = rows.iter().find(|row| row["countryCode"] == country
@@ -313,14 +324,33 @@ pub(crate) fn install_portable(db: &mut Connection, directory: &Path) -> Result<
     let Some((manifest, expected)) = verified_portable_manifest(directory)? else {return Ok(());};
     install_verified_portable(db,directory,manifest,expected)
 }
-fn install_verified_portable(db:&mut Connection,directory:&Path,mut manifest:Value,expected:&str)->Result<(),String>{
-    let month = manifest["relationBusinessMonth"].as_str().ok_or("WEATHER_MANIFEST_INVALID")?.to_owned();
-    let installed = distribution_for_month(db, "CN", 2024, &month)?;
-    let year = manifest["sourceYear"].as_i64().ok_or("WEATHER_MANIFEST_INVALID")?;
-    if manifest["countryCode"] != "CN" || year != 2024 {
+fn install_verified_portable(db:&mut Connection,directory:&Path,manifest:Value,expected:&str)->Result<(),String>{
+    if manifest["countryCode"] != "CN" || manifest["sourceYear"] != 2024 {
         return Err("WEATHER_BUNDLE_SCOPE_INVALID".into());
     }
-    let rows = portable_resource_rows(&manifest)?;
+    portable_resource_rows(&manifest)?;
+    install_manifest(db, directory, manifest, expected)
+}
+
+/// The climate data of one country in the package of a website: how many regions depends on what that website has.
+pub(crate) fn install_site(db: &mut Connection, directory: &Path, country: &str, expected: &str) -> Result<(), String> {
+    let raw = read_portable_manifest(&directory.join(format!("{country}.json")))?;
+    if sha(&raw) != expected {
+        return Err("WEATHER_MANIFEST_HASH_MISMATCH".into());
+    }
+    let manifest: Value = serde_json::from_slice(&raw).map_err(|_| "WEATHER_MANIFEST_INVALID")?;
+    if manifest["countryCode"] != country {
+        return Err("WEATHER_BUNDLE_SCOPE_INVALID".into());
+    }
+    install_manifest(db, directory, manifest, expected)
+}
+
+fn install_manifest(db:&mut Connection,directory:&Path,mut manifest:Value,expected:&str)->Result<(),String>{
+    let month = manifest["relationBusinessMonth"].as_str().ok_or("WEATHER_MANIFEST_INVALID")?.to_owned();
+    let year = manifest["sourceYear"].as_i64().and_then(|year| i32::try_from(year).ok()).ok_or("WEATHER_MANIFEST_INVALID")?;
+    let country = manifest["countryCode"].as_str().ok_or("WEATHER_MANIFEST_INVALID")?.to_owned();
+    let installed = distribution_for_month(db, &country, year, &month)?;
+    let rows = manifest["baseResources"].as_array().ok_or("WEATHER_MANIFEST_INVALID")?;
     if installed.as_ref().is_some_and(|value| value["portableManifestSha256"] == expected) {
         return Ok(());
     }
@@ -340,7 +370,7 @@ fn install_verified_portable(db:&mut Connection,directory:&Path,mut manifest:Val
             let canonical = &manifest["baseMetadataCanonicalJson"][identity];
             let envelope = json!({"metadata": row, "canonicalMetadataJson": canonical, "artifactByteLength": length});
             let reference = validate_metadata(&envelope)?;
-            if reference.country_code != "CN" || reference.source_year != 2024 {
+            if reference.country_code != country || reference.source_year != year {
                 return Err("WEATHER_BUNDLE_SCOPE_INVALID".into());
             }
             statement.execute(params![reference.country_code, reference.region_object_id, reference.source_year, reference.resource_version, reference.artifact_sha256, envelope.to_string(), canonical.as_str()])

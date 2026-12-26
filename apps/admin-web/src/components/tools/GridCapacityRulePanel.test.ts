@@ -25,11 +25,15 @@ function server() {
   }));
   return { calls, refuse: (detail: string) => { refusal = detail; } };
 }
-async function open(panel: Component = GridCapacityRulePanel) { const view = mount(panel); await flushPromises(); return view; }
+async function open(part: string, panel: Component = GridCapacityRulePanel) {
+  const view = mount(panel); await flushPromises();
+  if (part) await view.get(`[data-part=${part}]`).trigger('click');
+  return view;
+}
 afterEach(() => vi.unstubAllGlobals());
 
 it('compares a changed size with the published rule, saves it as a draft and publishes only after confirmation', async () => {
-  const { calls } = server(), view = await open();
+  const { calls } = server(), view = await open('transformer');
   expect(view.get('[data-before]').text()).toBe('1600 kVA');
   await view.get('[data-tiers]').setValue('315，500，630，800，1000，1250，2000');
   expect(view.get('[data-before]').text()).toBe('1600 kVA');expect(view.get('[data-after]').text()).toBe('2000 kVA');
@@ -43,7 +47,7 @@ it('compares a changed size with the published rule, saves it as a draft and pub
   expect(view.text()).toContain('已发布第 2 版'); expect(view.find('[data-draft-tag]').exists()).toBe(false);
 });
 it('shows why a rule was refused and keeps what was typed', async () => {
-  const api = server(), view = await open();
+  const api = server(), view = await open('transformer');
   await view.get('[data-factor]').setValue('abc'); await view.get('[data-save]').trigger('click'); await flushPromises();
   expect(api.calls).toHaveLength(0); expect(view.get('[role=alert]').text()).toContain('工商业系数');
   api.refuse('CALCULATION_RULE_INVALID:档位必须大于 0，并从小到大排列，不能重复');
@@ -51,13 +55,14 @@ it('shows why a rule was refused and keeps what was typed', async () => {
   expect(view.get('[role=alert]').text()).toContain('从小到大排列'); expect((view.get('[data-factor]').element as HTMLInputElement).value).toBe('4');
 });
 it('tries out households and step-up stations in their own units', async () => {
-  server(); const view = await open();
-  await view.get('[data-class=RESIDENTIAL]').trigger('click'); await view.get('[data-trial]').setValue('1.2');
-  expect(view.get('[data-after]').text()).toBe('16 kW');
-  await view.get('[data-class=UTILITY_SCALE]').trigger('click'); await view.get('[data-trial]').setValue('120');
+  server(); const household = await open('household');
+  await household.get('[data-trial]').setValue('1.2');
+  expect(household.get('[data-after]').text()).toBe('16 kW');
+  const view = await open('station');
+  await view.get('[data-trial]').setValue('120');
   expect(view.get('[data-after]').text()).toBe('110 kV（也可用 220 kV），150000 kVA');
 });
 it('extends one month by the published weights and leaves their maintenance to the load schedule', async () => {
-  server(); const view = await open(MonthEnergyRulePanel);
+  server(); const view = await open('', MonthEnergyRulePanel);
   expect(view.findAll('[data-weight]')).toHaveLength(12); expect(view.get('[data-annual]').text()).toBe('120 万度');
 });

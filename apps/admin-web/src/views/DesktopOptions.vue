@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { DesktopCountry, DesktopOptions, DesktopPrograms } from '../api/clientPrograms';
+
+/** What the next installer carries. What this site does not have is shown, but cannot be chosen. */
+const props = defineProps<{ desktop: DesktopPrograms; disabled: boolean }>();
+const choice = defineModel<DesktopOptions>({ required: true });
+const emit = defineEmits<{ samples: [files: File[]] }>();
+
+const change = (value: Partial<DesktopOptions>) => { choice.value = { ...choice.value, ...value }; };
+const why = (country: DesktopCountry) => !country.supported ? '桌面端还不支持' : !country.province ? '服务器上还没有数据' : '';
+const chosen = computed(() => props.desktop.countries.filter(country => choice.value.countries.includes(country.code)));
+const withoutDistricts = computed(() => chosen.value.filter(country => !country.all).map(country => country.name).join('、'));
+const anything = computed(() => props.desktop.countries.some(country => !why(country)));
+
+function level(data: DesktopOptions['data']) {
+  const first = props.desktop.countries.find(country => !why(country));
+  change({ data, countries: data === 'NONE' ? [] : choice.value.countries.length ? choice.value.countries : first ? [first.code] : [] });
+}
+function country(code: string, on: boolean) {
+  const countries = on ? [...choice.value.countries, code] : choice.value.countries.filter(item => item !== code);
+  const all = props.desktop.countries.filter(item => countries.includes(item.code)).every(item => item.all);
+  change({ countries, data: choice.value.data === 'ALL' && !all ? 'PROVINCE' : choice.value.data });
+}
+function add(event: Event) {
+  const input = event.target as HTMLInputElement, files = [...input.files ?? []];
+  input.value = '';
+  if (files.length) emit('samples', files);
+}
+</script>
+
+<template>
+  <fieldset class="options" :disabled="disabled" data-options>
+    <legend>基础数据</legend>
+    <label><input type="radio" name="desktop-data" :checked="choice.data === 'NONE'" data-level="NONE" @change="level('NONE')" />
+      <span><b>不带</b> 安装包约 130 MB。使用时连接本站服务器下载。</span></label>
+    <label><input type="radio" name="desktop-data" :checked="choice.data !== 'NONE'" :disabled="!anything" data-level="WITH" @change="level('PROVINCE')" />
+      <span><b>带基础数据</b> 装好后就有数据，联网时只同步更新。</span></label>
+    <div v-if="choice.data !== 'NONE'" class="inner">
+      <p>带哪些国家的数据</p>
+      <label v-for="item in desktop.countries" :key="item.code" :class="{ off: why(item) }"><input type="checkbox" :checked="choice.countries.includes(item.code)" :disabled="!!why(item)" :data-country="item.code"
+        @change="country(item.code, ($event.target as HTMLInputElement).checked)" /><span>{{ item.name }}<small v-if="why(item)">（{{ why(item) }}）</small></span></label>
+      <p>带到哪一级</p>
+      <label><input type="radio" name="desktop-level" :checked="choice.data === 'PROVINCE'" data-level="PROVINCE" @change="change({ data: 'PROVINCE' })" />
+        <span><b>省级</b> 安装包约 220 MB。含省和市，区县用到时再下载。</span></label>
+      <label :class="{ off: withoutDistricts }"><input type="radio" name="desktop-level" :checked="choice.data === 'ALL'" :disabled="!!withoutDistricts" data-level="ALL" @change="change({ data: 'ALL' })" />
+        <span><b>全部</b> 安装包约 530 MB。含省、市和全部区县。<small v-if="withoutDistricts">（{{ withoutDistricts }}还没有区县数据）</small></span></label>
+      <p class="muted">大小按中国的完整数据计算，本站数据较少时安装包也较小。产品图片和 3D 模型在打开时下载。</p>
+    </div>
+  </fieldset>
+
+  <fieldset class="options" :disabled="disabled">
+    <legend>仿真机</legend>
+    <label><input type="radio" name="desktop-simulator" :checked="!choice.simulator" data-simulator="off" @change="change({ simulator: false })" /><span><b>不带</b></span></label>
+    <label :class="{ off: !desktop.sampleReady }"><input type="radio" name="desktop-simulator" :checked="choice.simulator" :disabled="!desktop.sampleReady" data-simulator="on" @change="change({ simulator: true })" />
+      <span><b>带仿真机（含样例仿真数据）</b> 几乎不增加大小。<small v-if="!desktop.sampleReady">（服务器上还没有样例仿真数据）</small></span></label>
+    <div v-if="!desktop.sampleReady" class="inner">
+      <label class="file"><span>添加样例仿真数据，只需一次。请同时选择 public-4.dat.gz 和 reference.gz 两个文件。</span><input type="file" accept=".gz" multiple data-samples @change="add" /></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="options" :disabled="disabled">
+    <legend>界面语言</legend>
+    <label v-for="item in desktop.languages" :key="item.code" :class="{ off: !item.ready }"><input type="radio" name="desktop-language" :checked="choice.language === item.code" :disabled="!item.ready" :data-language="item.code"
+      @change="change({ language: item.code })" /><span>{{ item.name }}<small v-if="!item.ready">（还没有这种语言的版本）</small></span></label>
+  </fieldset>
+</template>
+
+<style scoped>
+.options { display: grid; gap: .5rem; min-width: 0; margin: 0 0 1rem; padding: .75rem 1rem 1rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); }
+legend { padding: 0 .4rem; font-weight: 700; }
+label { display: flex; gap: .55rem; align-items: baseline; line-height: 1.6; }
+label input { flex: none; width: auto; }
+label b { margin-right: .4rem; }
+.off, small { color: var(--yhc-text-muted); }
+.inner { display: grid; gap: .5rem; padding-left: 1.6rem; }
+.inner p { margin: .25rem 0 0; }
+.file { display: grid; }
+</style>

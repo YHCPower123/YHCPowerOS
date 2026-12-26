@@ -12,9 +12,6 @@ it('edits, previews and saves the enabled announcement with a revision', async (
   fetch.mockResolvedValueOnce(Response.json({ revision: 2, ...value }));
   const view = mount(LoginAnnouncementSettings);
   try {
-    const details = view.get('details');
-    details.element.open = true;
-    await details.trigger('toggle');
     await flushPromises();
     await view.get('input[type=checkbox]').setValue(true);
     expect(view.get('button[type=submit]').attributes('disabled')).toBeDefined();

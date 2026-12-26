@@ -1,5 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ref, shallowRef } from 'vue';
+import { pagePartShell } from '../lib/pageParts';
+import KnowledgeWechatSyncSettings from './KnowledgeWechatSyncSettings.vue';
+import PlatformContact from './PlatformContact.vue';
+import UpdateTimingSettings from './UpdateTimingSettings.vue';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -9,7 +14,7 @@ it('edits the payment settings from the live system settings view', async () => 
   const View = (await import('./SystemSettingsView.vue')).default;
   const update = { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null };
   const route = '/api/v2/admin/system/payment';
-  const initial = { revision: 1, wechatConfigured: true, paymentEnabled: false, aiDebitEnabled: false,
+  let initial = { revision: 1, wechatConfigured: true, paymentEnabled: false, aiDebitEnabled: false,
     rechargeTiers: [], maxAiPoints: null, welcomeLoginPoints: 3_000, referralRewardPoints: 2_000,
     personalOemPriceFen: 98_000, teamOemPriceFen: 398_000 };
   const saves: unknown[] = [];
@@ -18,49 +23,64 @@ it('edits the payment settings from the live system settings view', async () => 
       if (init?.method === 'PUT') {
         const { expectedRevision, ...settings } = JSON.parse(String(init.body));
         saves.push({ expectedRevision, ...settings });
-        return Response.json({ ...initial, ...settings, revision: 2 });
+        initial = { ...initial, ...settings, revision: initial.revision + 1 };
       }
       return Response.json(initial);
     }
     return Response.json(url.endsWith('/platform-contact') ? emptyPlatformContact : update);
   });
-  const wrapper = mount(View, { props: { section: 'billing' } });
+  const shell = { part: ref(''), parts: shallowRef([]), open: (part: string) => { shell.part.value = part; } };
+  const wrapper = mount(View, { props: { section: 'billing' }, global: { provide: { [pagePartShell as symbol]: shell } } });
   try {
-    const panel = wrapper.get<HTMLDetailsElement>('details[data-payment-settings]');
-    expect(panel.get('summary').text()).toBe('支付设置');
-    panel.element.open = true;
-    await panel.trigger('toggle');
-    await flushPromises();
-    expect(panel.text()).toContain('微信支付商户已配置');
-    expect(panel.get<HTMLInputElement>('[name="welcomeLoginPoints"]').element.value).toBe('3000');
-    expect(panel.get<HTMLInputElement>('[name="referralRewardPoints"]').element.value).toBe('2000');
-    await panel.get('[name="welcomeLoginPoints"]').setValue('2300');
-    await panel.get('[name="referralRewardPoints"]').setValue('1900');
-    expect(panel.get<HTMLInputElement>('[name="personalOemPrice"]').element.value).toBe('980.00');
-    expect(panel.get<HTMLInputElement>('[name="personalOemMonthlyPrice"]').element.value).toBe('9.90');
-    expect(panel.get<HTMLInputElement>('[name="personalOemMonthlyBonusPoints"]').element.value).toBe('8000');
-    expect(panel.get<HTMLInputElement>('[name="teamOemPrice"]').element.value).toBe('3980.00');
-    await panel.get('[name="personalOemPrice"]').setValue('981.23');
-    await panel.get('[name="teamOemPrice"]').setValue('3982.34');
-    await panel.get('[data-add-recharge-tier]').trigger('click');
-    await panel.get('[name="tierCode"]').setValue('TIER_1');
-    await panel.get('[name="tierAmount"]').setValue('12.34');
-    await panel.get('[name="tierPoints"]').setValue('100');
-    await panel.get('[name="paymentEnabled"]').setValue(true);
-    await panel.get('[name="aiDebitEnabled"]').setValue(true);
-    await panel.get('[name="personalOemMonthlyPrice"]').setValue('12.345');
-    expect(panel.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(true);
-    await panel.get('[name="personalOemMonthlyPrice"]').setValue('12.34');
-    await panel.get('[name="personalOemMonthlyBonusPoints"]').setValue('-1');
-    expect(panel.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(true);
-    await panel.get('[name="personalOemMonthlyBonusPoints"]').setValue('0');
-    await panel.get('form').trigger('submit');
-    await flushPromises();
-    expect(saves).toEqual([{ expectedRevision: 1, paymentEnabled: true, aiDebitEnabled: true,
+    const card = async (part: string) => { await wrapper.get(`[data-part="${part}"]`).trigger('click'); await flushPromises(); };
+    const cards = async () => { shell.part.value = ''; await flushPromises(); };
+    const save = async () => { await wrapper.get('[data-payment-settings] form').trigger('submit'); await flushPromises(); };
+    const field = (name: string) => wrapper.get<HTMLInputElement>(`[data-payment-settings] [name="${name}"]`);
+    const refused = () => wrapper.get<HTMLButtonElement>('[data-payment-settings] button[type="submit"]').element.disabled;
+
+    await card('rewards');
+    expect([field('welcomeLoginPoints').element.value, field('referralRewardPoints').element.value]).toEqual(['3000', '2000']);
+    expect(wrapper.find('[name="personalOemPrice"]').exists()).toBe(false);
+    await field('welcomeLoginPoints').setValue('2300');
+    await field('referralRewardPoints').setValue('1900');
+    await save();
+    // Not saved, so the next part leaves it alone.
+    await field('welcomeLoginPoints').setValue('9');
+    await cards();
+
+    await card('oem');
+    expect(['personalOemPrice', 'personalOemMonthlyPrice', 'personalOemMonthlyBonusPoints', 'teamOemPrice'].map(name => field(name).element.value))
+      .toEqual(['980.00', '9.90', '8000', '3980.00']);
+    await field('personalOemPrice').setValue('981.23');
+    await field('teamOemPrice').setValue('3982.34');
+    await field('personalOemMonthlyPrice').setValue('12.345');
+    expect(refused()).toBe(true);
+    await field('personalOemMonthlyPrice').setValue('12.34');
+    await field('personalOemMonthlyBonusPoints').setValue('-1');
+    expect(refused()).toBe(true);
+    await field('personalOemMonthlyBonusPoints').setValue('0');
+    await save();
+    await cards();
+
+    await card('tiers');
+    await wrapper.get('[data-add-recharge-tier]').trigger('click');
+    await field('tierCode').setValue('TIER_1');
+    await field('tierAmount').setValue('12.34');
+    await field('tierPoints').setValue('100');
+    await save();
+    await cards();
+
+    await card('payment');
+    expect(wrapper.text()).toContain('微信支付商户已配置');
+    await field('paymentEnabled').setValue(true);
+    await field('aiDebitEnabled').setValue(true);
+    await save();
+    expect(saves).toHaveLength(4);
+    expect(saves.at(-1)).toEqual({ expectedRevision: 4, paymentEnabled: true, aiDebitEnabled: true,
       welcomeLoginPoints: 2300, referralRewardPoints: 1900, personalOemPriceFen: 98123, teamOemPriceFen: 398234,
       personalOemMonthlyPriceFen: 1234, personalOemMonthlyBonusPoints: 0,
-      rechargeTiers: [{ code: 'TIER_1', amountFen: 1234, points: 100 }] }]);
-    expect(panel.text()).toContain('已保存支付设置');
+      rechargeTiers: [{ code: 'TIER_1', amountFen: 1234, points: 100 }] });
+    expect(wrapper.text()).toContain('已保存');
   } finally {
     wrapper.unmount();
   }
@@ -79,15 +99,11 @@ it('can enable payments and AI point debits with only Alipay configured', async 
     saves.push({ expectedRevision, ...settings });
     return Response.json({ ...initial, ...settings, revision: 2 });
   });
-  const panel = mount(View, { props: { section: 'billing' } });
+  const panel = mount(View, { props: { part: 'payment' } });
   try {
-    panel.get<HTMLDetailsElement>('details').element.open = true;
-    await panel.get('details').trigger('toggle');
     await flushPromises();
     expect(panel.text()).toContain('微信支付商户未配置');
     expect(panel.text()).toContain('支付宝商户已配置');
-    expect(panel.get<HTMLInputElement>('[name="personalOemMonthlyPrice"]').element.value).toBe('15.00');
-    expect(panel.get<HTMLInputElement>('[name="personalOemMonthlyBonusPoints"]').element.value).toBe('0');
     for (const name of ['paymentEnabled', 'aiDebitEnabled']) {
       const checkbox = panel.get<HTMLInputElement>(`[name="${name}"]`);
       expect(checkbox.element.disabled).toBe(false);
@@ -95,14 +111,14 @@ it('can enable payments and AI point debits with only Alipay configured', async 
     }
     await panel.get('form').trigger('submit');
     await flushPromises();
-    expect(saves).toEqual([expect.objectContaining({ expectedRevision: 1, paymentEnabled: true, aiDebitEnabled: true })]);
+    expect(saves).toEqual([expect.objectContaining({ expectedRevision: 1, paymentEnabled: true, aiDebitEnabled: true,
+      personalOemMonthlyPriceFen: 1500, personalOemMonthlyBonusPoints: 0 })]);
   } finally {
     panel.unmount();
   }
 });
 
 it('saves the WeChat defaults and starts a manual sync from system settings', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   const route = '/api/v2/admin/knowledge/wechat-sync';
   const update = { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null };
   const categories = [{ id: 'CH-01', label: '基础知识', position: 0 }];
@@ -131,14 +147,10 @@ it('saves the WeChat defaults and starts a manual sync from system settings', as
     }
     return Response.json(update);
   });
-  const wrapper = mount(View, { props: { section: 'system' } });
+  const wrapper = mount(KnowledgeWechatSyncSettings);
   try {
     await flushPromises();
-    expect(calls).toEqual([]);
-    const section = wrapper.get<HTMLDetailsElement>('details[data-wechat-sync]');
-    section.element.open = true;
-    await section.trigger('toggle');
-    await flushPromises();
+    const section = wrapper.get('[data-wechat-sync]');
     await section.get('input[maxlength]').setValue('自有公众号');
     await section.findAll('select')[0]!.setValue('CH-01');
     await section.findAll('select')[1]!.setValue('OEM');
@@ -155,7 +167,6 @@ it('saves the WeChat defaults and starts a manual sync from system settings', as
 });
 
 it('configuration-only settings retain update save without reading or showing storage thresholds', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   const paths: string[] = [];
   let value = { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null as number | null };
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -168,7 +179,7 @@ it('configuration-only settings retain update save without reading or showing st
     }
     return new Response(JSON.stringify(value));
   });
-  const wrapper = mount(View, { props: { section: 'system' } });
+  const wrapper = mount(UpdateTimingSettings);
   await flushPromises();
   expect(paths.filter(path => path.endsWith('/storage-threshold-settings'))).toEqual([]);
   expect(wrapper.text()).not.toContain('储能设置');
@@ -183,7 +194,6 @@ it('configuration-only settings retain update save without reading or showing st
 });
 
 it('configuration-only settings retry the original update read without a threshold request', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   const paths: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     paths.push(url);
@@ -191,10 +201,10 @@ it('configuration-only settings retry the original update read without a thresho
     return paths.length === 1 ? new Response('{}', { status: 503 }) : new Response(JSON.stringify({ revision: 1,
       startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null }));
   });
-  const wrapper = mount(View, { props: { section: 'system' } });
+  const wrapper = mount(UpdateTimingSettings);
   await flushPromises();
   expect(wrapper.find('[name="startupDelayMinutes"]').exists()).toBe(false);
-  await wrapper.get('details.settings-panel > [role="alert"] button').trigger('click');
+  await wrapper.get('.settings-panel > [role="alert"] button').trigger('click');
   await flushPromises();
   expect(wrapper.get('[name="startupDelayMinutes"]').element).toHaveProperty('value', '10');
   expect(paths).toEqual(['/api/v2/admin/system/update-settings', '/api/v2/admin/system/update-settings']);
@@ -202,7 +212,6 @@ it('configuration-only settings retry the original update read without a thresho
 });
 
 it('lets administrator save arbitrary positive days and displays saved result', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   let value = { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null as number | null };
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.endsWith('/platform-contact')) return Response.json(emptyPlatformContact);
@@ -213,7 +222,7 @@ it('lets administrator save arbitrary positive days and displays saved result', 
     }
     return new Response(JSON.stringify(value));
   });
-  const wrapper = mount(View, { props: { section: 'system' } });
+  const wrapper = mount(UpdateTimingSettings);
   await flushPromises();
   expect(wrapper.get('[name="startupDelayMinutes"]').element).toHaveProperty('value', '10');
   await wrapper.get('[name="checkMode"]').setValue('INTERVAL_DAYS');
@@ -226,30 +235,35 @@ it('lets administrator save arbitrary positive days and displays saved result', 
 });
 
 it('shows retry feedback instead of an editable made-up default', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 503 }));
-  const wrapper = mount(View, { props: { section: 'system' } });
+  const wrapper = mount(UpdateTimingSettings);
   await flushPromises();
   expect(wrapper.find('form').exists()).toBe(false);
-  expect(wrapper.get('details.settings-panel > [role="alert"]').text()).toContain('重试');
+  expect(wrapper.get('.settings-panel > [role="alert"]').text()).toContain('重试');
   wrapper.unmount();
 });
 
-it('organizes the visible settings as independently expandable panels', async () => {
+it('shows the settings of a page as cards and reads one only when it is opened', async () => {
   const View = (await import('./SystemSettingsView.vue')).default;
-  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('/platform-contact')
-    ? emptyPlatformContact : { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null }));
-  for (const [section, titles] of [['system', ['桌面软件检查更新的时间', '公众号文章同步']], ['ai', ['AI 模型设置']],
-    ['billing', ['支付设置', '扣费规则']], ['notices', ['首页信息设置', '更新公告', '服务号自动回复', '登录公告', '平台联系方式']]] as const) {
+  const paths: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => { paths.push(url); return Response.json(emptyPlatformContact); });
+  for (const [section, titles] of [['billing', ['收款开关', 'OEM 价格与推广佣金', '源力点充值档位', '注册与推荐奖励', '扣费规则']],
+    ['notices', ['首页信息', '更新公告', '登录公告', '服务号自动回复', '平台联系方式']]] as const) {
     const wrapper = mount(View, { props: { section } });
     await flushPromises();
-    expect(wrapper.findAll('details.settings-panel').map(panel => panel.get('summary').text())).toEqual(titles);
+    expect(wrapper.findAll('[data-part] .yhc-module-card__title').map(title => title.text())).toEqual(titles);
+    expect(paths).toEqual([]);
     wrapper.unmount();
   }
+  const wrapper = mount(View, { props: { section: 'notices' } });
+  await wrapper.get('[data-part="contact"]').trigger('click');
+  await flushPromises();
+  expect(paths).toEqual(['/api/v2/admin/system/platform-contact']);
+  expect(wrapper.find('[data-page-cards]').exists()).toBe(false);
+  wrapper.unmount();
 });
 
 it('maintains platform contact from the installed configuration-only page independently of update settings', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   let contact = { revision: 1, phone: '', groupQrCode: null, customerServiceQrCode: null };
   const update = { revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null };
   const calls: string[] = [];
@@ -262,11 +276,10 @@ it('maintains platform contact from the installed configuration-only page indepe
     }
     return new Response(JSON.stringify(url.endsWith('/platform-contact') ? contact : update));
   });
-  const wrapper = mount(View, { props: { section: 'notices' } });
+  const wrapper = mount(PlatformContact);
   try {
     await flushPromises();
     const form = wrapper.get('[data-platform-contact-settings]');
-    expect(wrapper.text()).toContain('平台联系方式');
     expect(form.get('input[name="platformContactPhone"]').element).toHaveProperty('value', '');
     expect(form.findAll('input[type="file"]')).toHaveLength(4);
     expect(form.get('label[for="platform-contact-officialAccountQrCode"]').text()).toContain('公众号二维码');
@@ -283,7 +296,6 @@ it('maintains platform contact from the installed configuration-only page indepe
 
 
 it('saves and clears the public WeChat support link alongside the existing contact assets', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   const link = 'https://work.weixin.qq.com/kfid/KfExample';
   let contact = { ...emptyPlatformContact, customerServiceQrCode: 'data:image/png;base64,AAAA',
     wechatCustomerServiceUrl: null as string | null };
@@ -299,7 +311,7 @@ it('saves and clears the public WeChat support link alongside the existing conta
     }
     return Response.json(contact);
   });
-  const wrapper = mount(View, { props: { section: 'notices' } });
+  const wrapper = mount(PlatformContact);
   try {
     await flushPromises();
     const form = wrapper.get('[data-platform-contact-settings]');
@@ -320,7 +332,6 @@ it('saves and clears the public WeChat support link alongside the existing conta
 });
 
 it('uploads the selected QR image and clears it only after saving', async () => {
-  const View = (await import('./SystemSettingsView.vue')).default;
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const image = 'data:image/png;base64,' + png;
   let contact = { ...emptyPlatformContact, groupQrCode: null as string | null };
@@ -337,7 +348,7 @@ it('uploads the selected QR image and clears it only after saving', async () => 
     }
     return Response.json({ revision: 1, startupDelayMinutes: 10, checkMode: 'EVERY_STARTUP', intervalDays: null });
   });
-  const wrapper = mount(View, { props: { section: 'notices' } });
+  const wrapper = mount(PlatformContact);
   try {
     await flushPromises();
     const form = wrapper.get('[data-platform-contact-settings]');

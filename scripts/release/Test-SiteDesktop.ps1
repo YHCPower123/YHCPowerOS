@@ -27,10 +27,17 @@ sys.path.insert(0, sys.argv[1])
 from desktop_package import pack
 logo = Path(sys.argv[2]).read_bytes()
 site = {"schemaVersion": 1, "origin": sys.argv[5], "environment": sys.argv[6], "name": sys.argv[7]}
-print(pack(Path(sys.argv[3]), {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": logo}, Path(sys.argv[4])))
-"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop (Join-Path $work 'package.zip') $Origin $Environment $name
+site = {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": logo}
+work = Path(sys.argv[4])
+# 第一个安装包带数据，更新包不带。这里没有真的基础数据，放两个小文件，看安装和升级是否保留它们。
+for name in ("old.txt", "curves.txt"):
+    (work / name).write_text(name, encoding="utf-8")
+print(pack(Path(sys.argv[3]), site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt"}))
+print(pack(Path(sys.argv[3]), site, work / "update.zip"))
+"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name
 if ($LASTEXITCODE) { throw '没有做成安装包' }
 Expand-Archive -LiteralPath (Join-Path $work 'package.zip') -DestinationPath (Join-Path $work 'package')
+Expand-Archive -LiteralPath (Join-Path $work 'update.zip') -DestinationPath (Join-Path $work 'update')
 
 # 安装程序是 .NET Framework 程序，用 Windows PowerShell 直接调用它安装的那一步，不用点按钮。
 $install = Join-Path $work 'install.ps1'
@@ -52,6 +59,8 @@ finally { $payload.Dispose() }
 $installed = Join-Path $work '试装'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'package/双击绿色安装.exe') $installed
 if ($LASTEXITCODE) { throw '没有安装成功' }
+$data = 'site-data/catalog/old.txt', 'site-data/energy-sample/curves.txt' | ForEach-Object { Join-Path $installed $_ }
+if ($data | Where-Object { !(Test-Path -LiteralPath $_) }) { throw '安装包里的数据没有装上' }
 Get-ChildItem -LiteralPath $installed -Recurse -File | ForEach-Object { "$($_.Length) $([IO.Path]::GetRelativePath($installed, $_.FullName))" } | Set-Content (Join-Path $Output 'files.txt')
 
 # 测算用的 Python 和内核能在这台电脑上运行。
@@ -79,12 +88,37 @@ try {
         "$seconds 秒：窗口标题 $($program.MainWindowTitle)"
     }
     if (!$program.MainWindowTitle) { throw '软件没有出现窗口' }
+
+    # 软件内升级：软件启动新的安装程序后自己关闭，安装程序换好程序文件，再打开软件。
+    $before = $program.Id
+    Set-Content -LiteralPath (Join-Path $installed '我的文件.txt') -Value '用户自己放的文件'
+    Remove-Item -LiteralPath (Join-Path $installed 'resources/load-runtime/coupled_kernel.dll') -ErrorAction SilentlyContinue
+    $upgrade = Start-Process -FilePath (Join-Path $work 'update/双击绿色安装.exe') -ArgumentList '--upgrade', "`"$installed`"", $before -PassThru
+    Start-Sleep -Seconds 3
+    if (!$program.CloseMainWindow()) { throw '软件不能正常关闭' }
+    if (!$program.WaitForExit(20000)) { & taskkill.exe /PID $before /T /F | Out-Null }
+    $program = $null
+    for ($second = 0; $second -lt 120 -and !$program; $second++) {
+        Start-Sleep -Seconds 1
+        if ($second -in 5, 60) { try { Save-Screen (Join-Path $Output "upgrade-$second.png") } catch { "没有截到图：$_" } }
+        $program = Get-Process -Name YHCPowerOS -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $before -and $_.Path -eq (Join-Path $installed 'YHCPowerOS.exe') } | Select-Object -First 1
+    }
+    if (!$program) { throw '升级后软件没有自己打开' }
+    Start-Sleep -Seconds 15
+    try { Save-Screen (Join-Path $Output 'upgraded.png') } catch { "没有截到图：$_" }
+    $program.Refresh()
+    if ($program.HasExited -or !$program.MainWindowTitle) { throw '升级后的软件没有出现窗口' }
+    if (!$upgrade.HasExited) { throw '升级完成后安装程序没有关闭' }
+    foreach ($file in $data + (Join-Path $installed '我的文件.txt') + (Join-Path $installed 'resources/load-runtime/coupled_kernel.dll')) {
+        if (!(Test-Path -LiteralPath $file)) { throw "升级后缺少 $file" }
+    }
+    '软件内升级成功，数据保留。'
 }
 finally {
-    if (!$program.HasExited) { & taskkill.exe /PID $program.Id /T /F | Out-Null }
+    if ($program -and !$program.HasExited) { & taskkill.exe /PID $program.Id /T /F | Out-Null }
     Get-ChildItem -LiteralPath $env:APPDATA, $env:LOCALAPPDATA -Directory -Filter 'com.yhcpoweros*' | ForEach-Object {
         $folder = $_
         Get-ChildItem -LiteralPath $folder.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object FullName -NotMatch 'EBWebView' | ForEach-Object { "$($_.Length) $($folder.Name)\$([IO.Path]::GetRelativePath($folder.FullName, $_.FullName))" }
     } | Set-Content (Join-Path $Output 'data.txt')
 }
-'软件可以安装，可以打开。'
+'软件可以安装，可以打开，可以升级。'

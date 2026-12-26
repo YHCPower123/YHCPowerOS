@@ -6,6 +6,7 @@ import PageHelp from './components/PageHelp.vue';
 import { chooseTrialIdentity, tryingIdentity } from './lib/trialIdentity';
 import { adminMenu, adminPages, groupKey, importedPages, mayOpen, movedPages, savesDirectly } from './lib/adminMenu';
 import GroupView from './views/GroupView.vue';
+import { pagePartShell, type PagePart } from './lib/pageParts';
 import { loadSiteName, siteName } from './lib/siteBrand';
 import { moduleIcons } from '../../../packages/ui-components/src/moduleIcons';
 
@@ -79,8 +80,14 @@ const blocked = ref(false);
 const menu = computed(() => adminMenu.map(group => ({ group, pages: group.pages.filter(item => mayOpen(profile.value, item)) })).filter(row => row.pages.length));
 /** A page, or a group's own address, which shows its pages as cards. */
 const known = (key: string) => adminPages.has(key) || adminMenu.some(group => groupKey(group) === key);
-const fromHash = () => { const address = location.hash.replace(/^#\/?/, ''), key = movedPages[address] ?? address; return known(key) ? key : 'home'; };
-const current = ref(fromHash());
+/** `#/<page>` or `#/<page>/<part>`; a part is one of the cards of a page that holds several items. */
+function fromHash() {
+  const [address = '', part = ''] = location.hash.replace(/^#\/?/, '').split('/'), key = movedPages[address] ?? address;
+  return known(key) ? { key, part } : { key: 'home', part: '' };
+}
+const address = fromHash();
+const current = ref(address.key), part = ref(address.part);
+const parts = shallowRef<readonly PagePart[]>([]);
 /** The page that 表格导入 was opened from, so that it starts with that page's data. */
 const importFor = ref('');
 provide('importForPage', importFor);
@@ -88,21 +95,30 @@ const info = computed(() => adminPages.get(current.value));
 const group = computed(() => info.value?.group ?? adminMenu.find(row => groupKey(row) === current.value)!);
 const groupPages = computed(() => menu.value.find(row => row.group.key === group.value.key)?.pages ?? []);
 const canImport = computed(() => importedPages.has(current.value) && mayOpen(profile.value, adminPages.get('imports')!));
-const title = computed(() => info.value?.title ?? group.value.title);
+const openedPart = computed(() => parts.value.find(row => row.key === part.value));
+const title = computed(() => openedPart.value?.title ?? info.value?.title ?? group.value.title);
+/** Where the back button leads: from a part to the page's cards, from a page to its group's cards. */
+const back = computed(() => openedPart.value && info.value ? { title: info.value.title, key: info.value.key }
+  : info.value && groupPages.value.length > 1 ? { title: group.value.title, key: groupKey(group.value) } : null);
 
-function open(key: string) {
-  if (blocked.value || !known(key)) return;
+/** Unsaved edits hold the page, not its parts: a part keeps what was typed while another one is open. */
+function open(key: string, partKey = '') {
+  if ((blocked.value && key !== current.value) || !known(key)) return;
   if (key === 'imports') importFor.value = importedPages.has(current.value) ? current.value : '';
   current.value = key;
-  if (location.hash !== `#/${key}`) history.pushState(null, '', `#/${key}`);
-  document.querySelector('.workspace')?.scrollTo?.(0, 0);
+  part.value = partKey;
+  const address = `#/${key}${partKey && `/${partKey}`}`;
+  if (location.hash !== address) history.pushState(null, '', address);
+  document.documentElement.scrollTop = 0;
 }
 const openGroup = (row: (typeof menu.value)[number]) => open(row.pages.length > 1 ? groupKey(row.group) : row.pages[0]!.key);
 function followHash() {
+  const next = fromHash();
   // The address changes before the page does; unsaved edits keep both in place.
-  if (blocked.value) history.replaceState(null, '', `#/${current.value}`);
-  else current.value = fromHash();
+  if (blocked.value && next.key !== current.value) history.replaceState(null, '', `#/${current.value}${part.value && `/${part.value}`}`);
+  else { current.value = next.key; part.value = next.part; }
 }
+provide(pagePartShell, { part, parts, open: key => open(current.value, key) });
 provide('openAdminPage', open);
 provide('adminProfile', profile);
 
@@ -130,7 +146,7 @@ onUnmounted(() => {
     </aside>
     <div class="workspace">
       <header class="page-bar">
-        <div><button v-if="info && groupPages.length > 1" type="button" class="back" data-back :disabled="blocked" @click="open(groupKey(group))">‹ {{ group.title }}</button><h1>{{ title }}</h1></div>
+        <div><button v-if="back" type="button" class="back" data-back :disabled="blocked && back.key !== current" @click="open(back.key)">‹ {{ back.title }}</button><h1>{{ title }}</h1></div>
         <p v-if="blocked" role="status">有未保存的修改，保存或撤回后才能切换页面。</p>
         <button v-if="canImport" type="button" class="import" data-open-import :disabled="blocked" @click="open('imports')">表格导入</button>
         <PageHelp v-if="info" :title="info.title" :help="info.help" />

@@ -1,23 +1,32 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ref, shallowRef } from 'vue';
+import { pagePartShell } from '../lib/pageParts';
 import MultiClientView from './MultiClientView.vue';
 
 enableAutoUnmount(afterEach);
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人' };
-const none = { available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
+const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人', data: 'NONE', countries: [], language: 'zh-CN', simulator: false };
+const options = { data: 'NONE', countries: [], language: 'zh-CN', simulator: false };
+const countries = [{ code: 'CN', name: '中国', supported: true, province: true, all: true }, { code: 'LA', name: '老挝', supported: true, province: true, all: false },
+  { code: 'VN', name: '越南', supported: true, province: false, all: false }];
+const languages = [{ code: 'zh-CN', name: '中文', ready: true }, { code: 'en', name: '英文', ready: false }];
+const none = { options, countries, languages, sampleReady: false, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
 const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
 const running = { state: 'RUNNING', step: 'DOWNLOAD', percent: 40, received: '90 MB', message: null };
 
+const show = (part: string) => mount(MultiClientView, { global: { provide: { [pagePartShell as symbol]: { part: ref(part), parts: shallowRef([]), open: () => {} } } } });
+const bodies: unknown[] = [];
 function server(answers: (object | Response)[]) {
   const sent: string[] = [];
+  bodies.length = 0;
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     if (String(input).includes('download-channels')) return Response.json({ revision: 1, version: '', sizeBytes: 0, sha256: '', serverUrl: '', channels: [] });
-    if (init?.method === 'POST') sent.push(String(input).split('/clients')[1]!);
+    if (init?.method) { sent.push(String(input).split('/clients')[1]!); bodies.push(typeof init.body === 'string' ? JSON.parse(init.body) : init.body); }
     const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
     return answer instanceof Response ? answer : Response.json(answer);
   });
@@ -27,7 +36,7 @@ function server(answers: (object | Response)[]) {
 it('makes the installer, follows it and publishes it after a confirmation', async () => {
   const done = { ...none, package: made, job: { ...running, state: 'DONE', step: null } };
   const sent = server([idle, { ...idle, desktop: { ...none, job: running } }, { ...idle, desktop: done }, { ...idle, desktop: { ...done, published: made } }]);
-  const page = mount(MultiClientView);
+  const page = show('desktop');
   await flushPromises();
   expect(page.text()).toContain('https://sun.example');
   expect(page.find('[data-publish]').exists()).toBe(false);
@@ -49,7 +58,7 @@ it('makes the installer, follows it and publishes it after a confirmation', asyn
 
 it('says in words why nothing was made and when the name has changed', async () => {
   server([{ ...idle, desktop: { ...none, package: made, outdated: 'BRAND', job: { ...running, state: 'FAILED', step: null, message: 'DESKTOP_DISK_FULL' } } }]);
-  const page = mount(MultiClientView);
+  const page = show('desktop');
   await flushPromises();
   expect(page.get('[data-result]').text()).toContain('硬盘空间不够');
   expect(page.text()).toContain('重新生成后才会用在安装包里');
@@ -57,7 +66,7 @@ it('says in words why nothing was made and when the name has changed', async () 
 
 it('names a refusal and a server without the updater', async () => {
   server([{ ...idle, updater: 'MISSING', desktop: { ...none, available: null } }, Response.json({ detail: 'UPDATE_IN_PROGRESS' }, { status: 409 })]);
-  const page = mount(MultiClientView);
+  const page = show('desktop');
   await flushPromises();
   expect(page.text()).toContain('还没有安装更新助手');
   expect(page.get('[data-generate]').attributes('disabled')).toBeDefined();
@@ -65,7 +74,7 @@ it('names a refusal and a server without the updater', async () => {
 
 it('says from when on new versions arrive by themselves and switches that off', async () => {
   const sent = server([idle, { ...idle, desktop: { ...none, automatic: 'OFF' } }]);
-  const page = mount(MultiClientView);
+  const page = show('desktop');
   await flushPromises();
   expect(page.find('[data-automatic-waiting]').exists()).toBe(true);
   await page.get('[data-automatic]').setValue(false);
@@ -78,7 +87,7 @@ it('uploads the mini program and says what comes next at WeChat', async () => {
   const job = { state: 'RUNNING', step: 'TOOL', percent: 30, message: null };
   const uploaded = { version: '0.1.96', appId: small.appId, uploadedAt: '2026-12-26T08:00:00Z', by: '负责人' };
   const sent = server([idle, { ...idle, mini: { ...small, job } }, { ...idle, mini: { ...small, uploaded, job: { ...job, state: 'DONE', step: null } } }]);
-  const page = mount(MultiClientView);
+  const page = show('mini');
   await flushPromises();
   expect(page.get('[data-mini-description]').text()).toBe('0.1.96 更新：电价更清楚');
   await page.get('[data-mini-upload]').trigger('click');
@@ -93,7 +102,7 @@ it('uploads the mini program and says what comes next at WeChat', async () => {
 
 it('names what is missing for the mini program and warns on a test site', async () => {
   server([{ ...idle, mini: { ...small, uploadKey: false, trialOnly: true } }]);
-  let page = mount(MultiClientView);
+  let page = show('mini');
   await flushPromises();
   expect(page.get('[data-mini-upload]').attributes('disabled')).toBeDefined();
   expect(page.find('[data-mini-key]').exists()).toBe(true);
@@ -101,8 +110,45 @@ it('names what is missing for the mini program and warns on a test site', async 
   expect(page.get('[data-mini-steps]').attributes('open')).toBeDefined();
   expect(page.get('[data-mini-key-state]').text()).toBe('未完成');
   server([{ ...idle, mini: { ...small, appId: null } }]);
-  page = mount(MultiClientView);
+  page = show('mini');
   await flushPromises();
   expect(page.find('[data-mini-missing]').exists()).toBe(true);
   expect(page.find('[data-mini-upload]').exists()).toBe(false);
+});
+
+it('shows cards first, with what is left to do', async () => {
+  server([{ ...idle, desktop: { ...none, package: made } }]);
+  const page = show('');
+  await flushPromises();
+  const cards = page.get('[data-page-cards]').text();
+  for (const text of ['桌面端程序', '0.1.94 等您试装和发布', '桌面端下载页', '小程序', '还没有上传', '网页端', '当前 0.1.94']) expect(cards).toContain(text);
+  expect(page.find('[data-generate]').exists()).toBe(false);
+});
+
+it('offers only the data, languages and samples that this site has', async () => {
+  const sent = server([idle, { ...idle, desktop: { ...none, sampleReady: true } }]);
+  const page = show('desktop');
+  await flushPromises();
+  expect(page.get('[data-language=en]').attributes('disabled')).toBeDefined();
+  expect(page.get('[data-simulator=on]').attributes('disabled')).toBeDefined();
+  expect(page.find('[data-country]').exists()).toBe(false);
+  await page.get('[data-level=WITH]').trigger('change');
+  expect((page.get('[data-country=CN]').element as HTMLInputElement).checked).toBe(true);
+  expect(page.get('[data-country=VN]').attributes('disabled')).toBeDefined();
+  await page.get('[data-level=ALL]').trigger('change');
+  await page.get('[data-country=LA]').setValue(true);
+  expect(page.get('[data-level=ALL]').attributes('disabled')).toBeDefined();
+  expect((page.get('[data-level=PROVINCE]').element as HTMLInputElement).checked).toBe(true);
+  await page.get('[data-country=LA]').setValue(false);
+  await page.get('[data-level=ALL]').trigger('change');
+
+  const samples = page.get('[data-samples]'), file = new File(['x'], 'reference.gz');
+  Object.defineProperty(samples.element, 'files', { value: [file] });
+  await samples.trigger('change');
+  await flushPromises();
+  expect(sent).toEqual(['/desktop/sample/reference.gz']);
+  await page.get('[data-simulator=on]').trigger('change');
+  await page.get('[data-generate]').trigger('click');
+  await flushPromises();
+  expect(bodies.at(-1)).toEqual({ data: 'ALL', countries: ['CN'], language: 'zh-CN', simulator: true });
 });

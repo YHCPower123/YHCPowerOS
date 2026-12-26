@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed } from 'vue';
+import PageCards from '../components/PageCards.vue';
 import ApplicationScenePanel from '../components/products/ApplicationScenePanel.vue';
+import { usePageParts } from '../lib/pageParts';
 
-const tiers = [['PV', '光伏档位'], ['STORAGE', '储能档位'], ['WIND', '风电档位']] as const;
-const selected = ref<typeof tiers[number][0]>('PV');
+const { part, parts, openPart } = usePageParts([
+  { key: 'pv', title: '光伏档位', icon: 'pv', text: '每个场景推荐哪几档光伏容量' },
+  { key: 'storage', title: '储能档位', icon: 'storage', text: '每个场景推荐哪几档储能功率和容量' },
+  { key: 'wind', title: '风电档位', icon: 'wind', text: '每个场景推荐哪几档风电容量' },
+]);
+const tier = computed(() => part.value.toUpperCase() as 'PV' | 'STORAGE' | 'WIND');
 </script>
 
 <template>
-  <section>
-    <nav class="page-tabs" aria-label="档位类型">
-      <button v-for="[key, label] in tiers" :key="key" type="button" :data-tier-page="key" :aria-pressed="selected === key" @click="selected = key">{{ label }}</button>
-    </nav>
-    <ApplicationScenePanel configuration-only :tier-page="selected" />
-  </section>
+  <div>
+    <PageCards v-if="!part" :parts="parts" @open="openPart" />
+    <ApplicationScenePanel v-else configuration-only :tier-page="tier" />
+  </div>
 </template>

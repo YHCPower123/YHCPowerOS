@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { beijing, userMessages, type Channel, type OfferedTemplate, type Topic, type TopicSettings, type UserMessages, type UserRecord } from '../api/messages';
+import PageCards from '../components/PageCards.vue';
+import PagePart from '../components/PagePart.vue';
+import { usePageParts } from '../lib/pageParts';
 import { knowledgeAdmin, type EditableArticle } from '../api/platformKnowledge';
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
@@ -32,6 +35,12 @@ const articles = shallowRef<readonly EditableArticle[]>([]);
 const records = computed(() => [...view.value?.records ?? [], ...older.value]);
 const people = (topic: Topic, way: Channel | 'off') => view.value?.channels[topic]?.[way] ?? 0;
 watch([picking, writing], () => emit('guard', !!picking.value || !!writing.value), { flush: 'sync' });
+
+const { part, parts, openPart } = usePageParts(() => [
+  { key: 'topics', title: '消息类型和模板', icon: 'settings', text: '四类消息是否发送，用哪个微信模板', ...(view.value ? { state: `${view.value.topics.filter(row => row.enabled).length} 类使用中` } : {}) },
+  { key: 'send', title: '发送文章或通知', icon: 'notice', text: '把知识库文章或一条通知发给全部用户', ...(view.value ? { state: `可接收的用户 ${view.value.users} 人` } : {}) },
+  { key: 'records', title: '发送记录', icon: 'table', text: '每条消息发给了谁，有没有发到微信' },
+]);
 
 function show(value: UserMessages) { view.value = value; older.value = []; ended.value = value.records.length < 50; daysBefore.value = value.daysBefore; }
 async function run(work: () => Promise<void>) {
@@ -93,8 +102,9 @@ onMounted(() => run(async () => show(await userMessages.load())));
   <div class="rule-panel" data-user-messages>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
-    <section v-if="view" class="card">
-      <div class="toolbar-line"><h3>消息类型</h3><span class="muted">可接收消息的用户 {{ view.users }} 人</span></div>
+    <PageCards v-if="!part" :parts="parts" @open="openPart" />
+    <PagePart v-if="view" :active="part === 'topics'"><section class="card">
+      <p class="muted">可接收消息的用户 {{ view.users }} 人</p>
       <div class="table-scroll" tabindex="0"><table>
         <thead><tr><th>类型</th><th>用户的选择</th><th>小程序模板</th><th>公众号模板</th><th>状态</th><th /></tr></thead>
         <tbody><tr v-for="row in view.topics" :key="row.topic" :data-topic="row.topic">
@@ -123,9 +133,9 @@ onMounted(() => run(async () => show(await userMessages.load())));
         <div class="actions"><button :disabled="busy || !complete">保存</button><button type="button" class="quiet" :disabled="busy" @click="picking = null">取消</button>
           <button v-if="picking.topic.templates[picking.channel]" type="button" class="quiet" :disabled="busy" @click="removeTemplate">不再使用模板</button></div>
       </form>
-    </section>
-    <section v-if="view" class="card">
-      <div class="toolbar-line"><h3>发送文章或通知</h3><button v-if="!writing" type="button" data-write :disabled="busy || !!picking" @click="write">新建</button></div>
+    </section></PagePart>
+    <PagePart v-if="view" :active="part === 'send'"><section class="card">
+      <div class="toolbar-line"><p class="muted">发给全部 {{ view.users }} 位用户，发送后不能撤回。</p><button v-if="!writing" type="button" data-write :disabled="busy || !!picking" @click="write">新建</button></div>
       <form v-if="writing" data-broadcast @submit.prevent="confirming ? send() : confirming = true">
         <div class="fields">
           <label class="wide">知识库文章<select v-model="writing.articleId" name="article" :disabled="confirming" @change="useArticle"><option value="">不附文章，只发通知</option>
@@ -137,9 +147,8 @@ onMounted(() => run(async () => show(await userMessages.load())));
         <div class="actions"><button :disabled="busy || !writing.title.trim()">{{ confirming ? '确认发送' : '发送' }}</button>
           <button type="button" class="quiet" :disabled="busy" @click="confirming ? confirming = false : writing = null">{{ confirming ? '返回修改' : '取消' }}</button></div>
       </form>
-    </section>
-    <section v-if="view" class="card">
-      <h3>发送记录</h3>
+    </section></PagePart>
+    <PagePart v-if="view" :active="part === 'records'"><section class="card">
       <div v-if="records.length" class="table-scroll" tabindex="0"><table>
         <thead><tr><th>时间</th><th>用户</th><th>消息</th><th>结果</th></tr></thead>
         <tbody><tr v-for="row in records" :key="row.id"><td class="when">{{ beijing(row.at) }}</td><td>{{ row.user }}</td>
@@ -147,13 +156,13 @@ onMounted(() => run(async () => show(await userMessages.load())));
       </table></div>
       <p v-else class="muted">还没有消息。</p>
       <div v-if="records.length && !ended" class="actions"><button type="button" class="quiet" :disabled="busy" @click="more">查看更早的</button></div>
-    </section>
+    </section></PagePart>
   </div>
 </template>
 
 <style scoped>
 td small { display: block; color: var(--yhc-text-muted); }
-.toolbar-line h3 { flex: 1; margin: 0; }
+.toolbar-line p { flex: 1; margin: 0; }
 .toolbar-line:last-child { margin: 0; }
 .days { display: flex; gap: .4rem; align-items: center; margin-top: .4rem; }
 .rule-panel .card .days input { width: 4rem; padding: .25rem .4rem; }

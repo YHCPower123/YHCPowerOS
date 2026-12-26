@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import ModelEconomicDefaultsEditor from './ModelEconomicDefaultsEditor.vue';
+import PageCards from '../PageCards.vue';
+import {usePageParts} from '../../lib/pageParts';
+const {part,parts,openPart}=usePageParts([
+ {key:'basis',title:'工况与计算参数',icon:'storage',text:'充放电效率、电量上下限、运营年限和电芯更换'},
+ {key:'finance',title:'运营与财务参数',icon:'finance',text:'收益分成、运维支出、贷款和税收'},
+]);
 const economic=ref<unknown>(undefined);
 function editEconomic(value:unknown){economic.value=value;edited.add('economicProfiles');message.value='';}
 import {onBeforeUnmount,onMounted,ref,useId,watch} from 'vue';
@@ -66,18 +72,22 @@ async function save(){
  finally{if(alive&&ticket===generation)busy.value=false;}
 }
 watch(acceptanceSession,(value,previous)=>{if(acceptanceProfile.value&&previous&&value!==previous){generation++;busy.value=false;current.value=null;inputs.value={};edited.clear();error.value='登录状态已变化，请重新登录并读取。';}});
+// The parts are read and saved together. Leaving one takes back what was typed and not saved, so that another part never saves it unseen.
+watch(part,()=>{if(current.value&&!busy.value)load(current.value);message.value='';error.value='';});
 onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;generation++;});
 </script>
 
 <template>
- <section class="storage-defaults" data-storage-default-panel :aria-busy="busy">
+ <div>
+ <PageCards v-if="!part" :parts="parts" @open="openPart"/>
+ <section v-show="part" class="storage-defaults" data-storage-default-panel :aria-busy="busy">
   
   <p>容量、功率和循环寿命按所选产品，不在这里设置。</p>
   <p v-if="busy" role="status">正在处理…</p><p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p>
   <div class="list-toolbar"><button type="button" :disabled="busy" data-storage-default-reload @click="reload()">重新读取</button><button v-if="current" type="button" :disabled="busy" data-storage-default-initialize @click="initialize">补上空着的通用参数</button></div>
   <div v-if="confirmReload" role="group" aria-label="确认放弃未保存修改"><p>重新读取将放弃当前未保存修改。</p><button type="button" data-storage-default-discard @click="reload(true)">放弃修改并读取</button><button type="button" @click="confirmReload=false">继续编辑</button></div>
   <form v-if="current" @submit.prevent="save">
-   <fieldset :disabled="busy"><legend>工况与计算参数</legend><div class="fields">
+   <div v-show="part==='basis'"><fieldset :disabled="busy"><div class="fields">
     <div v-for="field in fields" :key="field.key">
      <label :for="id+'-'+field.key">{{field.label}}</label><div class="control">
       <input :id="id+'-'+field.key" :data-storage-default="field.key" :value="inputs[field.key]" :aria-describedby="id+'-'+field.key+'-unit'" :disabled="field.key==='minimumSpreadCnyPerKwh'&&current.defaults.minimumSpreadMode!=='EXPLICIT_AMOUNT'" :inputmode="field.key==='operatingYears'?'numeric':'decimal'" @input="edit(field.key,$event)">
@@ -86,12 +96,13 @@ onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;generation++;});
     </div>
     <label>电芯更换方式<select :value="inputs.replacementMode" data-storage-default="replacementMode" @change="edit('replacementMode',$event)"><option value="">未设置</option><option value="SOH_THRESHOLD">电池健康度低于设定值时更换</option><option value="CUMULATIVE_EFC">循环寿命到期更换</option></select></label>
    </div></fieldset>
-   <p>循环寿命从所选产品带入，首年电池健康度可以由用户调整。</p>
-   <ModelEconomicDefaultsEditor model="STORAGE" embedded :model-value="economic" :disabled="busy" @update:model-value="editEconomic"/>
-   <p>运营、运维、贷款和税收参数按项目类型分别保存。</p>
+   <p>循环寿命从所选产品带入，首年电池健康度可以由用户调整。</p></div>
+   <div v-show="part==='finance'"><ModelEconomicDefaultsEditor model="STORAGE" embedded untitled :model-value="economic" :disabled="busy" @update:model-value="editEconomic"/>
+   </div>
    <div class="save-bar"><button type="submit" class="primary" :disabled="busy">保存为默认设置</button></div>
   </form>
  </section>
+ </div>
 </template>
 
 <style scoped>

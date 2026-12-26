@@ -245,29 +245,37 @@ describe("catalog capability management", () => {
 });
 
 it('opens recognition management on its classified API and links to the current bill guidance owner', async () => {
-  const seen: string[] = [];
+  const seen: string[] = [], openAdminPage = vi.fn();
+  const field = (key: string) => ({ key, label: key, aliases: [key], required: false });
+  const template = { name: '识别规则', category: 'DATA_RECOGNITION_PLUGIN', presetKey: 'LOAD_BILL_RECOGNITION', countryCode: 'CN', projectTypes: ['RESIDENTIAL', 'COMMERCIAL_INDUSTRIAL', 'UTILITY_SCALE'],
+    contractVersion: '1.0.0', methodVersion: 'DATA_RECOGNITION_V1',
+    sourceRefs: [{ sourceId: '993bd063-b354-42c7-9845-d617a09e6abe', sourceTypeCode: 'SYSTEM_CONTRACT', locator: 'synthetic', version: '1', sha256: 'a'.repeat(64) }],
+    parameters: { pluginCode: 'LOAD_BILL_RECOGNITION',
+      load: { enabled: true, method: 'LOAD_IMPORT_HOURLY_V1', inputTypes: ['POWER'], formats: ['LONG'], intervals: [60], defaultType: 'POWER', defaultFormat: 'LONG', defaultInterval: 60,
+        maxFileBytes: 1000, maxRows: 100, maxColumns: 10, maxCells: 1000, maxExpandedBytes: 1000, previewRows: 50, fields: ['DATETIME', 'DATE', 'TIME', 'DATA'].map(field) },
+      bill: { enabled: true, method: 'BILL_ENTRY_NORMALIZATION_V1',
+        fields: ['month', 'totalKwh', 'bandKwh', 'bandPrices', 'basicChargeMethod', 'maximumDemandKw', 'tariffScope', 'loadPolicy', 'spotNodeId', 'touPlan'].map(field) },
+      ai: { state: 'DISCONNECTED', stages: [{ role: 'VISION', provider: 'QWEN', modelVersion: null }, { role: 'STRUCTURE', provider: 'DEEPSEEK', modelVersion: null }],
+        loadPrompt: null, billPrompt: null, candidateVersion: '1.0.0', requireConfirmation: true } } };
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const path = new URL(String(input), 'http://localhost').pathname;
     seen.push(path);
-    if (path === '/api/v2/admin/system/ai-rules' || path === '/api/v2/admin/knowledge') return new Response('{}', { status: 403 });
     return new Response(JSON.stringify(path.includes('/data-recognition-plugins/') ? {
       countryCode: 'CN', category: 'DATA_RECOGNITION_PLUGIN', presetKey: 'LOAD_BILL_RECOGNITION',
-      objectId: null, revision: 0, status: 'MISSING', draft: null, current: null, template: null,
+      objectId: null, revision: 0, status: 'MISSING', draft: null, current: null, template,
     } : payload));
   });
-  const wrapper = mount(CatalogCapabilitiesView);
+  const wrapper = mount(CatalogCapabilitiesView, { global: { provide: { openAdminPage } } });
   try {
     await flushPromises();
     expect(wrapper.findAll('[data-capability-card]')).toHaveLength(3);
     await wrapper.get('[data-recognition-card]').trigger('click');
     await flushPromises();
-    expect(wrapper.find('[data-recognition-ai-rules]').exists()).toBe(true);
+    await wrapper.get('[data-part=bill]').trigger('click');
     expect(seen).toContain('/api/v2/admin/system/data-recognition-plugins/LOAD_BILL_RECOGNITION');
     expect(seen.some(path => path.includes('calculate'))).toBe(false);
     await wrapper.get('[data-recognition-ai-rules]').trigger('click');
-    await flushPromises();
-    expect(seen).toContain('/api/v2/admin/system/ai-rules');
-    expect(wrapper.text()).toContain('没有修改 AI 问答规则的权限');
+    expect(openAdminPage).toHaveBeenCalledWith('ai-rules', 'bill');
   } finally { wrapper.unmount(); }
 });
 

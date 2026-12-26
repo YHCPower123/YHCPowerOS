@@ -469,6 +469,28 @@ pub(crate) fn install_bundled_manifest(
     verify_and_install_package(db, manifest, &chunks)
 }
 
+/// One of several bundled countries: only the installed catalogue of the same country counts, and it is replaced by a newer one.
+pub(crate) fn install_bundled_scope(
+    db: &mut Connection,
+    manifest: &[u8],
+    read_chunk: impl Fn(&str) -> Result<Vec<u8>, String>,
+) -> Result<(), String> {
+    let value: Value = serde_json::from_slice(manifest).map_err(|error| format!("CATALOG_BUNDLE_MANIFEST_INVALID: {error}"))?;
+    let scope: ContentScope = serde_json::from_value(required(&value, "contentScope")?.clone())
+        .map_err(|error| format!("CATALOG_BUNDLE_MANIFEST_INVALID: {error}"))?;
+    let bundled = number_field(&value, "formalRevision")?;
+    if let Some(installed) = scoped_installed_manifest(db, &scope)? {
+        if number_field(&installed, "formalRevision")? >= bundled {
+            return Ok(());
+        }
+    }
+    let chunks = catalog_types(text_field(&value, "contractVersion")?)?.iter().map(|catalog_type| {
+        let name = format!("{catalog_type}.json");
+        read_chunk(&name).map(|bytes| (name, bytes))
+    }).collect::<Result<Vec<_>, String>>()?;
+    verify_and_install_package(db, manifest, &chunks).map(|_| ())
+}
+
 fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }

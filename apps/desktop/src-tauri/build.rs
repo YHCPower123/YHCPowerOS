@@ -271,7 +271,7 @@ fn main() {
             println!("cargo:rustc-env=YHC_SOFTWARE_RELEASE_VERSION={version}");
             println!("cargo:rustc-env=YHC_SOFTWARE_UPDATER_PUBKEY={key}");
         }
-        let frontend_dist=build_desktop_frontend(&edition_id, loopback, product, product_updates);
+        let frontend_dist=build_desktop_frontend(&edition_id, loopback, product, product_updates || site);
         // Only this exact internal overlay is allowed. Both tauri-build (resource
         // copying) and generate_context! (embedded config) must receive it.
         const ACCEPTANCE_CONFIG: &str = r#"{"bundle":{"resources":{"resources/catalog/global/*":null,"resources/load-runtime/*":"resources/load-runtime/","resources/spot-price/*":"resources/spot-price/","../load-engine/yhc_load/*.py":"resources/load-engine/yhc_load/"}}}"#;

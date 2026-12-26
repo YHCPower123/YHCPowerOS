@@ -42,8 +42,7 @@ async function save() {
 </script>
 
 <template>
-  <details open class="settings-panel" data-update-notice-settings>
-    <summary>更新公告</summary>
+  <section class="settings-panel" data-update-notice-settings>
     <p>旧版软件启动时自动弹出，用户点“立即更新”开始更新。换了新版本，公告自动跟着换。</p>
     <p v-if="busy && !draft" role="status">正在读取更新公告…</p>
     <p v-if="error" role="alert">{{ error }}
@@ -64,7 +63,7 @@ async function save() {
         <UpdateNoticeCard product-name="源和储" :version="draft.version" :notes="draft.notes" />
       </div>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>

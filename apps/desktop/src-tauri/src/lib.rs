@@ -114,6 +114,7 @@ mod catalog_update;
 mod catalog_query_cache;
 mod loopback_access;
 mod site;
+mod site_software_update;
 mod loopback_credential_store;
 mod product_catalog;
 mod scene_methods;
@@ -2229,13 +2230,24 @@ fn run_normal() {
             if product {
                 let profile = loopback_access::Profile::compiled().map_err(std::io::Error::other)?;
                 let seed_root = app.path().resource_dir()?.join("resources/first-release");
+                let site_data = site::data("catalog");
+                // Without the data in its package the program works as well: it asks the website.
+                let site_additions = site_data.as_ref().and_then(|root| {
+                    portable_catalog::install_site(root, &path, &mut db, profile.origin)
+                        .map_err(|error| eprintln!("site data: {error}")).ok()
+                });
                 portable_catalog::install(&seed_root, &path, &mut db).map_err(std::io::Error::other)?;
-                let access = if option_env!("YHC_PORTABLE_WEATHER_MANIFEST_SHA256").is_some() {
+                let access = if let Some(root) = &site_data {
+                    loopback_access::LoopbackAccess::with_weather_bundle(profile, root.join("weather/annual"))
+                } else if option_env!("YHC_PORTABLE_WEATHER_MANIFEST_SHA256").is_some() {
                     loopback_access::LoopbackAccess::with_weather_bundle(profile, seed_root.join("weather/annual"))
                 } else {
                     loopback_access::LoopbackAccess::new(profile)
                 };
                 let mut access = access;
+                if let Some(additions) = site_additions {
+                    access = access.with_catalog_additions(additions);
+                }
                 if let Some(additions) = portable_catalog::load_additions(&seed_root).map_err(std::io::Error::other)? {
                     additions.install(&mut db).map_err(std::io::Error::other)?;
                     access = access.with_catalog_additions(additions);

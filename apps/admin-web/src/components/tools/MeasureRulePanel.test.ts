@@ -16,6 +16,7 @@ it('shows the storage spread as a percentage and saves the exact ratio', async (
   });
   const wrapper = mount(MeasureRulePanel);
   await flushPromises();
+  await wrapper.get('[data-part=storage-spread]').trigger('click');
   const input = wrapper.get<HTMLInputElement>('[name="storageDefaultPercent"]');
   expect(input.element.value).toBe('60');
   await input.setValue('71.23');

@@ -24,20 +24,16 @@ const remove = (name: string) => save(Object.fromEntries(Object.entries(files.va
 </script>
 
 <template>
-  <details class="card" data-section="verification">
-    <summary><b>域名校验文件</b><span class="use">在微信平台填写网站域名时，微信要求放到网站上的小文件。</span><span class="mark">{{ Object.keys(files).length ? `${Object.keys(files).length} 个` : '没有' }}</span></summary>
+  <section class="card" data-section="verification">
+    <p>在微信平台填写网站域名时，微信要求放到网站上的小文件。</p>
     <ul v-if="Object.keys(files).length"><li v-for="(_, name) in files" :key="name"><a :href="`${config.origin}/${name}`" target="_blank" rel="noopener">{{ name }}</a>
       <button type="button" class="quiet" :disabled="busy" @click="remove(String(name))">删除</button></li></ul>
     <label>添加文件<input type="file" accept=".txt,text/plain" :disabled="busy" @change="choose" /></label>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-  </details>
+  </section>
 </template>
 
 <style scoped>
-summary { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; cursor: pointer; }
-summary b { min-width: 7rem; }
-.use { flex: 1; min-width: 12rem; }
-.use, .mark { color: var(--yhc-text-muted); font-size: .9rem; }
 label { display: block; margin-top: 1rem; }
 li button { margin-left: .75rem; }
 .error { margin: 1rem 0 0; color: var(--yhc-danger); }

@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import PageCards from '../components/PageCards.vue';
+import PagePart from '../components/PagePart.vue';
+import { usePageParts } from '../lib/pageParts';
 import RuleActions from '../components/tools/RuleActions.vue';
 import RuleStatus from '../components/tools/RuleStatus.vue';
 import { fetchPublishedGeoOptions, type PublishedGeoOptions } from '../api/catalog';
@@ -32,6 +35,11 @@ const rows = computed(() => {
   return [{ region: chosen, groups: [{ name: '', counties: counties(chosen.regionObjectId) }, ...cities.map(city => ({ name: city.displayName, counties: counties(city.regionObjectId) }))].filter(group => group.counties.length) },
     ...cities.map(city => ({ region: city, groups: [{ name: '', counties: counties(city.regionObjectId) }] })).filter(row => row.groups[0]!.counties.length)];
 });
+const { part, parts, openPart } = usePageParts(() => [
+  { key: 'sources', title: '各类数据怎么取', icon: 'table', text: '每类数据按什么地区保存，没有本地数据时用哪里的' },
+  { key: 'seats', title: '政府所在区县', icon: 'geo', text: '只选到省或市时，气候资源用哪个区县的数据', ...(rule.state?.draft ? { state: '有草稿待发布', todo: true } : {}) },
+  { key: 'shared-tou', title: '共用省级分时时段', icon: 'clock', text: '哪些电价区域用全省的分时时段', ...(areas.value.length ? { state: `${areas.value.length} 个电价区域` } : {}) },
+]);
 let ticket = 0;
 async function chooseProvince() {
   const current = ++ticket, chosen = provinces.value.find(row => row.regionCode === province.value);
@@ -58,8 +66,8 @@ onMounted(async () => {
 
 <template>
   <div class="rule-panel" data-region-rule>
-    <section class="card">
-      <h3>各类数据怎么取</h3>
+    <PageCards v-if="!part" :parts="parts" @open="openPart" />
+    <PagePart :active="part === 'sources'"><section class="card">
       <div class="table-scroll" tabindex="0"><table>
         <thead><tr><th>数据</th><th>按什么地区保存</th><th>用户所选地区没有数据时</th></tr></thead>
         <tbody>
@@ -72,19 +80,17 @@ onMounted(async () => {
           <tr><td>居民阶梯电价</td><td>省，少数城市单列</td><td>用所在省的数据</td></tr>
         </tbody>
       </table></div>
-    </section>
+    </section></PagePart>
 
-    <section class="card">
-      <h3>共用省级分时时段的电价区域</h3>
+    <PagePart :active="part === 'shared-tou'"><section class="card">
       <p v-for="row in byArea" :key="row.source"><b>{{ row.source }}</b>：{{ row.names.join('、') }}</p>
       <p v-if="!byArea.length && !error" class="muted">目前每个电价区域都有自己的分时时段。</p>
-    </section>
+    </section></PagePart>
 
-    <RuleStatus :rule="rule" />
+    <PagePart :active="part === 'seats'"><RuleStatus :rule="rule" />
     <template v-if="rule.state && form">
       <fieldset class="card" :disabled="rule.busy">
-        <h3>气候资源：只选到省或市时</h3>
-        <p>直接用政府所在区县的数据。</p>
+        <p>用户只选到省或市时，气候资源直接用政府所在区县的数据。</p>
         <RegionFilter depth="province" all-label="请选择" :provinces="provinces.map(row => ({ value: row.regionCode, label: row.displayName }))" :province="province" @province="province = $event; rememberProvince($event); chooseProvince()" />
           <p v-if="error" class="notice error" role="alert">{{ error }}</p>
           <p v-if="reading" role="status">正在读取地区…</p>
@@ -99,7 +105,7 @@ onMounted(async () => {
           </table></div>
       </fieldset>
       <RuleActions :rule="rule" />
-    </template>
+    </template></PagePart>
   </div>
 </template>
 

@@ -114,7 +114,7 @@ onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change'
 </script>
 <template>
  <section class="mechanism" data-mechanism-panel :aria-busy="busy">
-  <h3>机制电价</h3>
+  
   <p v-if="message" role="status">{{message}}</p>
   <label v-if="!controlled">适用省级区域<select v-model="region" data-mechanism-region :disabled="busy||dirty"><option value="">请选择</option><option v-for="p in provinces" :key="p.regionObjectId" :value="p.regionObjectId">{{p.displayName}}</option></select></label>
   <div class="actions"><button type="button" :disabled="busy||dirty||!region" @click="reload">重新读取机制记录</button><button type="button" data-mechanism-new :disabled="busy||dirty||!region" @click="begin">新增机制记录</button></div>

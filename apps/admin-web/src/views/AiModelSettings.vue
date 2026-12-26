@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef } from 'vue';
+import { onMounted, ref, shallowRef } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 type Provider = 'deepseek' | 'qwen';
@@ -71,14 +71,11 @@ const save = () => perform(async () => {
   status.value = 'AI 模型设置已保存。';
 });
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !config.value) void load();
-}
+onMounted(() => void load());
 </script>
 
 <template>
-  <details class="settings-panel" data-ai-model-settings @toggle="open">
-    <summary>AI 模型设置</summary>
+  <section class="settings-panel" data-ai-model-settings>
     <p>填写 DeepSeek 和阿里云百炼的账号密钥。电费单图片用 DeepSeek 识别，PDF 用阿里千问识别。</p>
     <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="load">重新读取</button></p>
     <p v-if="status" role="status">{{ status }}</p>
@@ -113,7 +110,7 @@ function open(event: Event) {
       </fieldset>
       <button type="submit" :disabled="busy">保存模型设置</button>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>

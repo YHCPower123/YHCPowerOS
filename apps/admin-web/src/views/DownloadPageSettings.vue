@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 type ChannelId = 'baidu' | 'quark' | 'wework' | 'feishu';
@@ -41,9 +41,7 @@ async function request(init?: RequestInit) {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !draft.value && !busy.value) void request();
-}
+onMounted(() => request());
 
 /** Size and checksum come from the installer itself. The file stays on this computer. */
 async function readInstaller(event: Event) {
@@ -76,8 +74,7 @@ async function save() {
 </script>
 
 <template>
-  <details open class="settings-panel" data-download-page @toggle="open">
-    <summary>桌面端下载页</summary>
+  <section class="settings-panel" data-download-page>
     <p>网站的下载页显示打开的下载方式和安装包信息。先把新安装包传到网盘，再在这里更新。</p>
     <p v-if="busy && !draft" role="status">正在读取…</p>
     <p v-if="error" class="download-error" role="alert">{{ error }}
@@ -111,7 +108,7 @@ async function save() {
         <span role="status">{{ status }}</span>
       </div>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>

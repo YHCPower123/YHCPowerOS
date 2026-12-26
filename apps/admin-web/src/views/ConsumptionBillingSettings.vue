@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 const endpoint = '/api/v2/admin/system/consumption-billing';
@@ -47,18 +47,15 @@ async function request(save = false) {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !rule.value) void request();
-}
+onMounted(() => void request());
 </script>
 
 <template>
-  <details open class="settings-panel" @toggle="open">
-    <summary>扣费规则</summary>
+  <section class="settings-panel">
     <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="request()">重新读取</button></p>
     <p v-if="busy && !rule" role="status">正在读取扣费规则…</p>
     <template v-if="rule">
-      <p>{{ rule.settlementMode === 'LIVE' ? '联网 AI 对话从个人源力点余额扣点，单次上限见支付设置。' : rule.settlementMode === 'LOCAL_SIMULATION' ? '试用账号只扣模拟的源力点，不扣现金。' : '当前为试算，实际扣点和扣款均为零。' }}</p>
+      <p>{{ rule.settlementMode === 'LIVE' ? '联网 AI 对话从个人源力点余额扣点。' : rule.settlementMode === 'LOCAL_SIMULATION' ? '试用账号只扣模拟的源力点，不扣现金。' : '当前为试算，实际扣点和扣款均为零。' }}</p>
       <h2>模型调用</h2>
       <p>以 DeepSeek V4 Pro 高峰牌价为基准，每 {{ rule.pointsPerYuan }} 源力点折合 1 元。</p>
       <form class="editor" :aria-busy="busy" @submit.prevent="request(true)">
@@ -86,5 +83,5 @@ function open(event: Event) {
         </div>
       </form>
     </template>
-  </details>
+  </section>
 </template>

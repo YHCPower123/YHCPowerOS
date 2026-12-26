@@ -5,7 +5,7 @@ import {currentFinancialCapability} from '../../api/financialCapability';
 import {economicFields,coupledEconomicFields,economicUnit,investmentFieldVisible,economicGet,economicSet,economicDisplay,economicInput,parseEconomicProfiles,
  fetchSimulationPreviewDefaults,saveSimulationPreviewDefaults,type EconomicProfiles,type EconomicField,
  type EconomicProjectType,type PreviewModel,type SimulationPreviewDefaults} from '../../api/systemSettings';
-const props=defineProps<{model:PreviewModel;countryCode?:string;modelValue?:unknown;embedded?:boolean;preserveInput?:boolean;disabled?:boolean;projectTypes?:readonly string[];groups?:readonly string[];coupled?:boolean}>();
+const props=defineProps<{model:PreviewModel;countryCode?:string;modelValue?:unknown;embedded?:boolean;untitled?:boolean;preserveInput?:boolean;disabled?:boolean;projectTypes?:readonly string[];groups?:readonly string[];coupled?:boolean}>();
 const emit=defineEmits<{(e:'update:modelValue',value:EconomicProfiles):void;(e:'type-change',value:EconomicProjectType):void;(e:'field-edit',type:EconomicProjectType,path:string):void}>();
 const current=ref<SimulationPreviewDefaults|null>(null),profiles=ref<EconomicProfiles>({}),financialRuleName=ref('尚未发布或暂不可读取');
 let financialEpoch=0;watch(()=>props.countryCode??'CN',async country=>{const e=++financialEpoch;financialRuleName.value='正在读取';try{const v=await currentFinancialCapability(country);if(e===financialEpoch)financialRuleName.value=v.status==='PUBLISHED'&&v.items.length===1?v.items[0]!.configuration.name:'本国家尚未发布';}catch{if(e===financialEpoch)financialRuleName.value='暂不可读取';}},{immediate:true});
@@ -85,7 +85,7 @@ onBeforeUnmount(()=>{alive=false;epoch++;financialEpoch++;});
 </script>
 <template>
  <section class="economic-defaults" :aria-busy="busy" data-economic-editor>
-  <h3>运营与财务默认参数</h3>
+  <h3 v-if="!untitled">运营与财务默认参数</h3>
   <p>采用税率：{{financialRuleName.replace(/^CN/,'')}}，在“财务税率”里修改。</p>
   <p v-if="model==='CHARGING'">从第 2 年起按首年的电量、购电价、电费和服务费计算。没有填写运营年限时只计算首年。</p>
   <p v-if="model==='DIESEL'">从第 2 年起按首年的电量、耗油量、售电价和油价计算。没有填写运营年限时只计算首年。避免的停电损失只作参考，不计入现金收入。</p>

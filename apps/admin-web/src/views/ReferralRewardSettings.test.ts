@@ -10,9 +10,6 @@ it('uses an explicit null to disable credit and prevents invalid reward saves', 
   vi.stubGlobal('fetch', fetcher);
   const wrapper = mount(ReferralRewardSettings);
   try {
-    const details = wrapper.get('details');
-    (details.element as HTMLDetailsElement).open = true;
-    await details.trigger('toggle');
     await flushPromises();
     const input = wrapper.get('input');
     await input.setValue('2.5');

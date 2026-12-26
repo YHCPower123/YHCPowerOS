@@ -108,7 +108,7 @@ onMounted(refresh);
     </template>
     <template v-else-if="showOptimization"><button @click="showOptimization=false">返回能力包/插件管理</button><OptimizationPluginPanel/></template>
     <template v-else-if="showFinance"><button type="button" @click="showFinance=false">返回能力包/插件管理</button><FinancialCapabilityPanel/></template>
-    <template v-else-if="showRecognition"><button type="button" @click="showRecognition=false">返回能力包/插件管理</button><DataRecognitionPluginPanel @open-ai-rules="showRecognition=false;showAiRules=true" /></template>
+    <template v-else-if="showRecognition"><button type="button" @click="showRecognition=false">返回能力包/插件管理</button><DataRecognitionPluginPanel /></template>
     <AiRuleCapabilityPanel v-else-if="showAiRules" @close="showAiRules=false" />
     <template v-else-if="showLoad"><button type="button" @click="showLoad=false">返回能力包/插件管理</button><LoadPolicyPanel /></template>
     <template v-else-if="showScenes"><div class="scene-return-row"><button type="button" data-application-scene-back @click="showScenes=false;tierPage=null">返回能力包/插件管理</button><nav data-tier-navigation aria-label="档位页面"><button v-for="[key,label] in tierPages" :key="key" type="button" :data-tier-page="key" :aria-pressed="tierPage===key" @click="tierPage=tierPage===key?null:key">{{label}}</button></nav></div><ApplicationScenePanel configuration-only :tier-page="tierPage" /></template>

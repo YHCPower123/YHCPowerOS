@@ -8,11 +8,20 @@ import MechanismPricePanel from '../components/catalog-import/MechanismPricePane
 import ProvinceCarbonReferencePanel from '../components/catalog-import/ProvinceCarbonReferencePanel.vue';
 import EsgMarketReferencePanel from '../components/catalog-import/EsgMarketReferencePanel.vue';
 import StorageRevenueReferencePanel from '../components/catalog-import/StorageRevenueReferencePanel.vue';
+import PageCards from '../components/PageCards.vue';
+import {usePageParts} from '../lib/pageParts';
 import RegionFilter from '../components/filters/RegionFilter.vue';
 import FilterRow from '../components/filters/FilterRow.vue';
 import {catalogYears} from '../lib/catalogYears';
 const props=defineProps<{section:'prices'|'carbon';countryCode?:string;actorId?:string}>();
 const emit=defineEmits<{(e:'back'):void;(e:'guard-change',v:boolean):void}>();
+const {part,parts,openPart}=usePageParts(()=>props.section==='prices'?[
+ {key:'mechanism',title:'机制电价',icon:'billing',text:'各省光伏、风电的机制电价和纳入比例'},
+ {key:'market',title:'上网参考价和碳价',icon:'price',text:'新能源上网交易均价和全国碳市场价格'},
+]:[
+ {key:'factors',title:'省级碳参考',icon:'esg',text:'各省电网的碳排放因子，用来估算减碳量'},
+ {key:'storage',title:'储能收益参考',icon:'storage',text:'各省储能的容量补偿、调峰和调频参考价格'},
+]);
 const country=ref(props.countryCode??'CN'),actor=props.actorId??getOrCreateLocalAuditActor();
 const guards=ref([false,false,false,false]),geoBusy=ref(false),message=ref('');
 const locked=computed(()=>geoBusy.value||guards.value.some(Boolean));
@@ -63,6 +72,8 @@ watch(()=>[country.value,businessMonth.value],async()=>{
 onBeforeUnmount(()=>{epoch++;marketEpoch++;controller?.abort();emit('guard-change',false);});
 </script>
 <template><section class="esg-view">
+<PageCards v-if="!part" :parts="parts" @open="openPart"/>
+<div v-show="part">
 <RegionFilter :countries="countries" :country="country" :provinces="options(provinces)" :province="province" :cities="options(cities)" :city="city" :counties="options(counties)" :county="county" all-label="全国参考" :disabled="locked"
  @country="country=$event" @province="province=$event" @city="city=$event" @county="county=$event">
 <FilterRow label="查询年度" data-esg-year :options="years" v-model="year" :disabled="locked"/>
@@ -70,12 +81,12 @@ onBeforeUnmount(()=>{epoch++;marketEpoch++;controller?.abort();emit('guard-chang
 </RegionFilter>
 <p v-if="geoBusy||message" role="status">{{geoBusy?'正在读取地区资料…':message}}</p>
 <section v-if="section==='prices'" data-esg-export-section aria-label="机制电价与新能源上网交易均价">
-<MechanismPricePanel :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :city-object-id="city" :county-object-id="county" :region-options="geo?.regions??[]" :price-area-options="geo?.priceAreas??[]" :business-month="businessMonth" :market-references="marketReferences" @guard-change="guard(0,$event)"/>
-<EsgMarketReferencePanel :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :region-options="geo?.regions??[]" :business-month="businessMonth" @guard-change="guard(2,$event)"/>
+<MechanismPricePanel v-show="part==='mechanism'" :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :city-object-id="city" :county-object-id="county" :region-options="geo?.regions??[]" :price-area-options="geo?.priceAreas??[]" :business-month="businessMonth" :market-references="marketReferences" @guard-change="guard(0,$event)"/>
+<EsgMarketReferencePanel v-show="part==='market'" :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :region-options="geo?.regions??[]" :business-month="businessMonth" @guard-change="guard(2,$event)"/>
 </section>
-<template v-else><ProvinceCarbonReferencePanel :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :region-options="geo?.regions??[]" :business-month="businessMonth" @guard-change="guard(1,$event)"/>
-<StorageRevenueReferencePanel :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :business-month="businessMonth" @guard-change="guard(3,$event)"/></template>
-</section></template>
+<template v-else><ProvinceCarbonReferencePanel v-show="part==='factors'" :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :region-options="geo?.regions??[]" :business-month="businessMonth" @guard-change="guard(1,$event)"/>
+<StorageRevenueReferencePanel v-show="part==='storage'" :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :business-month="businessMonth" @guard-change="guard(3,$event)"/></template>
+</div></section></template>
 <style scoped>
 p{line-height:1.6}
 </style>

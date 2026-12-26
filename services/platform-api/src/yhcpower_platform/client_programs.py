@@ -1,8 +1,9 @@
 """The admin page "多端生成管理": the desktop installer of this site, and the addresses for its mini program.
 
 The updater on the host brings one signed program that serves every site and carries no base data. This module adds
-the address, name and logo of this site and packs the installer: no compiling here. A finished package waits for the
-owner, who publishes it to the site's own download page.
+the address, name and logo of this site, on request also its base data and the example curves of the simulator, and
+packs the installer: no compiling here. A finished package waits for the owner, who publishes it to the site's own
+download page. The same package updates the programs that are already installed.
 """
 from __future__ import annotations
 
@@ -18,18 +19,20 @@ from pathlib import Path
 import re
 import secrets
 import shutil
-from time import time
+import sys
+from time import monotonic, time
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import site_identity
 from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
-from .desktop_package import Problem, pack
+from .desktop_package import Problem, pack, update_files
 from .mini_program import MiniProgram
 from .site_brand import BRAND, SHIPPED
 from .system_settings.models import SystemSettingsError
@@ -37,6 +40,16 @@ from .system_update import Updater
 
 PREFIX = "/api/v2/admin/clients"
 DOWNLOAD = "/api/v2/desktop-installer/"  # every gateway hands /api/ to the site; other addresses each need a rule there
+UPDATE = "/api/v2/desktop-update"
+WITH_DATA = (0, 1, 99)  # Older programs refuse a package with data.
+# The curves behind the two example sites on the energy page. They are not part of the public program: the owner adds
+# them once. The desktop checks the same values (build.rs).
+SAMPLE = {"public-4.dat.gz": "e0e57aa21f3995dd080c139d83202f78afc64cdfd99557e53c707760db28b3aa",
+          "reference.gz": "0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a"}
+LANGUAGES = ({"code": "zh-CN", "name": "中文", "ready": True}, {"code": "en", "name": "英文", "ready": False},
+             {"code": "vi", "name": "越南语", "ready": False})  # Only the ones that the desktop program speaks are ready.
+HOLDINGS_SECONDS = 60
+SAMPLE_BYTES = 1 << 20
 LINK_SECONDS = 2 * 60 * 60
 RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download settings that describes the installer
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
@@ -71,6 +84,15 @@ def _mark(files: dict[str, bytes]) -> str:
     return hashlib.sha256(b"\0".join(files.values())).hexdigest()
 
 
+class Options(BaseModel):
+    """What the installer carries."""
+    model_config = ConfigDict(extra="forbid")
+    data: Literal["NONE", "PROVINCE", "ALL"] = "NONE"  # PROVINCE: the hours of a district come when it is used
+    countries: list[str] = Field([], max_length=20)
+    language: Literal["zh-CN"] = "zh-CN"
+    simulator: bool = False
+
+
 class DesktopPackages:
     """The packages of this site and which of them the download page offers. Every process reads the same file."""
 
@@ -82,7 +104,8 @@ class DesktopPackages:
             value = json.loads((self.base / "state.json").read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
             value = {}
-        return {"packages": value.get("packages", []), "published": value.get("published"), "automatic": value.get("automatic", True)}
+        return {"packages": value.get("packages", []), "published": value.get("published"), "automatic": value.get("automatic", True),
+                "options": Options(**value.get("options", {})).model_dump()}
 
     def save(self, state: dict) -> None:
         """Only the newest package, the published one and the one before it stay on the disk."""
@@ -96,6 +119,34 @@ class DesktopPackages:
         for file in self.base.glob("*.zip"):
             if file.name not in names:
                 file.unlink(missing_ok=True)
+                self._list(file.stem).unlink(missing_ok=True)
+
+    def _list(self, identity: str) -> Path:
+        return self.base / f"{identity}.files.json"
+
+    def keep_list(self, identity: str, value: dict) -> None:
+        self._list(identity).write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+    def update(self) -> tuple[Path, dict] | None:
+        """The package on the download page and its files, for the programs that are already installed."""
+        row = self.offered()
+        try:
+            return row and (self.path(row), json.loads(self._list(row["id"]).read_text(encoding="utf-8")))
+        except FileNotFoundError:  # made by an earlier version
+            return None
+
+    def sample(self) -> dict[str, Path] | None:
+        files = {name: self.base / "sample" / name for name in SAMPLE} if self.base else {}
+        return files if files and all(path.is_file() for path in files.values()) else None
+
+    def add_sample(self, name: str, content: bytes) -> None:
+        if hashlib.sha256(content).hexdigest() != SAMPLE[name]:
+            raise HTTPException(422, "DESKTOP_SAMPLE_INVALID")
+        folder = self.base / "sample"
+        folder.mkdir(exist_ok=True)
+        temporary = folder / f"{name}.new"
+        temporary.write_bytes(content)
+        os.replace(temporary, folder / name)
 
     def find(self, state: dict, identity: str | None) -> dict | None:
         row = next((row for row in state["packages"] if row["id"] == identity), None)
@@ -179,32 +230,61 @@ class DesktopWork:
             return None
         return available if _number(status.get("current")) >= _number(available) else None
 
-    def start(self, person) -> None:
+    def start(self, person, options: Options | None = None) -> None:
         if self.task and not self.task.done():
             raise HTTPException(409, "DESKTOP_JOB_RUNNING")
         if self.environment not in ("staging", "production") or self.packages.base is None:
             raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
+        state = self.packages.state()
+        options = options or Options(**state["options"])
+        if options.simulator and not self.packages.sample():
+            raise HTTPException(409, "DESKTOP_SAMPLE_MISSING")
         status, request = self.updater.read(), None
         available = (status.get("desktop") or {}).get("available")
         if self._newer(available, self.loaded()):
             request = self.updater.ask(person, "desktop", available["release"])["requestId"]
         elif not self.loaded():
             raise HTTPException(409, "DESKTOP_PROGRAM_MISSING")
+        self.packages.save({**state, "options": options.model_dump()})  # Renewals keep them.
         self.job = {"state": "RUNNING", "step": "DOWNLOAD" if request else "PACK", "percent": None, "received": None, "message": None}
-        self.task = asyncio.create_task(self._run(request, person.name))
+        self.task = asyncio.create_task(self._run(request, person.name, options))
 
-    async def _run(self, request: str | None, by: str) -> None:
+    async def _run(self, request: str | None, by: str, options: Options) -> None:
         code = None
         try:
             if request:
                 await self._arrival(request)
+            if (options.simulator or options.data != "NONE") and _number(self.loaded()) < WITH_DATA:
+                raise Problem("DESKTOP_PROGRAM_TOO_OLD")
+            data = {f"energy-sample/{name}": path for name, path in self.packages.sample().items()} if options.simulator else {}
+            if options.data != "NONE":
+                self.job.update(step="DATA", percent=None, received=None)
+                data |= {f"catalog/{name}": path for name, path in (await self._data(options)).items()}
             self.job.update(step="PACK", percent=None, received=None)
-            await asyncio.to_thread(self._pack, by)
+            await asyncio.to_thread(self._pack, by, options, data)
         except Problem as problem:
             code = str(problem)
         except (OSError, ValueError, KeyError):
             code = "DESKTOP_PACK_FAILED"
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
+
+    async def _data(self, options: Options) -> dict[str, Path]:
+        """The published base data of this site, written by a process of its own (desktop_data.py)."""
+        folder = self.packages.base / "data"
+        process = await asyncio.create_subprocess_exec("nice", "-n", "10", sys.executable, "-m", "yhcpower_platform.desktop_data",
+                                                       str(folder), options.data, *options.countries, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        errors = asyncio.create_task(process.stderr.read())
+        try:
+            async for line in process.stdout:
+                done, total = map(int, line.split())
+                self.job.update(percent=done * 100 // total)
+            if await process.wait():
+                logging.getLogger(__name__).warning("desktop data failed: %s", (await errors).decode(errors="replace")[-2000:])
+                raise Problem("DESKTOP_DATA_FAILED")
+        finally:
+            if process.returncode is None:
+                process.kill()
+        return {name: Path(path) for name, path in json.loads((folder / "files.json").read_text(encoding="utf-8")).items()}
 
     async def _arrival(self, request: str) -> None:
         until = time() + WAIT_SECONDS
@@ -222,26 +302,29 @@ class DesktopWork:
             await asyncio.sleep(FOLLOW_SECONDS)
         raise Problem("DESKTOP_PACK_FAILED")
 
-    def _pack(self, by: str) -> None:
+    def _pack(self, by: str, options: Options, data: dict[str, Path]) -> None:
         program, loaded = self.program, self.loaded()
         for left in (*self.packages.base.glob("*.inner"), *self.packages.base.glob("*.new")):  # from a run that was cut off
             left.unlink(missing_ok=True)
         size = sum(file.stat().st_size for file in program.rglob("*") if file.is_file())
-        if shutil.disk_usage(self.packages.base).free < 3 * size:
+        if shutil.disk_usage(self.packages.base).free < 3 * size + 2 * sum(path.stat().st_size for path in data.values()):
             raise Problem("DESKTOP_DISK_FULL")
         site, identity = site_files(self.environment, program), uuid4().hex
         new = self.packages.base / f"{identity}.new"
         try:
-            size, sha = pack(program, site, new)
+            size, sha = pack(program, site, new, data)
+            self.packages.keep_list(identity, update_files(new, loaded["version"]))
             os.replace(new, self.packages.base / f"{identity}.zip")
         finally:
             new.unlink(missing_ok=True)
+            shutil.rmtree(self.packages.base / "data", ignore_errors=True)
         name = BRAND.name or SHIPPED
         safe = re.sub(r"[/:*?|]", "", name).strip(". ") or "软件"
         state = self.packages.state()
         self.packages.save({**state, "packages": [{
             "id": identity, "version": loaded["version"], "release": loaded["release"], "name": name, "origin": site_identity.ORIGIN, "mark": _mark(site),
-            "fileName": f"{safe}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by}, *state["packages"]]})
+            "fileName": f"{safe}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
+            **options.model_dump()}, *state["packages"]]})
 
     def view(self) -> dict:
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
@@ -255,24 +338,35 @@ class DesktopWork:
         elif package and loaded and package["mark"] != _mark(site_files(self.environment, self.program)):
             reason = "BRAND"
         fields = ("id", "version", "name", "origin", "fileName", "sizeBytes", "sha256", "createdAt", "by")
-        show = lambda row: row and {key: row[key] for key in fields}
+        show = lambda row: row and {**{key: row[key] for key in fields}, **{key: row.get(key, value) for key, value in Options().model_dump().items()}}
         return {"updater": status["state"], "checking": bool(status.get("waiting") or status.get("checking")), "checkedAt": status.get("checkedAt"),
                 "site": {"name": BRAND.name or SHIPPED, "origin": site_identity.ORIGIN, "current": status.get("current"), "available": status.get("available")},
                 "desktop": {
                     "available": available and {key: available.get(key) for key in ("version", "builtAt", "sizeBytes")}, "outdated": reason,
                     "package": show(package), "published": show(self.packages.find(state, published.get("package"))),
-                    "previous": show(self.packages.find(state, published.get("previous"))), "job": self.job, 
+                    "previous": show(self.packages.find(state, published.get("previous"))), "job": self.job,
+                    "options": state["options"], "sampleReady": self.packages.sample() is not None,
                     "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
 
 
 def create_client_programs_router(updater_folder: str | None, desktop_folder: str | None, environment: str, downloads,
-                                  background: bool = False, mini_folder: str | None = None) -> APIRouter:
+                                  background: bool = False, mini_folder: str | None = None, holdings=None) -> APIRouter:
     router, updater, packages = APIRouter(prefix=PREFIX), Updater(updater_folder), DesktopPackages(desktop_folder)
     work = DesktopWork(updater, packages, environment)
     mini = MiniProgram(mini_folder, environment)
 
-    def whole() -> dict:
-        return {**work.view(), "mini": mini.view()}
+    held: list = [0.0, []]
+
+    async def countries(fresh: bool = False) -> list[dict]:
+        """What this site has; the page asks every few seconds while it is open."""
+        if holdings and (fresh or held[0] < monotonic()):
+            held[:] = monotonic() + HOLDINGS_SECONDS, await holdings()
+        return held[1]
+
+    async def whole() -> dict:
+        value = await asyncio.to_thread(lambda: {**work.view(), "mini": mini.view()})
+        value["desktop"] |= {"countries": await countries(), "languages": LANGUAGES}
+        return value
 
     async def offer(user_id: str, state: dict, release: dict) -> None:
         """The download page shows version, size and checksum of what it hands out; the desktop announces the version."""
@@ -334,23 +428,44 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
             await action
         except SystemSettingsError as error:
             raise HTTPException(error.status, error.code) from None
-        return whole()
+        return await whole()
 
     @router.get("")
-    def view(request: Request, response: Response):
+    async def view(request: Request, response: Response):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        return whole()
+        return await whole()
 
     @router.post("/check")
-    def check(request: Request):
+    async def check(request: Request):
         updater.ask(person_of(request), "check")
-        return whole()
+        return await whole()
 
     @router.post("/desktop/generate")
-    async def generate(request: Request):
-        work.start(person_of(request))
-        return whole()
+    async def generate(request: Request, options: Options | None = None):
+        person = person_of(request)
+        if options and options.data != "NONE":
+            ready = {row["code"] for row in await countries(True) if row["supported"] and row["province" if options.data == "PROVINCE" else "all"]}
+            if not options.countries or set(options.countries) - ready:
+                raise HTTPException(409, "DESKTOP_DATA_MISSING")
+            options.countries = [row["code"] for row in held[1] if row["code"] in options.countries]
+        elif options:
+            options.countries = []
+        work.start(person, options)
+        return await whole()
+
+    @router.put("/desktop/sample/{name}")
+    async def add_sample(request: Request, name: Literal[tuple(SAMPLE)]):
+        person_of(request)
+        if packages.base is None:
+            raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
+        content = b""
+        async for chunk in request.stream():
+            content += chunk
+            if len(content) > SAMPLE_BYTES:
+                raise HTTPException(422, "DESKTOP_SAMPLE_INVALID")
+        packages.add_sample(name, content)
+        return await whole()
 
     @router.post("/desktop/packages/{identity}/link")
     def link(request: Request, identity: str):
@@ -366,16 +481,16 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         if not (packages.base and packages.find(state, identity)):
             raise HTTPException(404, "DESKTOP_PACKAGE_NOT_FOUND")
         if (state["published"] or {}).get("package") == identity:
-            return whole()
+            return await whole()
         return await change(put_out(state, identity, person.user_id))
 
     @router.post("/desktop/automatic/{choice}")
-    def automatic(request: Request, choice: Literal["on", "off"]):
+    async def automatic(request: Request, choice: Literal["on", "off"]):
         person_of(request)
         if packages.base is None:
             raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
         packages.save({**packages.state(), "automatic": choice == "on"})
-        return whole()
+        return await whole()
 
     @router.post("/desktop/withdraw")
     async def withdraw(request: Request):
@@ -397,7 +512,7 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
     @router.post("/mini/upload")
     async def mini_upload(request: Request):
         mini.start(person_of(request))
-        return whole()
+        return await whole()
 
     return router
 
@@ -411,5 +526,36 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
         if not row:
             raise HTTPException(404, "DOWNLOAD_LINK_EXPIRED")
         return packages.answer(row)
+
+    @router.get(UPDATE, include_in_schema=False)
+    def update(response: Response):
+        """The version on the download page and its files. Nothing here is secret: the program is public, and the
+        package without its data is all that can be reached."""
+        response.headers["Cache-Control"] = "no-store"
+        found = packages.update()
+        if not found:
+            return {"version": None, "files": []}
+        return {**found[1], "files": [{key: value for key, value in row.items() if key != "start"} for row in found[1]["files"]]}
+
+    @router.get(UPDATE + "/{sha256}", include_in_schema=False)
+    def update_file(request: Request, sha256: str):
+        package, listed = packages.update() or (None, {"files": []})
+        row = next((row for row in listed["files"] if row["sha256"] == sha256), None)
+        if not row:
+            raise HTTPException(404, "DESKTOP_UPDATE_CHANGED")
+        total, wanted = row["packedBytes"], re.fullmatch(r"bytes=(\d{1,12})-", request.headers.get("range", ""))
+        first = int(wanted[1]) if wanted and int(wanted[1]) < total else 0
+
+        def content():
+            with open(package, "rb") as file:
+                file.seek(row["start"] + first)
+                left = total - first
+                while left and (block := file.read(min(left, 1 << 18))):
+                    left -= len(block)
+                    yield block
+        headers = {"Content-Length": str(total - first), "Cache-Control": "no-store", "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff"}
+        if first:
+            headers["Content-Range"] = f"bytes {first}-{total - 1}/{total}"
+        return StreamingResponse(content(), 206 if first else 200, headers, "application/octet-stream")
 
     return router

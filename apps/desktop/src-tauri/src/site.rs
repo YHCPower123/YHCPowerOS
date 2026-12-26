@@ -3,7 +3,7 @@
 //! Its installer leaves `site.json` and `logo.png` in `installation-source`. They come from the
 //! website that made the package and say which website this copy belongs to. Every website has its
 //! own data folder and sign-in on the computer. All other builds have their address compiled in.
-use std::{fs, path::Path, sync::OnceLock};
+use std::{fs, path::{Path, PathBuf}, sync::OnceLock};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Deserialize;
@@ -42,6 +42,14 @@ pub(crate) fn current() -> Option<&'static Site> {
         return None;
     }
     SITE.get_or_init(|| read(&std::env::current_exe().ok()?.parent()?.join(FOLDER))).as_ref()
+}
+
+/// Base data (`catalog`) and example curves (`energy-sample`) that the website put into this copy.
+/// The installer has compared every file with the list in the package.
+pub(crate) fn data(kind: &str) -> Option<PathBuf> {
+    current()?;
+    let folder = std::env::current_exe().ok()?.parent()?.join("site-data").join(kind);
+    (folder.is_dir() && crate::portable::no_link_chain(&folder).is_ok()).then_some(folder)
 }
 
 pub(crate) fn environment() -> Option<&'static str> {

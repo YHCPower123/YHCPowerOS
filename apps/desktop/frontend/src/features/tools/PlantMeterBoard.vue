@@ -8,6 +8,8 @@ defineProps<{setupMode?:boolean,pointList?:boolean,locked?:boolean}>()
 const emit=defineEmits(['profile'])
 const source=ref<Receiver>(),busy=ref(false),error=ref(''),now=ref(Date.now()/1000)
 const site=computed(()=>source.value?.sites[0])
+// This copy came without the example sites. Reading in progress can still be stopped.
+const withoutSample=computed(()=>source.value?.sample===false&&!source.value.enabled&&!source.value.sites.length)
 const saving=ref(false),saved=ref('')
 async function saveWidth(s:Station,i:number,event:Event){
  const sel=event.target as HTMLSelectElement
@@ -40,7 +42,7 @@ onMounted(()=>{void refresh();timer=setInterval(()=>refresh(),1000)})
 onBeforeUnmount(()=>clearInterval(timer))
 </script>
 <template>
-<section v-if="setupMode" class="setup-plant" data-server-receiver>
+<section v-if="setupMode&&!withoutSample" class="setup-plant" data-server-receiver>
  <div class="controls"><strong>{{pointList?'工厂计量点':'工厂电表接入'}}</strong><span role="status">{{text}}</span>
  <button v-if="!pointList" type="button" :disabled="locked||busy||!source" @click="refresh(source?.enabled?'plant_stop':'plant_start')">{{source?.enabled?'停止接收':'开始接收'}}</button></div>
  <p v-if="!pointList&&!source?.sites.length">接入电表后，可在「能碳管理」查看用电趋势。</p>

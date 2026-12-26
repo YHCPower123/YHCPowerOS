@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { energyCapacity, stationCapacity, type GridCapacityRule, type GridProjectType, type StationLine } from '@yhcpower/domain/grid-capacity';
+import { usePageParts } from '../../lib/pageParts';
 import { useCalculationRule } from '../../lib/calculationRuleDraft';
+import PageCards from '../PageCards.vue';
 import RuleActions from './RuleActions.vue';
 import RuleStatus from './RuleStatus.vue';
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
 const classes = [
-  { key: 'COMMERCIAL_INDUSTRIAL', label: '工商业变压器', unit: 'kVA', size: '变压器容量', ratio: '变压器安全比例' },
-  { key: 'RESIDENTIAL', label: '户用受电上限', unit: 'kW', size: '受电上限', ratio: '受电上限可用比例' },
-  { key: 'UTILITY_SCALE', label: '集中式升压站', unit: 'kVA', size: '升压站容量', ratio: '升压站安全比例' },
+  { key: 'COMMERCIAL_INDUSTRIAL', part: 'transformer', icon: 'coupling', text: '按年用电量推算变压器容量，可选档位和安全比例', label: '工商业变压器', unit: 'kVA', size: '变压器容量', ratio: '变压器安全比例' },
+  { key: 'RESIDENTIAL', part: 'household', icon: 'home', text: '按年用电量推算户用的受电上限', label: '户用受电上限', unit: 'kW', size: '受电上限', ratio: '受电上限可用比例' },
+  { key: 'UTILITY_SCALE', part: 'station', icon: 'geo', text: '按装机容量确定接入电压和升压站容量', label: '集中式升压站', unit: 'kVA', size: '升压站容量', ratio: '升压站安全比例' },
 ] as const;
 type Entered = { enabled: boolean; percent: string; factor: string; tiers: string; step: string };
 type EnteredLine = Omit<StationLine, 'tiers' | 'upperMw' | 'alternativeVoltageKv'> & { tiers: string; upperMw: string; alternativeVoltageKv: string };
 type Form = Record<Exclude<GridProjectType, 'UTILITY_SCALE'>, Entered> & { UTILITY_SCALE: { enabled: boolean; percent: string; lines: EnteredLine[] } };
 
-const selected = ref<GridProjectType>('COMMERCIAL_INDUSTRIAL'), annual = ref('400'), installed = ref('60');
+const { part, parts, openPart } = usePageParts(classes.map(row => ({ key: row.part, title: row.label, icon: row.icon, text: row.text })));
+const selected = computed<GridProjectType>(() => classes.find(row => row.part === part.value)?.key ?? 'COMMERCIAL_INDUSTRIAL'), annual = ref('400'), installed = ref('60');
 const current = computed(() => classes.find(row => row.key === selected.value)!);
 
 const list = (tiers: readonly string[]) => tiers.join('，');
@@ -84,11 +87,8 @@ function addLine() {
 <template>
   <section class="rule-panel" data-grid-capacity-rule>
     <RuleStatus :rule="rule" />
-    <template v-if="rule.state && form">
-      <div class="classes" role="tablist" aria-label="项目分类">
-        <button v-for="row in classes" :key="row.key" type="button" role="tab" :aria-selected="selected === row.key" :data-class="row.key" @click="selected = row.key">{{ row.label }}</button>
-      </div>
-
+    <PageCards v-if="!part" :parts="parts" @open="openPart" />
+    <template v-else-if="rule.state && form">
       <fieldset :disabled="rule.busy" class="card">
         <template v-for="row in classes.slice(0, 2)" :key="row.key">
           <div v-if="selected === row.key && row.key !== 'UTILITY_SCALE'">

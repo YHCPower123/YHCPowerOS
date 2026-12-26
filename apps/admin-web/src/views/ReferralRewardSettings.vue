@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 const endpoint = '/api/v2/admin/product-accounts/wechat-demo/referral-policy';
@@ -32,14 +32,11 @@ async function run(save: boolean) {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !loaded.value) void run(false);
-}
+onMounted(() => void run(false));
 </script>
 
 <template>
-  <details class="settings-panel" :aria-busy="busy" @toggle="open">
-    <summary>推荐注册奖励</summary>
+  <section class="settings-panel" :aria-busy="busy">
     <form class="settings-form" @submit.prevent="run(true)">
       <p>受邀新用户关注公众号并首次注册成功后，为推荐人发放一次源力点。旧账号绑定和重复登录不发放。</p>
       <label>每位有效新用户奖励（源力点）
@@ -53,5 +50,5 @@ function open(event: Event) {
       <p v-if="message" role="status">{{ message }}</p>
       <p v-if="error" role="alert">{{ error }}</p>
     </form>
-  </details>
+  </section>
 </template>

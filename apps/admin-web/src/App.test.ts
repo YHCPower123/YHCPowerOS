@@ -128,6 +128,26 @@ describe("Admin menu", () => {
     wrapper.unmount();
   });
 
+  it("opens one item of a page from its card, keeps it in the address and leads back to the page's cards", async () => {
+    const wrapper = await renderWithFetch(admin(OWNER).mock);
+    await openPage(wrapper, "messages", "notices");
+    await vi.waitFor(() => expect(wrapper.find("[data-page-cards]").exists()).toBe(true));
+    await wrapper.get('[data-part="login"]').trigger("click");
+    expect(location.hash).toBe("#/notices/login");
+    expect([wrapper.get("h1").text(), wrapper.get("[data-back]").text()]).toEqual(["登录公告", "‹ 首页与公告"]);
+    wrapper.unmount();
+
+    const again = await renderWithFetch(admin(OWNER).mock);
+    await vi.waitFor(() => expect(again.get("h1").text()).toBe("登录公告"));
+    await again.get("[data-back]").trigger("click");
+    expect([location.hash, again.get("h1").text(), again.find("[data-page-cards]").exists()]).toEqual(["#/notices", "首页与公告", true]);
+    history.replaceState(null, "", "#/notices/unknown");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await flushPromises();
+    expect([again.get("h1").text(), again.find("[data-page-cards]").exists()]).toEqual(["首页与公告", true]);
+    again.unmount();
+  });
+
   it("offers the table import on the price page before a province is chosen", async () => {
     const wrapper = await renderWithFetch(admin(OWNER).mock);
     await openPage(wrapper, "data", "proxy-tariffs");

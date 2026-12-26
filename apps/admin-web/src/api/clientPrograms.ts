@@ -1,8 +1,12 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 import type { SiteVersion } from './systemUpdate';
 
-export type DesktopPackage = Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string }>;
-export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'PACK' | null; percent: number | null; received: string | null; message: string | null }>;
+/** What the installer carries. PROVINCE: the hours of a district are fetched when it is used. */
+export type DesktopOptions = Readonly<{ data: 'NONE' | 'PROVINCE' | 'ALL'; countries: readonly string[]; language: string; simulator: boolean }>;
+/** `province`, `all`: this site has that data. `supported`: the desktop knows this country. */
+export type DesktopCountry = Readonly<{ code: string; name: string; supported: boolean; province: boolean; all: boolean }>;
+export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string }>;
+export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'DATA' | 'PACK' | null; percent: number | null; received: string | null; message: string | null }>;
 export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
 /** `trialOnly`: made by a test site. `changed`: address, name, app id or program differ from what was uploaded. */
 export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null;
@@ -12,14 +16,17 @@ export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploa
 export type ClientPrograms = Readonly<{
   updater: 'MISSING' | 'SILENT' | 'READY'; checking: boolean; checkedAt: string | null;
   site: Readonly<{ name: string; origin: string; current: SiteVersion | null; available: SiteVersion | null }>;
-  desktop: Readonly<{
+  desktop: DesktopPrograms;
+  mini: MiniProgram;
+}>;
+export type DesktopPrograms = Readonly<{
     /** The general program without this site's name; `outdated`: why the package should be made again. */
     available: Readonly<{ version: string; builtAt: string | null; sizeBytes: number | null }> | null; outdated: 'VERSION' | 'BRAND' | null;
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
-    automatic: 'ON' | 'OFF' | 'WAITING' }>;
-  mini: MiniProgram;
-}>;
+    automatic: 'ON' | 'OFF' | 'WAITING';
+    /** Chosen last time; new versions that are made by themselves use them too. */
+    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean }>;
 
 const reasons: Readonly<Record<string, string>> = {
   UPDATER_NOT_RUNNING: '服务器上的更新助手没有运行，请联系维护人员。',
@@ -30,6 +37,11 @@ const reasons: Readonly<Record<string, string>> = {
   DESKTOP_NOT_AVAILABLE_HERE: '这个环境不能生成安装包。',
   DESKTOP_PROGRAM_MISSING: '还没有可用的桌面程序，请先点“检查新版本”。',
   DESKTOP_PROGRAM_DAMAGED: '桌面程序的文件和清单对不上，没有生成。请点“检查新版本”，再试一次。',
+  DESKTOP_PROGRAM_TOO_OLD: '现在的桌面程序还不能带基础数据和仿真机，需要 0.1.99 或更新的版本。请先点“检查新版本”。',
+  DESKTOP_DATA_MISSING: '选中的国家在本站还没有这些数据，请重新选择。',
+  DESKTOP_DATA_FAILED: '基础数据没有整理成功，没有生成。请再试一次，仍然这样时请联系维护人员。',
+  DESKTOP_SAMPLE_MISSING: '服务器上还没有样例仿真数据，请先添加。',
+  DESKTOP_SAMPLE_INVALID: '这个文件不是需要的样例仿真数据，请重新选择。',
   DESKTOP_DISK_FULL: '服务器硬盘空间不够，没有生成。请先清理硬盘。',
   DESKTOP_PACK_FAILED: '安装包没有生成成功，请再试一次。',
   DESKTOP_PACKAGE_NOT_FOUND: '这个安装包已经不在了，请重新生成。',
@@ -57,8 +69,8 @@ async function refused(response: Response): Promise<Error> {
   const value = await response.json().catch(() => null) as { detail?: unknown } | null;
   return new Error(response.status === 401 ? '登录已失效，请重新登录后查看。' : reason(typeof value?.detail === 'string' ? value.detail : 'FAILED'));
 }
-async function request<T = ClientPrograms>(path = ''): Promise<T> {
-  const response = await send(path, path ? { method: 'POST' } : undefined);
+async function request<T = ClientPrograms>(path = '', body?: object): Promise<T> {
+  const response = await send(path, path ? { method: 'POST', ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) } : undefined);
   if (response.ok) return await response.json() as T;
   throw await refused(response);
 }
@@ -66,7 +78,13 @@ async function request<T = ClientPrograms>(path = ''): Promise<T> {
 export const clientPrograms = {
   load: () => request(),
   check: () => request('/check'),
-  generate: () => request('/desktop/generate'),
+  generate: (options: DesktopOptions) => request('/desktop/generate', options),
+  async addSample(file: File): Promise<ClientPrograms> {
+    if (!['public-4.dat.gz', 'reference.gz'].includes(file.name) || file.size > 1 << 20) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));
+    const response = await send(`/desktop/sample/${file.name}`, { method: 'PUT', body: file });
+    if (!response.ok) throw await refused(response);
+    return await response.json() as ClientPrograms;
+  },
   link: async (id: string) => (await request<{ url: string }>(`/desktop/packages/${id}/link`)).url,
   publish: (id: string) => request(`/desktop/packages/${id}/publish`),
   automatic: (on: boolean) => request(`/desktop/automatic/${on ? 'on' : 'off'}`),

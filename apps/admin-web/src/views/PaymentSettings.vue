@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { fetchPaymentSettings, savePaymentSettings, type PaymentSettings } from '../api/paymentSettings';
+
+/** The settings are read and saved together; the page shows one part of them at a time. */
+const props = defineProps<{ part: string }>();
 
 type TierDraft = { id: number; code: string; amount: string; points: string };
 const settings = ref<PaymentSettings>();
@@ -120,7 +123,7 @@ async function save() {
         code: tier.code, amountFen: amountInFen(tier.amount)!, points: positiveInteger(tier.points)!,
       })),
     }));
-    message.value = '已保存支付设置。';
+    message.value = '已保存。';
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '暂时无法保存支付设置。';
   } finally {
@@ -128,68 +131,71 @@ async function save() {
   }
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open && !settings.value) void load();
-}
+onMounted(() => void load());
+// Leaving a part takes back what was typed and not saved, so that another part never saves it unseen.
+watch(() => props.part, () => { if (settings.value && !busy.value) adopt(settings.value); message.value = ''; });
 </script>
 
 <template>
-  <details open class="settings-panel" data-payment-settings :aria-busy="busy" @toggle="open">
-    <summary>支付设置</summary>
+  <section class="settings-panel" data-payment-settings :aria-busy="busy">
     <p v-if="busy && !settings" role="status">正在读取支付设置…</p>
     <p v-if="error" role="alert">{{ error }}
       <button v-if="!settings" type="button" :disabled="busy" @click="load">重新读取</button>
     </p>
     <form v-if="settings" class="editor" @submit.prevent="save">
-      <div id="payment-channel-status" class="span payment-channel-status">
-        <p>微信支付商户{{ settings.wechatConfigured ? '已配置' : '未配置' }}</p>
-        <p>支付宝商户{{ settings.alipayConfigured ? '已配置' : '未配置' }}</p>
-      </div>
-      <label class="payment-option">
-        <input v-model="paymentEnabled" name="paymentEnabled" type="checkbox" aria-describedby="payment-channel-status"
-          :disabled="busy || (!paymentConfigured && !paymentEnabled)">
-        启用在线收款
-      </label>
-      <p class="payment-hint">控制源力点充值和 OEM 新订单。</p>
-      <label class="payment-option">
-        <input v-model="aiDebitEnabled" name="aiDebitEnabled" type="checkbox" aria-describedby="payment-channel-status"
-          :disabled="busy || (!paymentConfigured && !aiDebitEnabled)">
-        启用联网 AI 实际扣点
-      </label>
-      <p class="payment-hint">按模型实际用量扣点，余额低于 1,000 点时提示充值。</p>
-      <h3 class="span">注册与推荐奖励</h3>
-      <label>新用户注册赠送（源力点）
-        <input v-model.trim="welcomeLoginPoints" name="welcomeLoginPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
-      </label>
-      <p class="payment-hint">新账号首次登录时到账，填 0 停发。</p>
-      <template v-if="settings.referralRewardPoints !== undefined">
-        <label>每位有效推荐奖励（源力点）
-          <input v-model.trim="referralRewardPoints" name="referralRewardPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
+      <template v-if="part === 'payment'">
+        <div id="payment-channel-status" class="span payment-channel-status">
+          <p>微信支付商户{{ settings.wechatConfigured ? '已配置' : '未配置' }}</p>
+          <p>支付宝商户{{ settings.alipayConfigured ? '已配置' : '未配置' }}</p>
+        </div>
+        <label class="payment-option">
+          <input v-model="paymentEnabled" name="paymentEnabled" type="checkbox" aria-describedby="payment-channel-status"
+            :disabled="busy || (!paymentConfigured && !paymentEnabled)">
+          启用在线收款
         </label>
-        <p class="payment-hint">受邀新用户确认注册后，向推荐人发放一次，填 0 停发。</p>
+        <p class="payment-hint">控制源力点充值和 OEM 新订单。</p>
+        <label class="payment-option">
+          <input v-model="aiDebitEnabled" name="aiDebitEnabled" type="checkbox" aria-describedby="payment-channel-status"
+            :disabled="busy || (!paymentConfigured && !aiDebitEnabled)">
+          启用联网 AI 实际扣点
+        </label>
+        <p class="payment-hint">按模型实际用量扣点，余额低于 1,000 点时提示充值。</p>
       </template>
-      <label>个人 OEM 价格（元）
-        <input v-model.trim="personalOemPrice" name="personalOemPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
-      </label>
-      <label>团队 OEM 价格（元）
-        <input v-model.trim="teamOemPrice" name="teamOemPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
-      </label>
-      <label>个人 OEM 月费（元）
-        <input v-model.trim="personalOemMonthlyPrice" name="personalOemMonthlyPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
-      </label>
-      <label>个人 OEM 月费每次赠送点数
-        <input v-model.trim="personalOemMonthlyBonusPoints" name="personalOemMonthlyBonusPoints" inputmode="numeric"
-          maxlength="10" required :disabled="busy" aria-describedby="monthly-oem-bonus-hint">
-        <small id="monthly-oem-bonus-hint">开通或续费成功后到账，填 0 停发。</small>
-      </label>
-      <label>推广佣金比例（%）
-        <input v-model.trim="promotionRate" name="promotionRate" inputmode="decimal" maxlength="6" required :disabled="busy">
-      </label>
-      <label>推广收益结算等待（天）
-        <input v-model.trim="promotionDays" name="promotionDays" inputmode="numeric" maxlength="3" required :disabled="busy">
-      </label>
-      <div class="span recharge-tiers">
-        <h2>源力点充值档位</h2>
+      <template v-if="part === 'rewards'">
+        <label>新用户注册赠送（源力点）
+          <input v-model.trim="welcomeLoginPoints" name="welcomeLoginPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
+        </label>
+        <p class="payment-hint">新账号首次登录时到账，填 0 停发。</p>
+        <template v-if="settings.referralRewardPoints !== undefined">
+          <label>每位有效推荐奖励（源力点）
+            <input v-model.trim="referralRewardPoints" name="referralRewardPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
+          </label>
+          <p class="payment-hint">受邀新用户确认注册后，向推荐人发放一次，填 0 停发。</p>
+        </template>
+      </template>
+      <template v-if="part === 'oem'">
+        <label>个人 OEM 价格（元）
+          <input v-model.trim="personalOemPrice" name="personalOemPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
+        </label>
+        <label>团队 OEM 价格（元）
+          <input v-model.trim="teamOemPrice" name="teamOemPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
+        </label>
+        <label>个人 OEM 月费（元）
+          <input v-model.trim="personalOemMonthlyPrice" name="personalOemMonthlyPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
+        </label>
+        <label>个人 OEM 月费每次赠送点数
+          <input v-model.trim="personalOemMonthlyBonusPoints" name="personalOemMonthlyBonusPoints" inputmode="numeric"
+            maxlength="10" required :disabled="busy" aria-describedby="monthly-oem-bonus-hint">
+          <small id="monthly-oem-bonus-hint">开通或续费成功后到账，填 0 停发。</small>
+        </label>
+        <label>推广佣金比例（%）
+          <input v-model.trim="promotionRate" name="promotionRate" inputmode="decimal" maxlength="6" required :disabled="busy">
+        </label>
+        <label>推广收益结算等待（天）
+          <input v-model.trim="promotionDays" name="promotionDays" inputmode="numeric" maxlength="3" required :disabled="busy">
+        </label>
+      </template>
+      <div v-if="part === 'tiers'" class="span recharge-tiers">
         <p class="payment-hint">充值折扣按 ¥10／10,000 点计算。</p>
         <div v-for="(tier, index) in tiers" :key="tier.id" class="recharge-tier" role="group" :aria-label="'充值档位 ' + (index + 1)">
           <label>档位编号
@@ -207,12 +213,12 @@ function open(event: Event) {
       </div>
       <p v-if="validation" class="span field-error" role="status">{{ validation }}</p>
       <div class="span settings-actions">
-        <button type="submit" :disabled="busy || Boolean(validation)">保存支付设置</button>
+        <button type="submit" :disabled="busy || Boolean(validation)">保存</button>
         <button type="button" class="secondary" :disabled="busy" @click="load">重新读取</button>
         <span role="status">{{ message }}</span>
       </div>
     </form>
-  </details>
+  </section>
 </template>
 
 <style scoped>
@@ -225,7 +231,6 @@ function open(event: Event) {
 .field-error, [role="alert"] { color: var(--yhc-danger); }
 .editor button.secondary { color: var(--yhc-blue-action); background: var(--yhc-surface); border-color: var(--yhc-control-line); }
 .recharge-tiers { display: grid; gap: 12px; }
-.recharge-tiers h2 { margin: 0; }
 .recharge-tiers > button { justify-self: start; }
 .recharge-tier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
 .recharge-tier input { width: 100%; min-width: 0; box-sizing: border-box; }

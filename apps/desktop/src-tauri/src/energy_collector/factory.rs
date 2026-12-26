@@ -17,17 +17,39 @@ const SAMPLE:&[(&str,&[u8])]=&[
 ];
 
 #[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+const CURVES:[(&str,&str);2]=[
+    ("public-4.dat.gz","e0e57aa21f3995dd080c139d83202f78afc64cdfd99557e53c707760db28b3aa"),
+    ("reference.gz","0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a"),
+];
+
+// A self-hosted website decides whether its installer carries the curves (site.rs).
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+fn site_sample()->Option<Vec<(&'static str,Vec<u8>)>>{
+    let folder=crate::site::data("energy-sample")?;
+    CURVES.iter().map(|(name,digest)|{
+        let bytes=fs::read(folder.join(name)).ok()?;
+        (format!("{:x}",Sha256::digest(&bytes))==*digest).then_some((*name,bytes))
+    }).collect()
+}
+
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+fn has_sample()->bool{SAMPLE.iter().all(|(_,bytes)|!bytes.is_empty())||site_sample().is_some()}
+#[cfg(not(all(feature="product-https",not(feature="local-daily-designs"))))]
+fn has_sample()->bool{true}
+
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
 fn stage_sample(folder:&Path)->Result<()>{
-    if SAMPLE.iter().any(|(_,bytes)|bytes.is_empty()){return Err("example data not included in this build".into())}
+    let site=if SAMPLE.iter().any(|(_,bytes)|bytes.is_empty()){site_sample().ok_or("example data not included in this copy")?}else{Vec::new()};
     let mut dir=folder.to_path_buf();
     for part in ["plant-sample","energy_fleet"]{
         dir.push(part);check(&dir)?;
         fs::create_dir_all(&dir)?;
     }
-    for (name,bytes) in SAMPLE{
+    for (name,compiled) in SAMPLE{
+        let bytes=site.iter().find(|(own,_)|own==name).map_or(*compiled,|(_,bytes)|bytes);
         let path=dir.join(name);
         check(&path)?;
-        if fs::read(&path).ok().as_deref()==Some(*bytes){continue}
+        if fs::read(&path).ok().as_deref()==Some(bytes){continue}
         let mut next=tempfile::NamedTempFile::new_in(&dir)?;
         std::io::Write::write_all(&mut next,bytes)?;
         next.persist(&path)?;
@@ -151,7 +173,7 @@ fn live_for(data:&Value,key:&str,n:usize)->Option<Value>{
 
 pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
     let Some(mut db)=connect(lab,op!="plant_status")? else{
-        return Ok(json!({"enabled":false,"status":"off","sites":[]}));
+        return Ok(json!({"enabled":false,"status":"off","sites":[],"sample":has_sample()}));
     };
     // Reconnect a previously enabled receiver after Windows or the process
     // exited. Do not start a stopped reader, including concurrent user stops.
@@ -203,6 +225,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
     let stream=if state["enabled"]==true{preview(&lab.scope,generation).unwrap_or(Value::Null)}else{Value::Null};
     let has_policy:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plant_policy')",[],|r|r.get(0))?;
     state["revision"]=json!(generation);
+    state["sample"]=json!(has_sample());
     state["sourceAt"]=stream["now"].clone();
     state["receivedAt"]=stream["receivedAt"].clone();
     let mut sites=Vec::new();

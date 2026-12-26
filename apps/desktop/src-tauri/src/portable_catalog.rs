@@ -18,6 +18,25 @@ struct Manifest {
     additions_sha256: Option<String>,
 }
 
+/// The base data in the package of one website (`desktop_data.py`), read from its `site-data/catalog`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SiteManifest {
+    origin: String,
+    knowledge_sha256: String,
+    products_sha256: String,
+    additions_sha256: String,
+    countries: Vec<SiteCountry>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SiteCountry {
+    country_code: String,
+    tariff_manifest_sha256: String,
+    weather_manifest_sha256: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Additions {
@@ -110,13 +129,43 @@ pub(crate) fn load_additions(root: &Path) -> Result<Option<Additions>, String> {
     let Some(digest) = manifest.additions_sha256 else {
         return Ok(None);
     };
-    let bytes = read_verified(&root.join("additions.json"), &digest, 32 * 1024 * 1024)?;
+    read_additions(root, &digest).map(Some)
+}
+
+fn read_additions(root: &Path, digest: &str) -> Result<Additions, String> {
+    let bytes = read_verified(&root.join("additions.json"), digest, 32 * 1024 * 1024)?;
     let additions: Additions = serde_json::from_slice(&bytes).map_err(|_| "PORTABLE_CATALOG_ADDITIONS_INVALID")?;
     let profile = crate::loopback_access::Profile::compiled()?;
     if additions.environment != profile.environment {
         return Err("PORTABLE_ADDITIONS_ENVIRONMENT_INVALID".into());
     }
-    Ok(Some(additions))
+    Ok(additions)
+}
+
+/// Fills what is still empty and brings older prices up to the ones in the package. Everything newer stays.
+pub(crate) fn install_site(root: &Path, database_path: &Path, db: &mut Connection, origin: &str) -> Result<Additions, String> {
+    let bytes = read_bounded(&root.join("manifest.json"), 16 * 1024)?;
+    let manifest: SiteManifest = serde_json::from_slice(&bytes).map_err(|_| "PORTABLE_CATALOG_MANIFEST_INVALID")?;
+    if manifest.origin != origin {
+        return Err("PORTABLE_CATALOG_ORIGIN_MISMATCH".into());
+    }
+    // The last one is the catalogue that is open at the start.
+    for country in manifest.countries.iter().rev() {
+        if !matches!(country.country_code.as_str(), "CN" | "VN") {
+            return Err("PORTABLE_CATALOG_MANIFEST_INVALID".into());
+        }
+        let tariff = root.join("tariff").join(&country.country_code);
+        let bytes = read_verified(&tariff.join("manifest.json"), &country.tariff_manifest_sha256, 128 * 1024)?;
+        crate::catalog_package::install_bundled_scope(db, &bytes, |name| read_bounded(&tariff.join(name), 256 * 1024 * 1024))?;
+    }
+    install_products(&root.join("products.json"), &manifest.products_sha256, db)?;
+    install_knowledge(&root.join("knowledge-public.json"), &manifest.knowledge_sha256, database_path)?;
+    for country in &manifest.countries {
+        crate::weather_resource::install_site(db, &root.join("weather"), &country.country_code, &country.weather_manifest_sha256)?;
+    }
+    let additions = read_additions(root, &manifest.additions_sha256)?;
+    additions.install(db)?;
+    Ok(additions)
 }
 
 impl Additions {
@@ -234,9 +283,16 @@ pub(crate) fn install(root: &Path, database_path: &Path, db: &mut Connection) ->
         read_bounded(&tariff.join(name), 256 * 1024 * 1024)
     })?;
 
+    install_products(&root.join("products.json"), &manifest.products_sha256, db)?;
+    install_knowledge(&root.join("knowledge-public.json"), &manifest.knowledge_sha256, database_path)?;
+    crate::weather_resource::install_portable(db, &root.join("weather"))?;
+    Ok(())
+}
+
+fn install_products(path: &Path, digest: &str, db: &mut Connection) -> Result<(), String> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|error| error.to_string())?;
     if !crate::product_catalog::installed(&tx)? {
-        let bytes = read_verified(&root.join("products.json"), &manifest.products_sha256, PRODUCT_DATA_LIMIT)?;
+        let bytes = read_verified(path, digest, PRODUCT_DATA_LIMIT)?;
         let products: Products = serde_json::from_slice(&bytes).map_err(|_| "PORTABLE_PRODUCTS_INVALID")?;
         let previous = crate::scene_library::metadata_state(&tx)?;
         crate::product_catalog::apply_platform_in_transaction(
@@ -246,21 +302,20 @@ pub(crate) fn install(root: &Path, database_path: &Path, db: &mut Connection) ->
             &tx, &previous, products.scene_revision, &products.references, &products.configurations,
         )?;
     }
-    tx.commit().map_err(|error| error.to_string())?;
+    tx.commit().map_err(|error| error.to_string())
+}
 
+fn install_knowledge(path: &Path, digest: &str, database_path: &Path) -> Result<(), String> {
     let profile = crate::loopback_access::Profile::compiled()?;
     let origin = format!("{}#public-knowledge", profile.origin);
     if crate::platform_knowledge::read(database_path, &origin)?.is_none() {
-        let bytes = read_verified(
-            &root.join("knowledge-public.json"), &manifest.knowledge_sha256, crate::platform_knowledge::LIMIT as u64,
-        )?;
+        let bytes = read_verified(path, digest, crate::platform_knowledge::LIMIT as u64)?;
         let snapshot: Value = serde_json::from_slice(&bytes).map_err(|_| "PORTABLE_KNOWLEDGE_INVALID")?;
         if snapshot["audience"] != "GUEST" {
             return Err("PORTABLE_KNOWLEDGE_INVALID".into());
         }
         crate::platform_knowledge::save(database_path, &origin, &snapshot)?;
     }
-    crate::weather_resource::install_portable(db, &root.join("weather"))?;
     Ok(())
 }
 
@@ -268,6 +323,38 @@ pub(crate) fn install(root: &Path, database_path: &Path, db: &mut Connection) ->
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    #[ignore = "requires site.json and the data of a website beside the test program, as in an installed copy"]
+    fn the_data_of_a_website_fills_a_new_copy_and_is_not_read_twice() {
+        let site = crate::site::current().unwrap();
+        let root = crate::site::data("catalog").unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("desktop-local.sqlite3");
+        let mut db = crate::working_draft::open_database(&path).unwrap();
+        let additions = install_site(&root, &path, &mut db, site.origin).unwrap();
+        let manifest: Value = serde_json::from_slice(&std::fs::read(root.join("manifest.json")).unwrap()).unwrap();
+        for country in manifest["countries"].as_array().unwrap() {
+            let code = country["countryCode"].as_str().unwrap();
+            let prices: Value = serde_json::from_slice(&std::fs::read(root.join("tariff").join(code).join("manifest.json")).unwrap()).unwrap();
+            let scope = serde_json::from_value(prices["contentScope"].clone()).unwrap();
+            assert_eq!(crate::catalog_package::scoped_installed_manifest(&db, &scope).unwrap().unwrap()["packageId"], prices["packageId"]);
+            assert!(additions.plugins.contains_key(code));
+            let climate: Value = serde_json::from_slice(&std::fs::read(root.join("weather").join(format!("{code}.json"))).unwrap()).unwrap();
+            for row in climate["baseResources"].as_array().unwrap() {
+                let (region, year, version) = (row["regionObjectId"].as_str().unwrap(), row["year"].as_i64().unwrap() as i32, row["resourceVersion"].as_str().unwrap());
+                let (envelope, bytes) = crate::weather_resource::portable_source(&root.join("weather/annual"), code, region, year, version).unwrap().unwrap();
+                crate::weather_resource::validate_annual(&bytes, &envelope).unwrap();
+                assert!(crate::weather_resource::cached_metadata(&db, code, region, year, version).unwrap().is_some());
+            }
+        }
+        assert!(crate::product_catalog::installed(&db).unwrap());
+        // At the next start nothing is written again, and the data of another website is refused.
+        let before = db.total_changes();
+        install_site(&root, &path, &mut db, site.origin).unwrap();
+        assert_eq!(db.total_changes(), before);
+        assert_eq!(install_site(&root, &path, &mut db, "https://other.example.com").err().unwrap(), "PORTABLE_CATALOG_ORIGIN_MISMATCH");
+    }
 
     #[test]
     #[ignore = "requires the exact first-release seed and its compile-time digest"]

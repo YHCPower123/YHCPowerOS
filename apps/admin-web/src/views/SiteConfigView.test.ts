@@ -1,9 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ref, shallowRef } from 'vue';
 import type { SiteConfig } from '../api/siteConfig';
+import { pagePartShell } from '../lib/pageParts';
 import SiteConfigView from './SiteConfigView.vue';
 
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+const shell = { part: ref(''), parts: shallowRef([]), open: (part: string) => { shell.part.value = part; } };
+afterEach(() => { shell.part.value = ''; vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const none = { source: 'NONE', values: {}, kept: [] } as const;
 const config = (change: Partial<SiteConfig> = {}): SiteConfig => ({ revision: 0, applied: true, origin: 'https://www.example.com', alipaySandbox: false,
@@ -21,10 +24,12 @@ it('saves one section, never shows its secret again and waits until it is in use
     }
     return Response.json(saved);
   });
-  const page = mount(SiteConfigView);
+  const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
   await flushPromises();
   expect(page.get('[data-first-steps]').text()).toContain('还没有设置：微信小程序（用户扫码登录）、短信验证码（验证手机号）。');
-  expect(page.get('[data-section=wechatPay]').text()).toContain('使用服务器上的文件');
+  expect(page.get('[data-part=wechatPay]').text()).toContain('使用服务器上的文件');
+  shell.open('mini');
+  await flushPromises();
   const mini = page.get('[data-section=mini]');
   await mini.get('[name=appId]').setValue('wxaaaaaaaaaaaaaaaa');
   await mini.get('[name=appSecret]').setValue('SYNTHETIC');
@@ -32,6 +37,9 @@ it('saves one section, never shows its secret again and waits until it is in use
   await flushPromises();
   expect(sent).toEqual([['/api/v2/admin/system/site-config/mini', { expectedRevision: 0, values: { appId: 'wxaaaaaaaaaaaaaaaa', appSecret: 'SYNTHETIC' } }]]);
   const secret = mini.get('[name=appSecret]').element as HTMLInputElement;
+  shell.open('');
+  await flushPromises();
+  expect(page.get('[data-part=mini]').text()).toContain('已设置');
   expect([secret.value, secret.placeholder, secret.required]).toEqual(['', '已设置，留空保留原来的', false]);
   expect(page.text()).toContain('正在换上新的配置');
   saved = { ...saved, applied: true };
@@ -48,12 +56,16 @@ it('marks the field that the server refuses, and clears a section only after a s
     if (url.endsWith('/validate')) return Response.json({ result: 'ADDRESS_NOT_ALLOWED' });
     return Response.json(config({ revision: 4, sections: { ...config().sections, official: { source: 'ADMIN', values: { appId: 'wx1' }, kept: ['appSecret'] } } }));
   });
-  const page = mount(SiteConfigView);
+  const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
+  await flushPromises();
+  shell.open('sms');
   await flushPromises();
   const sms = page.get('[data-section=sms]');
   await sms.get('form').trigger('submit');
   await flushPromises();
   expect(sms.get('.wrong').text()).toContain('短信签名');
+  shell.open('official');
+  await flushPromises();
   const official = page.get('[data-section=official]');
   await official.get('[data-check]').trigger('click');
   await flushPromises();
