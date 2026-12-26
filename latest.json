@@ -2,14 +2,14 @@
  "format": 2,
  "product": "yhcpoweros-site",
  "channel": "testing",
- "version": "0.2.3",
- "release": "52c40a8",
- "builtAt": "2026-12-26T09:50:22Z",
- "publishedAt": "2026-12-26T09:50:45Z",
+ "version": "0.2.21",
+ "release": "4fbe616",
+ "builtAt": "2026-12-26T09:59:43Z",
+ "publishedAt": "2026-12-26T10:00:12Z",
  "notes": [
-  "版本号统一显示成两位末段，例如 0.2.03，升级不受影响"
+  "版本号从 0.2.21 开始，之后是 0.2.22、0.2.23，各处显示同一个号"
  ],
- "files": "53cb591cca3190a3a90a8ea9875eb13c34e5823b366364024ae4da9923fbe192",
+ "files": "7cb44ba7f7c225e9de7c9535b38140adb747cef4011f4b883b3e6d820c69f07f",
  "runtime": {
   "id": "5728ea3eb14c",
   "parts": [
