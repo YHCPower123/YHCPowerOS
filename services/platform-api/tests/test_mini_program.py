@@ -126,8 +126,8 @@ def test_uploads_with_the_key_of_the_owner(site):
         view = site.finished(client)
         assert view["job"]["state"] == "DONE" and view["uploaded"]["version"] == "1.2.3" and view["changed"] is False
         job = json.loads((site.seen / "job.json").read_text())
-        assert (job["appId"], job["privateKey"], job["version"]) == (APP, key, "1.2.3")
-        assert job["description"].startswith("1.2.3 更新：")
+        assert (job["appId"], job["privateKey"], job["version"]) == (APP, key, "1.2.03")
+        assert job["description"].startswith("1.2.03 更新：")
         assert (site.seen / "project/src/app.json").is_file()
         assert "DATABASE_URL" not in (site.seen / "env").read_text()
         assert site.asked == ["registry.npmmirror.com", "registry.npmjs.org"]
@@ -150,9 +150,9 @@ def test_the_description_tells_what_changed_since_the_last_upload(tmp_path, monk
     monkeypatch.setattr(BRAND, "name", "晴天")
     (tmp_path / mini_program.CHANGES).write_text("说明\n\n## 1.3.0\n还没有发布\n\n## 1.2.0\n欢迎来到源和储\n电价更清楚\n\n## 1.1.10\n可以搜索\n\n## 1.0.0\n第一版\n", "utf-8")
     say = lambda before: mini_program.description(tmp_path, "1.2.5", before)
-    assert say(None) == "1.2.5 更新：1. 欢迎来到晴天；2. 电价更清楚；3. 可以搜索；4. 第一版"
-    assert say("1.1.9") == "1.2.5 更新：1. 欢迎来到晴天；2. 电价更清楚；3. 可以搜索"
-    assert say("1.2.4") == "1.2.5，小程序内容与 1.2.0 相同：1. 欢迎来到晴天；2. 电价更清楚"
+    assert say(None) == "1.2.05 更新：1. 欢迎来到晴天；2. 电价更清楚；3. 可以搜索；4. 第一版"
+    assert say("1.1.9") == "1.2.05 更新：1. 欢迎来到晴天；2. 电价更清楚；3. 可以搜索"
+    assert say("1.2.4") == "1.2.05，小程序内容与 1.2.00 相同：1. 欢迎来到晴天；2. 电价更清楚"
 
 
 def test_the_shipped_list_of_changes_fits():

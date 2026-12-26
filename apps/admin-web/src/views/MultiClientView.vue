@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownVersion } from '@yhcpower/domain/version';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { clientPrograms, reason, type ClientPrograms, type DesktopOptions as Options, type DesktopPackage } from '../api/clientPrograms';
 import { size } from '../api/dataSupply';
@@ -18,7 +19,7 @@ const fresh = computed(() => !!desktop.value?.package && desktop.value.package.i
 const choice = ref<Options | null>(null);
 const contents = (row: Options) => [row.data === 'NONE' ? '不带基础数据' : `带${row.countries.map(code => desktop.value?.countries.find(item => item.code === code)?.name ?? code).join('、')}${row.data === 'ALL' ? '全部' : '省级'}基础数据`,
   ...(row.simulator ? ['带仿真机'] : [])].join('，');
-const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${beijing(row.createdAt)} 生成`;
+const describe = (row: DesktopPackage) => `${shownVersion(row.version)}，${size(row.sizeBytes)}，${contents(row)}，${beijing(row.createdAt)} 生成`;
 const progress = computed(() => job.value?.step === 'PACK' ? '正在放入本站的网址、名称和 LOGO，大约一分钟'
   : job.value?.step === 'DATA' ? `正在整理基础数据${job.value.percent == null ? '' : ` ${job.value.percent}%`}`
   : `正在下载桌面程序${job.value?.percent == null ? '' : ` ${job.value.percent}%`}${job.value?.received ? `，已下载 ${job.value.received}` : ''}`);
@@ -30,14 +31,14 @@ const { part, parts, openPart } = usePageParts(() => {
   const made = desktop.value, site = saved.value?.site, small = mini.value;
   return [
     { key: 'desktop', title: '桌面端程序', icon: 'product', text: '选择带哪些数据，生成 Windows 安装包和更新包，试装后发布。',
-      ...(running.value ? { state: '正在生成', todo: true } : fresh.value ? { state: `${made!.package!.version} 等您试装和发布`, todo: true }
-        : made?.published ? { state: made.outdated ? '可以重新生成' : `下载页提供 ${made.published.version}`, todo: !!made.outdated } : made ? { state: '还没有发布', todo: true } : {}) },
+      ...(running.value ? { state: '正在生成', todo: true } : fresh.value ? { state: `${shownVersion(made!.package!.version)} 等您试装和发布`, todo: true }
+        : made?.published ? { state: made.outdated ? '可以重新生成' : `下载页提供 ${shownVersion(made.published.version)}`, todo: !!made.outdated } : made ? { state: '还没有发布', todo: true } : {}) },
     { key: 'download', title: '桌面端下载页', icon: 'release', text: '用户下载桌面端的页面：版本号、网盘链接和安装包信息。' },
     { key: 'mini', title: '小程序', icon: 'notice', text: '用本站的名称和网址生成微信小程序，上传到微信。',
       ...(miniRunning.value ? { state: '正在上传', todo: true } : !small ? {} : !small.appId ? { state: '还没有填写 AppID', todo: true }
-        : small.uploaded ? { state: small.changed ? '有变化，可以重新上传' : `已上传 ${small.uploaded.version}`, todo: small.changed } : { state: '还没有上传', todo: true }) },
+        : small.uploaded ? { state: small.changed ? '有变化，可以重新上传' : `已上传 ${shownVersion(small.uploaded.version)}`, todo: small.changed } : { state: '还没有上传', todo: true }) },
     { key: 'web', title: '网页端', icon: 'home', text: '查看网址和版本。网页端随网站程序一起更新。',
-      ...(site?.available ? { state: `可以更新到 ${site.available.version}`, todo: true } : site?.current ? { state: `当前 ${site.current.version}` } : {}) },
+      ...(site?.available ? { state: `可以更新到 ${shownVersion(site.available.version)}`, todo: true } : site?.current ? { state: `当前 ${shownVersion(site.current.version)}` } : {}) },
   ];
 });
 
@@ -77,7 +78,7 @@ async function project() {
   try {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await clientPrograms.miniProject());
-    link.download = `小程序项目-${mini.value?.version ?? ''}.zip`; link.click();
+    link.download = `小程序项目-${shownVersion(mini.value?.version)}.zip`; link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   } catch (failure) { error.value = failure instanceof Error ? failure.message : '没有下载成功，请稍后重试。'; }
   finally { busy.value = false; }
@@ -96,7 +97,7 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <p>安装包使用本站的名称“{{ saved.site.name }}”和 LOGO，装好后连接 {{ saved.site.origin }}。</p>
         <p v-if="saved.updater !== 'READY'" class="notice error" role="alert">{{ saved.updater === 'MISSING' ? '服务器还没有安装更新助手，不能下载新的桌面程序。' : reason('UPDATER_NOT_RUNNING') }}</p>
         <dl>
-          <dt>最新版本</dt><dd>{{ desktop.available ? desktop.available.version : '还没有查到' }}</dd>
+          <dt>最新版本</dt><dd>{{ desktop.available ? shownVersion(desktop.available.version) : '还没有查到' }}</dd>
           <dt>最近生成</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
           <dt>下载页</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '没有使用本站生成的安装包' }}</dd>
         </dl>
@@ -108,7 +109,7 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <p v-if="desktop.outdated && !running">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
 
         <div v-if="asking" class="confirm" role="group" :aria-label="asking === 'publish' ? '确认发布' : '确认退回'">
-          <p v-if="asking === 'publish'">发布后，用户登录网站就能从本站服务器下载 {{ desktop.package!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。网盘里的安装包不会自动更换，需要您另外上传。</p>
+          <p v-if="asking === 'publish'">发布后，用户登录网站就能从本站服务器下载 {{ shownVersion(desktop.package!.version) }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。网盘里的安装包不会自动更换，需要您另外上传。</p>
           <p v-else>{{ desktop.previous ? `下载页换回 ${describe(desktop.previous)}。` : '下载页不再提供本站生成的安装包，版本号恢复为原来填写的。' }}已经装好的软件不受影响。</p>
           <div class="actions"><button type="button" :disabled="busy" data-confirm @click="confirm">{{ asking === 'publish' ? '发布' : '退回' }}</button>
             <button type="button" class="quiet" :disabled="busy" @click="asking = null">取消</button></div>
@@ -134,8 +135,8 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
 
       <PagePart :active="part === 'web'"><section class="card" data-web>
         <dl><dt>网址</dt><dd><a :href="saved.site.origin" target="_blank" rel="noopener">{{ saved.site.origin }}</a></dd>
-          <dt>当前版本</dt><dd>{{ saved.site.current?.version ?? '没有读取到' }}</dd></dl>
-        <p>{{ saved.site.available ? `可以更新到 ${saved.site.available.version}。` : '' }}网页端随网站程序一起更新，不用单独生成。</p>
+          <dt>当前版本</dt><dd>{{ shownVersion(saved.site.current?.version) || '没有读取到' }}</dd></dl>
+        <p>{{ saved.site.available ? `可以更新到 ${shownVersion(saved.site.available.version)}。` : '' }}网页端随网站程序一起更新，不用单独生成。</p>
         <div class="actions"><a href="#/system-update">打开系统更新</a></div>
       </section></PagePart>
 
@@ -144,13 +145,13 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <template v-else>
           <p>小程序使用本站的名称“{{ saved.site.name }}”和网址，AppID 是 {{ mini!.appId }}。</p>
           <p v-if="mini!.trialOnly" class="notice" data-mini-trial>这里是测试网站，上传后只能设为体验版试用，请不要提交审核。给用户用的正式版，要在正式网站的总后台上传。</p>
-          <dl><dt>当前版本</dt><dd>{{ mini!.version ?? '没有读取到' }}</dd>
+          <dl><dt>当前版本</dt><dd>{{ shownVersion(mini!.version) || '没有读取到' }}</dd>
             <template v-if="mini!.description"><dt>上传时的描述</dt><dd data-mini-description>{{ mini!.description }}</dd></template>
-            <dt>上次上传</dt><dd data-mini-uploaded>{{ mini!.uploaded ? `${mini!.uploaded.version}，${beijing(mini!.uploaded.uploadedAt)}，${mini!.uploaded.by}` : '还没有从这里上传' }}</dd></dl>
+            <dt>上次上传</dt><dd data-mini-uploaded>{{ mini!.uploaded ? `${shownVersion(mini!.uploaded.version)}，${beijing(mini!.uploaded.uploadedAt)}，${mini!.uploaded.by}` : '还没有从这里上传' }}</dd></dl>
           <p v-if="miniRunning" role="status" data-mini-running>{{ miniProgress }}。可以离开这个页面，不影响上传。</p>
           <progress v-if="miniRunning" :value="mini!.job!.percent ?? undefined" max="100" aria-label="上传进度"></progress>
           <p v-else-if="mini!.job?.state === 'FAILED'" class="notice error" role="alert" data-mini-result>{{ reason(mini!.job.message ?? '') }}</p>
-          <p v-else-if="mini!.job" class="notice" role="status" data-mini-result>已上传到微信。请打开<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>的“版本管理”，把 {{ mini!.uploaded?.version }} 设为体验版，用手机试用{{ mini!.trialOnly ? '' : '，没有问题再提交审核' }}。</p>
+          <p v-else-if="mini!.job" class="notice" role="status" data-mini-result>已上传到微信。请打开<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>的“版本管理”，把 {{ shownVersion(mini!.uploaded?.version) }} 设为体验版，用手机试用{{ mini!.trialOnly ? '' : '，没有问题再提交审核' }}。</p>
           <p v-if="mini!.changed && !miniRunning" data-mini-changed>上次上传后，小程序或本站的名称、网址有变化，可以重新上传。</p>
           <p v-if="!mini!.uploadKey" data-mini-key>要从这里直接上传，先到<a href="#/site-config">系统配置</a>填写“小程序上传密钥”。也可以下载小程序项目，用微信开发者工具上传。</p>
           <div class="actions">

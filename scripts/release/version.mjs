@@ -4,7 +4,8 @@
 //   node scripts/release/version.mjs 0.3.0    指定版本号，只能升不能降
 // 规则：开发分支的号总是比已发布的大。每次发布后，先升号再继续开发；
 // 同一个号下的多次测试版用源码提交号区分。
-// 最后一段到 99 就进位：0.2.99 之后是 0.3.0，0.9.99 之后是 1.0.0。各处的程序不接受 0.2.01 这种带 0 的写法。
+// 最后一段到 99 就进位：0.2.99 之后是 0.3.0，0.9.99 之后是 1.0.0。各处的程序不接受带 0 的写法，所以文件里写 0.2.2，
+// 给用户看的地方末段显示两位：0.2.02。更新记录.md 的标题也写 0.2.02。
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -17,6 +18,8 @@ const places = [
 ];
 // The updater orders releases by these three numbers.
 const parse = (text) => /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(text)?.slice(1).map(Number);
+
+export const shown = (version) => version.replace(/^(\d+\.\d+\.)(\d)$/, "$10$2");
 
 export function readVersions(root) {
   return places.map(([file, pattern]) => {

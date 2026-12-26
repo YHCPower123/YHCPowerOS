@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownVersion } from '@yhcpower/domain/version';
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue';
 import { fetchBusinessSummary, fetchOverview, fetchSystemHealth, type AdminProfile, type BusinessSummary, type Overview, type SystemHealth } from '../api/adminStaff';
 import { fetchDesktopReleaseStatus } from '../api/version';
@@ -72,7 +73,7 @@ watch(profile, load);
         <DailyBars title="近 30 天收款" :days="business.days.map(row => ({ day: row.day, value: row.paidFen }))" :format="money" empty="近 30 天没有收款。" />
       </div>
     </template>
-    <section v-if="seesSystem" class="card" data-system><header><h3>系统运行</h3><button type="button" class="link" @click="open('versions')">{{ desktopVersion ? `桌面端已发布 ${desktopVersion}` : '查看版本状态' }}</button></header>
+    <section v-if="seesSystem" class="card" data-system><header><h3>系统运行</h3><button type="button" class="link" @click="open('versions')">{{ desktopVersion ? `桌面端已发布 ${shownVersion(desktopVersion)}` : '查看版本状态' }}</button></header>
       <p v-if="errors.health" class="notice error" role="alert">{{ errors.health }} <button type="button" class="quiet" @click="load">重新读取</button></p>
       <dl v-if="health" class="checks"><div v-for="row in checks" :key="row.name"><dt>{{ row.name }}</dt><dd><strong :class="row.ready === null ? 'none' : row.ready ? 'good' : 'bad'">{{ row.ready === null ? '○' : row.ready ? '✓' : '!' }} {{ row.state }}</strong><span>{{ row.text }}</span></dd></div></dl>
     </section>

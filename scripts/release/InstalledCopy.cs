@@ -112,6 +112,12 @@ internal sealed class InstalledCopy
         return null;
     }
 
+    // 给用户看的版本号末段固定两位：0.2.2 显示为 0.2.02。
+    internal static string Shown(string version)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(version, @"^([0-9]+\.[0-9]+\.)([0-9])$", "${1}0$2");
+    }
+
     internal static int Compare(string left, string right)
     {
         return Number(left).CompareTo(Number(right));

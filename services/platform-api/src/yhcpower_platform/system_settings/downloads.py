@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from ..site_identity import OWN_HOSTS
+from ..version_text import plain
 
 HOSTS = {
     'baidu': re.compile(r'pan\.baidu\.com'),
@@ -52,6 +53,11 @@ class DownloadSettings(BaseModel):
     sha256: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r'^(?:[0-9a-fA-F]{64})?$')]
     serverUrl: Link
     channels: list[DownloadChannel] = Field(min_length=len(HOSTS), max_length=len(HOSTS))
+
+    @field_validator('version')
+    @classmethod
+    def plain_numbers(cls, value):
+        return plain(value)
 
     @field_validator('serverUrl')
     @classmethod

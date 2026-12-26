@@ -113,3 +113,8 @@ export function parseVersionInfo(input: unknown): VersionInfo {
     schemaVersion,
   });
 }
+
+/** How people see the version: 0.2.2 is shown as 0.2.02. The programs themselves need plain numbers. */
+export function shownVersion(version: string | null | undefined): string {
+  return (version ?? "").replace(/^(\d+\.\d+\.)(\d)$/, "$10$2");
+}

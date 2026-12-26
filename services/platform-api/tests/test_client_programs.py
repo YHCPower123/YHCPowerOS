@@ -111,7 +111,7 @@ def test_the_package_carries_the_address_name_and_logo_of_this_site(site, monkey
     site.program()
     monkeypatch.setattr(BRAND, "name", "晴天能源")
     package = site.generate()["package"]
-    assert (package["version"], package["name"], package["fileName"]) == ("1.2.3", "晴天能源", "晴天能源-桌面版-1.2.3.zip")
+    assert (package["version"], package["name"], package["fileName"]) == ("1.2.3", "晴天能源", "晴天能源-桌面版-1.2.03.zip")
     link = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/link").json()["url"]
     assert link.startswith(f"{ORIGIN}/api/")  # the gateway answers 404 for addresses it does not know
     assert site.client.get(link.replace("trial=1", "trial=0")).status_code == 404
@@ -302,3 +302,12 @@ def test_installed_programs_get_the_published_files_one_by_one(site):
     site.client.post(PREFIX + "/desktop/withdraw")
     assert site.client.get(update).json()["version"] is None
     assert site.client.get(f"{update}/{offered['files'][0]['sha256']}").status_code == 404
+
+
+def test_versions_are_shown_with_two_digits_and_stay_plain_for_the_programs():
+    from yhcpower_platform.system_settings.downloads import DownloadSettings, HOSTS
+    from yhcpower_platform.version_text import shown
+    assert [shown(text) for text in ("0.2.2", "0.1.99", "1.0.0", "")] == ["0.2.02", "0.1.99", "1.0.00", ""]
+    channels = [{"id": name, "url": "", "code": "", "enabled": False} for name in HOSTS]
+    typed = {text: DownloadSettings(version=text, sizeBytes=0, sha256="", serverUrl="", channels=channels).version for text in ("0.2.02", "1.0.00", "0.2.10", "")}
+    assert typed == {"0.2.02": "0.2.2", "1.0.00": "1.0.0", "0.2.10": "0.2.10", "": ""}

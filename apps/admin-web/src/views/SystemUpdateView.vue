@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownVersion } from '@yhcpower/domain/version';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { beijing } from '../api/messages';
 import UpdateFileList from '../components/UpdateFileList.vue';
@@ -16,7 +17,7 @@ const routes: readonly { key: 'auto' | LineKey; title: string }[] = [{ key: 'aut
 const speed = (row: UpdateLine) => row.state === 'DOWN' ? '连不上' : row.speed === null ? (row.state === 'READY' ? '能连上，还没有测速' : '还没有检查')
   : row.speed === 0 ? '能连上，但是很慢' : row.speed >= 1048576 ? `每秒 ${(row.speed / 1048576).toFixed(1)} MB` : `每秒 ${Math.max(1, Math.round(row.speed / 1024))} KB`;
 const lineName = (key: LineKey | null | undefined) => saved.value?.lines?.find(row => row.key === key)?.name;
-const name = (row: { version: string | null; release: string }) => `${row.version ?? ''}（${row.release.slice(0, 7)}）`;
+const name = (row: { version: string | null; release: string }) => `${shownVersion(row.version)}（${row.release.slice(0, 7)}）`;
 const compared = computed(() => followed.value && !saved.value?.waiting && job.value && job.value.state !== 'RUNNING' ? job.value.files ?? null : null);
 const result = (row: UpdateJob) => row.state === 'DONE' ? row.files?.checked ? `已完成，${row.files.checked} 个文件比对一致` : '已完成' : row.state === 'FAILED' ? row.message ?? '没有完成' : '进行中';
 

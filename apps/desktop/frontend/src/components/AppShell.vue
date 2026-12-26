@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownVersion } from '../../../../../packages/domain/src/version';
 import { parkNavigationHost } from "../features/tools/parkNavigation";
 import { inject, shallowRef, provide, computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { createLab, energyKey } from "../features/tools/energyLab";
@@ -271,9 +272,9 @@ async function selectPriceCountry(event: Event) {
     <nav v-if="!inSettings" id="global-navigation" class="approved-global-rail" aria-label="全局导航" :data-rail="railMode"
       @mouseover="showHint" @focusin="showHint" @scroll.capture="railHint=null" @mouseleave="railHint=null" @focusout="railHint=null">
       <div class="approved-rail-logo" role="img" :aria-label="brandName"><img v-if="brandUrl && !logoFailed" :src="brandUrl" :alt="brandName" @error="logoFailed=true" /><span v-else class="approved-rail-mark" aria-hidden="true">LOGO</span></div>
-      <div v-if="badge" class="rail-build" :title="badge+' '+version">
+      <div v-if="badge" class="rail-build" :title="badge+' '+shownVersion(version)">
         <span>{{ railMode==='icons'?badge.slice(0,2):badge }}</span>
-        <small>{{ version }}</small>
+        <small>{{ shownVersion(version) }}</small>
       </div>
       <div class="approved-rail-nav">
         <button type="button" :data-screen="workbench.id" :title="railMode==='icons'?undefined:workbench.label" :aria-label="workbench.label"
