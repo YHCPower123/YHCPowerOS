@@ -231,7 +231,7 @@ class Receiver:
         here = {(row["kind"], row["province"]): row["sha256"] for row in rows}
         order = [kind.key for kind in KINDS]
         wanted = sorted((part for part in manifest["parts"] if part["kind"] in BY_KEY and (part["kind"] in overwrite or here.get((part["kind"], part["province"])) != part["sha256"])),
-                        key=lambda part: (order.index(part["kind"]), part["province"]))
+                        key=lambda part: (order.index(part["kind"]), part["province"] != EVERYONE, part["province"]))  # Defaults before the suites that quote them.
         job.update(step="DOWNLOAD", total=sum(part["bytes"] + part["fileBytes"] for part in wanted))
         self.folder.mkdir(parents=True, exist_ok=True)
         gate = asyncio.Semaphore(AT_ONCE)

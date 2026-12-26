@@ -3,14 +3,14 @@
  "product": "yhcpoweros-site",
  "channel": "testing",
  "version": "0.1.95",
- "release": "4a12b57",
- "builtAt": "2026-12-26T02:01:39Z",
- "publishedAt": "2026-12-26T02:02:07Z",
+ "release": "09d1809",
+ "builtAt": "2026-12-26T02:12:17Z",
+ "publishedAt": "2026-12-26T02:12:37Z",
  "notes": [
   "修复：某项默认参数改过、整套测算参数还没有重新发布时，项目测算不再中断，按已发布的那一套继续测算（网页端更新后生效，桌面端从 0.1.95 起生效）",
   "“多端管理”：由负责人发布过一次安装包以后，桌面端有新版本会自动生成安装包并更新下载页，可以随时关掉"
  ],
- "files": "16b758ba583a9f4f1e2687c6b7521a4de032f818275f988934aa17b32fd10495",
+ "files": "5c878c7a4ce7fbc8cac0aa8d8ddd3bf971699597610e952374b5526bc8c03ce8",
  "runtime": {
   "id": "5728ea3eb14c",
   "parts": [
