@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{
   topology?: string | undefined; section?: { cores: readonly number[]; armoured?: boolean } | undefined;
   /** What to tell when the inside does not open; empty when the page itself answers. */
   problem?: (error: unknown) => string;
-}>(), { label: '产品 3D 模型', problem: () => '内部结构没有打开，请稍后重试。' });
+}>(), { label: '产品 3D 模型', problem: () => '内部结构没有打开。只有示例数据的网站没有内部结构，填写授权码后会收到。' });
 const emit = defineEmits<{ failed: [] }>();
 const side = ref<Side>('outside'), focus = ref<string | null>(null), message = ref('');
 watch(() => props.modelKey, () => { asked++; side.value = 'outside'; focus.value = null; message.value = ''; });

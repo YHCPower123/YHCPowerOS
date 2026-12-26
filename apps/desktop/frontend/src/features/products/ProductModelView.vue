@@ -27,6 +27,7 @@ function problem(error: unknown) {
     askMembership({ feature: '内部结构', done: () => { retried = true; void sides.value?.choose('inside').finally(() => { retried = false; }); } });
     return '';
   }
+  if (error instanceof Error && error.message.includes('NOT_FOUND')) return '这个产品暂时没有内部结构。';
   return modelProblem(error).replace('没有保存成功', '内部结构没有打开');
 }
 </script>

@@ -14,6 +14,9 @@ ALLOWED = re.compile(rf"(?:(?:web/models3d|web/visual-v62|interior){_NAME}{{1,6}
 # Pages of before 0.2.1 had models and pictures of their own. A server may still have them; nothing shows them any more.
 RETIRED = re.compile(r"web/visual-v62/(?!previews/|assets/typical-scenes/)")
 
+# The inside of the products is for members. Sites with a licence get it, the sample that everybody can load does not have it.
+MEMBERS = ("interior/",)
+
 
 def content_root(prefix: str) -> Path | None:
     folder = os.environ.get(FOLDER)

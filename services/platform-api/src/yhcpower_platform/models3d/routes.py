@@ -70,9 +70,10 @@ def create_models3d_router(service, accounts, access_gate, web=None, member=None
     @router.get(PATH + "/interior/{name}")
     async def interior(name: FileId, request: Request, response: Response):
         user = UUID(await owner(request, response))
+        found = await call(service.interior, name)  # First: nobody shall buy a membership for something this site does not have.
         if member is None or not await member(user):
             raise HTTPException(403, "KNOWLEDGE_MEMBERSHIP_REQUIRED")
-        return await call(service.interior, name)
+        return found
 
     @router.get(ADMIN_INTERIOR + "/{name}")
     async def admin_interior(name: FileId, request: Request):

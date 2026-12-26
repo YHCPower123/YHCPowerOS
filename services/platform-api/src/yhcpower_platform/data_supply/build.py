@@ -17,11 +17,12 @@ import time
 
 import asyncpg
 
-from .content import ALLOWED, RETIRED
+from .content import ALLOWED, MEMBERS, RETIRED
 from .kinds import CLIMATE_TABLE, EVERYONE, KINDS, Places, dumps, read_units
 
 FOLDER = "YHCPOWER_DATA_SUPPLY_DIR"
 FORMAT = 2  # 1 knew only one country
+LAYOUT = 3  # of index.json, which only this program reads; 3 has the parts without what is for members
 KEEP_SECONDS = 2 * 86400  # A site may still be loading the parts of the index before this one.
 CLIMATE_FOLDER = "climate"
 
@@ -105,18 +106,24 @@ async def build(connection, folder: Path, roots: dict[str, Path], climate: Path)
                         files[value] = [str(path), size]
                 if not units and not listed:
                     continue
-                body = dumps({"kind": kind.key, "province": scope, "units": units, "files": listed}, sort_keys=True, separators=(",", ":")).encode()
-                packed = await asyncio.to_thread(gzip.compress, body, 6, mtime=0)
-                name = hashlib.sha256(packed).hexdigest()
-                if not (folder / f"{name}.gz").is_file():
-                    write(folder / f"{name}.gz", packed)
-                parts[f"{kind.key}/{scope}"] = {"sha256": name, "bytes": len(packed), "units": len(units), "files": sorted({row["sha256"] for row in listed}),
-                                                   "fileBytes": sum(row["bytes"] for row in listed)}
-    index = {"format": FORMAT, "schema": schema, "sequence": sequence, "program": program(), "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+
+                async def pack(rows) -> dict:
+                    body = dumps({"kind": kind.key, "province": scope, "units": units, "files": rows}, sort_keys=True, separators=(",", ":")).encode()
+                    packed = await asyncio.to_thread(gzip.compress, body, 6, mtime=0)
+                    name = hashlib.sha256(packed).hexdigest()
+                    if not (folder / f"{name}.gz").is_file():
+                        write(folder / f"{name}.gz", packed)
+                    return {"sha256": name, "bytes": len(packed), "units": len(units), "files": sorted({row["sha256"] for row in rows}),
+                            "fileBytes": sum(row["bytes"] for row in rows)}
+                parts[f"{kind.key}/{scope}"] = part = await pack(listed)
+                free = [row for row in listed if not row["path"].startswith(MEMBERS)]
+                if len(free) < len(listed):
+                    part["sample"] = await pack(free)
+    index = {"format": FORMAT, "layout": LAYOUT, "schema": schema, "sequence": sequence, "program": program(), "builtAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "provinces": places.names, "countries": places.countries, "country": places.country, "parts": parts, "files": files}
     write(folder / "hashes.json", json.dumps(hashes.now).encode())
     write(folder / "index.json", json.dumps(index, ensure_ascii=False).encode())
-    used = {part["sha256"] for part in parts.values()}
+    used = {row["sha256"] for part in parts.values() for row in (part, part.get("sample", part))}
     for path in folder.glob("*.gz"):
         if path.stem not in used and path.stat().st_mtime < time.time() - KEEP_SECONDS:
             path.unlink(missing_ok=True)

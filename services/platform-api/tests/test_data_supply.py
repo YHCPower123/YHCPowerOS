@@ -42,15 +42,21 @@ def test_defaults_kept_here_are_never_older_than_the_new_suites():
 def test_a_licence_covers_its_kinds_and_provinces():
     names = ("base/ALL", "base/CN", "base/VN", "prices/CN", "prices/CN_P_37", "prices/CN_P_44", "prices/VN_P_01", "climate/CN_P_37", "experience/CN_P_37",
              "products/ALL", "products/CN", "products/VN", "knowledge/ALL")
-    index = {"parts": {name: name for name in names}, "country": {"CN": "CN", "VN": "VN", "CN_P_37": "CN", "CN_P_44": "CN", "VN_P_01": "VN"}}
+    index = {"parts": {name: {"sha256": name} for name in names}, "country": {"CN": "CN", "VN": "VN", "CN_P_37": "CN", "CN_P_44": "CN", "VN_P_01": "VN"}}
     # What holds for a whole country comes with every province of it, and nothing of another country does.
-    assert set(granted_parts(index, ["prices", "products"], ["CN_P_37"])) == {"base/ALL", "base/CN", "prices/CN", "prices/CN_P_37", "products/ALL", "products/CN"}
-    assert set(granted_parts(index, ["prices"], ["CN"])) == {"base/ALL", "base/CN", "prices/CN", "prices/CN_P_37", "prices/CN_P_44"}
-    assert set(granted_parts(index, ["prices"], ["CN_P_44", "VN"])) == {"base/ALL", "base/CN", "base/VN", "prices/CN", "prices/CN_P_44", "prices/VN_P_01"}
+    assert set(granted_parts(index, ["prices", "products"], ["CN_P_37"], False)) == {"base/ALL", "base/CN", "prices/CN", "prices/CN_P_37", "products/ALL", "products/CN"}
+    assert set(granted_parts(index, ["prices"], ["CN"], False)) == {"base/ALL", "base/CN", "prices/CN", "prices/CN_P_37", "prices/CN_P_44"}
+    assert set(granted_parts(index, ["prices"], ["CN_P_44", "VN"], False)) == {"base/ALL", "base/CN", "base/VN", "prices/CN", "prices/CN_P_44", "prices/VN_P_01"}
     # Licences without a region were made when there was only one country.
-    assert set(granted_parts(index, ["knowledge"], [])) == {"base/ALL", "base/CN", "knowledge/ALL"}
+    assert set(granted_parts(index, ["knowledge"], [], False)) == {"base/ALL", "base/CN", "knowledge/ALL"}
     # Weather may be given without the values from real projects.
-    assert "experience/CN_P_37" not in granted_parts(index, ["prices", "market", "climate", "products"], ["CN_P_37"])
+    assert "experience/CN_P_37" not in granted_parts(index, ["prices", "market", "climate", "products"], ["CN_P_37"], False)
+
+
+def test_the_sample_has_nothing_that_is_for_members():
+    index = {"parts": {"products/ALL": {"sha256": "all", "sample": {"sha256": "free"}}, "products/CN": {"sha256": "cn"}}, "country": {"CN": "CN"}}
+    given = lambda sample: {name: part["sha256"] for name, part in granted_parts(index, ["products"], [], sample).items()}
+    assert given(False) == {"products/ALL": "all", "products/CN": "cn"} and given(True) == {"products/ALL": "free", "products/CN": "cn"}
 
 
 def test_places_know_their_country():
