@@ -89,6 +89,22 @@ internal static class StandardPortableDesktop
         return name;
     }
 
+#if YHC_SITE
+    // The folder has the name that the user knows. Which package it belongs to is read from its files
+    // (InstalledCopy), never from this name, so older folders with other names keep being upgraded.
+    internal static string FolderName(string brand, bool testing)
+    {
+        string name = ShortcutName(brand);
+        // Long names would make the paths of the program files too long.
+        if (name.Length > 40)
+            name = name.Substring(0, char.IsHighSurrogate(name[39]) ? 39 : 40);
+        name = name.TrimEnd('.', ' ');
+        if (testing && !name.EndsWith("测试版", StringComparison.Ordinal))
+            name = (name + " 测试版").TrimStart();
+        return StandardPortablePayload.IsSafeRelativePath(name) ? name : "YHCPowerOS";
+    }
+
+#endif
     internal static void CreateInstallationShortcut(string destination, string desktop, OemDesktopPackage brand)
     {
         string app = Path.Combine(destination, PortableDesktop.AppFileName);
@@ -229,7 +245,7 @@ internal static class StandardPortableDesktop
             installed = Task.Run(() => InstalledCopy.Find(payload.Brand, Programs, Desktop, Data));
             selectedPath = Path.Combine(Programs, payload.Brand == null ? PortableDesktop.EditionName :
 #if YHC_SITE
-                "site-" + payload.Brand.OrganizationId.ToString("N"));
+                FolderName(payload.Brand.Name, payload.Brand.Testing));
 #else
                 PortableDesktop.EditionName + "-OEM-" + payload.Brand.OrganizationId.ToString("N"));
 #endif
@@ -392,7 +408,7 @@ internal static class StandardPortableDesktop
                     if (chooser.ShowDialog(this) == DialogResult.OK)
                         location.Text = Path.Combine(chooser.SelectedPath,
 #if YHC_SITE
-                            ShortcutName(payload.Brand.Name));
+                            FolderName(payload.Brand.Name, payload.Brand.Testing));
 #else
                             "YHCPowerOS " + PortableDesktop.EditionName);
 #endif

@@ -190,7 +190,7 @@ internal sealed class StandardPortablePayload : IDisposable
 #endif
     }
 
-    private static bool IsSafeRelativePath(string name)
+    internal static bool IsSafeRelativePath(string name)
     {
         string[] parts = name.Split('/');
         if (string.Equals(parts[0], ".oem", StringComparison.OrdinalIgnoreCase) ||

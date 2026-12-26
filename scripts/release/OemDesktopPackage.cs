@@ -31,6 +31,8 @@ internal sealed class OemDesktopPackage
 #if YHC_SITE
     private readonly byte[] site;
     private readonly byte[] siteLogo;
+    // Made by a website for tests: its folder says so.
+    internal readonly bool Testing;
 #endif
     private readonly byte[] icon;
     private readonly byte[] installerSignature;
@@ -44,7 +46,7 @@ internal sealed class OemDesktopPackage
         siteLogo = readFile(SiteLogoFile, 4 * 1024 * 1024);
         // An OEM user made this package from an installed program: their name and logo come first.
         descriptor = readFile(DescriptorFile, 4096);
-        Dictionary<string, object> values = ReadSite(site, descriptor, out OrganizationId, out Name);
+        Dictionary<string, object> values = ReadSite(site, descriptor, out OrganizationId, out Name, out Testing);
         logo = siteLogo;
         if (descriptor != null)
         {
@@ -72,7 +74,7 @@ internal sealed class OemDesktopPackage
 
 #if YHC_SITE
     // The program checks the signature of an OEM brand with the key of its website (oem_source.rs).
-    private static Dictionary<string, object> ReadSite(byte[] site, byte[] descriptor, out Guid organizationId, out string name)
+    private static Dictionary<string, object> ReadSite(byte[] site, byte[] descriptor, out Guid organizationId, out string name, out bool testing)
     {
         var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(site));
         Uri origin;
@@ -80,6 +82,7 @@ internal sealed class OemDesktopPackage
             throw Invalid();
         string identity = ReadString(values, "origin");
         name = ReadString(values, "name");
+        testing = ReadString(values, "environment") == "staging";
         if (descriptor != null)
         {
             values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
@@ -132,7 +135,8 @@ internal sealed class OemDesktopPackage
         Guid organizationId;
 #if YHC_SITE
         byte[] brand = File.Exists(Path.Combine(folder, DescriptorFile)) ? ReadFile(folder, DescriptorFile, 4096) : null;
-        ReadSite(ReadFile(folder, SiteFile, 4096), brand, out organizationId, out name);
+        bool testing;
+        ReadSite(ReadFile(folder, SiteFile, 4096), brand, out organizationId, out name, out testing);
 #else
         ReadDescriptor(ReadFile(folder, DescriptorFile, 4096), ReadFile(folder, SignatureFile, 512), out organizationId, out name);
 #endif

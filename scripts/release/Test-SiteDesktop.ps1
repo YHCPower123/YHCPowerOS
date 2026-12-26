@@ -57,7 +57,7 @@ Expand-Archive -LiteralPath (Join-Path $work 'branded.zip') -DestinationPath (Jo
 # 安装程序是 .NET Framework 程序，用 Windows PowerShell 直接调用它安装的那一步，不用点按钮。
 $install = Join-Path $work 'install.ps1'
 Set-Content -LiteralPath $install -Encoding utf8BOM -Value @'
-param([string]$Installer, [string]$Destination)
+param([string]$Installer, [string]$Programs, [string]$Name, [string]$Existing, [string]$Destination)
 $ErrorActionPreference = 'Stop'
 $flags = [Reflection.BindingFlags]'Instance,Static,NonPublic,Public'
 $assembly = [Reflection.Assembly]::LoadFrom($Installer)
@@ -66,13 +66,30 @@ $payload = $type.GetConstructor($flags, $null, [Type[]]@([string]), $null).Invok
 try {
     $brand = $type.GetField('Brand', $flags).GetValue($payload)
     "网站名称：" + $brand.GetType().GetField('Name', $flags).GetValue($brand)
+    # 安装界面默认填写的文件夹要用看得懂的名称；已经装好的软件要能找到，不论它的文件夹叫什么。
+    $wizard = $assembly.GetType('StandardPortableDesktop').GetNestedType('Wizard', $flags)
+    $wizard.GetField('Programs', $flags).SetValue($null, $Programs)
+    $wizard.GetField('Desktop', $flags).SetValue($null, $Programs)
+    $window = $wizard.GetConstructors($flags)[0].Invoke(@($payload.PSObject.BaseObject))
+    try {
+        $default = $wizard.GetField('selectedPath', $flags).GetValue($window)
+        $copies = @($wizard.GetField('installed', $flags).GetValue($window).Result | ForEach-Object { $_.GetType().GetField('Folder', $flags).GetValue($_) })
+    }
+    finally { $window.Dispose() }
+    "默认安装位置：$default"
+    "已经装好的：$($copies -join '、')"
+    if ($default -ne (Join-Path $Programs $Name)) { throw "默认文件夹名称应该是 $Name" }
+    if (($(if ($copies) { $copies -join '|' } else { '无' })) -ne $Existing) { throw "找到的已安装软件应该是：$Existing" }
     "版本：" + $type.GetField('Version', $flags).GetValue($payload)
-    $type.GetMethod('Install', $flags).Invoke($payload, @($Destination, $null, [Action[int]]{ param($done) }, [Threading.CancellationToken]::None))
+    if ($Destination) { $type.GetMethod('Install', $flags).Invoke($payload, @($Destination, $null, [Action[int]]{ param($done) }, [Threading.CancellationToken]::None)) }
 }
 finally { $payload.Dispose() }
 '@
-$installed = Join-Path $work '试装'
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'package/双击绿色安装.exe') $installed
+$programs = (New-Item -ItemType Directory -Path (Join-Path $work 'programs')).FullName
+$suffix = if ($Environment -eq 'staging') { ' 测试版' } else { '' }
+# 0.2.24 以前的文件夹是一串编号，新的安装程序要继续在原来的位置升级。
+$installed = Join-Path $programs 'site-0123456789abcdef0123456789abcdef'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'package/双击绿色安装.exe') $programs "$name$suffix" '无' $installed
 if ($LASTEXITCODE) { throw '没有安装成功' }
 $data = 'site-data/catalog/old.txt', 'site-data/energy-sample/curves.txt', 'site-data/content/web/models3d/files/model.glbz' | ForEach-Object { Join-Path $installed $_ }
 if ($data | Where-Object { !(Test-Path -LiteralPath $_) }) { throw '安装包里的数据没有装上' }
@@ -132,8 +149,13 @@ try {
 
     & taskkill.exe /PID $program.Id /T /F | Out-Null
     $program = $null
-    $own = Join-Path $work '专属'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'branded/双击绿色安装.exe') $own
+    $own = Join-Path $programs "$brand$suffix"
+    # 同名的文件夹已经被别的东西占用时，默认名称后面加编号。
+    $taken = New-Item -ItemType Directory -Path (Join-Path $programs "$name$suffix")
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'update/双击绿色安装.exe') $programs "$name$suffix (2)" $installed
+    if ($LASTEXITCODE) { throw '安装程序没有找到原来的软件' }
+    Remove-Item -LiteralPath $taken.FullName
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'branded/双击绿色安装.exe') $programs "$brand$suffix" '无' $own
     if ($LASTEXITCODE) { throw '专属安装包没有安装成功' }
     if (!(Test-Path -LiteralPath (Join-Path $own 'site-data/catalog/old.txt'))) { throw '专属安装包里的数据没有装上' }
     $program = Start-Process -FilePath (Join-Path $own 'YHCPowerOS.exe') -WorkingDirectory $own -PassThru
