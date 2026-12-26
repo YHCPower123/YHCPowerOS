@@ -2,14 +2,15 @@
  "format": 2,
  "product": "yhcpoweros-site",
  "channel": "testing",
- "version": "0.2.21",
- "release": "4fbe616",
- "builtAt": "2026-12-26T09:59:43Z",
- "publishedAt": "2026-12-26T10:00:12Z",
+ "version": "0.2.22",
+ "release": "7924926",
+ "builtAt": "2026-12-26T11:12:26Z",
+ "publishedAt": "2026-12-26T11:12:48Z",
  "notes": [
-  "版本号从 0.2.21 开始，之后是 0.2.22、0.2.23，各处显示同一个号"
+  "更新网站后马上检查桌面程序的新版本，页面显示的最新版本不再停在旧的号上",
+  "小程序页面写明微信上的版本和系统是否一致，要不要重新上传"
  ],
- "files": "7cb44ba7f7c225e9de7c9535b38140adb747cef4011f4b883b3e6d820c69f07f",
+ "files": "9ec61057cdbf21cdbac7d2f542f7103c7a273d91b17871c8c9d7df746740ae29",
  "runtime": {
   "id": "5728ea3eb14c",
   "parts": [

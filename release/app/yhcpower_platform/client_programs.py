@@ -249,7 +249,7 @@ class DesktopWork:
         elif not self.loaded():
             raise HTTPException(409, "DESKTOP_PROGRAM_MISSING")
         self.packages.save({**state, "options": options.model_dump()})  # Renewals keep them.
-        self.job = {"state": "RUNNING", "step": "DOWNLOAD" if request else "PACK", "percent": None, "received": None, "message": None}
+        self.job = {"state": "RUNNING", "step": "DOWNLOAD" if request else "PACK", "version": None, "percent": None, "received": None, "message": None}
         self.task = asyncio.create_task(self._run(request, person.name, options))
 
     async def _run(self, request: str | None, by: str, options: Options) -> None:
@@ -301,7 +301,7 @@ class DesktopWork:
                     return
                 if job["state"] == "FAILED":
                     raise Problem(job.get("message") or "DESKTOP_PACK_FAILED")
-                self.job.update(percent=job.get("percent"), received=job.get("received"))
+                self.job.update(version=job.get("version"), percent=job.get("percent"), received=job.get("received"))
             await asyncio.sleep(FOLLOW_SECONDS)
         raise Problem("DESKTOP_PACK_FAILED")
 
