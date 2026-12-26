@@ -1,0 +1,119 @@
+<view wx:if="{{inboxOpen}}" class="inbox {{settings?'':'has-dock'}}">
+  <view wx:if="{{settings}}" class="inbox-nav">
+    <button class="back" bindtap="exitInbox">‹ 返回账号</button>
+    <button class="done" bindtap="exitInbox">完成</button>
+  </view>
+  <include src="../messages/index.wxml" />
+</view>
+<view wx:elif="{{libOpen}}" class="page library">
+  <view wx:if="{{moduleKey}}"><include src="carbon.wxml"/></view>
+  <view wx:else><include src="projects.wxml"/></view>
+</view>
+<block wx:elif="{{url}}"><web-view src="{{url}}" binderror="webError" /></block>
+<view wx:elif="{{verifying}}" class="sheet">
+  <view class="headline">验证手机号</view>
+  <view class="muted">将你授权的微信手机号绑定到当前源和储账号，用于开通推广资格。</view>
+  <button wx:if="{{linkRequired}}" bindtap="linkAccount">关联源和储账号</button>
+  <account-field wx:if="{{!verified}}" kind="phone" label="微信授权手机号" disabled="{{busy}}" bind:verify="verifyPhone" />
+  <button bindtap="backFromVerification" disabled="{{busy}}">{{verified ? '完成' : '返回'}}</button>
+  <text wx:if="{{message}}">{{message}}</text>
+</view>
+<view wx:elif="{{scanState==='home' || scanState==='account'}}" id="native-home" class="page has-dock">
+  <view wx:if="{{moduleKey}}"><include src="carbon.wxml"/></view>
+  <block wx:elif="{{tab==='home'}}">
+    <view class="hello">
+      <view class="headline">你好{{nickname?'，'+nickname:''}}</view><text>{{today}}</text>
+    </view>
+    <view class="hero">
+      <image class="sky" src="/art/landscape.svg" mode="scaleToFill"/>
+      <view class="cover">
+        <view class="kicker"><view class="dot"></view>源和储</view>
+        <view class="big">能源工作台</view>
+        <button class="cta" bindtap="enterWorkspace" disabled="{{busy}}">{{scanState==='account'?'进入工作台':busy?'正在识别账号':'小程序注册 / 登录'}} <text wx:if="{{!busy}}">→</text></button>
+      </view>
+    </view>
+    <view class="energy-menu">
+      <button wx:for="{{modules}}" wx:key="key" data-key="{{item.key}}" bindtap="openModule">
+        <image src="/art/{{item.key}}.svg"/><view>{{item.name}}</view>
+      </button>
+    </view>
+    <view class="section">信息查询</view>
+    <view class="tiles">
+      <button wx:for="{{tools}}" wx:key="view" class="tile" data-view="{{item.view}}" bindtap="openWeb">
+        <image src="/art/{{item.icon}}.svg"/><view>{{item.name}}</view><text>{{item.text}}</text>
+      </button>
+    </view>
+    <view class="section">消息分类</view>
+    <view class="topics">
+      <button wx:for="{{topics}}" wx:key="key" data-filter="{{item.key}}" bindtap="toMessages">
+        <image src="/art/{{item.icon}}.svg"/><view>{{item.name}}</view>
+      </button>
+    </view>
+  </block>
+  <block wx:elif="{{tab==='profile'}}">
+    <view class="headline">用户管理</view>
+    <view class="identity">
+      <image src="/art/profile.svg"/>
+      <view class="name"><view>{{nickname || (busy?'正在识别账号':'欢迎使用源和储')}}</view><text>{{scanState==='account'?'已登录':'使用当前微信登录'}}</text></view>
+      <button wx:if="{{scanState!=='account'}}" bindtap="openAccount" disabled="{{busy}}">登录</button>
+    </view>
+    <view class="menu">
+      <button wx:if="{{scanState==='account' && trialCloud}}" bindtap="cloudSettings"><image src="/art/park.svg"/><view>企业云同步<text>查看采集状态与仿真同步开关</text></view><text>›</text></button>
+      <button wx:if="{{scanState==='account'}}" data-view="account" bindtap="openWeb" disabled="{{busy}}"><image src="/art/profile.svg"/><view>账户与充值<text>查看余额和专属版本，修改用户名</text></view><text>›</text></button>
+      <button bindtap="manage" disabled="{{busy}}"><image src="/art/alarm.svg"/><view>消息设置<text>每类消息用小程序或公众号接收</text></view><text>›</text></button>
+      <button wx:if="{{scanState==='account'}}" bindtap="togglePhone" disabled="{{busy}}"><image src="/art/mobile.svg"/><view>手机号验证<text>{{verified?'已验证':'可选，不影响扫码登录'}}</text></view><text>{{phoneOpen?'⌄':'›'}}</text></button>
+      <view class="phone-slot" wx:if="{{phoneOpen && !verified}}">
+        仅在你同意后用于本账号的联系方式验证。
+        <account-field kind="phone" label="授权微信手机号" disabled="{{busy}}" bind:verify="verifyPhone" />
+      </view>
+      <button bindtap="privacy"><image src="/art/shield.svg"/><view>隐私保护指引</view><text>›</text></button>
+    </view>
+  </block>
+  <view wx:elif="{{scanState==='home'}}" class="guest">
+    <image src="/art/messages.svg"/><view class="headline">消息中心</view>
+    <view class="muted">登录后查看到账、项目到期、文章和设备告警</view>
+    <button class="main" bindtap="openAccount" disabled="{{busy}}">{{busy?'正在识别账号…':'注册 / 登录'}}</button>
+  </view>
+  <view class="notice" wx:if="{{message}}" role="status">{{message}}</view>
+</view>
+<view wx:elif="{{scanState}}" class="sheet">
+  <view class="headline">{{scanState==='new'?'欢迎加入源和储':'扫码登录'}}</view>
+  <view wx:if="{{scanState==='checking'}}">正在核验本次登录…</view>
+  <view wx:elif="{{scanState==='error'}}">{{message}}</view>
+  <view wx:elif="{{scanState==='confirmed'}}">
+    <view>已确认本次登录。请返回刚才扫码的设备。</view>
+    <button class="main" bindtap="goHome">进入首页</button>
+  </view>
+  <view wx:else>
+    <view wx:if="{{scanState !== 'new'}}">{{admin?'你正在登录源和储总后台。':''}}请确认是你本人在{{released?'':'测试版'}}{{admin?'总后台':'桌面或网页'}}发起登录。不要确认他人转发的登录码。</view>
+    <block wx:if="{{scanState==='register'||scanState==='new'}}">
+      <view wx:if="{{invited}}" class="muted">你正在通过推荐链接注册。</view>
+      <view class="muted">首次注册，请选择微信昵称或填写用户名。</view>
+      <account-field kind="nickname" value="{{nickname}}" bind:edit="nicknameInput" />
+    </block>
+    <button wx:if="{{scanState==='new'}}" class="main" bindtap="openAccount" disabled="{{busy}}">注册并登录</button>
+    <button wx:else class="main" bindtap="approve" disabled="{{busy}}">{{scanState==='register'?'注册并确认登录':'确认本次登录'}}</button>
+  </view>
+  <button wx:if="{{scanState!=='checking'&&scanState!=='confirmed'}}" class="plain" bindtap="goHome" disabled="{{busy}}">返回首页</button>
+  <button class="plain" bindtap="privacy" wx:if="{{scanState!=='checking'&&scanState!=='error'}}">查看隐私保护指引</button>
+  <view wx:if="{{message && scanState!=='error'}}" role="status" class="notice">{{message}}</view>
+</view>
+<view wx:else class="sheet">
+  <view>{{busy?'正在连接源和储…':message || '正在打开首页…'}}</view>
+  <button wx:if="{{!busy}}" class="main" bindtap="backFromVerification">返回首页</button>
+</view>
+<view wx:if="{{!libOpen && !settings && !guide && (scanState==='home'||scanState==='account')}}" class="dock">
+  <button wx:for="{{navigation}}" wx:key="key" data-tab="{{item.key}}" bindtap="switchTab" class="{{tab===item.key?'current':''}}">
+    <image src="/art/{{item.key}}.svg"/><view>{{item.name}}</view>
+  </button>
+</view>
+<view wx:if="{{guide}}" class="shade">
+  <view class="guide">
+    <view class="grip"></view>
+    <view class="headline">{{scanState==='confirmed'?'已确认登录':'注册成功'}}</view>
+    <view class="muted">到账、项目到期、新文章和设备告警会发到小程序。允许微信通知后，还能在微信里收到提醒。</view>
+    <button class="main" bindtap="manage">设置消息通知</button>
+    <button class="plain" bindtap="dismissGuide">暂不设置</button>
+    <view class="caption">之后可在「用户管理 → 消息设置」中更改</view>
+  </view>
+</view>

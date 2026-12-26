@@ -1,0 +1,31 @@
+<view class="wrap">
+ <view class="header">源和储 · 能碳告警</view>
+ <view wx:if="{{pairing}}" class="card">
+  <view class="grade">仿真联验 · 单次通知</view>
+  <view>仿真示例进线 · 累计购电 P02</view>
+  <view class="sub">仅核对本次告警。不会开通付费服务，也不会操作现场设备。</view>
+  <block wx:if="{{!paired}}">
+   <input type="number" password="{{true}}" maxlength="8" value="{{pin}}" bindinput="input" placeholder="输入电脑显示的 8 位配对码" disabled="{{busy}}" />
+   <button type="primary" bindtap="pair" disabled="{{busy || pin.length !== 8}}">核对本机</button>
+  </block>
+  <button wx:if="{{paired && template && !requested}}" type="primary" bindtap="subscribe" disabled="{{busy}}">订阅本次仿真告警</button>
+ </view>
+ <view wx:if="{{notice}}" class="card">
+  <view class="grade">{{notice.grade}} · {{notice.title}}　#{{notice.event}}</view>
+  <view>{{notice.label}}</view>
+  <view class="reading">{{notice.reading}}</view>
+  <view class="sub">{{notice.at}} 触发</view>
+  <view wx:if="{{notice.state === 'new'}}">
+   <view wx:if="{{asking}}">
+    <view class="sub">确认后停止这条告警的重复提醒，异常仍由采集数据判断。</view>
+    <button type="primary" bindtap="submit" disabled="{{busy}}">提交确认</button>
+    <button bindtap="cancel" disabled="{{busy}}">取消</button>
+   </view>
+   <button wx:else type="primary" bindtap="confirm" disabled="{{busy}}">确认告警</button>
+  </view>
+  <view wx:else class="state">{{notice.state === 'ended' ? '已结束' : '已确认'}}　{{notice.actor || ''}}</view>
+  <button wx:if="{{template}}" bindtap="subscribe" disabled="{{busy}}">订阅下一条告警（一次）</button>
+ </view>
+ <view class="sub">{{busy ? '正在核对告警…' : hint}}</view>
+ <button wx:if="{{!pairing}}" bindtap="onShow" disabled="{{busy}}">重新读取</button>
+</view>

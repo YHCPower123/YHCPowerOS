@@ -47,6 +47,7 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
                  Field("encodingAesKey", r"[A-Za-z0-9]{43}", secret=True, optional=True),
                  Field("profileUrl", r"https://mp\.weixin\.qq\.com/[!-~]{1,400}", optional=True)),
     "mini": (WECHAT_APP, WECHAT_SECRET),
+    "miniUpload": (Field("privateKey", "", secret=True, pem="private"),),  # read by mini_program.py, never written to a file
     "sms": (Field("accessKeyId", r"[A-Za-z0-9]{12,128}"), Field("accessKeySecret", r"[A-Za-z0-9]{16,128}", secret=True),
             Field("signName", r"[^\s\"\\]{2,20}"), Field("templateCode", r"[A-Za-z0-9_]{3,32}")),
     "wechatPay": (Field("mchid", r"[0-9]{1,32}"), Field("appid", r"wx[0-9a-f]{16}"), Field("merchantSerial", r"[A-Fa-f0-9]{1,64}"),
@@ -185,6 +186,8 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
         put(folder, "mini-program.json", dict(value))
         switch = "YHCPOWER_PRODUCTION_MINI_PRODUCT" if production else "YHCPOWER_STAGING_MINI_PRODUCT"
         return {} if switch in environment else {switch: "1"}
+    if section == "miniUpload":
+        return {}
     if section == "sms":
         put(folder, "aliyun-sms.json", dict(value))
         return {}
