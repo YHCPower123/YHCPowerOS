@@ -85,6 +85,12 @@ jobs:
           mkdir "$RUNNER_TEMP/out"; tar -xf site.tar -C "$RUNNER_TEMP/out"
           image="$RUNNER_TEMP/out/runtime.tar.gz"; [ -f "$image" ] || image=
           python scripts/release/site-publish.py testing "$RUNNER_TEMP/out/site" deploy/site/更新说明.txt ${image:+"$image"}
+      - name: 版本的发布说明
+        if: inputs.channel != 'stable'
+        continue-on-error: true # 说明文字没有写成，不影响网站发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/github-release.sh
       - name: 同步到 Gitee
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}

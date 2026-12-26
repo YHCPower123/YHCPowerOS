@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from yhcpower_platform.admin_staff.policy import Person, refusal
-from yhcpower_platform.data_supply.apply import plan
+from yhcpower_platform.data_supply.apply import outdated, plan
 from yhcpower_platform.data_supply.issuer import CODE, code_digest, gives_out, granted_parts, new_code
 from yhcpower_platform.data_supply.kinds import Places, digest, dumps, loads
 from yhcpower_platform.data_supply.receiver import Failed, Receiver, Source
@@ -27,6 +27,16 @@ def test_what_people_changed_here_stays():
     recorded = {"same": "s", "untouched": "u1", "edited": "e1", "stopped": "x"}
     assert plan(shipped, local, recorded, False) == {"new": "ADD", "same": "SAME", "untouched": "REPLACE", "edited": "KEEP", "stopped": "KEEP"}
     assert plan(shipped, local, recorded, True) == {"new": "ADD", "same": "SAME", "untouched": "REPLACE", "edited": "REPLACE", "stopped": "ADD"}
+
+
+def test_defaults_kept_here_are_never_older_than_the_new_suites():
+    row = lambda revision, value: {"simulation_preview_defaults": [{"model_code": "PV", "revision": revision, "defaults": value}]}
+    units = {"defaults:PV": row(9, "theirs")}
+    assert outdated({"defaults:PV": row(6, "ours")}, units, {"defaults:PV": "KEEP"}) == {"defaults:PV": row(10, "ours")}
+    assert outdated({"defaults:PV": row(9, "ours")}, units, {"defaults:PV": "KEEP"}) == {"defaults:PV": row(10, "ours")}
+    assert outdated({"defaults:PV": row(10, "ours")}, units, {"defaults:PV": "KEEP"}) == {}
+    assert outdated({"defaults:PV": row(6, "old")}, units, {"defaults:PV": "REPLACE"}) == {}
+    assert outdated({}, units, {"defaults:PV": "KEEP"}) == {}
 
 
 def test_a_licence_covers_its_kinds_and_provinces():

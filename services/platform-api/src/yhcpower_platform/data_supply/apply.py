@@ -14,6 +14,7 @@ from .kinds import ANCHORS, BY_KEY, CLIMATE_TABLE, EXPERIENCE, EXPERIENCE_TABLE,
 
 SYSTEM = UUID("00000000-0000-4000-8000-000000000001")  # The author of base data that no signed-in person made.
 BATCH = 2000
+NUMBERED = ("simulation_preview_defaults", "storage_threshold_settings")  # A parameter suite quotes these with their revision.
 
 
 class NeedsUpdate(Exception):
@@ -48,6 +49,18 @@ def plan(shipped: dict[str, str], local: dict[str, str], recorded: dict[str, str
         else:
             result[unit] = "REPLACE" if overwrite or now == before else "KEEP"
     return result
+
+
+def outdated(mine: dict[str, dict], units: dict[str, dict], steps: dict[str, str]) -> dict[str, dict]:
+    """Defaults that stay as this site saved them, although the new parameter suites were published with a later revision.
+    Desktops take a record that is newer than its suite and stop at an older one, so it gets the next number."""
+    found = {}
+    for unit, step in steps.items():
+        for table in NUMBERED if step == "KEEP" and unit in mine else ():
+            for here, new in zip(mine[unit].get(table, ()), units[unit].get(table, ())):
+                if here["revision"] <= new["revision"]:
+                    found[unit] = {table: [{**here, "revision": new["revision"] + 1}]}
+    return found
 
 
 def key_columns(kind: Kind) -> dict[str, str]:
@@ -176,6 +189,9 @@ async def apply_part(connection, part: dict, sha256: str, *, overwrite: bool = F
                 if "DATA_SUPPLY_COLUMN" in str(error) or "DATA_SUPPLY_TABLE" in str(error):
                     raise NeedsUpdate() from error
                 raise
+            renumbered = outdated(mine, units, steps)
+            await erase(connection, key_columns(kind), [mine[unit] for unit in renumbered])
+            await write(connection, list(renumbered.values()))
             changed = [unit for unit, step in steps.items() if step in ("ADD", "REPLACE")]
             for source in kind.parts:
                 if isinstance(source, Rows) and source.clock:
