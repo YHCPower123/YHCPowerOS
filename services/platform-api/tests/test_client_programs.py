@@ -15,7 +15,7 @@ import pytest
 from test_site_pages import CONTENT, ORIGIN, SIGNED_IN, Official, Accounts
 from yhcpower_platform import client_programs, site_identity
 from yhcpower_platform.admin_staff.policy import Person, change, refusal
-from yhcpower_platform.client_programs import PREFIX, DesktopPackages, create_client_download_router, create_client_programs_router
+from yhcpower_platform.client_programs import DOWNLOAD, PREFIX, DesktopPackages, create_client_download_router, create_client_programs_router
 from yhcpower_platform.identity_oem.product_web_login import PREFIX as WEB, WebLogin
 from yhcpower_platform.identity_oem.product_web_public import create_public_pages_router
 from yhcpower_platform.site_brand import BRAND
@@ -107,6 +107,7 @@ def test_the_package_carries_the_address_name_and_logo_of_this_site(site, monkey
     package = site.generate()["package"]
     assert (package["version"], package["name"], package["fileName"]) == ("1.2.3", "晴天能源", "晴天能源-桌面版-1.2.3.zip")
     link = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/link").json()["url"]
+    assert link.startswith(f"{ORIGIN}/api/")  # the gateway answers 404 for addresses it does not know
     assert site.client.get(link.replace("trial=1", "trial=0")).status_code == 404
     content = site.client.get(link).content
     assert (len(content), hashlib.sha256(content).hexdigest()) == (package["sizeBytes"], package["sha256"])
@@ -189,7 +190,7 @@ def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatc
     assert site.client.post(PREFIX + "/desktop/generate").status_code == 503
     client = FastAPI()
     client.include_router(create_client_download_router(DesktopPackages(None)))
-    assert TestClient(client).get("/download/desktop/x?until=1&key=1").status_code == 404
+    assert TestClient(client).get(DOWNLOAD + "x?until=1&key=1").status_code == 404
     staff = Person("2", "小王", roles=("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"))
     assert refusal(staff, "GET", PREFIX) == refusal(staff, "POST", PREFIX + "/desktop/generate") == "ADMIN_OWNER_REQUIRED"
     assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端管理", "生成安装包")
