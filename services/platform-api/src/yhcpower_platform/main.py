@@ -214,11 +214,14 @@ def create_app(
                              or resolved_settings.product_web_origin is None
                              or not mini_release and resolved_settings.product_web_origin != ORIGIN):
             raise ValueError("Mini-program login requires the product login and its own workspace")
+        # Until WeChat has approved the first released mini program, a new production site hands out codes for the
+        # trial version: the owner and the trial members can sign in. Remove the setting on the day of the release.
+        mini_version = "release" if mini_release and os.environ.get("YHCPOWER_MINI_TRIAL_CODES") != "1" else "trial"
         official = StagingWechatLogin(
             mini_product=mini_product, mini_release=mini_release,
             repository=StagingWechatLoginRepository(resolved_settings.database_url.get_secret_value()),
             identity=WechatIdentityClient.from_staging_credentials(
-                credentials_dir, mini_version="release" if mini_release else "trial"),
+                credentials_dir, mini_version=mini_version),
             sms=AliyunSms(directory=credentials_dir),
             origin=resolved_settings.wechat_login_origin or ORIGIN,
             admin_identity=(load_platform_admin_wechat(resolved_settings.platform_admin_wechat_file)

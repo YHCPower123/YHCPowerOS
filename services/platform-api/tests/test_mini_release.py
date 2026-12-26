@@ -23,6 +23,8 @@ QR = "data:image/png;base64,iVBORw0KGgo="
 
 
 class Site:
+    version = "release"
+
     def __init__(self, tmp_path, monkeypatch, admin_app=MINI_APP):
         self.scans, self.sessions, self.calls, self.who = {}, {}, [], WechatIdentity(MINI_APP, OPERATOR, "union")
         binding = tmp_path / "operator.json"
@@ -47,7 +49,7 @@ class Site:
         self.admin = TestClient(app, base_url=ADMIN, headers={"Origin": ADMIN, "X-YHCPower-Client-Id": "platform-admin"})
 
     def qr(self, client, scene):
-        assert client._mini_version == "release"
+        assert client._mini_version == self.version
         self.scene = scene
         return QR
 
@@ -73,6 +75,12 @@ class Site:
 
     def phone(self, action):
         return self.web.post(LOGIN + "/mini/authorize", json={"scene": self.scene, "code": "c", "action": action})
+
+
+def test_codes_open_the_trial_version_until_the_mini_program_is_released(tmp_path, monkeypatch):
+    monkeypatch.setenv("YHCPOWER_MINI_TRIAL_CODES", "1")
+    monkeypatch.setattr(Site, "version", "trial")
+    assert Site(tmp_path, monkeypatch).web.post(LOGIN + "/start").status_code == 200
 
 
 def test_web_and_admin_scans_both_open_the_released_mini_program(tmp_path, monkeypatch):
