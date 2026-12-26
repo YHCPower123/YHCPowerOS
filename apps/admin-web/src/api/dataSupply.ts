@@ -59,4 +59,4 @@ export const dataUpdates = {
 export const placeNames = (countries: readonly Readonly<{ name: string; provinces: readonly string[] }>[], most = 100): string =>
   countries.map(row => !row.provinces.length ? row.name : row.name + (row.provinces.length > most ? ` ${row.provinces.length} 个省` : `（${row.provinces.join('、')}）`)).join('、');
 
-export const size = (bytes: number): string => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+export const size = (bytes: number): string => bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(1)} GB` : bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB` : `${Math.ceil(bytes / 1024)} KB`;

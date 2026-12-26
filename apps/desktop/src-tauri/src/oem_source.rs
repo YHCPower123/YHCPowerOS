@@ -25,6 +25,8 @@ pub(crate) const FOLDER: &str = "installation-source";
 const DESCRIPTOR: &str = "oem-brand.json";
 const SIGNATURE: &str = "oem-brand.sig";
 const LOGO: &str = "oem-logo.png";
+/// The brand of an OEM package, which an update of the site edition carries on.
+pub(crate) const BRAND: [&str; 3] = [DESCRIPTOR, SIGNATURE, LOGO];
 const INSTALLATION: &str = "installation.dat";
 /// The same words are in `OemDesktopPackage.cs`.
 const PURPOSE: &[u8] = b"YHCPowerOS:installation-source:v1";
@@ -139,9 +141,9 @@ fn source() -> Option<&'static Source> {
     static SOURCE: OnceLock<Option<Source>> = OnceLock::new();
     SOURCE
         .get_or_init(|| {
-            let key = STANDARD.decode(option_env!("YHC_OEM_PUBLIC_KEY_DER")?).ok()?;
+            let key = STANDARD.decode(crate::site::brand_key()?).ok()?;
             crate::green_software_update::root().ok()?;
-            read(&std::env::current_exe().ok()?, &key, option_env!("YHC_PRODUCT_ENVIRONMENT")?)
+            read(&std::env::current_exe().ok()?, &key, crate::site::environment()?)
         })
         .as_ref()
 }
@@ -167,14 +169,12 @@ fn shown(app: &AppHandle, source: &Source) -> bool {
 
 /// What to show without an account brand; null means 源和储.
 pub(crate) fn view(app: &AppHandle) -> Value {
-    if let Some(site) = crate::site::current() {
-        return site.brand();
-    }
     match source().filter(|source| shown(app, source)) {
         Some(source) => json!({
             "name": source.name,
             "logoUrl": format!("data:image/png;base64,{}", STANDARD.encode(&source.logo)),
         }),
+        None if crate::site::edition() => crate::site::current().map_or(Value::Null, crate::site::Site::brand),
         None => portable::read_packaged_brand().unwrap_or(Value::Null),
     }
 }
@@ -192,14 +192,15 @@ fn follow_shortcut(app: &AppHandle, source: &Source, active: bool) -> Option<()>
     let state = state_path(app)?;
     let state = state.parent()?;
     fs::create_dir_all(state).ok()?;
-    let edition = if option_env!("YHC_PRODUCT_ENVIRONMENT") == Some("staging") { " 测试版" } else { "" };
+    // The installer of the site edition adds nothing to a name.
+    let edition = if !crate::site::edition() && option_env!("YHC_PRODUCT_ENVIRONMENT") == Some("staging") { " 测试版" } else { "" };
     PackageShortcut {
         executable: &exe,
         desktop: &desktop,
         state_dir: state,
         brand_name: &format!("{}{edition}", source.name),
         brand_icon: &exe.parent()?.join(FOLDER).join("icon.ico"),
-        standard_name: &format!("源和储 YHCPowerOS{edition}"),
+        standard_name: &crate::site::current().map_or_else(|| format!("源和储 YHCPowerOS{edition}"), |site| site.name.clone()),
     }
     .follow(active)
     .ok()

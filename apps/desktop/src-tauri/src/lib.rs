@@ -2223,6 +2223,9 @@ fn run_normal() {
             let directory = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&directory)?;
             let path = directory.join("desktop-local.sqlite3");
+            if let Err(error) = site::take_over(&directory, &path) {
+                eprintln!("earlier projects: {error}");
+            }
             let mut db = working_draft::open_database(&path).map_err(std::io::Error::other)?;
             if option_env!("YHC_CATALOG_ENABLED").is_some() {
                 let resource_root = app.path().resource_dir()?.join("resources/catalog/global");
@@ -2253,6 +2256,12 @@ fn run_normal() {
                 if let Some(additions) = portable_catalog::load_additions(&seed_root).map_err(std::io::Error::other)? {
                     additions.install(&mut db).map_err(std::io::Error::other)?;
                     access = access.with_catalog_additions(additions);
+                }
+                if let Some(root) = site::data("projects") {
+                    match bundled_projects::install(&root, &mut db, bundled_projects::SITE_SHA256) {
+                        Ok(samples) => { app.manage(samples); }
+                        Err(error) => eprintln!("site projects: {error}"),
+                    }
                 }
                 if let Some(sha)=option_env!("YHC_BUNDLED_PROJECTS_SHA256") {
                     let samples=bundled_projects::install(&seed_root,&mut db,sha).map_err(std::io::Error::other)?;

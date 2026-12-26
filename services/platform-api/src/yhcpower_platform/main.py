@@ -174,6 +174,7 @@ def create_app(
     from .system_update import create_system_update_router
     app.include_router(create_system_update_router(os.environ.get("YHCPOWER_UPDATER_DIR")))
     from .client_programs import DesktopPackages, create_client_download_router, create_client_programs_router
+    from .download_limits import DownloadLimits
     desktop_packages = DesktopPackages(os.environ.get("YHCPOWER_DESKTOP_DIR"))
     app.include_router(create_client_download_router(desktop_packages))
     from .site_config_routes import create_site_config_router, create_verification_router
@@ -427,7 +428,7 @@ def create_app(
         from .identity_oem.product_voice import TencentVoice, create_voice_router
         from .identity_oem.product_web_public import create_public_pages_router
         app.include_router(create_public_pages_router(web, download_settings_repository, resolved_settings.wechat_login_credentials_dir,
-                                                      desktop_packages))
+                                                      desktop_packages, DownloadLimits(desktop_packages.base) if desktop_packages.base else None))
         if voice is None and resolved_settings.voice_asr_credential_file is not None:
             voice = TencentVoice(resolved_settings.voice_asr_credential_file)
         if voice is not None:
@@ -640,8 +641,8 @@ def create_app(
     if signing_key and resolved_settings.environment in ("staging", "production"):
         try:
             oem_signer = BrandSigner(resolved_settings.environment, signing_key)
-            if program_key:
-                oem_packages = PackageSigner(resolved_settings.environment, signing_key, program_key)
+            if program_key or desktop_packages.base:
+                oem_packages = PackageSigner(resolved_settings.environment, signing_key, program_key, desktop_packages.issued)
         except (OSError, TypeError, ValueError):
             logging.getLogger(__name__).error("OEM signing configuration is invalid")
     commerce = ProductCommerce(

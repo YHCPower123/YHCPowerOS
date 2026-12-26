@@ -2,13 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { beijing } from '../api/messages';
 import UpdateFileList from '../components/UpdateFileList.vue';
-import { SiteAway, systemUpdate, type LineKey, type SystemUpdate, type UpdateJob, type UpdateLine, type UpdateStep } from '../api/systemUpdate';
+import { size } from '../api/dataSupply';
+import { SiteAway, systemUpdate, type LineKey, type SiteVersion, type SystemUpdate, type UpdateJob, type UpdateLine, type UpdateStep } from '../api/systemUpdate';
 
 const steps: readonly { key: UpdateStep; title: string }[] = [
   { key: 'DOWNLOAD', title: '下载' }, { key: 'VERIFY', title: '比对文件' }, { key: 'BACKUP', title: '备份数据' }, { key: 'SWITCH', title: '更换版本' }, { key: 'CHECK', title: '检查新版本' },
 ];
 const saved = shallowRef<SystemUpdate | null>(null), busy = ref(false), away = ref(false), error = ref('');
-const asking = ref<'update' | 'rollback' | null>(null), followed = ref(false);
+const asking = ref<'update' | 'rollback' | null>(null), target = shallowRef<SiteVersion | null>(null), count = ref(5), followed = ref(false);
 const job = computed(() => saved.value?.job ?? null);
 const working = computed(() => !!saved.value?.waiting || !!saved.value?.checking || job.value?.state === 'RUNNING');
 const at = computed(() => steps.findIndex(row => row.key === job.value?.step));
@@ -20,12 +21,16 @@ const name = (row: { version: string | null; release: string }) => `${row.versio
 const compared = computed(() => followed.value && !saved.value?.waiting && job.value && job.value.state !== 'RUNNING' ? job.value.files ?? null : null);
 const result = (row: UpdateJob) => row.state === 'DONE' ? row.files?.checked ? `已完成，${row.files.checked} 个文件比对一致` : '已完成' : row.state === 'FAILED' ? row.message ?? '没有完成' : '进行中';
 
-let timer: ReturnType<typeof setTimeout> | undefined, open = true;
+let timer: ReturnType<typeof setTimeout> | undefined, open = true, counted = false;
+const short = computed(() => { const space = saved.value?.space; return !!space && space.free < space.needed; });
+const countable = computed(() => Number.isInteger(count.value) && count.value >= 1 && count.value <= 100);
+function back(row: SiteVersion) { target.value = row; asking.value = 'rollback'; }
 async function follow() {
   clearTimeout(timer);
   try {
     saved.value = await systemUpdate.load();
     away.value = false;
+    if (!counted) { count.value = saved.value.keep ?? 5; counted = true; }
     if (job.value?.state === 'RUNNING') followed.value = true;
   } catch (reason) {
     // The site itself is exchanged during an update, so not answering for a while is expected then.
@@ -42,7 +47,7 @@ async function ask(work: () => Promise<SystemUpdate>) {
   clearTimeout(timer);
   if (open) timer = setTimeout(follow, 2000);
 }
-const confirm = () => ask(() => asking.value === 'update' ? systemUpdate.update(saved.value!.available!.release) : systemUpdate.rollback(saved.value!.previous!.release));
+const confirm = () => ask(() => asking.value === 'update' ? systemUpdate.update(saved.value!.available!.release) : systemUpdate.rollback(target.value!.release));
 const reload = () => location.reload();
 onMounted(follow);
 onBeforeUnmount(() => { open = false; clearTimeout(timer); });
@@ -84,17 +89,36 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <p v-else-if="saved.checkedAt && !saved.checkError">已经是最新版本。</p>
         <p v-if="saved.checkError" class="muted">{{ saved.checkError }}</p>
         <p v-if="saved.checkedAt" class="muted">上次检查：{{ beijing(saved.checkedAt) }}</p>
+        <p v-if="short && saved.available" class="notice error" role="alert" data-short>服务器只剩 {{ size(saved.space!.free) }}，更新至少需要 {{ size(saved.space!.needed) }}。请先减少保留的旧版本或桌面安装包，或者给服务器加硬盘。</p>
         <div v-if="asking" class="confirm" role="group" :aria-label="asking === 'update' ? '确认更新' : '确认退回'">
           <p v-if="asking === 'update'">先下载全部文件并逐个比对，有一个没下载完或对不上，就不更新，网站不受影响。比对通过后自动备份数据。更换版本时网站会停几分钟，如果新版本检查不通过，会自动换回现在的版本。</p>
-          <p v-else>网站会停一两分钟，换回 {{ name(saved.previous!) }}。只换程序，这段时间录入的数据都保留。</p>
+          <p v-else>网站会停一两分钟，换回 {{ name(target!) }}。只换程序，这段时间录入的数据都保留。</p>
           <div class="actions"><button :disabled="busy" data-confirm @click="confirm">{{ asking === 'update' ? '开始更新' : '开始退回' }}</button>
             <button type="button" class="quiet" :disabled="busy" @click="asking = null">取消</button></div>
         </div>
         <div v-else class="actions">
-          <button v-if="saved.available" :disabled="busy || working || saved.state !== 'READY'" data-update @click="asking = 'update'">更新</button>
+          <button v-if="saved.available" :disabled="busy || working || short || saved.state !== 'READY'" data-update @click="asking = 'update'">更新</button>
           <button type="button" class="quiet" :disabled="busy || working || saved.state !== 'READY'" data-check @click="ask(systemUpdate.check)">检查新版本</button>
-          <button v-if="saved.previous" type="button" class="quiet" :disabled="busy || working || saved.state !== 'READY'" data-rollback @click="asking = 'rollback'">退回上一个版本</button>
+          <button v-if="saved.previous && !saved.versions" type="button" class="quiet" :disabled="busy || working || saved.state !== 'READY'" data-rollback @click="back(saved.previous)">退回上一个版本</button>
         </div>
+      </section>
+
+      <section v-if="saved.versions" class="card" data-versions>
+        <h3>可以退回的旧版本</h3>
+        <div v-if="saved.versions.length" class="table-scroll" tabindex="0"><table>
+          <thead><tr><th>版本</th><th>制作时间</th><th>操作</th></tr></thead>
+          <tbody><tr v-for="row in saved.versions" :key="row.release"><td>{{ name(row) }}</td><td class="when">{{ row.builtAt ? beijing(row.builtAt) : '' }}</td>
+            <td><button v-if="row.safe" type="button" class="quiet" :disabled="busy || working || !!asking || saved.state !== 'READY'" :data-back="row.release" @click="back(row)">退回到这个版本</button>
+              <span v-else class="muted">数据库已改动，不能退回</span></td></tr></tbody>
+        </table></div>
+        <p v-else class="muted">还没有旧版本。</p>
+        <form class="keep" @submit.prevent="ask(() => systemUpdate.keep(count))">
+          <label>保留几个旧版本 <input v-model.number="count" type="number" min="1" max="100" required :disabled="busy || working" data-keep /></label>
+          <button type="submit" class="quiet" :disabled="busy || working || !countable || count === saved.keep || saved.state !== 'READY'" data-keep-save>保存</button>
+        </form>
+        <p class="muted">满了这个数量，才删除最早的一个。最多 100 个。<template v-if="count < (saved.versions.length ?? 0)">改小以后，多出来的旧版本会马上删除。</template></p>
+        <p v-if="saved.space" class="muted" data-space>每个版本最多约 {{ size(saved.space.each) }}，留满 {{ countable ? count : saved.keep }} 个约需 {{ size(saved.space.each * (countable ? count : saved.keep!)) }}。
+          现在网站各版本共占 {{ size(saved.space.versions) }}，桌面安装包 {{ size(saved.space.desktop) }}，数据备份 {{ size(saved.space.backups) }}。服务器还剩 {{ size(saved.space.free) }}，共 {{ size(saved.space.total) }}。</p>
       </section>
 
       <section v-if="saved.lines?.length" class="card" data-lines>
@@ -130,6 +154,8 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
 .lines li { padding: .3rem 0; }
 [aria-pressed='true'] { font-weight: 600; outline: 2px solid var(--yhc-control-line); }
 .actions, .confirm { margin-top: 1rem; }
+.keep { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
+.keep input { width: 5rem; }
 .when { white-space: nowrap; }
 .result { min-width: 16rem; white-space: normal; }
 </style>

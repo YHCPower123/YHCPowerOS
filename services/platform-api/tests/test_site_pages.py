@@ -15,14 +15,17 @@ import httpx
 import pytest
 
 from test_platform_contact_settings import ACTOR, context
+from yhcpower_platform import download_limits
+from yhcpower_platform.download_limits import GB, DownloadLimits, Limits
 from yhcpower_platform.identity_oem import product_voice, service_account_welcome
 from yhcpower_platform.identity_oem.account_service import AccountError
 from yhcpower_platform.identity_oem.product_voice import create_voice_router, signed_headers
 from yhcpower_platform.identity_oem.product_web_login import PREFIX, SESSION, WebLogin
-from yhcpower_platform.identity_oem.product_web_public import create_public_pages_router
+from yhcpower_platform.identity_oem.product_web_public import create_public_pages_router, download_content
 from yhcpower_platform.main import create_app
+from yhcpower_platform.notifications.work_notices import download_notices
 from yhcpower_platform.settings import Settings
-from yhcpower_platform.system_settings import content
+from yhcpower_platform.system_settings import content, downloads
 from yhcpower_platform.system_settings.models import SystemSettingsError
 
 ORIGIN = 'https://web.example.test'
@@ -97,7 +100,7 @@ def test_introduction_and_download_page(tmp_path):
     assert 'href="/workspace"' not in about.text
     page = web.get('/download').text
     assert 'https://pan.baidu.com/s/abc?pwd=ra2u' in page and '提取码 ra2u' in page and '301 MB' in page
-    assert '夸克网盘' not in page and '服务器下载' not in page and '__' not in page
+    assert '夸克网盘' not in page and '备用下载' not in page and '__' not in page
     assert web.get('/download', headers={'host': 'other.test'}).status_code == 403
     assert web.get(PREFIX + '/download', headers=SIGNED_IN).status_code == 404
 
@@ -113,14 +116,57 @@ def test_the_page_stays_up_without_settings():
 
 def test_server_download_is_signed_and_needs_a_sign_in(tmp_path):
     (tmp_path / 'backup-download-cdn.key').write_text('cdnkey123\n')
-    web = site(lambda login: create_public_pages_router(login, Store(serverUrl=INSTALLER), tmp_path))
-    assert 'href="/download/verify"' in web.get('/download').text
+    limits = DownloadLimits(tmp_path)
+    web = site(lambda login: create_public_pages_router(login, Store(serverUrl=INSTALLER), tmp_path, None, limits))
+    page = web.get('/download').text
+    assert page.index('百度网盘') < page.index('href="/download/verify"')
     assert "frame-src 'self'" in web.get('/download/verify').headers['content-security-policy']
     assert web.get(PREFIX + '/download').status_code == 401
-    url = urlsplit(web.get(PREFIX + '/download', headers=SIGNED_IN).json()['url'])
+    assert web.get(PREFIX + '/download', headers=SIGNED_IN).json() == {'open': True, 'account': 3} and limits.view()['times'] == 0
+    assert web.post(PREFIX + '/download', headers={**SIGNED_IN, 'origin': 'https://evil.test'}).status_code == 403
+    url = urlsplit(web.post(PREFIX + '/download', headers=SIGNED_IN).json()['url'])
     stamp, nonce, user, digest = url.query.removeprefix('sign=').split('-')
     assert url._replace(query='').geturl() == INSTALLER and abs(int(stamp) - time.time()) < 5
     assert digest == md5(f'{url.path}-{stamp}-{nonce}-{user}-cdnkey123'.encode()).hexdigest()
+
+
+def test_the_spare_download_is_limited(tmp_path, monkeypatch):
+    size, limits = CONTENT['sizeBytes'], DownloadLimits(tmp_path)
+    limits.save(Limits(account=2, address=3, gigabytes=1))
+    assert [limits.take('a', '1.1.1.1', size) for _ in range(3)] == [None, None, 'DOWNLOAD_LIMIT_ACCOUNT']
+    assert limits.take('b', '1.1.1.1', size) is None and limits.full()['times'] == 3
+    assert limits.take('c', '1.1.1.1', size) == 'DOWNLOAD_LIMIT_DAY' and not limits.open(size)
+    limits.save(Limits(account=2, address=3, gigabytes=2))
+    assert limits.take('c', '1.1.1.1', size) == 'DOWNLOAD_LIMIT_ADDRESS' and limits.take('c', '2.2.2.2', size) is None
+    assert limits.view()['bytes'] == 4 * size and limits.full() is None
+    monkeypatch.setattr(download_limits, 'today', lambda: '2099-01-01')
+    assert limits.view()['times'] == 0 and limits.take('a', '1.1.1.1', size) is None
+    assert limits.update('1.1.1.1', 9 * GB) and not limits.update('1.1.1.1', 2 * GB) and limits.update('2.2.2.2', 2 * GB)
+
+    (tmp_path / 'backup-download-cdn.key').write_text('cdnkey123')
+    limits.save(Limits(gigabytes=1, account=2))
+    web = site(lambda login: create_public_pages_router(login, Store(serverUrl=INSTALLER), tmp_path, None, limits))
+    ask = lambda: web.post(PREFIX + '/download', headers=SIGNED_IN)
+    assert [ask().status_code, ask().status_code] == [200, 200] and ask().json()['detail'] == 'DOWNLOAD_LIMIT_DAY'
+    page = web.get('/download').text
+    assert '名额已经用完' in page and '/download/verify' not in page and '百度网盘' in page
+    assert web.get(PREFIX + '/download', headers=SIGNED_IN).json()['open'] is False
+    limits.save(Limits(enabled=False))
+    assert '备用下载' not in web.get('/download').text and ask().status_code == 404
+
+
+def test_the_net_disks_say_which_version_they_hold():
+    channels = [{**CONTENT['channels'][0], 'version': '0.1.99'}, {**CONTENT['channels'][1], 'enabled': True, 'version': '0.2.23'}, *CONTENT['channels'][2:]]
+    value = {**CONTENT, 'version': '0.2.23', 'channels': channels}
+    page = download_content(value, None)
+    assert '版本 0.1.99，装好后可以在软件里升级' in page and '版本 0.2.23<' in page
+    assert '0.1.87，新版本正在上传' in download_content({**value, 'channels': [{**channels[0], 'version': '0.1.87'}]}, None)
+    assert [row['id'] for row in downloads.behind(value)] == ['baidu'] and downloads.behind(CONTENT) == []
+    class Quiet:
+        full = staticmethod(lambda: {'bytes': 20 * GB, 'gigabytes': 20})
+    (disk, text), (full, limit) = download_notices(value, Quiet, '2026-12-27')
+    assert disk == 'disk:0.2.23' and '百度网盘（0.1.99）' in text and '夸克' not in text
+    assert full == 'download-limit:2026-12-27' and '20.0 GB' in limit
 
 
 def test_download_settings_are_edited_by_administrators_only():
@@ -143,7 +189,7 @@ def test_download_settings_are_edited_by_administrators_only():
                           {'channels': other}, {'channels': [{**CONTENT['channels'][0], 'url': ''}, *CONTENT['channels'][1:]]}):
                 assert (await client.put(path, json={**body, **wrong}, headers=admin)).status_code == 422, wrong
             saved = await client.put(path, json=body, headers=admin)
-            assert saved.json() == {**CONTENT, 'serverUrl': INSTALLER, 'revision': 2}
+            assert saved.json() == {**CONTENT, 'serverUrl': INSTALLER, 'revision': 2, 'channels': [{**channel, 'version': ''} for channel in CONTENT['channels']]}
             assert (await client.put(path, json=body, headers=admin)).status_code == 409
     asyncio.run(run())
 

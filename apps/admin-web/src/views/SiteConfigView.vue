@@ -53,6 +53,7 @@ const { part, parts, openPart } = usePageParts(() => [
   ...accounts('payment', '收款'),
   { key: 'ai', title: 'AI 模型', icon: 'recognition', text: 'AI 对话和电费单识别用的模型账号，以及是否启用。', section: 'AI' },
   ...accounts('ai', 'AI'),
+  ...accounts('files', '更新和同步'),
   { key: 'update-time', title: '桌面软件检查更新的时间', icon: 'clock', text: '桌面软件启动后多久检查一次更新。', section: '更新和同步' },
   { key: 'articles', title: '公众号文章同步', icon: 'message', text: '把公众号已发布的文章收进知识库。', section: '更新和同步' },
 ]);

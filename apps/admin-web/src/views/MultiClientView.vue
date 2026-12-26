@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { clientPrograms, reason, type ClientPrograms, type DesktopOptions as Options, type DesktopPackage } from '../api/clientPrograms';
+import { clientPrograms, reason, type ClientPrograms, type DesktopOptions as Options, type DesktopPackage, type DownloadLimits } from '../api/clientPrograms';
 import { size } from '../api/dataSupply';
 import { beijing } from '../api/messages';
 import PageCards from '../components/PageCards.vue';
@@ -10,14 +10,14 @@ import DesktopOptions from './DesktopOptions.vue';
 import DownloadPageSettings from './DownloadPageSettings.vue';
 
 const saved = shallowRef<ClientPrograms | null>(null), busy = ref(false), error = ref(''), followed = ref(false);
-const asking = ref<'publish' | 'withdraw' | null>(null), settings = ref(0), notice = ref('');
+const asking = ref<'publish' | 'withdraw' | null>(null), target = shallowRef<DesktopPackage | null>(null), count = ref<number | null>(null), settings = ref(0), notice = ref('');
 const desktop = computed(() => saved.value?.desktop), job = computed(() => desktop.value?.job ?? null);
 const mini = computed(() => saved.value?.mini), miniRunning = computed(() => mini.value?.job?.state === 'RUNNING');
 const running = computed(() => job.value?.state === 'RUNNING');
 const fresh = computed(() => !!desktop.value?.package && desktop.value.package.id !== desktop.value.published?.id);
 const choice = ref<Options | null>(null);
 const contents = (row: Options) => [row.data === 'NONE' ? '不带基础数据' : `带${row.countries.map(code => desktop.value?.countries.find(item => item.code === code)?.name ?? code).join('、')}${row.data === 'ALL' ? '全部' : '省级'}基础数据`,
-  ...(row.simulator ? ['带仿真机'] : [])].join('，');
+  ...(row.simulator ? ['带仿真机'] : []), ...(row.projects ? ['带示例项目'] : [])].join('，');
 const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${beijing(row.createdAt)} 生成`;
 const progress = computed(() => job.value?.step === 'PACK' ? '正在放入本站的网址、名称和 LOGO，大约一分钟'
   : job.value?.step === 'DATA' ? `正在整理基础数据${job.value.percent == null ? '' : ` ${job.value.percent}%`}`
@@ -34,13 +34,20 @@ const behind = computed(() => {
 const miniProgress = computed(() => mini.value?.job?.step === 'UPLOAD' ? '正在上传到微信，大约一分钟'
   : `第一次上传，正在准备微信的上传工具${mini.value?.job?.percent == null ? '' : ` ${mini.value.job.percent}%`}`);
 
+const cloud = computed(() => {
+  const storage = desktop.value!.storage;
+  return storage.state === 'READY' ? '备用下载走对象存储，不占用服务器带宽。' : storage.state === 'RUNNING' ? `正在把安装包放到对象存储${storage.percent == null ? '' : ` ${storage.percent}%`}，完成前备用下载先走服务器。`
+    : storage.state === 'FAILED' ? `安装包没有放到对象存储，备用下载仍走服务器。${reason(storage.message ?? '')}` : '备用下载现在走服务器，会占用服务器带宽。到系统配置填写“对象存储”后，自动改走对象存储。';
+});
+
 const { part, parts, openPart } = usePageParts(() => {
   const made = desktop.value, site = saved.value?.site, small = mini.value;
   return [
     { key: 'desktop', title: '桌面端程序', icon: 'product', text: '选择带哪些数据，生成 Windows 安装包和更新包，试装后发布。',
       ...(running.value ? { state: '正在生成', todo: true } : fresh.value ? { state: `${made!.package!.version} 等您试装和发布`, todo: true }
         : made?.published ? { state: made.outdated ? '可以重新生成' : `下载页提供 ${made.published.version}`, todo: !!made.outdated } : made ? { state: '还没有发布', todo: true } : {}) },
-    { key: 'download', title: '桌面端下载页', icon: 'release', text: '用户下载桌面端的页面：版本号、网盘链接和安装包信息。' },
+    { key: 'download', title: '桌面端下载页', icon: 'release', text: '用户下载桌面端的页面：网盘链接、版本号，和备用下载的限制。',
+      ...(made?.disks.behind.length ? { state: `网盘还没有 ${made.disks.version}`, todo: true } : {}) },
     { key: 'mini', title: '小程序', icon: 'notice', text: '用本站的名称和网址生成微信小程序，上传到微信。',
       ...(miniRunning.value ? { state: '正在上传', todo: true } : !small ? {} : !small.appId ? { state: '还没有填写 AppID', todo: true }
         : small.uploaded ? { state: small.changed ? '有变化，可以重新上传' : small.uploaded.version === small.version ? `已上传 ${small.uploaded.version}` : `微信上是 ${small.uploaded.version}，系统是 ${small.version}`, todo: small.changed } : { state: '还没有上传', todo: true }) },
@@ -53,8 +60,10 @@ let timer: ReturnType<typeof setTimeout> | undefined, open = true;
 function take(value: ClientPrograms) {
   saved.value = value; clearTimeout(timer);
   choice.value ??= value.desktop.options;
+  count.value ??= value.desktop.keep;
+  if (!limits.value) { const { enabled, account, address, gigabytes } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes }; }
   if (running.value) followed.value = true;
-  if (open && (running.value || miniRunning.value || value.checking)) timer = setTimeout(follow, 2000);
+  if (open && (running.value || miniRunning.value || value.checking || value.desktop.storage.state === 'RUNNING')) timer = setTimeout(follow, 2000);
 }
 async function follow() {
   try { take(await clientPrograms.load()); }
@@ -67,8 +76,11 @@ async function run(work: () => Promise<ClientPrograms>, done = '') {
   catch (failure) { error.value = failure instanceof Error ? failure.message : '操作没有完成，请稍后重试。'; }
   finally { busy.value = false; asking.value = null; }
 }
-const confirm = () => asking.value === 'publish' ? run(() => clientPrograms.publish(desktop.value!.package!.id), '已发布到下载页。')
+const confirm = () => asking.value === 'publish' ? run(() => clientPrograms.publish(target.value!.id), '已发布到下载页。')
   : run(clientPrograms.withdraw, '已退回，下载页恢复为原来的内容。');
+function offer(row: DesktopPackage) { target.value = row; asking.value = 'publish'; }
+const limits = ref<{ -readonly [key in keyof DownloadLimits]: DownloadLimits[key] } | null>(null);
+const countable = computed(() => Number.isInteger(count.value) && count.value! >= 2 && count.value! <= 100);
 async function download(row: DesktopPackage) {
   busy.value = true; error.value = '';
   try { location.assign(await clientPrograms.link(row.id)); }
@@ -117,20 +129,32 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <p v-if="desktop.outdated && !running">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
 
         <div v-if="asking" class="confirm" role="group" :aria-label="asking === 'publish' ? '确认发布' : '确认退回'">
-          <p v-if="asking === 'publish'">发布后，用户登录网站就能从本站服务器下载 {{ desktop.package!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。网盘里的安装包不会自动更换，需要您另外上传。</p>
+          <p v-if="asking === 'publish'">发布后，下载页的备用下载换成 {{ target!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。用户主要从网盘下载，网盘里的安装包不会自动更换，需要您另外上传。<template v-if="target!.id !== desktop.package?.id">这不是最新的一个：已经装了更新版本的用户不受影响，以后有新版本也先由您发布一次，才会再自动更新。</template></p>
           <p v-else>{{ desktop.previous ? `下载页换回 ${describe(desktop.previous)}。` : '下载页不再提供本站生成的安装包，版本号恢复为原来填写的。' }}已经装好的软件不受影响。</p>
           <div class="actions"><button type="button" :disabled="busy" data-confirm @click="confirm">{{ asking === 'publish' ? '发布' : '退回' }}</button>
             <button type="button" class="quiet" :disabled="busy" @click="asking = null">取消</button></div>
         </div>
         <div v-else class="actions">
           <button v-if="desktop.package" type="button" class="quiet" :disabled="busy || running" data-download @click="download(desktop.package)">下载试装</button>
-          <button v-if="fresh" type="button" :disabled="busy || running" data-publish @click="asking = 'publish'">发布到下载页</button>
+          <button v-if="fresh" type="button" :disabled="busy || running" data-publish @click="offer(desktop.package!)">发布到下载页</button>
           <button v-if="desktop.published" type="button" class="quiet" :disabled="busy || running" data-withdraw @click="asking = 'withdraw'">{{ desktop.previous ? '退回上一版' : '不再提供' }}</button>
           <button type="button" class="quiet" :disabled="busy || running || saved.checking || saved.updater !== 'READY'" data-check @click="run(clientPrograms.check)">{{ saved.checking ? '正在检查…' : '检查新版本' }}</button>
         </div>
         <label class="automatic"><input type="checkbox" :checked="desktop.automatic !== 'OFF'" :disabled="busy" data-automatic @change="run(() => clientPrograms.automatic(($event.target as HTMLInputElement).checked))">有新版本时，自动生成安装包并更新下载页</label>
         <p v-if="desktop.automatic === 'WAITING'" class="muted" data-automatic-waiting>先由您试装并发布一次，之后的新版本才会自动更新。</p>
-        <p v-if="desktop.published" class="muted">从本站下载会占用服务器带宽。下载的人多时，请把安装包传到网盘，再到<button type="button" class="link" @click="openPart('download')">桌面端下载页</button>填写分享链接。</p>
+        <p v-if="desktop.published" class="muted">用户主要从网盘下载：把安装包传到网盘，再到<button type="button" class="link" @click="openPart('download')">桌面端下载页</button>更新版本号。{{ cloud }}</p>
+      </section>
+      <section v-if="desktop.packages.length" class="card" data-packages>
+        <h3>保留的安装包</h3>
+        <ul class="packages"><li v-for="row in desktop.packages" :key="row.id" :data-kept="row.id"><span>{{ describe(row) }}<b v-if="row.id === desktop.published?.id">（下载页正在提供）</b></span>
+          <span class="actions"><button type="button" class="quiet" :disabled="busy" @click="download(row)">下载</button>
+            <button v-if="row.id !== desktop.published?.id && row.id !== desktop.package?.id" type="button" class="quiet" :disabled="busy || running || !!asking" data-again @click="offer(row)">发布这一个</button></span></li></ul>
+        <form class="automatic" @submit.prevent="run(() => clientPrograms.keep(count!), '已保存。')">
+          <label>保留几个安装包 <input v-model.number="count" type="number" min="2" max="100" required :disabled="busy" data-keep /></label>
+          <button type="submit" class="quiet" :disabled="busy || running || !countable || count === desktop.keep" data-keep-save>保存</button>
+        </form>
+        <p class="muted">满了这个数量，才删除最早的一个，最多 100 个。最新的和下载页正在提供的不会删除。<template v-if="countable && count! < desktop.packages.length">改小以后，多出来的安装包会马上删除。</template></p>
+        <p class="muted" data-space>最大的一个 {{ size(desktop.space.each) }}，留满 {{ countable ? count : desktop.keep }} 个约需 {{ size(desktop.space.each * (countable ? count! : desktop.keep)) }}。现在共占 {{ size(desktop.space.used) }}，服务器还剩 {{ size(desktop.space.free) }}。空间不够时会停止生成并提示，不会提前删除。</p>
       </section>
       <section v-if="!running && !asking" class="card" data-choices>
         <h3>{{ desktop.package ? '重新生成' : '生成安装包' }}</h3>
@@ -139,7 +163,21 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
         <p class="muted">自动生成的新版本也按最近一次的选择。</p>
       </section>
       </PagePart>
-      <PagePart :active="part === 'download'"><section class="catalog-view settings-view"><DownloadPageSettings :key="settings" /></section></PagePart>
+      <PagePart :active="part === 'download'"><section class="catalog-view settings-view"><DownloadPageSettings :key="settings" @saved="run(clientPrograms.load)" /></section>
+      <section v-if="limits" class="card limits" data-limits>
+        <h3>备用下载</h3>
+        <p>网盘打不开时，用户用微信扫码验证，再从本站下载。下载链接两分钟内有效，次数和流量每天零点重新计算。</p>
+        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。</p>
+        <form @submit.prevent="run(() => clientPrograms.limits(limits!), '限制已保存。')">
+          <label class="automatic"><input v-model="limits.enabled" type="checkbox" :disabled="busy" /> 提供备用下载</label>
+          <label class="automatic">每人每天最多 <input v-model.number="limits.account" type="number" min="1" max="100" required :disabled="busy || !limits.enabled" /> 次</label>
+          <label class="automatic">同一网络每天最多 <input v-model.number="limits.address" type="number" min="1" max="1000" required :disabled="busy || !limits.enabled" /> 次</label>
+          <label class="automatic">全站每天最多 <input v-model.number="limits.gigabytes" type="number" min="1" max="10000" required :disabled="busy || !limits.enabled" /> GB</label>
+          <div class="actions"><button type="submit" :disabled="busy" data-limits-save>保存限制</button></div>
+        </form>
+        <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+        <p class="muted">到了全站上限，备用下载当天自动停用，并通知管理员的企业微信群。网盘下载和软件内升级不受影响。</p>
+      </section></PagePart>
 
       <PagePart :active="part === 'web'"><section class="card" data-web>
         <dl><dt>网址</dt><dd><a :href="saved.site.origin" target="_blank" rel="noopener">{{ saved.site.origin }}</a></dd>
@@ -199,6 +237,13 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
 .automatic { display: flex; align-items: center; gap: .5rem; }
 .card button.link { min-height: 0; padding: 0 .2rem; font-size: inherit; color: var(--yhc-blue-action); cursor: pointer; background: none; border: 0; text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+form.automatic { flex-wrap: wrap; }
+.automatic input[type='number'] { width: 5rem; }
+.limits label { white-space: nowrap; }
+.limits form + p { margin-top: 1rem; }
+.packages { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.packages li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.packages .actions { margin: 0; }
 progress { width: 100%; max-width: 34rem; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .75rem; }
 dt { color: var(--yhc-text-muted); }

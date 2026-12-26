@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 const FOLDER: &str = "installation-source";
 /// Also searched for by `InstalledCopy.cs`.
 const IDENTIFIER: &str = "com.yhcpoweros.product.site";
+const OFFICIAL: &str = "https://yhcpower.com";
 
 pub(crate) struct Site {
     pub environment: &'static str,
@@ -19,6 +20,8 @@ pub(crate) struct Site {
     pub identifier: &'static str,
     pub vault_key: &'static str,
     pub name: String,
+    /// Public half of the key that this website signs OEM brands with.
+    brand_key: Option<&'static str>,
     logo: Option<Vec<u8>>,
 }
 
@@ -29,6 +32,8 @@ struct Description {
     origin: String,
     environment: String,
     name: String,
+    #[serde(default)]
+    brand_key: Option<String>,
 }
 
 pub(crate) const fn edition() -> bool {
@@ -44,7 +49,7 @@ pub(crate) fn current() -> Option<&'static Site> {
     SITE.get_or_init(|| read(&std::env::current_exe().ok()?.parent()?.join(FOLDER))).as_ref()
 }
 
-/// Base data (`catalog`) and example curves (`energy-sample`) that the website put into this copy.
+/// Base data (`catalog`), example curves (`energy-sample`) and example projects (`projects`) that the website put into this copy.
 /// The installer has compared every file with the list in the package.
 pub(crate) fn data(kind: &str) -> Option<PathBuf> {
     current()?;
@@ -52,8 +57,40 @@ pub(crate) fn data(kind: &str) -> Option<PathBuf> {
     (folder.is_dir() && crate::portable::no_link_chain(&folder).is_ok()).then_some(folder)
 }
 
+/// Checks the names and logos of OEM accounts and packages; None when the website has no such key.
+pub(crate) fn brand_key() -> Option<&'static str> {
+    if edition() { current()?.brand_key } else { option_env!("YHC_OEM_PUBLIC_KEY_DER") }
+}
+
 pub(crate) fn environment() -> Option<&'static str> {
     if edition() { current().map(|site| site.environment) } else { option_env!("YHC_PRODUCT_ENVIRONMENT") }
+}
+
+/// The first start in the folder of the earlier installers. Everybody registers again on our new website, so a project
+/// that was also in the cloud would stay hidden behind an account that is gone: it becomes a project of this computer.
+/// The database as it was stays beside it.
+pub(crate) fn take_over(folder: &Path, database: &Path) -> Result<(), String> {
+    let done = folder.join("site-edition");
+    if current().is_none_or(|site| site.origin != OFFICIAL) || done.exists() {
+        return Ok(());
+    }
+    adopt(database)?;
+    fs::write(done, env!("CARGO_PKG_VERSION")).map_err(|error| error.to_string())
+}
+
+fn adopt(database: &Path) -> Result<(), String> {
+    if !database.is_file() {
+        return Ok(());
+    }
+    let copy = database.with_file_name("desktop-local.before-0.2.sqlite3");
+    let unfinished = copy.with_extension("new");
+    let db = crate::working_draft::open_database(database)?;
+    if !copy.exists() {
+        let _ = fs::remove_file(&unfinished);
+        db.execute("VACUUM INTO ?1", [unfinished.to_str().ok_or("LOCAL_PROJECT_BACKUP_FAILED")?]).map_err(|error| error.to_string())?;
+        fs::rename(&unfinished, &copy).map_err(|error| error.to_string())?;
+    }
+    db.execute("DELETE FROM project_cloud_owner", []).map(|_| ()).map_err(|error| error.to_string())
 }
 
 fn valid_origin(origin: &str) -> bool {
@@ -82,12 +119,19 @@ fn read(folder: &Path) -> Option<Site> {
         return None;
     }
     let id = format!("{:x}", Sha256::digest(site.origin.as_bytes()))[..16].to_owned();
+    // Our own website handed out other installers before. Their users keep the projects on their computers.
+    let (identifier, vault_key) = if site.origin == OFFICIAL && environment == "production" {
+        ("com.yhcpoweros.product.production", "YHCPowerOS:Desktop:WeChat:v1:product:production")
+    } else {
+        (&*format!("{IDENTIFIER}.{id}").leak(), &*format!("YHCPowerOS:Desktop:WeChat:v1:product:site:{id}").leak())
+    };
     Some(Site {
         environment,
-        identifier: format!("{IDENTIFIER}.{id}").leak(),
-        vault_key: format!("YHCPowerOS:Desktop:WeChat:v1:product:site:{id}").leak(),
+        identifier,
+        vault_key,
         origin: site.origin.leak(),
         name: site.name,
+        brand_key: site.brand_key.map(|key| &*key.leak()),
         logo: file("logo.png", 4 * 1024 * 1024).filter(|logo| logo.starts_with(b"\x89PNG\r\n\x1a\n")),
     })
 }
@@ -146,6 +190,30 @@ mod tests {
         assert_ne!(one.identifier, two.identifier);
         assert_ne!(one.vault_key, two.vault_key);
         assert!(one.identifier.starts_with("com.yhcpoweros.product.site."));
+        // Projects made with the earlier installers of our own website stay visible; its test edition is another program.
+        other["origin"] = json!(OFFICIAL);
+        let own = installed(&other, b"x").unwrap();
+        assert_eq!(own.identifier, "com.yhcpoweros.product.production");
+        assert_eq!(own.vault_key, "YHCPowerOS:Desktop:WeChat:v1:product:production");
+        other["environment"] = json!("staging");
+        assert!(installed(&other, b"x").unwrap().identifier.starts_with("com.yhcpoweros.product.site."));
+    }
+
+    #[test]
+    fn projects_of_the_earlier_program_become_local_and_a_copy_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("desktop-local.sqlite3");
+        adopt(&path).unwrap(); // a new computer
+        assert!(!path.exists());
+        let db = crate::working_draft::open_database(&path).unwrap();
+        let (project, owner) = (uuid::Uuid::new_v4().to_string(), uuid::Uuid::new_v4().to_string());
+        db.execute("INSERT INTO project(project_id,project_kind,created_at) VALUES(?1,'SINGLE_ENTERPRISE','2026-11-13T14:39:17.795Z')", [&project]).unwrap();
+        db.execute("INSERT INTO project_cloud_owner(project_id,owner_user_id,package_sha256) VALUES(?1,?2,?3)", [&project, &owner, &"a".repeat(64)]).unwrap();
+        assert!(crate::cloud_project::cloud_project_access(&db, &project, Some("another")).is_err());
+        adopt(&path).unwrap();
+        assert!(crate::cloud_project::cloud_project_access(&db, &project, Some("another")).is_ok());
+        let copy = rusqlite::Connection::open(folder.path().join("desktop-local.before-0.2.sqlite3")).unwrap();
+        assert_eq!(copy.query_row("SELECT owner_user_id FROM project_cloud_owner", [], |row| row.get::<_, String>(0)).unwrap(), owner);
     }
 
     #[test]

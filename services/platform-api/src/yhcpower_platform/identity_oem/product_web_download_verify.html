@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>服务器下载 · 源和储</title>
+<title>备用下载 · 源和储</title>
 <link rel="icon" href="/workspace/brand.png" type="image/png">
 <style nonce="__NONCE__">
   :root{font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#142d46;background:#f4f8fb}
@@ -12,46 +12,70 @@
   h1{font-size:1.45rem;line-height:1.3}
   a{color:#245b90}
   iframe{display:block;width:100%;height:30rem;border:0}
-  .download{display:inline-block;padding:.5rem 1rem;border-radius:.45rem;background:#225c9d;color:#fff;text-decoration:none}
+  .download{font:inherit;border:0;cursor:pointer;display:inline-block;padding:.5rem 1rem;border-radius:.45rem;background:#225c9d;color:#fff;text-decoration:none}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
   <a href="/download">返回下载页</a>
-  <h1>服务器下载</h1>
+  <h1>备用下载</h1>
   <p id="status" role="status">正在准备…</p>
   <iframe id="login" title="微信扫码登录" hidden></iframe>
-  <a id="download" class="download" rel="noreferrer" hidden>下载安装包</a>
+  <button id="download" class="download" type="button" hidden>下载安装包</button>
 </main>
 <script nonce="__NONCE__">
   const status = document.querySelector('#status');
   const login = document.querySelector('#login');
   const download = document.querySelector('#download');
 
+  const ask = method => fetch('/api/v2/account/web-login/download', {method, credentials:'same-origin', cache:'no-store', redirect:'error'});
+  const full = '备用下载今天的名额已经用完，请返回下载页使用网盘，或明天再来。';
+  const reasons = {DOWNLOAD_LIMIT_DAY:full, DOWNLOAD_LIMIT_ACCOUNT:'您今天的下载次数已经用完，请返回下载页使用网盘，或明天再来。',
+    DOWNLOAD_LIMIT_ADDRESS:'您所在的网络今天下载次数较多，请返回下载页使用网盘，或明天再来。'};
+
   async function prepare() {
     try {
-      const response = await fetch('/api/v2/account/web-login/download', {credentials:'same-origin', cache:'no-store', redirect:'error'});
+      const response = await ask('GET');
       if (response.status === 401) {
         login.src = '/login?inline=1';
         login.hidden = false;
-        status.textContent = '请先用微信扫码登录，登录后就可以下载。';
+        status.textContent = '请用微信扫码验证，验证后就可以下载。';
         return;
       }
       login.hidden = true;
       login.removeAttribute('src');
       if (response.status === 404) {
-        status.textContent = '服务器下载暂时没有开放，请返回下载页选择其他方式。';
+        status.textContent = '备用下载暂时没有开放，请返回下载页选择其他方式。';
         return;
       }
       if (!response.ok) throw new Error(String(response.status));
-      download.href = (await response.json()).url;
-      download.hidden = false;
-      status.textContent = '已登录，可以下载了。链接一段时间后会失效，失效后请刷新本页。';
+      const value = await response.json();
+      download.hidden = !value.open;
+      status.textContent = value.open ? `已通过验证，可以下载了。每人每天最多 ${value.account} 次。` : full;
     } catch {
       status.textContent = '暂时无法下载，请稍后刷新本页，或返回下载页选择其他方式。';
     }
   }
+  download.addEventListener('click', async () => {
+    download.disabled = true;
+    try {
+      const response = await ask('POST');
+      if (response.status === 401) { download.hidden = true; await prepare(); return; }
+      const value = await response.json();
+      if (!response.ok) {
+        download.hidden = value.detail in reasons;
+        status.textContent = reasons[value.detail] ?? '暂时无法下载，请稍后再试，或返回下载页使用网盘。';
+        return;
+      }
+      status.textContent = '已经开始下载，请看浏览器的下载列表。';
+      location.assign(value.url);
+    } catch {
+      status.textContent = '暂时无法下载，请稍后再试，或返回下载页使用网盘。';
+    } finally {
+      download.disabled = false;
+    }
+  });
   window.addEventListener('message', event => {
     if (event.origin === location.origin && event.source === login.contentWindow && event.data?.type === 'yhcpower-signed-in') prepare();
   });

@@ -19,6 +19,18 @@ $icon = [Drawing.Icon]::new((Join-Path $repo 'apps/desktop/src-tauri/icons/icon.
 $logo = Join-Path $work 'logo.png'
 $picture = $icon.ToBitmap(); $picture.Save($logo, [Drawing.Imaging.ImageFormat]::Png); $picture.Dispose(); $icon.Dispose()
 
+# 专属（OEM）安装包：用户用装好的软件自己做，品牌由网站的密钥签名。这里临时建一把密钥。
+$brand = '试装品牌'
+$oem = (New-Item -ItemType Directory -Path (Join-Path $work 'oem')).FullName
+$key = [Security.Cryptography.RSA]::Create(2048)
+$sha = { param($file) (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
+$description = [ordered]@{ schemaVersion = 1; organizationId = '6b0f2a52-6f0c-4c36-9f0e-0d5b7f0f3c11'; environment = $Environment; displayName = $brand; logoSha256 = & $sha $logo
+    installerSha256 = & $sha (Join-Path $Desktop 'installer.exe'); installerSignatureSha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } | ConvertTo-Json -Compress
+$description = [Text.UTF8Encoding]::new($false).GetBytes($description)
+[IO.File]::WriteAllBytes((Join-Path $oem 'oem-brand.json'), $description)
+[IO.File]::WriteAllBytes((Join-Path $oem 'oem-brand.sig'), $key.SignData($description, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1))
+Copy-Item -LiteralPath $logo -Destination (Join-Path $oem 'oem-logo.png')
+
 $env:PYTHONUTF8 = '1'
 @"
 import json, sys
@@ -26,7 +38,7 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from desktop_package import pack
 logo = Path(sys.argv[2]).read_bytes()
-site = {"schemaVersion": 1, "origin": sys.argv[5], "environment": sys.argv[6], "name": sys.argv[7]}
+site = {"schemaVersion": 1, "origin": sys.argv[5], "environment": sys.argv[6], "name": sys.argv[7], "brandKey": sys.argv[8]}
 site = {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": logo}
 work = Path(sys.argv[4])
 # 第一个安装包带数据，更新包不带。这里没有真的基础数据，放三个小文件，看安装和升级是否保留它们。
@@ -34,10 +46,13 @@ for name in ("old.txt", "curves.txt", "model.glbz"):
     (work / name).write_text(name, encoding="utf-8")
 print(pack(Path(sys.argv[3]), site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt", "content/web/models3d/files/model.glbz": work / "model.glbz"}))
 print(pack(Path(sys.argv[3]), site, work / "update.zip"))
-"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name
+site |= {".oem/" + file.name: file.read_bytes() for file in (work / "oem").iterdir()}
+print(pack(Path(sys.argv[3]), site, work / "branded.zip", {"catalog/old.txt": work / "old.txt"}))
+"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name ([Convert]::ToBase64String($key.ExportRSAPublicKey()))
 if ($LASTEXITCODE) { throw '没有做成安装包' }
 Expand-Archive -LiteralPath (Join-Path $work 'package.zip') -DestinationPath (Join-Path $work 'package')
 Expand-Archive -LiteralPath (Join-Path $work 'update.zip') -DestinationPath (Join-Path $work 'update')
+Expand-Archive -LiteralPath (Join-Path $work 'branded.zip') -DestinationPath (Join-Path $work 'branded')
 
 # 安装程序是 .NET Framework 程序，用 Windows PowerShell 直接调用它安装的那一步，不用点按钮。
 $install = Join-Path $work 'install.ps1'
@@ -113,6 +128,21 @@ try {
         if (!(Test-Path -LiteralPath $file)) { throw "升级后缺少 $file" }
     }
     '软件内升级成功，数据保留。'
+    if ((& $sha (Join-Path $installed 'installation-kit/installer.exe')) -ne (& $sha (Join-Path $Desktop 'installer.exe'))) { throw '装好的软件里没有留下安装程序，用户不能做专属安装包' }
+
+    & taskkill.exe /PID $program.Id /T /F | Out-Null
+    $program = $null
+    $own = Join-Path $work '专属'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'branded/双击绿色安装.exe') $own
+    if ($LASTEXITCODE) { throw '专属安装包没有安装成功' }
+    if (!(Test-Path -LiteralPath (Join-Path $own 'site-data/catalog/old.txt'))) { throw '专属安装包里的数据没有装上' }
+    $program = Start-Process -FilePath (Join-Path $own 'YHCPowerOS.exe') -WorkingDirectory $own -PassThru
+    Start-Sleep -Seconds 20
+    try { Save-Screen (Join-Path $Output 'branded.png') } catch { "没有截到图：$_" }
+    $program.Refresh()
+    if ($program.HasExited) { throw "专属软件打开后自己关闭了，退出码 $($program.ExitCode)" }
+    if ($program.MainWindowTitle -notlike "*$brand*") { throw "专属软件没有显示自己的名称，窗口标题是 $($program.MainWindowTitle)" }
+    '专属安装包可以安装，打开后显示自己的名称。'
 }
 finally {
     if ($program -and !$program.HasExited) { & taskkill.exe /PID $program.Id /T /F | Out-Null }

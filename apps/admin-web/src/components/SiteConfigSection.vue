@@ -65,7 +65,7 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
       </div>
       <div v-else class="actions">
         <button type="submit" :disabled="busy">{{ busy ? '请稍候…' : '保存' }}</button>
-        <button v-if="section.check && state.source === 'ADMIN'" type="button" class="quiet" :disabled="busy" data-check @click="check">请微信核对</button>
+        <button v-if="section.check && state.source === 'ADMIN'" type="button" class="quiet" :disabled="busy" data-check @click="check">{{ section.key === 'storage' ? '试一次读写' : '请微信核对' }}</button>
         <button v-if="state.source === 'ADMIN'" type="button" class="quiet" :disabled="busy" data-remove @click="asking = true">清除</button>
       </div>
       <p v-if="error" role="alert" class="error">{{ error }}</p><p v-else-if="message" role="status">{{ message }}</p>

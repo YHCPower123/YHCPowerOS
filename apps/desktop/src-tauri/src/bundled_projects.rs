@@ -9,6 +9,9 @@ pub(crate) const IDS: [&str; 4] = [
     "bba4f82d-a82e-42f0-979d-f60f3e6a9f47",
 ];
 
+/// The same file in the package of a website (`client_programs.py`).
+pub(crate) const SITE_SHA256: &str = "ef4aa2d17767afee7e6aff2cab52a1de01b4015322066068f1e43faa58e5745f";
+
 #[derive(Default)]
 pub(crate) struct Access {
     ids: Vec<&'static str>,

@@ -2,7 +2,7 @@ import { catalogFetch } from '../lib/acceptanceSession';
 import type { SiteVersion } from './systemUpdate';
 
 /** What the installer carries. PROVINCE: the hours of a district are fetched when it is used. */
-export type DesktopOptions = Readonly<{ data: 'NONE' | 'PROVINCE' | 'ALL'; countries: readonly string[]; language: string; simulator: boolean }>;
+export type DesktopOptions = Readonly<{ data: 'NONE' | 'PROVINCE' | 'ALL'; countries: readonly string[]; language: string; simulator: boolean; projects: boolean }>;
 /** `province`, `all`: this site has that data. `supported`: the desktop knows this country. */
 export type DesktopCountry = Readonly<{ code: string; name: string; supported: boolean; province: boolean; all: boolean }>;
 export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string }>;
@@ -13,6 +13,8 @@ export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploa
   /** The note WeChat will show with the next upload. */
   description: string | null; changed: boolean; job: MiniJob | null;
   uploaded: Readonly<{ version: string; appId: string; uploadedAt: string; by: string }> | null }>;
+/** For a day: downloads of one account, of one address, and the amount of the whole site. */
+export type DownloadLimits = Readonly<{ enabled: boolean; account: number; address: number; gigabytes: number }>;
 export type ClientPrograms = Readonly<{
   updater: 'MISSING' | 'SILENT' | 'READY'; checking: boolean; checkedAt: string | null;
   site: Readonly<{ name: string; origin: string; current: SiteVersion | null; available: SiteVersion | null }>;
@@ -22,11 +24,19 @@ export type ClientPrograms = Readonly<{
 export type DesktopPrograms = Readonly<{
     /** The general program without this site's name; `outdated`: why the package should be made again. */
     available: Readonly<{ version: string; builtAt: string | null; sizeBytes: number | null }> | null; outdated: 'VERSION' | 'BRAND' | null;
+    /** All that are kept, the newest first; `each`: bytes of the biggest one. */
+    packages: readonly DesktopPackage[]; keep: number; space: Readonly<{ used: number; each: number; free: number }>;
+    /** The bucket that hands out the published one. */
+    storage: Readonly<{ state: 'NONE' | 'RUNNING' | 'READY' | 'FAILED'; percent: number | null; message: string | null }>;
+    /** `behind`: the net disks on the download page that still hold an older installer. */
+    disks: Readonly<{ any: boolean; version: string; behind: readonly Readonly<{ name: string; version: string }>[] }>;
+    /** The spare download after a WeChat scan, with what was used today. */
+    limits: DownloadLimits & Readonly<{ times: number; bytes: number }>;
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING';
     /** Chosen last time; new versions that are made by themselves use them too. */
-    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean;
+    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean; examplesReady: boolean;
     /** Comes along with base data: product pictures, 3D files, lessons. `advanced` is for ALL only. */
     contents: readonly Readonly<{ name: string; ready: boolean; sizeBytes: number }>[]; advanced: readonly Readonly<{ code: string; name: string; ready: boolean }>[] }>;
 
@@ -39,12 +49,16 @@ const reasons: Readonly<Record<string, string>> = {
   DESKTOP_NOT_AVAILABLE_HERE: '这个环境不能生成安装包。',
   DESKTOP_PROGRAM_MISSING: '还没有可用的桌面程序，请先点“检查新版本”。',
   DESKTOP_PROGRAM_DAMAGED: '桌面程序的文件和清单对不上，没有生成。请点“检查新版本”，再试一次。',
-  DESKTOP_PROGRAM_TOO_OLD: '现在的桌面程序还不能带基础数据和仿真机，需要 0.1.99 或更新的版本。请先点“检查新版本”。',
+  DESKTOP_PROGRAM_TOO_OLD: '现在的桌面程序太旧，还不能带这些内容。请先点“检查新版本”，再重新生成。',
   DESKTOP_DATA_MISSING: '选中的国家在本站还没有这些数据，请重新选择。',
   DESKTOP_DATA_FAILED: '基础数据没有整理成功，没有生成。请再试一次，仍然这样时请联系维护人员。',
   DESKTOP_SAMPLE_MISSING: '服务器上还没有样例仿真数据，请先添加。',
   DESKTOP_SAMPLE_INVALID: '这个文件不是需要的样例仿真数据，请重新选择。',
-  DESKTOP_DISK_FULL: '服务器硬盘空间不够，没有生成。请先清理硬盘。',
+  DESKTOP_EXAMPLES_MISSING: '服务器上还没有示例项目，请先添加。',
+  DESKTOP_DISK_FULL: '服务器硬盘空间不够，没有生成，原来的安装包都还在。请先减少保留的安装包或旧版本。',
+  STORAGE_KEY: '腾讯云不接受填写的密钥，或者这个密钥没有存储桶的读写权限。',
+  STORAGE_BUCKET: '腾讯云找不到这个存储桶，请核对名称和地域。',
+  STORAGE_NO_ANSWER: '暂时连不上腾讯云，稍后会自动再试。',
   DESKTOP_PACK_FAILED: '安装包没有生成成功，请再试一次。',
   DESKTOP_PACKAGE_NOT_FOUND: '这个安装包已经不在了，请重新生成。',
   DESKTOP_NOTHING_PUBLISHED: '下载页上没有本站生成的安装包。',
@@ -82,13 +96,16 @@ export const clientPrograms = {
   check: () => request('/check'),
   generate: (options: DesktopOptions) => request('/desktop/generate', options),
   async addSample(file: File): Promise<ClientPrograms> {
-    if (!['public-4.dat.gz', 'reference.gz'].includes(file.name) || file.size > 1 << 20) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));
-    const response = await send(`/desktop/sample/${file.name}`, { method: 'PUT', body: file });
+    const name = file.name.endsWith('.sqlite3') ? 'projects.sqlite3' : file.name;
+    if (!['public-4.dat.gz', 'reference.gz', 'projects.sqlite3'].includes(name) || file.size > 1 << 25) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));
+    const response = await send(`/desktop/sample/${name}`, { method: 'PUT', body: file });
     if (!response.ok) throw await refused(response);
     return await response.json() as ClientPrograms;
   },
   link: async (id: string) => (await request<{ url: string }>(`/desktop/packages/${id}/link`)).url,
   publish: (id: string) => request(`/desktop/packages/${id}/publish`),
+  keep: (count: number) => request('/desktop/keep', { count }),
+  limits: (value: DownloadLimits) => request('/desktop/limits', value),
   automatic: (on: boolean) => request(`/desktop/automatic/${on ? 'on' : 'off'}`),
   withdraw: () => request('/desktop/withdraw'),
   miniUpload: () => request('/mini/upload'),

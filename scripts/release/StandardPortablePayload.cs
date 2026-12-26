@@ -292,6 +292,11 @@ internal sealed class StandardPortablePayload : IDisposable
                 }
             }
             File.WriteAllBytes(Path.Combine(staging, ManifestFile), manifest);
+#if YHC_SITE
+            // The website that made this installer recognises it by its checksum.
+            Directory.CreateDirectory(Path.Combine(staging, KitFolder));
+            File.Copy(installer, Path.Combine(staging, KitFolder, "installer.exe"));
+#endif
             if (installerSignature != null)
             {
                 string kit = Path.Combine(staging, KitFolder);

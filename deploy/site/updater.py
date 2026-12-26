@@ -8,7 +8,7 @@
     updater.py run        由系统服务运行
     updater.py selftest   更换助手自己以前先试运行
 
-/srv/yhcpower/updater        release-key.pub（签名公钥）、route.json（选用的线路）、config.json（可以没有；lines 可改仓库地址）
+/srv/yhcpower/updater        release-key.pub（签名公钥）、route.json（选用的线路）、keep（旧版本留几个）、config.json（可以没有；lines 可改仓库地址）
 /srv/yhcpower/data/updater   status.json 由助手写、网站只读；requests/ 由总后台写
 
 仓库里的分支：site-testing（测试服）和 site（正式服）是做好的程序，latest.json 写明版本并签名；
@@ -44,6 +44,8 @@ DESKTOP_EVERY = 600  # 桌面程序比网站晚做好约半小时，所以查得
 LOOK = 12  # 秒。连接、测速各最多等这么久，两条线路同时进行
 STALLED = 45  # 秒。下载时这么久没有任何进展就换线路
 POLL = 2
+KEEP, MEASURE_EVERY = 5, 600  # 没有设定时留几个旧版本；多久看一次硬盘占用
+ROOM = 2 * 1024 ** 3  # 更新时至少要有这么多剩余空间
 FILES_SHOWN = 300  # 页面上最多列出这么多个文件名
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 RELEASE = re.compile(r"[0-9a-f]{7,40}\Z")
@@ -244,6 +246,7 @@ class Updater:
         self.next_check = self.next_desktop = 0
         self.listed, self.plan, self.planned = None, None, None
         self.desktop_heads, self.desktop_head, self.desktop_commit, self.desktop_offer, self.desktop_job = {}, None, None, None, None
+        self.kept, self.versions, self.space, self.sized = None, None, None, 0
         self.written, self.status, self.writing = 0, None, threading.Lock()
 
     # 页面看到的内容
@@ -256,17 +259,60 @@ class Updater:
         release = result.stdout.decode().strip()
         if result.returncode or not RELEASE.match(release):
             return None
+        return self.about(release)
+
+    @staticmethod
+    def about(release):
         manifest = load("%s/releases/%s/manifest.json" % (ROOT, release), {})
         return {"release": release, "version": manifest.get("applicationVersion"), "builtAt": manifest.get("builtAt")}
 
+    def keep(self):
+        """旧版本留几个，由总后台设定。site.sh 读的是同一个文件。"""
+        try:
+            with open(HOME + "/keep") as file:
+                count = int(file.read(8))
+        except (OSError, ValueError):
+            return KEEP
+        return count if 1 <= count <= 100 else KEEP
+
+    def look_back(self, current, previous):
+        """留着的旧版本和硬盘占用。能不能退回由 site.sh 判断，它退回时用的是同一个办法。"""
+        try:
+            folders = sorted(name for name in os.listdir(ROOT + "/releases") if RELEASE.match(name))
+        except OSError:
+            folders = []
+        state = (current and current["release"], previous and previous["release"], folders)
+        if state != self.kept:
+            try:
+                answer = subprocess.run(["bash", ROOT + "/current/site.sh", "versions"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+                rows = [row.split() for row in answer.stdout.decode().splitlines()]
+                self.versions = None if answer.returncode else [{**self.about(row[0]), "safe": row[1] == "yes"} for row in rows if len(row) == 2 and row[0] in folders]
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.versions = None
+        if state != self.kept or time.time() - self.sized > MEASURE_EVERY:
+            # own 里的文件用硬链接放进每个版本，先算它，后面就不会重复算
+            parts = [path for path in ["own", *("releases/" + name for name in folders), "data/desktop", "backups"] if os.path.isdir(ROOT + "/" + path)]
+            try:
+                rows = subprocess.run(["du", "-sk", "--", *parts], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120).stdout.decode().splitlines()
+                sizes = {name: int(size) * 1024 for size, name in (row.split("\t") for row in rows)}
+            except (OSError, ValueError, subprocess.SubprocessError):
+                sizes = {}
+            programs = [size for name, size in sizes.items() if name.startswith("releases/")]
+            self.space, self.sized = {"versions": sum(programs), "each": max(programs, default=0), "desktop": sizes.get("data/desktop", 0), "backups": sizes.get("backups", 0)}, time.time()
+        self.kept = state
+
     def publish(self):
-        current = self.installed("yhc-site")
+        current, previous = self.installed("yhc-site"), self.installed("yhc-site-previous")
+        if not (self.job and self.job["state"] == "RUNNING"):
+            self.look_back(current, previous)
+        disk = shutil.disk_usage(ROOT)
         offer = self.offer
         if offer and current and (offer["release"].startswith(current["release"]) or (current["builtAt"] or "") >= offer["builtAt"]):
             offer = None
         self.current = current
         self.newer = offer
-        status = {"format": 1, "channel": self.channel, "current": current, "previous": self.installed("yhc-site-previous"),
+        status = {"format": 1, "channel": self.channel, "current": current, "previous": previous,
+                  "versions": self.versions, "keep": self.keep(), "space": self.space and {**self.space, "free": disk.free, "total": disk.total, "needed": ROOM},
                   "available": offer and {**{key: offer[key] for key in ("version", "release", "builtAt", "publishedAt", "notes")}, "files": self.preview(offer, current)},
                   "lines": [self.lines[key] for key in LINES], "route": self.route, "using": self.using, "checking": self.checking,
                   "checkedAt": self.checked, "checkError": self.error, "job": self.job, "history": self.history,
@@ -583,8 +629,8 @@ class Updater:
 
     def unpack(self, offer):
         """取出这个版本的文件，逐个和签名里的清单核对。"""
-        if shutil.disk_usage(ROOT).free < 2 * 1024 ** 3:
-            raise Refused("服务器硬盘空间不够，什么都没有改动")
+        if shutil.disk_usage(ROOT).free < ROOM:
+            raise Refused("服务器硬盘空间不够，至少要留出 2 GB。什么都没有改动。可以先减少保留的旧版本或安装包")
         store, folder = self.store(), WORK + "/unpacked"
         try:
             git("cat-file", "-e", self.commit + "^{tree}", folder=store)
@@ -697,6 +743,10 @@ class Updater:
         if action == "route":
             self.route = request["route"]
             write(HOME + "/route.json", json.dumps({"route": self.route}), 0o600)
+        if action == "keep":
+            write(HOME + "/keep", str(request["count"]), 0o600)
+            subprocess.run(["bash", ROOT + "/current/site.sh", "prune"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return self.publish()
         if action in ("check", "route"):
             self.checking = True
             self.publish()
@@ -723,11 +773,11 @@ class Updater:
                 self.site(folder + "/release/site.sh", "update", folder)
             else:
                 previous = self.installed("yhc-site-previous")
-                if not previous or previous["release"] != release:
-                    raise Refused("没有可以退回的版本，什么都没有改动")
-                self.job["version"] = previous["version"]
+                if release not in [row["release"] for row in [previous, *(self.versions or [])] if row and row.get("safe", True)]:
+                    raise Refused("这个版本不能退回，什么都没有改动")
+                self.job["version"] = self.about(release)["version"]
                 self.step("SWITCH")
-                self.site(ROOT + "/current/site.sh", "rollback")
+                self.site(ROOT + "/current/site.sh", "rollback", release)
         except Refused as reason:
             message = str(reason)
         except Unreachable:
@@ -756,10 +806,11 @@ class Updater:
             shutil.rmtree(path, ignore_errors=True)
         try:
             value = json.loads(data.decode("utf-8"))
-            good = (value["action"] in ("check", "route", "update", "rollback", "desktop") and re.match(r"[0-9a-f-]{36}\Z", value["id"])
+            good = (value["action"] in ("check", "route", "update", "rollback", "desktop", "keep") and re.match(r"[0-9a-f-]{36}\Z", value["id"])
                     and isinstance(value["by"], str) and len(value["by"]) <= 80
                     and (value["action"] != "route" or value.get("route") in ("auto",) + tuple(LINES))
-                    and (value["action"] in ("check", "route") or RELEASE.match(value["release"])))
+                    and (value["action"] != "keep" or type(value.get("count")) is int and 1 <= value["count"] <= 100)
+                    and (value["action"] in ("check", "route", "keep") or RELEASE.match(value["release"])))
         except (KeyError, TypeError, ValueError):
             good = False
         return value if good else None

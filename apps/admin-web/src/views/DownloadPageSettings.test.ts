@@ -33,3 +33,19 @@ it('shows and saves the download page', async () => {
   await view.findAll('input[type=checkbox]')[1]!.setValue(true);
   expect(view.get('button[type=submit]').attributes('disabled')).toBeDefined();
 });
+
+it('asks for the new installer on the net disks and notes when it is there', async () => {
+  const sent: { channels: { version?: string }[] }[] = [];
+  const old = { ...page, version: '0.2.23', channels: page.channels.map((channel, index) => ({ ...channel, version: index ? '' : '0.2.22' })) };
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.body) sent.push(JSON.parse(String(init.body)));
+    return Response.json(sent.length ? { ...old, ...sent.at(-1) } : old);
+  }));
+  const view = mount(DownloadPageSettings);
+  await flushPromises();
+  expect(view.get('[data-behind]').text()).toContain('百度网盘（现在是 0.2.22）');
+  await view.get('[data-uploaded]').trigger('click');
+  await flushPromises();
+  expect(sent[0]!.channels.map(channel => channel.version)).toEqual(['0.2.23', '', '', '']);
+  expect(view.find('[data-behind]').exists()).toBe(false);
+});

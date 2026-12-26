@@ -88,7 +88,7 @@ DRAFTS = [re.compile("(" + "|".join(methods) + ") " + path + "$") for methods, p
 )]
 ACTIONS = {"publish": "发布", "stop": "停用", "inactivate": "停用", "remove": "移除", "restore": "恢复", "withdraw": "撤回",
            "discard": "撤回草稿", "copy": "复制为草稿", "rollback": "回退", "archive": "归档", "maintenance": "维护", "broadcast": "发送消息", "test": "试发",
-           "confirm": "确认导入", "submit": "提交导入", "revert-preview": "准备撤回", "run": "立即同步", "check": "检查新版本", "generate": "生成安装包", "link": "下载试装", "update": "更新系统", "route": "更换下载线路", "code": "更换授权码", "month-range": "删除", "current-delete": "删除", "monthly-stop": "停用"}
+           "confirm": "确认导入", "submit": "提交导入", "revert-preview": "准备撤回", "run": "立即同步", "check": "检查新版本", "generate": "生成安装包", "link": "下载试装", "update": "更新系统", "route": "更换下载线路", "keep": "更改保留数量", "limits": "更改备用下载的限制", "code": "更换授权码", "month-range": "删除", "current-delete": "删除", "monthly-stop": "停用"}
 
 
 @dataclass(frozen=True)

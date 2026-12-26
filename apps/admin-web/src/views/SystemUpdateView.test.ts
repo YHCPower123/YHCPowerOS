@@ -54,6 +54,29 @@ it('goes back to the previous version and says why an update failed', async () =
   expect(sent).toEqual([['/rollback', { release: 'ccccccc' }]]);
 });
 
+it('lists the former versions, goes back to one of them and changes how many stay', async () => {
+  const space = { versions: 5e8, each: 170 * 1048576, desktop: 0, backups: 0, free: 1048576 * 1000, total: 1e11, needed: 2 * 1024 ** 3 };
+  const versions = [{ ...idle.previous, safe: true }, { ...current, release: 'ddddddd', version: '0.1.91', safe: true }, { ...current, release: 'eeeeeee', version: '0.1.90', safe: false }];
+  const sent = server([{ ...idle, versions, keep: 5, space }]);
+  const page = mount(SystemUpdateView);
+  await flushPromises();
+  expect(page.get('[data-versions]').text()).toContain('数据库已改动，不能退回');
+  expect(page.find('[data-back=eeeeeee]').exists()).toBe(false);
+  expect(page.find('[data-rollback]').exists()).toBe(false);
+  expect(page.get('[data-short]').text()).toContain('更新至少需要');
+  expect(page.get('[data-update]').attributes('disabled')).toBeDefined();
+  await page.get('[data-back=ddddddd]').trigger('click');
+  expect(page.text()).toContain('换回 0.1.91');
+  await page.get('[data-confirm]').trigger('click');
+  await flushPromises();
+  expect(page.get('[data-keep-save]').attributes('disabled')).toBeDefined();
+  await page.get('[data-keep]').setValue(2);
+  expect(page.get('[data-versions]').text()).toContain('会马上删除');
+  await page.get('.keep').trigger('submit');
+  await flushPromises();
+  expect(sent).toEqual([['/rollback', { release: 'ddddddd' }], ['/keep', { count: 2 }]]);
+});
+
 it('shows both lines and lets the owner choose one', async () => {
   const lines = [{ key: 'gitee', name: 'Gitee', state: 'READY', speed: 3 * 1048576, measuredAt: null }, { key: 'github', name: 'GitHub', state: 'DOWN', speed: null, measuredAt: null }];
   const sent = server([{ ...idle, lines, route: 'auto', job: { ...job, state: 'DONE' } }]);

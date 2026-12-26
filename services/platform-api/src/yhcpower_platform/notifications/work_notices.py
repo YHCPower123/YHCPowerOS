@@ -3,10 +3,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+import json
+import os
 
 from ..admin_staff.health import read_machine
 from ..admin_staff.overview import read_business
+from ..download_limits import DownloadLimits
 from ..site_brand import branded
+from ..system_settings.downloads import CHANNELS, behind
 from . import wecom
 
 BEIJING = timezone(timedelta(hours=8))
@@ -59,6 +63,20 @@ async def daily_content(connection, now: datetime | None = None) -> str:
     return daily_text(await read_business(connection), read_machine(), int(drafts), (now or datetime.now(BEIJING)).astimezone(BEIJING).date())
 
 
+def download_notices(page: dict, limits: DownloadLimits, today) -> list[tuple[str, str]]:
+    """What the download page needs from somebody. Each key is sent once."""
+    found, late = [], behind(page)
+    if late:
+        disks = "、".join(f"{CHANNELS[channel['id']]}（{channel['version']}）" for channel in late)
+        found.append((f"disk:{page['version']}", f"【源和储】桌面端 {page['version']} 已经发布，网盘里还是旧版本：{disks}。"
+                      "请到总后台“多端生成管理”下载新安装包，传到网盘后，在“桌面端下载页”更新版本号。"))
+    full = limits.full()
+    if full:
+        found.append((f"download-limit:{today}", f"【源和储】备用下载今天已经用了 {full['bytes'] / (1 << 30):.1f} GB，到了每天 {full['gigabytes']} GB 的上限，"
+                      "今天不再提供，网盘下载不受影响。需要时可以到总后台“多端生成管理”的“桌面端下载页”调整。"))
+    return found
+
+
 async def collect(connection, now: datetime | None = None, machine: dict | None = None) -> None:
     """Turn what happened since the last look into notices. Several processes may call this at once."""
     now = (now or datetime.now(BEIJING)).astimezone(BEIJING)
@@ -83,6 +101,10 @@ async def collect(connection, now: datetime | None = None, machine: dict | None 
         state = "；".join(problems(machine or read_machine()))
         if "SYSTEM" in kinds and state != settings["system_problems"]:
             await add(connection, "SYSTEM", branded(f"【源和储】系统提醒：{state}" if state else "【源和储】系统已恢复正常"))
+        if "SYSTEM" in kinds:
+            page = await connection.fetchval("SELECT content FROM public.product_download_settings WHERE singleton")
+            for key, content in download_notices(json.loads(page), DownloadLimits(os.environ.get("YHCPOWER_DESKTOP_DIR")), now.date()) if page else ():
+                await add(connection, "SYSTEM", branded(content), key)
         await connection.execute("UPDATE public.admin_notice_settings SET collected_at=clock_timestamp(),system_problems=$1", state)
 
 

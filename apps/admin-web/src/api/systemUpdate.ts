@@ -2,6 +2,10 @@ import { catalogFetch } from '../lib/acceptanceSession';
 
 /** What the updater on the server reports. It downloads, checks and installs; the page only asks. */
 export type SiteVersion = Readonly<{ release: string; version: string | null; builtAt: string | null }>;
+/** A former version that is still on the server. `safe`: the database still fits it. */
+export type KeptVersion = SiteVersion & Readonly<{ safe: boolean }>;
+/** Bytes. `each`: the biggest version; `needed`: what an update asks for. */
+export type ServerSpace = Readonly<{ versions: number; each: number; desktop: number; backups: number; free: number; total: number; needed: number }>;
 export type FileGroup = 'web' | 'admin' | 'app' | 'migrations' | 'tools';
 /** The files of a version and which of them differ from the running one; during an update also the result of comparing each with the signed list. */
 export type UpdateFiles = Readonly<{ total: number; changed: number; groups?: readonly Readonly<{ key: FileGroup; total: number; changed: number }>[];
@@ -14,6 +18,7 @@ export type UpdateStep = 'START' | 'DOWNLOAD' | 'VERIFY' | 'BACKUP' | 'SWITCH' |
 export type UpdateJob = Readonly<{ id: string; action: 'update' | 'rollback'; release: string; version: string | null; fromVersion: string | null; by: string;
   state: 'RUNNING' | 'DONE' | 'FAILED'; step: UpdateStep | null; percent: number | null; startedAt: string; finishedAt: string | null; message: string | null; files?: UpdateFiles | null; received?: string | null }>;
 export type SystemUpdate = Readonly<{ state: 'MISSING' | 'SILENT' | 'READY'; waiting?: boolean; checking?: boolean; channel?: string; lines?: readonly UpdateLine[]; route?: 'auto' | LineKey; using?: LineKey | null; current?: SiteVersion | null; previous?: SiteVersion | null;
+  versions?: readonly KeptVersion[] | null; keep?: number; space?: ServerSpace | null;
   available?: OfferedVersion | null; checkedAt?: string | null; checkError?: string | null; job?: UpdateJob | null; history?: readonly UpdateJob[] }>;
 
 const refusals: Readonly<Record<string, string>> = {
@@ -41,6 +46,7 @@ export const systemUpdate = {
   load: () => request(),
   check: () => request('/check'),
   route: (route: 'auto' | LineKey) => request('/route', { route }),
+  keep: (count: number) => request('/keep', { count }),
   update: (release: string) => request('/update', { release }),
   rollback: (release: string) => request('/rollback', { release }),
 };

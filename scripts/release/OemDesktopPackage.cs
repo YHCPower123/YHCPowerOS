@@ -16,12 +16,11 @@ internal sealed class OemDesktopPackage
     internal const string InstallerSignatureFile = InstallerFile + ".minisig";
 #if YHC_SITE
     // The website that made the package adds its address, name and logo. The program reads both files (site.rs).
-    private const string DescriptorFile = "site.json";
-    private const string LogoFile = "logo.png";
-#else
+    private const string SiteFile = "site.json";
+    private const string SiteLogoFile = "logo.png";
+#endif
     private const string DescriptorFile = "oem-brand.json";
     private const string LogoFile = "oem-logo.png";
-#endif
     private const string SignatureFile = "oem-brand.sig";
     private const string PublicKeyResource = "YHCPowerOS.OemBrandPublicKey";
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
@@ -29,6 +28,10 @@ internal sealed class OemDesktopPackage
     private readonly byte[] descriptor;
     private readonly byte[] signature;
     private readonly byte[] logo;
+#if YHC_SITE
+    private readonly byte[] site;
+    private readonly byte[] siteLogo;
+#endif
     private readonly byte[] icon;
     private readonly byte[] installerSignature;
     internal readonly Guid OrganizationId;
@@ -36,11 +39,22 @@ internal sealed class OemDesktopPackage
 
     private OemDesktopPackage(Func<string, int, byte[]> readFile, Stream installer)
     {
-        descriptor = readFile(DescriptorFile, 4096);
 #if YHC_SITE
-        ReadDescriptor(descriptor, null, out OrganizationId, out Name);
-        logo = readFile(LogoFile, 4 * 1024 * 1024);
+        site = readFile(SiteFile, 4096);
+        siteLogo = readFile(SiteLogoFile, 4 * 1024 * 1024);
+        // An OEM user made this package from an installed program: their name and logo come first.
+        descriptor = readFile(DescriptorFile, 4096);
+        Dictionary<string, object> values = ReadSite(site, descriptor, out OrganizationId, out Name);
+        logo = siteLogo;
+        if (descriptor != null)
+        {
+            signature = readFile(SignatureFile, 512);
+            logo = readFile(LogoFile, 4 * 1024 * 1024);
+            using (var sha = SHA256.Create())
+                CheckHash(sha.ComputeHash(logo), ReadString(values, "logoSha256"));
+        }
 #else
+        descriptor = readFile(DescriptorFile, 4096);
         signature = readFile(SignatureFile, 512);
         Dictionary<string, object> values = ReadDescriptor(descriptor, signature, out OrganizationId, out Name);
 
@@ -56,22 +70,38 @@ internal sealed class OemDesktopPackage
         icon = MakeIcon(logo);
     }
 
-    private static Dictionary<string, object> ReadDescriptor(byte[] descriptor, byte[] signature, out Guid organizationId, out string name)
-    {
 #if YHC_SITE
-        var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
+    // The program checks the signature of an OEM brand with the key of its website (oem_source.rs).
+    private static Dictionary<string, object> ReadSite(byte[] site, byte[] descriptor, out Guid organizationId, out string name)
+    {
+        var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(site));
         Uri origin;
         if (values == null || !Uri.TryCreate(ReadString(values, "origin"), UriKind.Absolute, out origin) || origin.Scheme != Uri.UriSchemeHttps)
             throw Invalid();
-        // The address tells the websites apart: an upgrade never crosses from one to another.
+        string identity = ReadString(values, "origin");
+        name = ReadString(values, "name");
+        if (descriptor != null)
+        {
+            values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
+            Guid organization;
+            if (values == null || !Guid.TryParseExact(ReadString(values, "organizationId"), "D", out organization))
+                throw Invalid();
+            identity += "\n" + organization.ToString("D");
+            name = ReadString(values, "displayName");
+        }
+        // The address and the brand tell packages apart: an upgrade never crosses from one to another.
         using (var sha = SHA256.Create())
         {
             var id = new byte[16];
-            Array.Copy(sha.ComputeHash(Utf8.GetBytes(ReadString(values, "origin"))), id, id.Length);
+            Array.Copy(sha.ComputeHash(Utf8.GetBytes(identity)), id, id.Length);
             organizationId = new Guid(id);
         }
-        name = ReadString(values, "name");
+        CheckName(name);
+        return values;
+    }
 #else
+    private static Dictionary<string, object> ReadDescriptor(byte[] descriptor, byte[] signature, out Guid organizationId, out string name)
+    {
         VerifyDescriptor(descriptor, signature);
         var values = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Utf8.GetString(descriptor));
         object schema;
@@ -82,10 +112,15 @@ internal sealed class OemDesktopPackage
             throw Invalid();
 
         name = ReadString(values, "displayName");
+        CheckName(name);
+        return values;
+    }
 #endif
+
+    private static void CheckName(string name)
+    {
         if (name.Length > 80 || string.IsNullOrWhiteSpace(name) || name != name.Trim() || Array.Exists(name.ToCharArray(), char.IsControl))
             throw Invalid();
-        return values;
     }
 
 #if !YHC_LEGACY_EMBEDDED
@@ -96,7 +131,8 @@ internal sealed class OemDesktopPackage
     {
         Guid organizationId;
 #if YHC_SITE
-        ReadDescriptor(ReadFile(folder, DescriptorFile, 4096), null, out organizationId, out name);
+        byte[] brand = File.Exists(Path.Combine(folder, DescriptorFile)) ? ReadFile(folder, DescriptorFile, 4096) : null;
+        ReadSite(ReadFile(folder, SiteFile, 4096), brand, out organizationId, out name);
 #else
         ReadDescriptor(ReadFile(folder, DescriptorFile, 4096), ReadFile(folder, SignatureFile, 512), out organizationId, out name);
 #endif
@@ -105,6 +141,10 @@ internal sealed class OemDesktopPackage
 
     internal static bool IsDisplayEntry(string name)
     {
+#if YHC_SITE
+        if (name == ".oem/" + SiteFile || name == ".oem/" + SiteLogoFile)
+            return true;
+#endif
         return name == ".oem/" + DescriptorFile || name == ".oem/" + SignatureFile ||
             name == ".oem/" + LogoFile || name == InstallerSignatureEntry;
     }
@@ -118,7 +158,7 @@ internal sealed class OemDesktopPackage
     internal static OemDesktopPackage ReadDisplayEntries(string installerPath, IDictionary<string, ZipArchiveEntry> entries)
     {
 #if YHC_SITE
-        if (entries.Count != 2)
+        if (entries.Count != 2 && entries.Count != 5)
 #else
         if (entries.Count != 4)
 #endif
@@ -129,7 +169,13 @@ internal sealed class OemDesktopPackage
                 string key = name == InstallerSignatureFile ? InstallerSignatureEntry : ".oem/" + name;
                 ZipArchiveEntry entry;
                 if (!entries.TryGetValue(key, out entry))
+                {
+#if YHC_SITE
+                    if (name == DescriptorFile && entries.Count == 2)
+                        return null;
+#endif
                     throw Invalid();
+                }
                 using (var stream = entry.Open())
                     return ReadBytes(stream, entry.Length, limit);
             }, installer);
@@ -157,9 +203,14 @@ internal sealed class OemDesktopPackage
         string folder = Path.Combine(root, "installation-source");
         Directory.CreateDirectory(folder);
         WriteNew(folder, "icon.ico", icon);
+#if YHC_SITE
+        WriteNew(folder, SiteFile, site);
+        WriteNew(folder, SiteLogoFile, siteLogo);
+        if (descriptor == null)
+            return;
+#endif
         WriteNew(folder, DescriptorFile, descriptor);
         WriteNew(folder, LogoFile, logo);
-#if !YHC_SITE
         WriteNew(folder, SignatureFile, signature);
         // Ties the files to this folder on this computer, so that a copy elsewhere shows no brand.
         string package;
@@ -167,7 +218,6 @@ internal sealed class OemDesktopPackage
             package = BitConverter.ToString(sha.ComputeHash(descriptor)).Replace("-", "").ToLowerInvariant();
         WriteNew(folder, "installation.dat", ProtectedData.Protect(Utf8.GetBytes(package + "\n" + installedApp),
             Utf8.GetBytes("YHCPowerOS:installation-source:v1"), DataProtectionScope.LocalMachine));
-#endif
     }
 #else
     internal static OemDesktopPackage ReadAdjacent(string installerPath)

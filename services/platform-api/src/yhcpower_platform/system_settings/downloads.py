@@ -16,6 +16,17 @@ HOSTS = {
 # Installers in the site's own object storage, on a host of the site's own domain.
 SERVER_HOST = OWN_HOSTS
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2048)]
+Version = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r'^(?:[0-9]{1,6}(?:\.[0-9]{1,6}){2})?$')]
+CHANNELS = {'baidu': '百度网盘', 'quark': '夸克网盘', 'wework': '企业微信', 'feishu': '飞书'}
+
+
+def older(version, than):
+    return bool(version and than) and tuple(map(int, version.split('.'))) < tuple(map(int, than.split('.')))
+
+
+def behind(settings):
+    """The channels on the download page that still hold an older installer."""
+    return [channel for channel in settings['channels'] if channel['enabled'] and older(channel.get('version'), settings['version'])]
 
 
 def https_link(value, hosts):
@@ -36,6 +47,7 @@ class DownloadChannel(BaseModel):
     id: Literal['baidu', 'quark', 'wework', 'feishu']
     url: Link
     code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r'^[A-Za-z0-9]{0,16}$')]
+    version: Version = ''  # what lies there; somebody uploads it by hand
     enabled: bool = Field(strict=True)
 
     @model_validator(mode='after')
@@ -47,7 +59,7 @@ class DownloadChannel(BaseModel):
 
 class DownloadSettings(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    version: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r'^(?:[0-9]{1,6}(?:\.[0-9]{1,6}){2})?$')]
+    version: Version
     sizeBytes: int = Field(strict=True, ge=0, lt=2**40)
     sha256: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r'^(?:[0-9a-fA-F]{64})?$')]
     serverUrl: Link

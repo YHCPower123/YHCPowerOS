@@ -1,11 +1,11 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 
-export type SectionKey = 'official' | 'mini' | 'miniUpload' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'verification';
+export type SectionKey = 'official' | 'mini' | 'miniUpload' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'storage' | 'verification';
 /** `kept` names the secrets that are saved. Their contents never come back from the server. */
 export type SectionState = Readonly<{ source: 'ADMIN' | 'SERVER' | 'NONE'; values: Readonly<Record<string, string>>; kept: readonly string[] }>;
 export type SiteConfig = Readonly<{ revision: number; applied: boolean; origin: string; addresses: Readonly<Partial<Record<SectionKey, string>>>;
   alipaySandbox: boolean; sections: Readonly<Record<SectionKey, SectionState>> }>;
-export type CheckResult = 'OK' | 'APP_ID' | 'APP_SECRET' | 'ADDRESS_NOT_ALLOWED' | 'NO_ANSWER';
+export type CheckResult = 'OK' | 'APP_ID' | 'APP_SECRET' | 'ADDRESS_NOT_ALLOWED' | 'NO_ANSWER' | 'STORAGE_KEY' | 'STORAGE_BUCKET' | 'STORAGE_NO_ANSWER';
 
 const refusals: Readonly<Record<string, string>> = {
   SITE_CONFIG_REVISION: '配置刚被别人修改过，请刷新页面再改。',

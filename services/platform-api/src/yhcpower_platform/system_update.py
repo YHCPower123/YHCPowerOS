@@ -31,6 +31,11 @@ class Choice(BaseModel):
     release: Annotated[str, Field(pattern=r"^[0-9a-f]{7,40}$")]
 
 
+class Keep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    count: Annotated[int, Field(strict=True, ge=1, le=100)]
+
+
 class Updater:
     """The helper on the host, as seen from here: a status file to read and a request file to leave."""
 
@@ -51,17 +56,17 @@ class Updater:
     def busy(status: dict) -> bool:
         return any((job or {}).get("state") == "RUNNING" for job in (status.get("job"), (status.get("desktop") or {}).get("job")))
 
-    def ask(self, person, action: str, release: str | None = None, route: str | None = None) -> dict:
+    def ask(self, person, action: str, release: str | None = None, route: str | None = None, count: int | None = None) -> dict:
         status = self.read()
         if status["state"] != "READY":
             raise HTTPException(503, "UPDATER_NOT_RUNNING")
         if status["waiting"] or self.busy(status):
             raise HTTPException(409, "UPDATE_IN_PROGRESS")
-        offered = {"update": status.get("available"), "rollback": status.get("previous"),
-                   "desktop": (status.get("desktop") or {}).get("available")}.get(action) or {}
-        if release and offered.get("release") != release:
+        offered = {"update": [status.get("available")], "desktop": [(status.get("desktop") or {}).get("available")],
+                   "rollback": [status.get("previous"), *(row for row in status.get("versions") or [] if row["safe"])]}.get(action, [])
+        if release and release not in [row["release"] for row in offered if row]:
             raise HTTPException(409, "UPDATE_CHOICE_CHANGED")
-        value = {"id": str(uuid4()), "action": action, "release": release, "by": person.name[:80], **({"route": route} if route else {})}
+        value = {"id": str(uuid4()), "action": action, "release": release, "by": person.name[:80], **({"route": route} if route else {}), **({"count": count} if count else {})}
         temporary = None
         try:
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.base / "requests", delete=False) as file:
@@ -91,6 +96,10 @@ def create_system_update_router(folder: str | None) -> APIRouter:
     @router.post("/route")
     def route(request: Request, body: Route):
         return updater.ask(person_of(request), "route", route=body.route)
+
+    @router.post("/keep")
+    def keep(request: Request, body: Keep):
+        return updater.ask(person_of(request), "keep", count=body.count)
 
     @router.post("/update")
     def update(request: Request, body: Choice):

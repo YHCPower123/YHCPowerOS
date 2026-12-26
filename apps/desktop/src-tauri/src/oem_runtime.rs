@@ -68,7 +68,7 @@ struct LocalReceipt {
 }
 
 pub(crate) fn verify_envelope(envelope: &Envelope) -> Result<(Vec<u8>, Vec<u8>, Vec<u8>), String> {
-    let key = option_env!("YHC_OEM_PUBLIC_KEY_DER").ok_or("OEM_BRAND_SIGNING_UNAVAILABLE")?;
+    let key = crate::site::brand_key().ok_or("OEM_BRAND_SIGNING_UNAVAILABLE")?;
     if envelope.descriptor.len() > 12 * 1024
         || envelope.signature.len() > 1024
         || envelope.logo.len() > 4 * (4usize * 1024 * 1024).div_ceil(3)
@@ -314,7 +314,7 @@ fn view_icon(view: &Value) -> Option<tauri::image::Image<'static>> {
 /// confirmed for the account of this computer, else that of the package, else null (源和储).
 pub(crate) fn start_view(app: &AppHandle, db: &rusqlite::Connection) -> Value {
     let account = || {
-        option_env!("YHC_OEM_PUBLIC_KEY_DER")?;
+        crate::site::brand_key()?;
         crate::green_software_update::root().ok()?;
         let access = app.state::<Arc<AccountAccess>>();
         let owner = access.with_brand_owner(db, access.epoch().ok()?, |owner| Ok(owner.to_owned())).ok()?;
@@ -392,7 +392,7 @@ pub(crate) fn refresh(
     epoch: u64,
     online: bool,
 ) -> Result<Value, String> {
-    if option_env!("YHC_OEM_PUBLIC_KEY_DER").is_none()
+    if crate::site::brand_key().is_none()
         || crate::green_software_update::root().is_err()
     {
         return Ok(oem_source::view(app));
@@ -456,7 +456,7 @@ pub(crate) fn refresh(
 }
 
 pub(crate) fn start_expiry_checks(app: &AppHandle) {
-    if option_env!("YHC_OEM_PUBLIC_KEY_DER").is_none()
+    if crate::site::brand_key().is_none()
         || crate::green_software_update::root().is_err()
     {
         return;

@@ -8,13 +8,14 @@ enableAutoUnmount(afterEach);
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人', data: 'NONE', countries: [], language: 'zh-CN', simulator: false };
-const options = { data: 'NONE', countries: [], language: 'zh-CN', simulator: false };
+const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人', data: 'NONE', countries: [], language: 'zh-CN', simulator: false, projects: false };
+const options = { data: 'NONE', countries: [], language: 'zh-CN', simulator: false, projects: false };
 const countries = [{ code: 'CN', name: '中国', supported: true, province: true, all: true }, { code: 'LA', name: '老挝', supported: true, province: true, all: false },
   { code: 'VN', name: '越南', supported: true, province: false, all: false }];
 const languages = [{ code: 'zh-CN', name: '中文', ready: true }, { code: 'en', name: '英文', ready: false }];
 const contents = [{ name: '产品图片、3D 模型和 3D 场景', ready: true, sizeBytes: 17 * 1048576 }, { name: '知识库图片', ready: false, sizeBytes: 0 }];
-const none = { options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
+const limits = { enabled: true, account: 3, address: 10, gigabytes: 20, times: 4, bytes: 1100 * 1048576 };
+const none = { limits, disks: { any: true, version: '0.1.94', behind: [] }, options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, examplesReady: false, packages: [], keep: 5, space: { used: 0, each: 0, free: 1e10 }, storage: { state: 'NONE', percent: null, message: null }, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
 const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
@@ -153,7 +154,44 @@ it('offers only the data, languages and samples that this site has', async () =>
   await page.get('[data-simulator=on]').trigger('change');
   await page.get('[data-generate]').trigger('click');
   await flushPromises();
-  expect(bodies.at(-1)).toEqual({ data: 'ALL', countries: ['CN'], language: 'zh-CN', simulator: true });
+  expect(bodies.at(-1)).toEqual({ data: 'ALL', countries: ['CN'], language: 'zh-CN', simulator: true, projects: false });
+});
+
+it('keeps former packages, publishes one of them again and changes how many stay', async () => {
+  const older = { ...made, id: 'a0', version: '0.1.93' }, kept = { ...none, package: made, published: made, packages: [made, older], space: { used: 5e8, each: 270 * 1048576, free: 1e10 }, storage: { state: 'READY', percent: null, message: null } };
+  const sent = server([{ ...idle, desktop: kept }]);
+  const page = show('desktop');
+  await flushPromises();
+  expect(page.get('[data-desktop]').text()).toContain('备用下载走对象存储');
+  expect(page.get('[data-kept=a1]').text()).toContain('下载页正在提供');
+  expect(page.findAll('[data-again]')).toHaveLength(1);
+  expect(page.get('[data-space]').text()).toContain('留满 5 个约需 1.3 GB');
+  await page.get('[data-kept=a0] [data-again]').trigger('click');
+  expect(page.get('.confirm').text()).toContain('这不是最新的一个');
+  await page.get('[data-confirm]').trigger('click');
+  await flushPromises();
+  await page.get('[data-keep]').setValue(10);
+  await page.get('[data-packages] form').trigger('submit');
+  await flushPromises();
+  expect(sent).toEqual(['/desktop/packages/a0/publish', '/desktop/keep']);
+  expect(bodies.at(-1)).toEqual({ count: 10 });
+});
+
+it('takes the example projects once and packs them only with Chinese data', async () => {
+  const sent = server([idle, { ...idle, desktop: { ...none, examplesReady: true } }]);
+  const page = show('desktop');
+  await flushPromises();
+  const examples = page.get('[data-examples]');
+  Object.defineProperty(examples.element, 'files', { value: [new File(['x'], '示例项目.sqlite3')] });
+  await examples.trigger('change');
+  await flushPromises();
+  expect(sent).toEqual(['/desktop/sample/projects.sqlite3']);
+  expect(page.get('[data-projects=on]').attributes('disabled')).toBeDefined();
+  await page.get('[data-level=WITH]').trigger('change');
+  await page.get('[data-projects=on]').trigger('change');
+  expect((page.get('[data-projects=on]').element as HTMLInputElement).checked).toBe(true);
+  await page.get('[data-level=NONE]').trigger('change');
+  expect((page.get('[data-projects=on]').element as HTMLInputElement).checked).toBe(false);
 });
 
 it('says when the desktop program or the mini program is behind the website', async () => {
@@ -178,4 +216,17 @@ it('says when the desktop program or the mini program is behind the website', as
   page = show('mini');
   await flushPromises();
   expect(page.find('[data-mini-same]').exists()).toBe(true);
+});
+
+it('limits the spare download and names the net disks that wait for the new installer', async () => {
+  const waiting = { ...idle, desktop: { ...none, disks: { any: true, version: '0.2.23', behind: [{ name: '百度网盘', version: '0.2.22' }] } } };
+  const sent = server([waiting, waiting]);
+  const cards = show(''); await flushPromises();
+  expect(cards.text()).toContain('网盘还没有 0.2.23');
+  const page = show('download'); await flushPromises();
+  expect(page.get('[data-limits-today]').text()).toContain('4 次，共 1.1 GB');
+  await page.findAll('[data-limits] input[type=number]')[2]!.setValue(50);
+  await page.get('[data-limits] form').trigger('submit'); await flushPromises();
+  expect(sent.at(-1)).toBe('/desktop/limits');
+  expect(bodies.at(-1)).toEqual({ enabled: true, account: 3, address: 10, gigabytes: 50 });
 });

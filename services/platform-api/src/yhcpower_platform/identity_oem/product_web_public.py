@@ -10,12 +10,13 @@ from time import time
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
-from ..system_settings.downloads import HOSTS, SERVER_HOST, https_link
+from ..request_guard import request_address
+from ..system_settings.downloads import CHANNELS, HOSTS, SERVER_HOST, https_link, older
 from ..system_settings.models import SystemSettingsError
 from .account_service import AccountError
 from .product_web_login import HEADERS, PREFIX
 
-CHANNELS = {'baidu': '百度网盘', 'quark': '夸克网盘', 'wework': '企业微信', 'feishu': '飞书'}
+UPGRADES = '0.1.99'  # from here on the program renews itself
 SIGNED_DOWNLOAD = PREFIX + '/download'
 
 
@@ -35,20 +36,29 @@ def signed_download(server_url, key_file):
     return url._replace(query=f'sign={fields}-{digest}').geturl()
 
 
-def download_content(settings, on_server):
+def download_content(settings, spare):
+    """The net disks come first. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None."""
     cards = []
     for channel in settings['channels']:
         if not channel['enabled'] or https_link(channel['url'], HOSTS[channel['id']]) is None:
             continue
         code = f'提取码 {escape(channel["code"])}' if channel['code'] else '打开后选择桌面端安装包'
+        if channel.get('version'):
+            code += f'<br>版本 {escape(channel["version"])}'
+            if older(channel['version'], settings['version']):
+                code += '，新版本正在上传' if older(channel['version'], UPGRADES) else '，装好后可以在软件里升级'
         cards.append(f'<a class="channel" href="{escape(channel["url"], quote=True)}" target="_blank" rel="noopener noreferrer">'
                      f'<strong>{CHANNELS[channel["id"]]}</strong><span>{code}</span></a>')
-    if on_server:
-        cards.append('<a class="channel" href="/download/verify"><strong>服务器下载</strong><span>微信扫码登录后下载</span></a>')
-    channels = f'<div class="channels">{"".join(cards)}</div>' if cards else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
+    if spare == 'OPEN':
+        other = f'<p class="spare">{"网盘打不开时，可以用" if cards else ""}<a href="/download/verify">{"备用下载" if cards else "下载安装包"}</a>，微信扫码验证后下载。</p>'
+    elif spare:
+        other = f'<p class="spare">{"备用下载" if cards else ""}今天的下载名额已经用完，请{"使用网盘" if cards else "明天再来"}。</p>'
+    else:
+        other = '' if cards else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
+    channels = (f'<div class="channels">{"".join(cards)}</div>' if cards else '') + other
     release = []
     if settings['version']:
-        release.append(('版本', settings['version']))
+        release.append(('最新版本', settings['version']))
     if settings['sizeBytes']:
         release.append(('大小', f'{settings["sizeBytes"] / 1024 / 1024:.0f} MB'))
     if settings['sha256']:
@@ -58,7 +68,7 @@ def download_content(settings, on_server):
         f'<dl class="release">{rows}</dl>' if rows else '') + '</section>'
 
 
-def create_public_pages_router(web, repository, credentials_dir=None, packages=None):
+def create_public_pages_router(web, repository, credentials_dir=None, packages=None, limits=None):
     router = APIRouter()
     folder = Path(__file__).parent
     key_file = credentials_dir / 'backup-download-cdn.key' if credentials_dir else None
@@ -68,7 +78,7 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
                        for script in re.findall(rb'<script>(.*?)</script>', about, re.S))
 
     def own_package():
-        """The installer made in 多端生成管理, which this server hands out itself."""
+        """The installer made in 多端生成管理, from this server or from the bucket of the site."""
         return packages.offered() if packages is not None else None
 
     async def settings():
@@ -76,6 +86,12 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
             return await repository.get()
         except SystemSettingsError:
             raise HTTPException(503, 'DOWNLOAD_SETTINGS_STORAGE_UNAVAILABLE', headers=HEADERS) from None
+
+    def spare(value):
+        package = own_package()
+        if limits is None or not limits.limits().enabled or not package and signed_download(value['serverUrl'], key_file) is None:
+            return None
+        return 'OPEN' if limits.open((package or value)['sizeBytes']) else 'FULL'
 
     def page(name, content=''):
         nonce = secrets.token_urlsafe(18)
@@ -102,8 +118,7 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
             value = await repository.get()
         except SystemSettingsError:
             value = {'version': '', 'sizeBytes': 0, 'sha256': '', 'serverUrl': '', 'channels': []}
-        return page('product_web_download.html', download_content(
-            value, own_package() is not None or signed_download(value['serverUrl'], key_file) is not None))
+        return page('product_web_download.html', download_content(value, spare(value)))
 
     @router.get('/download/verify', include_in_schema=False)
     async def verify_page(request: Request):
@@ -111,17 +126,30 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
         return page('product_web_download_verify.html')
 
     @router.get(SIGNED_DOWNLOAD, include_in_schema=False)
+    async def state(request: Request, response: Response):
+        """Whether this visitor signed in and the spare way is open. Looking costs nothing."""
+        await web.current_user(request)
+        value = await settings()
+        if not spare(value):
+            raise HTTPException(404, 'DOWNLOAD_UNAVAILABLE', headers=HEADERS)
+        response.headers.update(HEADERS)
+        return {'open': spare(value) == 'OPEN', 'account': limits.limits().account}
+
+    @router.post(SIGNED_DOWNLOAD, include_in_schema=False)
     async def address(request: Request, response: Response):
+        """One download. The address is good for a moment only, so passing it on is of no use."""
         user = await web.current_user(request)
         try:
             web.accounts.throttle('download:' + user['userId'])
         except AccountError as error:
             raise HTTPException(error.status, error.code, headers=HEADERS) from None
-        package = own_package()
-        url = packages.link(package) if package else signed_download((await settings())['serverUrl'], key_file)
-        if url is None:
+        package, value = own_package(), await settings()
+        if not spare(value):
             raise HTTPException(404, 'DOWNLOAD_UNAVAILABLE', headers=HEADERS)
+        refused = limits.take(user['userId'], request_address(request), (package or value)['sizeBytes'])
+        if refused:
+            raise HTTPException(429, refused, headers=HEADERS)
         response.headers.update(HEADERS)
-        return {'url': url}
+        return {'url': packages.link(package) if package else signed_download(value['serverUrl'], key_file)}
 
     return router

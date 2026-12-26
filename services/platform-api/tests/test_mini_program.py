@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
+from test_site_pages import Store as Downloads
 from yhcpower_platform import mini_program, site_identity
 from yhcpower_platform.admin_staff.policy import Person
 from yhcpower_platform.client_programs import PREFIX, create_client_programs_router
@@ -39,7 +40,7 @@ def site(tmp_path, monkeypatch):
             async def signed_in(request, call_next):
                 request.state.admin_person = Person("1", "负责人", owner=True)
                 return await call_next(request)
-            app.include_router(create_client_programs_router(None, None, environment, None, mini_folder=str(self.folder)))
+            app.include_router(create_client_programs_router(None, None, environment, Downloads(), mini_folder=str(self.folder)))
             return TestClient(app, base_url=ORIGIN)
 
         def key(self):

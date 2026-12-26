@@ -5,6 +5,9 @@
 //! kept by the installation (`installation-kit`) is signed, it carries the hash of the release's
 //! file list, and that list has the hash of every program file. Nothing else is read, so projects,
 //! settings, sign-in state and the brand files of this installation cannot get in.
+//!
+//! The site edition has no signature of ours: the website signs brands only for installers that it made itself. Its
+//! base data (`site-data`) goes into the package as well, with a list of its own.
 use std::{
     fs::{self, File},
     io::{self, Read, Seek, Write},
@@ -34,9 +37,13 @@ const STARTER: &str = "双击绿色安装.exe";
 const PROGRAM: &str = "程序压缩包.zip";
 const README: &str = "安装前阅读.txt";
 const RELEASE_README: &[u8] = include_bytes!("../../../../scripts/release/安装前阅读.txt");
+const SITE_README: &[u8] = include_bytes!("../../../../scripts/release/站点安装前阅读.txt");
 const APP: &str = "YHCPowerOS.exe";
 const FILE_LIST: &str = "SHA256SUMS.txt";
 const KIT: &str = "installation-kit";
+/// The same names are in `StandardPortablePayload.cs`.
+const SITE_DATA: &str = "site-data";
+const SITE_DATA_LIST: &str = ".oem/data.txt";
 const MAX_INSTALLER: u64 = 2 * 1024 * 1024;
 const MAX_FILE_LIST: u64 = 32 * 1024 * 1024;
 const UNFINISHED: &str = ".yhcpower-package-";
@@ -59,9 +66,12 @@ struct ReleaseFile {
 
 struct Release {
     installer: Vec<u8>,
-    signature: Vec<u8>,
+    /// None in the site edition.
+    signature: Option<Vec<u8>>,
     list: Vec<u8>,
     files: Vec<ReleaseFile>,
+    /// Without a checksum: the list for these is made while they are packed.
+    data: Vec<(String, u64)>,
 }
 
 fn read_small(path: &Path, limit: u64) -> Option<Vec<u8>> {
@@ -81,21 +91,39 @@ fn read_list(list: &[u8]) -> Option<Vec<ReleaseFile>> {
     files.iter().any(|file| file.name == APP).then_some(files)
 }
 
-/// What this installation may pack, after checking our signature.
-fn read_release(root: &Path, key: &str) -> Result<Release, String> {
+fn site_data(root: &Path, folder: &str, files: &mut Vec<(String, u64)>) -> Result<(), String> {
+    let Ok(entries) = fs::read_dir(root.join(folder)) else { return Ok(()) };
+    for entry in entries {
+        let entry = entry.map_err(|_| CHANGED)?;
+        let name = format!("{folder}/{}", entry.file_name().to_str().ok_or(CHANGED)?);
+        let metadata = portable::no_link(&entry.path())?;
+        if metadata.is_dir() { site_data(root, &name, files)? } else { files.push((name, metadata.len())) }
+    }
+    Ok(())
+}
+
+/// What this installation may pack, after checking our signature. Without a key the website checks the installer.
+fn read_release(root: &Path, key: Option<&str>) -> Result<Release, String> {
     let kit = root.join(KIT);
     let path = kit.join("installer.exe");
     let installer = read_small(&path, MAX_INSTALLER).ok_or(NO_KIT)?;
-    let signature = read_small(&kit.join("installer.exe.minisig"), 4096).ok_or(NO_KIT)?;
     let list = read_small(&root.join(FILE_LIST), MAX_FILE_LIST).ok_or(CHANGED)?;
-    portable::verify_signature(&path, key, &STANDARD.encode(&signature)).map_err(|_| CHANGED)?;
+    let (mut signature, mut data) = (None, Vec::new());
+    if let Some(key) = key {
+        let bytes = read_small(&kit.join("installer.exe.minisig"), 4096).ok_or(NO_KIT)?;
+        portable::verify_signature(&path, key, &STANDARD.encode(&bytes)).map_err(|_| CHANGED)?;
+        signature = Some(bytes);
+    } else {
+        site_data(root, SITE_DATA, &mut data)?;
+        data.sort();
+    }
     // The installer refuses a package with another list, so it holds the hash of the right one.
     let expected = sha(&list);
     if !installer.windows(expected.len()).any(|part| part == expected.as_bytes()) {
         return Err(CHANGED.into());
     }
     let files = read_list(&list).ok_or(CHANGED)?;
-    Ok(Release { installer, signature, list, files })
+    Ok(Release { installer, signature, list, files, data })
 }
 
 fn write_error(error: &io::Error) -> String {
@@ -130,10 +158,12 @@ fn write_package<W: Write + Seek>(
     outer.start_file(format!("{folder}/{PROGRAM}"), stored).map_err(zip_error)?;
     let mut inner = ZipWriter::new_stream(&mut outer);
     let mut buffer = vec![0u8; 256 * 1024];
-    for file in &release.files {
-        let ready = [".gz", ".zip"].iter().any(|end| file.name.ends_with(end));
-        inner.start_file(file.name.as_str(), if ready { stored } else { packed }).map_err(zip_error)?;
-        let mut input = File::open(root.join(file.name.replace('/', "\\"))).map_err(|_| CHANGED)?;
+    let mut data_list = String::new();
+    let program = release.files.iter().map(|file| (file.name.as_str(), file.size, Some(&file.sha256)));
+    for (name, expected, sha256) in program.chain(release.data.iter().map(|(name, size)| (name.as_str(), *size, None))) {
+        let ready = [".gz", ".zip", ".png", ".jpg", ".webp", ".glbz"].iter().any(|end| name.ends_with(end));
+        inner.start_file(name, if ready { stored } else { packed }).map_err(zip_error)?;
+        let mut input = File::open(root.join(name.replace('/', "\\"))).map_err(|_| CHANGED)?;
         let (mut hash, mut size) = (Sha256::new(), 0u64);
         loop {
             if cancelled() {
@@ -144,25 +174,31 @@ fn write_package<W: Write + Seek>(
                 break;
             }
             size += read as u64;
-            if size > file.size {
+            if size > expected {
                 return Err(CHANGED.into());
             }
             hash.update(&buffer[..read]);
             inner.write_all(&buffer[..read]).map_err(|error| write_error(&error))?;
             progress(read as u64);
         }
-        if size != file.size || format!("{:x}", hash.finalize()) != file.sha256 {
+        let found = format!("{:x}", hash.finalize());
+        if size != expected || sha256.is_some_and(|sha256| *sha256 != found) {
             return Err(CHANGED.into());
+        }
+        if sha256.is_none() {
+            data_list += &format!("{found}\t{size}\t{name}\r\n");
         }
     }
     let list = [(FILE_LIST, release.list.as_slice())];
-    let signature = [(".oem/installer.minisig", release.signature.as_slice())];
-    for (name, contents) in list.iter().chain(brand).chain(&signature) {
+    let signature = release.signature.as_ref().map(|signature| (".oem/installer.minisig", signature.as_slice()));
+    let data = (!data_list.is_empty()).then_some((SITE_DATA_LIST, data_list.as_bytes()));
+    for (name, contents) in list.iter().chain(brand).chain(&signature).chain(&data) {
         inner.start_file(*name, packed).map_err(zip_error)?;
         inner.write_all(contents).map_err(|error| write_error(&error))?;
     }
     inner.finish().map_err(zip_error)?;
-    for (name, contents) in [(STARTER, release.installer.as_slice()), (README, RELEASE_README)] {
+    let readme = if release.signature.is_some() { RELEASE_README } else { SITE_README };
+    for (name, contents) in [(STARTER, release.installer.as_slice()), (README, readme)] {
         outer.start_file(format!("{folder}/{name}"), stored).map_err(zip_error)?;
         outer.write_all(contents).map_err(|error| write_error(&error))?;
     }
@@ -223,10 +259,10 @@ pub(crate) fn package(
         return Err(LOCAL.into());
     }
     portable::no_link_chain(destination)?;
-    let key = option_env!("YHC_SOFTWARE_UPDATER_PUBKEY")
-        .or(option_env!("YHC_OEM_PROGRAM_PUBKEY"))
-        .ok_or("SOFTWARE_CHANNEL_REFUSED")?;
-    let version = option_env!("YHC_SOFTWARE_RELEASE_VERSION").ok_or("SOFTWARE_CHANNEL_REFUSED")?;
+    let key = if crate::site::edition() { None } else {
+        Some(option_env!("YHC_SOFTWARE_UPDATER_PUBKEY").or(option_env!("YHC_OEM_PROGRAM_PUBKEY")).ok_or("SOFTWARE_CHANNEL_REFUSED")?)
+    };
+    let version = option_env!("YHC_SOFTWARE_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
     let release = read_release(&root, key)?;
 
     let (access, owner, client) = lease(app, epoch)?;
@@ -237,7 +273,7 @@ pub(crate) fn package(
         &format!("{PREFIX}/{organization}/package"),
         Some(&json!({
             "installer": STANDARD.encode(&release.installer),
-            "installerSignature": STANDARD.encode(&release.signature),
+            "installerSignature": STANDARD.encode(release.signature.as_deref().unwrap_or_default()),
         })),
         &[],
     )?;
@@ -250,7 +286,7 @@ pub(crate) fn package(
         || signed.display_name.trim().is_empty()
         || signed.logo_sha256 != sha(&logo)
         || signed.installer_sha256 != sha(&release.installer)
-        || signed.installer_signature_sha256 != sha(&release.signature)
+        || signed.installer_signature_sha256 != sha(release.signature.as_deref().unwrap_or_default())
     {
         return Err(INVALID.into());
     }
@@ -263,17 +299,19 @@ pub(crate) fn package(
     let name = package_name(&signed.display_name, version);
     let archive = tempfile::Builder::new().prefix(UNFINISHED).suffix(".tmp").tempfile_in(destination)
         .map_err(|error| write_error(&error))?;
-    let total = release.files.iter().map(|file| file.size).sum::<u64>().max(1);
+    let total = release.files.iter().map(|file| file.size).chain(release.data.iter().map(|(_, size)| *size)).sum::<u64>().max(1);
+    let mut brand = vec![(".oem/oem-brand.json", descriptor), (".oem/oem-brand.sig", signature), (".oem/oem-logo.png", logo)];
+    if crate::site::edition() {
+        for (name, file) in [(".oem/site.json", "site.json"), (".oem/logo.png", "logo.png")] {
+            brand.push((name, read_small(&root.join(oem_source::FOLDER).join(file), 4 * 1024 * 1024).ok_or(CHANGED)?));
+        }
+    }
     let (mut done, mut shown) = (0u64, 0u64);
     let archive = write_package(
         archive,
         &root,
         &release,
-        &[
-            (".oem/oem-brand.json", &descriptor),
-            (".oem/oem-brand.sig", &signature),
-            (".oem/oem-logo.png", &logo),
-        ],
+        &brand.iter().map(|(name, contents)| (*name, contents.as_slice())).collect::<Vec<_>>(),
         &name,
         &mut |bytes| {
             done += bytes;
@@ -368,7 +406,7 @@ mod tests {
     #[test]
     fn a_package_holds_the_release_and_the_brand_and_nothing_of_the_user() {
         let (root, key) = install();
-        let release = read_release(root.path(), &key).unwrap();
+        let release = read_release(root.path(), Some(&key)).unwrap();
         let mut seen = 0;
         let bytes = write_package(Cursor::new(Vec::new()), root.path(), &release, BRAND, "样品", &mut |size| seen += size, &|| false)
             .unwrap().into_inner();
@@ -402,11 +440,30 @@ mod tests {
     }
 
     #[test]
+    fn a_package_of_the_site_edition_carries_its_data_with_a_list() {
+        let (root, _) = install();
+        fs::remove_file(root.path().join("installation-kit/installer.exe.minisig")).unwrap();
+        for (name, body) in [("site-data/catalog/a.json", &b"prices"[..]), ("site-data/projects/b.sqlite3", b"examples")] {
+            fs::create_dir_all(root.path().join(name).parent().unwrap()).unwrap();
+            fs::write(root.path().join(name), body).unwrap();
+        }
+        let release = read_release(root.path(), None).unwrap();
+        let mut outer = zip::ZipArchive::new(Cursor::new(write(root.path(), &release).unwrap())).unwrap();
+        let mut bytes = Vec::new();
+        outer.by_name(&format!("样品/{PROGRAM}")).unwrap().read_to_end(&mut bytes).unwrap();
+        let mut inner = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        assert!(inner.by_name(".oem/installer.minisig").is_err() && inner.by_name("site-data/catalog/a.json").is_ok());
+        let mut list = String::new();
+        inner.by_name(SITE_DATA_LIST).unwrap().read_to_string(&mut list).unwrap();
+        assert_eq!(list, format!("{}\t6\tsite-data/catalog/a.json\r\n{}\t8\tsite-data/projects/b.sqlite3\r\n", sha(b"prices"), sha(b"examples")));
+    }
+
+    #[test]
     fn changed_or_missing_program_files_are_refused() {
         let refuse = |change: &dyn Fn(&Path), expected: &str| {
             let (root, key) = install();
             change(root.path());
-            let result = read_release(root.path(), &key).and_then(|release| write(root.path(), &release).map(|_| ()));
+            let result = read_release(root.path(), Some(&key)).and_then(|release| write(root.path(), &release).map(|_| ()));
             assert_eq!(result.unwrap_err(), expected);
         };
         refuse(&|root| fs::write(root.join(APP), b"altered").unwrap(), CHANGED);
@@ -452,7 +509,7 @@ mod tests {
     #[test]
     fn a_full_disk_or_a_cancelled_run_leaves_no_file() {
         let (root, key) = install();
-        let release = read_release(root.path(), &key).unwrap();
+        let release = read_release(root.path(), Some(&key)).unwrap();
         let destination = tempfile::tempdir().unwrap();
         let file = || tempfile::Builder::new().prefix(UNFINISHED).suffix(".tmp").tempfile_in(destination.path()).unwrap();
         let empty = || fs::read_dir(destination.path()).unwrap().next().is_none();

@@ -5,7 +5,7 @@ import type { CheckResult, SectionKey } from '../api/siteConfig';
 export type ConfigField = Readonly<{ name: string; label: string; hint?: string; secret?: boolean; optional?: boolean; long?: boolean;
   choices?: readonly (readonly [value: string, label: string])[] }>;
 /** Where the section stands on the page. */
-export type ConfigGroup = 'login' | 'payment' | 'ai';
+export type ConfigGroup = 'login' | 'payment' | 'ai' | 'files';
 export type ConfigSection = Readonly<{ group: ConfigGroup; key: Exclude<SectionKey, 'verification'>; title: string; icon: ModuleIcon; use: string; where: string; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
 
 export const configSections: readonly ConfigSection[] = [
@@ -37,12 +37,18 @@ export const configSections: readonly ConfigSection[] = [
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true }] },
   { group: 'ai', key: 'render', title: 'AI 效果图', icon: 'rooftop-visual', use: '把摆好的 3D 场景变成写实图片。', where: '火山引擎“火山方舟”的 API Key。', fields: [
     { name: 'apiKey', label: 'API Key', secret: true }] },
+  { group: 'files', key: 'storage', title: '对象存储', icon: 'release', use: '桌面端安装包发布后自动放到这里，作为网盘之外的备用下载，不占用服务器带宽。', where: '腾讯云“对象存储 COS”的存储桶列表，和“访问管理”的 API 密钥。存储桶用“私有读写”，最好和服务器在同一个地域。', check: true, fields: [
+    { name: 'bucket', label: '存储桶名称', hint: '带后面的数字，例如 download-1250000000' }, { name: 'region', label: '所在地域', hint: '例如 ap-guangzhou' },
+    { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true, hint: '只需要给这个存储桶的读写权限' }] },
 ];
 
 export const checkWords: Readonly<Record<CheckResult, string>> = {
-  OK: '微信确认编号和密钥正确。',
+  OK: '核对通过，编号和密钥正确。',
   APP_ID: '微信说这个编号不对。',
   APP_SECRET: '微信说密钥不对，请重新复制，或在微信平台重置密钥。',
   ADDRESS_NOT_ALLOWED: '编号和密钥能对上，但微信不允许这台服务器访问。请在微信平台的“IP 白名单”里加上服务器的公网 IP。',
   NO_ANSWER: '暂时没有得到微信的明确回答，请稍后再试。',
+  STORAGE_KEY: '腾讯云不接受这个密钥，或者密钥没有这个存储桶的读写权限。',
+  STORAGE_BUCKET: '腾讯云找不到这个存储桶，请核对名称和地域。',
+  STORAGE_NO_ANSWER: '暂时没有得到腾讯云的明确回答，请稍后再试。',
 };

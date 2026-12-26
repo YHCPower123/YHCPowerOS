@@ -9,7 +9,7 @@ interface DownloadPage {
   sizeBytes: number;
   sha256: string;
   serverUrl: string;
-  channels: { id: ChannelId; url: string; code: string; enabled: boolean }[];
+  channels: { id: ChannelId; url: string; code: string; version?: string; enabled: boolean }[];
 }
 
 const emit = defineEmits<{ saved: [] }>();
@@ -20,6 +20,12 @@ const busy = ref(false);
 const error = ref('');
 const status = ref('');
 const size = computed(() => draft.value?.sizeBytes ? `${Math.round(draft.value.sizeBytes / 1024 / 1024)} MB` : '未填写');
+const older = (left: string, right: string) => {
+  const [a, b] = [left, right].map(text => text.split('.').map(Number)) as [number[], number[]], index = a.findIndex((part, position) => part !== b[position]);
+  return index >= 0 && a[index]! < b[index]!;
+};
+/** Shown on the download page, but not known to hold the newest installer. */
+const behind = computed(() => draft.value?.version ? draft.value.channels.filter(channel => channel.enabled && channel.url && (!channel.version || older(channel.version, draft.value!.version))) : []);
 const missing = computed(() => draft.value?.channels.find(channel => channel.enabled && !channel.url.trim()));
 
 async function request(init?: RequestInit) {
@@ -42,6 +48,11 @@ async function request(init?: RequestInit) {
 }
 
 onMounted(() => request());
+
+async function uploaded() {
+  for (const channel of behind.value) channel.version = draft.value!.version;
+  await save();
+}
 
 /** Size and checksum come from the installer itself. The file stays on this computer. */
 async function readInstaller(event: Event) {
@@ -75,11 +86,15 @@ async function save() {
 
 <template>
   <section class="settings-panel" data-download-page>
-    <p>网站的下载页显示打开的下载方式和安装包信息。先把新安装包传到网盘，再在这里更新。</p>
+    <p>用户主要从网盘下载。先把新安装包传到网盘，再在这里更新版本号。分享整个文件夹时，以后只要把新安装包放进去，链接不用改。</p>
     <p v-if="busy && !draft" role="status">正在读取…</p>
     <p v-if="error" class="download-error" role="alert">{{ error }}
       <button type="button" :disabled="busy" @click="request()">重新读取</button>
     </p>
+    <div v-if="draft && behind.length" class="notice" role="status" data-behind>
+      <p>最新版本是 {{ draft.version }}，还需要传到：{{ behind.map(channel => `${names[channel.id]}（${channel.version ? `现在是 ${channel.version}` : '没有填写版本'}）`).join('、') }}。先在“桌面端程序”下载安装包，传到网盘，核对链接，再点下面的按钮。</p>
+      <button type="button" :disabled="busy || !!missing" data-uploaded @click="uploaded">网盘里都已换成 {{ draft.version }}</button>
+    </div>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
       <label>版本号
         <input v-model.trim="draft.version" name="downloadVersion" maxlength="20" placeholder="例如 0.2.21" :disabled="busy" />
@@ -96,11 +111,12 @@ async function save() {
         <legend>{{ names[channel.id] }}</legend>
         <label class="download-toggle"><input v-model="channel.enabled" type="checkbox" :disabled="busy" /> 在下载页显示</label>
         <label>分享链接<input v-model.trim="channel.url" type="url" maxlength="2048" :required="channel.enabled" :disabled="busy" /></label>
+        <label>网盘里的版本<input v-model.trim="channel.version" maxlength="20" placeholder="例如 0.2.21" :disabled="busy" /></label>
         <label>提取码（没有就留空）<input v-model.trim="channel.code" maxlength="16" :disabled="busy" /></label>
       </fieldset>
-      <label class="span">服务器下载地址（可以不填）
+      <label class="span">备用下载地址（可以不填）
         <input v-model.trim="draft.serverUrl" name="downloadServerUrl" type="url" maxlength="2048" :disabled="busy" />
-        <small>填写对象存储里安装包的地址。用户登录后才能从服务器下载，不填就不显示。</small>
+        <small>没有用总后台生成安装包时才需要。填写对象存储里安装包的地址，用户扫码验证后才能下载。</small>
       </label>
       <div class="span download-actions">
         <button type="submit" :disabled="busy || !!missing">{{ busy ? '请稍候…' : '保存下载页' }}</button>
@@ -116,5 +132,6 @@ async function save() {
 .download-toggle { display: flex; align-items: center; gap: .5rem; }
 .download-toggle input { width: auto; }
 .download-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+.notice { margin-bottom: 1rem; }
 .download-error { color: var(--yhc-danger); }
 </style>

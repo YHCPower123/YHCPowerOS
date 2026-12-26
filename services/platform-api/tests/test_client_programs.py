@@ -1,5 +1,6 @@
 """多端生成管理: the installer of this site is packed here and offered on its download page."""
 import asyncio
+import base64
 import hashlib
 from io import BytesIO
 import json
@@ -8,7 +9,7 @@ import time
 import zlib
 from zipfile import ZipFile
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 import pytest
@@ -17,6 +18,8 @@ from test_site_pages import CONTENT, ORIGIN, SIGNED_IN, Official, Accounts
 from yhcpower_platform import client_programs, site_identity
 from yhcpower_platform.admin_staff.policy import Person, change, refusal
 from yhcpower_platform.client_programs import DOWNLOAD, PREFIX, DesktopPackages, create_client_download_router, create_client_programs_router
+from yhcpower_platform.download_limits import DownloadLimits
+from yhcpower_platform.identity_oem.product_oem_brand import PackageSigner
 from yhcpower_platform.identity_oem.product_web_login import PREFIX as WEB, WebLogin
 from yhcpower_platform.identity_oem.product_web_public import create_public_pages_router
 from yhcpower_platform.site_brand import BRAND
@@ -60,7 +63,7 @@ class Site:
                                                           holdings=self.holdings))
         app.include_router(create_client_download_router(self.packages))
         app.include_router(web.router())
-        app.include_router(create_public_pages_router(web, self.settings, None, self.packages))
+        app.include_router(create_public_pages_router(web, self.settings, None, self.packages, DownloadLimits(self.desktop)))
         self.client = TestClient(app, base_url=ORIGIN)
 
     async def holdings(self):
@@ -154,15 +157,15 @@ def test_publishing_and_going_back(site):
     site.report()
     site.program()
     first = site.generate()["package"]
-    assert "服务器下载" not in site.client.get("/download").text
+    assert "备用下载" not in site.client.get("/download").text
     assert site.client.get(WEB + "/download", headers=SIGNED_IN).status_code == 404
     value = site.client.post(f"{PREFIX}/desktop/packages/{first['id']}/publish").json()["desktop"]
     assert value["published"]["id"] == first["id"]
     assert [site.settings.value[key] for key in ("version", "sizeBytes", "sha256")] == [first[key] for key in ("version", "sizeBytes", "sha256")]
-    assert site.settings.value["channels"] == CONTENT["channels"]
-    assert "服务器下载" in site.client.get("/download").text
+    assert site.settings.value["channels"] == [{**channel, "version": CONTENT["version"]} for channel in CONTENT["channels"]]
+    assert "备用下载" in site.client.get("/download").text
     assert site.client.get(WEB + "/download").status_code == 401
-    link = site.client.get(WEB + "/download", headers=SIGNED_IN).json()["url"]
+    link = site.client.post(WEB + "/download", headers=SIGNED_IN).json()["url"]
     assert hashlib.sha256(site.client.get(link).content).hexdigest() == first["sha256"]
     assert site.client.get(link[:-1] + ("0" if link[-1] != "0" else "1")).status_code == 404
     assert site.client.get(link.replace("until=", "until=9")).status_code == 404
@@ -174,9 +177,9 @@ def test_publishing_and_going_back(site):
     back = site.client.post(PREFIX + "/desktop/withdraw").json()["desktop"]
     assert back["published"]["id"] == first["id"] and site.settings.value["version"] == "1.2.3"
     assert site.client.post(PREFIX + "/desktop/withdraw").json()["desktop"]["published"] is None
-    assert site.settings.value["version"] == CONTENT["version"] and "服务器下载" not in site.client.get("/download").text
+    assert site.settings.value["version"] == CONTENT["version"] and "备用下载" not in site.client.get("/download").text
     assert site.client.post(PREFIX + "/desktop/withdraw").status_code == 409
-    assert len(list(site.desktop.glob("*.zip"))) == 1
+    assert len(list(site.desktop.glob("*.zip"))) == 2  # both can be offered again
 
 
 def test_the_desktop_announces_a_version_that_only_this_server_offers(site):
@@ -264,7 +267,7 @@ def test_the_owner_chooses_data_and_simulator_from_what_this_site_has(site, monk
         assert (options.data, options.countries) == ("PROVINCE", ["CN"])
         return {"catalog/tariff/CN/prices.json": tmp_path / "prices.json"}
     monkeypatch.setattr(client_programs.DesktopWork, "_data", exported)
-    options = {"data": "PROVINCE", "countries": ["CN"], "language": "zh-CN", "simulator": True}
+    options = {"data": "PROVINCE", "countries": ["CN"], "language": "zh-CN", "simulator": True, "projects": False}
     assert site.generate(**options)["job"]["message"] == "DESKTOP_PROGRAM_TOO_OLD"
     site.program("0.1.99", "b" * 7)
     result = site.generate(**options)
@@ -302,3 +305,87 @@ def test_installed_programs_get_the_published_files_one_by_one(site):
     site.client.post(PREFIX + "/desktop/withdraw")
     assert site.client.get(update).json()["version"] is None
     assert site.client.get(f"{update}/{offered['files'][0]['sha256']}").status_code == 404
+
+
+def test_as_many_packages_stay_as_the_owner_wants(site):
+    site.report()
+    made, publish = [], lambda row: site.client.post(f"{PREFIX}/desktop/packages/{row['id']}/publish").json()["desktop"]
+    for index in range(4):
+        site.program(f"1.2.{index}", str(index) * 7)
+        made.append(site.generate()["package"])
+        if index == 0:
+            publish(made[0])
+    keep = lambda count: site.client.post(PREFIX + "/desktop/keep", json={"count": count})
+    assert keep(1).status_code == keep(101).status_code == 422
+    value = site.view()["desktop"]
+    assert value["keep"] == 5 and [row["id"] for row in value["packages"]] == [row["id"] for row in reversed(made)]
+    assert value["space"]["used"] >= 4 * value["space"]["each"] * .9 > 0 and value["space"]["free"] > 0
+    value = keep(3).json()["desktop"]  # the published one is the oldest and stays
+    assert [row["version"] for row in value["packages"]] == ["1.2.3", "1.2.2", "1.2.0"]
+    assert len(list(site.desktop.glob("*.zip"))) == len(list(site.desktop.glob("*.files.json"))) == 3
+    assert publish(made[3])["automatic"] == "ON"
+    began = site.client.get(client_programs.UPDATE).json()["files"][1]["sha256"]
+    value = publish(made[2])  # an older one, chosen by hand: the newest does not come back by itself
+    assert (value["published"]["version"], value["automatic"]) == ("1.2.2", "WAITING")
+    assert site.client.get(f"{client_programs.UPDATE}/{began}").status_code == 200  # somebody was updating
+    assert site.client.post(PREFIX + "/desktop/withdraw").json()["desktop"]["published"]["version"] == "1.2.3"
+    assert site.settings.value["version"] == "1.2.3"
+    assert site.client.post(PREFIX + "/desktop/withdraw").json()["desktop"]["published"] is None
+    assert site.settings.value["version"] == CONTENT["version"]
+
+
+def test_example_projects_and_the_key_for_brands(site, monkeypatch, tmp_path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key = rsa.generate_private_key(65537, 2048)
+    (tmp_path / "key.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    (tmp_path / "key.pem").chmod(0o600)
+    monkeypatch.setenv("YHCPOWER_OEM_SIGNING_KEY_FILE", str(tmp_path / "key.pem"))
+    monkeypatch.setattr(client_programs, "EXAMPLES", {"projects.sqlite3": hashlib.sha256(b"projects").hexdigest()})
+
+    async def exported(work, options):
+        return {}
+    monkeypatch.setattr(client_programs.DesktopWork, "_data", exported)
+    site.report()
+    site.program("0.2.22")
+    options = {"data": "PROVINCE", "countries": ["CN"], "projects": True}
+    ask = lambda **body: site.client.post(PREFIX + "/desktop/generate", json=body).json()["detail"]
+    assert ask(**options) == "DESKTOP_EXAMPLES_MISSING"
+    assert site.client.put(PREFIX + "/desktop/sample/projects.sqlite3", content=b"projects").json()["desktop"]["examplesReady"] is True
+    assert ask(projects=True) == "DESKTOP_DATA_MISSING"
+    assert site.generate(**options)["job"]["message"] == "DESKTOP_PROGRAM_TOO_OLD"
+
+    def inside(package):
+        link = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/link").json()["url"]
+        return ZipFile(BytesIO(ZipFile(BytesIO(site.client.get(link).content)).read("程序压缩包.zip")))
+    assert "brandKey" not in json.loads(inside(site.generate(data="NONE")["package"]).read(".oem/site.json"))
+    site.program("0.2.23", "b" * 7)
+    package = inside(site.generate(**options)["package"])
+    assert package.read("site-data/projects/bundled-projects.sqlite3") == b"projects"
+    public = base64.b64decode(json.loads(package.read(".oem/site.json"))["brandKey"])
+    assert public == key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.PKCS1)
+
+    # Only an installer that this site made may go into an OEM package.
+    signer = PackageSigner("staging", tmp_path / "key.pem", None, site.packages.issued)
+    brand = {"display_name": "晴天", "logo": b"logo"}
+    assert json.loads(base64.b64decode(signer.envelope("1", brand, b"installer", b"")["descriptor"]))["installerSha256"] == hashlib.sha256(b"installer").hexdigest()
+    for installer, signature in ((b"other", b""), (b"installer", b"signature")):
+        with pytest.raises(HTTPException, match="OEM_INSTALLER_REFUSED"):
+            signer.envelope("1", brand, installer, signature)
+
+
+def test_the_net_disks_are_named_until_they_hold_the_new_installer(site):
+    site.report()
+    site.program()
+    with site.client as client:
+        limits = {"enabled": True, "account": 1, "address": 5, "gigabytes": 7}
+        assert client.post(PREFIX + "/desktop/limits", json={**limits, "gigabytes": 0}).status_code == 422
+        assert client.post(PREFIX + "/desktop/limits", json=limits).json()["desktop"]["limits"] == {**limits, "times": 0, "bytes": 0}
+    package = site.generate()["package"]
+    # The number that stood for all belongs to the net disks from now on.
+    desktop = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish").json()["desktop"]
+    assert desktop["disks"] == {"any": True, "version": "1.2.3", "behind": [{"name": "百度网盘", "version": CONTENT["version"]}]}
+    ask = lambda: site.client.post(WEB + "/download", headers=SIGNED_IN)
+    assert ask().status_code == 200 and ask().json()["detail"] == "DOWNLOAD_LIMIT_ACCOUNT"
+    now = site.view()["desktop"]["limits"]
+    assert (now["times"], now["bytes"]) == (1, package["sizeBytes"])

@@ -126,6 +126,13 @@ impl Plan {
                 copy_verified(&mut input, &mut archive, file)?;
             }
         }
+        // An OEM package keeps its own name and logo.
+        for name in crate::oem_source::BRAND {
+            if let Ok(content) = fs::read(self.root.join(crate::oem_source::FOLDER).join(name)) {
+                archive.start_file(format!(".oem/{name}"), stored).map_err(|_| WRITE)?;
+                archive.write_all(&content).map_err(|_| WRITE)?;
+            }
+        }
         archive.finish().and_then(|file| Ok(file.sync_all()?)).map_err(|_| WRITE)?;
         for file in self.missing() {
             let _ = fs::remove_file(job.join(&file.sha256));

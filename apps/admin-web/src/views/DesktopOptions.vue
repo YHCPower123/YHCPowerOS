@@ -7,7 +7,11 @@ const props = defineProps<{ desktop: DesktopPrograms; disabled: boolean }>();
 const choice = defineModel<DesktopOptions>({ required: true });
 const emit = defineEmits<{ samples: [files: File[]] }>();
 
-const change = (value: Partial<DesktopOptions>) => { choice.value = { ...choice.value, ...value }; };
+const change = (value: Partial<DesktopOptions>) => {
+  const next = { ...choice.value, ...value };
+  choice.value = { ...next, projects: next.projects && next.countries.includes('CN') };
+};
+const china = computed(() => choice.value.countries.includes('CN'));
 const why = (country: DesktopCountry) => !country.supported ? '桌面端还不支持' : !country.province ? '服务器上还没有数据' : '';
 const chosen = computed(() => props.desktop.countries.filter(country => choice.value.countries.includes(country.code)));
 const withoutDistricts = computed(() => chosen.value.filter(country => !country.all).map(country => country.name).join('、'));
@@ -65,6 +69,16 @@ function add(event: Event) {
       <span><b>带仿真机（含样例仿真数据）</b> 几乎不增加大小。<small v-if="!desktop.sampleReady">（服务器上还没有样例仿真数据）</small></span></label>
     <div v-if="!desktop.sampleReady" class="inner">
       <label class="file"><span>添加样例仿真数据，只需一次。请同时选择 public-4.dat.gz 和 reference.gz 两个文件。</span><input type="file" accept=".gz" multiple data-samples @change="add" /></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="options" :disabled="disabled">
+    <legend>示例项目</legend>
+    <label><input type="radio" name="desktop-projects" :checked="!choice.projects" data-projects="off" @change="change({ projects: false })" /><span><b>不带</b></span></label>
+    <label :class="{ off: !desktop.examplesReady || !china }"><input type="radio" name="desktop-projects" :checked="choice.projects" :disabled="!desktop.examplesReady || !china" data-projects="on" @change="change({ projects: true })" />
+      <span><b>带四个示例项目</b> 山东储能、浙江光伏、江苏多模型、广东光储，不登录也能打开看。<small v-if="!desktop.examplesReady">（服务器上还没有示例项目）</small><small v-else-if="!china">（要同时带中国的基础数据）</small></span></label>
+    <div v-if="!desktop.examplesReady" class="inner">
+      <label class="file"><span>添加示例项目，只需一次。请选择“示例项目.sqlite3”文件。</span><input type="file" accept=".sqlite3" data-examples @change="add" /></label>
     </div>
   </fieldset>
 
