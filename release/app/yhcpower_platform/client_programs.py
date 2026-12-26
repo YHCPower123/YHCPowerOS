@@ -32,7 +32,7 @@ from .system_settings.models import SystemSettingsError
 from .system_update import Updater
 
 PREFIX = "/api/v2/admin/clients"
-DOWNLOAD = "/download/desktop/"
+DOWNLOAD = "/api/v2/desktop-installer/"  # every gateway hands /api/ to the site; other addresses each need a rule there
 LINK_SECONDS = 2 * 60 * 60
 RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download settings that describes the installer
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
