@@ -73,13 +73,14 @@ Set-Content -LiteralPath (Join-Path $work 'project.mjs') -Value @'
 const end = Date.now() + 60000;
 let page;
 while (!page) {
-  page = await fetch('http://127.0.0.1:9333/json').then(answer => answer.json()).then(all => all.find(one => one.type === 'page')).catch(() => undefined);
+  page = await fetch('http://127.0.0.1:9333/json').then(answer => answer.json()).then(all => all.find(one => one.type === 'page' && one.url.includes('tauri.localhost'))).catch(() => undefined);
   if (!page && Date.now() > end) throw Error('没有连上软件的页面');
   if (!page) await new Promise(done => setTimeout(done, 1000));
 }
 const socket = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed; });
 const answer = new Promise(done => { socket.onmessage = event => done(JSON.parse(event.data)); });
+await new Promise(done => setTimeout(done, 10000));  // 等软件准备好数据库
 socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { awaitPromise: true, returnByValue: true,
   expression: `window.__TAURI_INTERNALS__.invoke('create_local_project', { projectKind: 'SINGLE_ENTERPRISE' })` } }));
 const { result } = await answer;
