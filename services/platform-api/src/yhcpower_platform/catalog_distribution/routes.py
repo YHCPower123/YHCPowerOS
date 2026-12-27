@@ -1,4 +1,4 @@
-"""Read-only formal artifact distribution with explicit production activation."""
+"""Read-only formal artifact distribution."""
 
 from __future__ import annotations
 
@@ -24,8 +24,7 @@ RevisionProvider = Callable[[], int | Awaitable[int]]
 
 
 def create_distribution_router(store: ArtifactStore | None, revision_provider: RevisionProvider | None,
-                               *, production: bool, production_enabled: bool = False,
-                               access_gate: CatalogAccessGate | None = None,
+                               *, access_gate: CatalogAccessGate | None = None,
                                settings_service=None, billing=None) -> APIRouter:
     router = APIRouter()
     gate = access_gate or CatalogAccessGate(None)
@@ -66,8 +65,6 @@ def create_distribution_router(store: ArtifactStore | None, revision_provider: R
             raise HTTPException(403, detail="OEM_DISTRIBUTION_REQUIRES_AUTHORIZATION")
 
     def distribution_available() -> None:
-        if production and not production_enabled:
-            raise HTTPException(503, detail="DISTRIBUTION_AUTH_NOT_CONFIGURED")
         if store is None:
             raise HTTPException(503, detail="ARTIFACT_STORE_UNAVAILABLE")
 

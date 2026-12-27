@@ -55,7 +55,6 @@ class Settings(BaseModel):
     staging_wechat_simulator: bool = False
     staging_wechat_official: bool = False
     product_wechat_official: bool = False
-    production_catalog_distribution: bool = False
     wechat_login_origin: str | None = None
     product_web_origin: str | None = None
     # Built browser edition of the desktop frontend. Without it the site keeps its embedded workspace page.
@@ -108,11 +107,6 @@ class Settings(BaseModel):
                 self.environment == "production" or self.product_web_origin == self.wechat_login_origin)
             if self.database_url is None or not (local_web or official_web):
                 raise ValueError("Web login requires an isolated localhost HTTPS dev origin or the official website")
-        if self.production_catalog_distribution and (
-            self.environment != 'production' or not self.product_wechat_official
-            or self.catalog_artifact_dir is None or not self.catalog_artifact_dir.is_absolute()
-        ):
-            raise ValueError('Production catalog distribution requires product login and an absolute artifact directory')
         if self.wechat_login_origin and not SITE_ADDRESS.fullmatch(self.wechat_login_origin):
             raise ValueError('WeChat login origin must be an HTTPS hostname without a path or port')
         if self.wechat_login_credentials_dir is not None and not self.wechat_login_credentials_dir.is_absolute():
@@ -167,7 +161,6 @@ class Settings(BaseModel):
             staging_wechat_simulator=values.get('YHCPOWER_STAGING_WECHAT_SIMULATOR', 'false'),
             staging_wechat_official=values.get('YHCPOWER_STAGING_WECHAT_OFFICIAL', 'false'),
             product_wechat_official=values.get('YHCPOWER_PRODUCT_WECHAT_OFFICIAL', 'false'),
-            production_catalog_distribution=values.get('YHCPOWER_PRODUCTION_CATALOG_DISTRIBUTION', 'false'),
             acceptance_registry_file=(Path(values['YHCPOWER_ACCEPTANCE_REGISTRY_FILE'])
                                       if values.get('YHCPOWER_ACCEPTANCE_REGISTRY_FILE') else None),
             wechat_login_origin=values.get('YHCPOWER_WECHAT_LOGIN_ORIGIN'),

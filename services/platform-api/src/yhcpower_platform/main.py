@@ -973,10 +973,9 @@ def create_app(
         if resolved_settings.catalog_artifact_dir is not None else None
     )
     app.include_router(create_distribution_router(
-        artifact_store, catalog_data_revision, production=resolved_settings.environment == "production",
-        production_enabled=resolved_settings.production_catalog_distribution,
+        artifact_store, catalog_data_revision,
         access_gate=access_gate, settings_service=system_settings_service, billing=billing))
-    if (background_tasks and (resolved_settings.environment in ("dev", "staging") or resolved_settings.production_catalog_distribution)
+    if (background_tasks
             and resolved_settings.database_url is not None
             and resolved_settings.catalog_artifact_dir is not None):
         builder_stop = asyncio.Event()

@@ -138,7 +138,7 @@ def test_http_explicit_projection_separates_country_feature_and_chunk_access(tmp
     old=root.scoped(SCOPE).publish(s,current_revision=lambda:42)
     new=root.for_projection('business-1').scoped(SCOPE).publish(s,current_revision=lambda:42)
     context=test_access_context();context['grants'][0]['countryCodes']=['CN']
-    app=FastAPI();app.include_router(create_distribution_router(root,lambda:42,production=False,
+    app=FastAPI();app.include_router(create_distribution_router(root,lambda:42,
         access_gate=CatalogAccessGate(lambda _:context,allow_test=True)))
     async def run():
         params={'countryCode':'CN','featureCodes':','.join(SCOPE['featureCodes'])}
@@ -179,7 +179,7 @@ def test_consumer_api_uses_same_projector_after_scoped_selection_and_retains_abs
             assert missing=={'projection':'business-1','status':'MISSING','record':None}
     asyncio.run(run())
 
-def test_production_update_check_requires_product_session_and_explicit_activation(tmp_path):
+def test_production_update_check_requires_product_session(tmp_path):
     import httpx
     import os
     from fastapi import FastAPI
@@ -206,22 +206,19 @@ def test_production_update_check_requires_product_session_and_explicit_activatio
     body = {"installedHeads": {}}
 
     async def run():
-        for enabled in (False, True):
-            app = FastAPI()
-            app.include_router(create_distribution_router(
-                root, lambda: 42, production=True, production_enabled=enabled,
-                access_gate=gate, settings_service=SettingsService(),
-            ))
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-                assert (await client.post(path, params=params, json=body)).status_code == 401
-                response = await client.post(path, params=params, headers=headers, json=body)
-                assert response.status_code == (200 if enabled else 503)
-                if enabled:
-                    assert response.json()["packageId"] == manifest["packageId"]
-                    denied = await client.post(path, params={**params, "scopeType": "OEM",
-                                               "ownerOemId": "00000000-0000-4000-8000-000000000002"},
-                                               headers=headers, json=body)
-                    assert denied.status_code == 403
+        app = FastAPI()
+        app.include_router(create_distribution_router(
+            root, lambda: 42, access_gate=gate, settings_service=SettingsService(),
+        ))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.post(path, params=params, json=body)).status_code == 401
+            response = await client.post(path, params=params, headers=headers, json=body)
+            assert response.status_code == 200
+            assert response.json()["packageId"] == manifest["packageId"]
+            denied = await client.post(path, params={**params, "scopeType": "OEM",
+                                       "ownerOemId": "00000000-0000-4000-8000-000000000002"},
+                                       headers=headers, json=body)
+            assert denied.status_code == 403
     asyncio.run(run())
 
 def test_builder_opt_in_and_reconciler_register_only_explicit_business_scopes(tmp_path,monkeypatch):

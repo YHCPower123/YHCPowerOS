@@ -273,7 +273,7 @@ def test_catalog_chunk_records_served_bytes_and_zero_trial_charge():
             writes.append(record)
 
     app = FastAPI()
-    app.include_router(create_distribution_router(Store(), lambda: 1, production=False,
+    app.include_router(create_distribution_router(Store(), lambda: 1,
                                                    access_gate=Gate(), billing=Repository()))
 
     async def run():
