@@ -120,3 +120,62 @@ def test_another_site_is_reported_only_after_two_silent_tries():
     assert watched_addresses({}) == []
     answers = iter([False, True, False, False, True])
     assert unreachable(["https://a.example/x", "https://b.example/x", "https://c.example/x"], lambda _: next(answers)) == ["b.example"]
+
+
+def test_of_the_large_archives_only_the_newest_stays_however_old():
+    first, second = "static-20260101-033000.tar.gz", "static-20260601-033000.tar.gz"
+    files = {"backups/" + first: b"a", "backups/files-20270105-193000.tar.gz": b"kept", "static-20200101-000000.tar.gz": b"theirs"}
+    asyncio.run(backup_copy.copy(ObjectStorage(VALUE), NEW, 3, io.BytesIO(b"abc"), today=date(2027, 1, 10), client=bucket(files)))
+    assert "backups/" + first in files  # A year old and still the only one.
+    removed = asyncio.run(backup_copy.copy(ObjectStorage(VALUE), second, 3, io.BytesIO(b"abc"), today=date(2027, 1, 10), client=bucket(files)))
+    assert removed == ["backups/" + first]
+    assert sorted(files) == ["backups/" + NEW, "backups/files-20270105-193000.tar.gz", "backups/" + second, "static-20200101-000000.tar.gz"]
+    with pytest.raises(StorageError):
+        asyncio.run(backup_copy.copy(ObjectStorage(VALUE), "static-20270101-033000.tar.gz", 3, io.BytesIO(b"abc"), client=bucket(files, put=500)))
+    assert "backups/" + second in files
+
+
+def backup(tmp_path, **more):
+    tools = tmp_path / "bin"
+    tools.mkdir(exist_ok=True)
+    (tools / "pg_dump").write_text("#!/bin/sh\nhead -c 20000 /dev/zero\n")
+    (tools / "upload").write_text(f"#!/bin/sh\necho $(basename $1) >> {tmp_path}/sent\n" + more.pop("upload", "") + "\n")
+    for tool in tools.iterdir():
+        tool.chmod(0o755)
+    environment = {"PATH": f"{tools}:{os.environ['PATH']}", "YHC_BACKUP_DIR": str(tmp_path / "backup"), "YHC_BACKUP_DATABASE": "x",
+                   "YHC_BACKUP_STATIC": f"{tmp_path}/own {tmp_path}/models {tmp_path}/absent", "YHC_BACKUP_UPLOAD": f"{tools}/upload"}
+    done = subprocess.run(["sh", str(SCRIPT.with_name("backup.sh"))], env=environment, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    return done.stdout, sorted(item.name for item in (tmp_path / "backup").glob("static-*"))
+
+
+def test_large_folders_are_archived_again_only_when_something_changed(tmp_path):
+    import tarfile
+    import time
+    (tmp_path / "own").mkdir()
+    (tmp_path / "own/logo.png").write_bytes(b"1")
+    (tmp_path / "models").mkdir()
+    sent = lambda: [name for name in (tmp_path / "sent").read_text().split() if name.startswith("static-")]
+    # The upload did not arrive: the same archive goes again the next day, and is not made again.
+    out, first = backup(tmp_path)
+    assert "已重新归档" in out and len(first) == 1 and sent() == first
+    time.sleep(1.1)
+    out, again = backup(tmp_path)
+    assert "没有变化" in out and again == first and sent() == first * 2
+    # It arrived: nothing is sent while nothing changes.
+    out, again = backup(tmp_path, upload=f'case $1 in */static-*) basename $1 > {tmp_path}/backup/STATIC_OFFSITE;; esac')
+    assert again == first and sent() == first * 3
+    out, again = backup(tmp_path)
+    assert again == first and sent() == first * 3 and (tmp_path / "backup/STATIC_OK").exists()
+    # Sent once more after a month, in case the bucket was changed or emptied.
+    month_ago = time.time() - 31 * 86400
+    os.utime(tmp_path / "backup/STATIC_OFFSITE", (month_ago, month_ago))
+    out, again = backup(tmp_path)
+    assert again == first and sent() == first * 4
+    # A new file: a new archive, the old one goes, and it is sent.
+    (tmp_path / "models/tower.glb").write_bytes(b"22")
+    time.sleep(1.1)
+    out, second = backup(tmp_path)
+    assert "已重新归档" in out and len(second) == 1 and second != first and sent()[-1] == second[0]
+    with tarfile.open(tmp_path / "backup" / second[0]) as archive:
+        assert {Path(name).name for name in archive.getnames()} >= {"logo.png", "tower.glb"}

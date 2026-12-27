@@ -3,12 +3,14 @@
 #
 #   sudo bash restore.sh <database-….dump>                       只恢复数据库，网站已经装好
 #   sudo bash restore.sh <database-….dump> <files-….tar.gz>      新服务器：先放回配置和密钥，再安装网站，最后恢复数据库
+#   sudo bash restore.sh <database-….dump> <files-….tar.gz> <static-….tar.gz>
+#                                                                新服务器，并放回气候文件、图片、3D 模型和自己的商标
 #
 # 先恢复到另一个数据库，成功了才换上。没有恢复成功时，换回恢复以前的数据库。
 set -euo pipefail
 ROOT=${YHC_ROOT:-/srv/yhcpower}
 here=$(cd "$(dirname "$0")" && pwd)
-dump=${1:-} files=${2:-}
+dump=${1:-} files=${2:-} static=${3:-}
 say() { printf '== %s\n' "$*"; }
 stop() { printf '\n停在这里：%s\n' "$*" >&2; exit 1; }
 sql() { docker exec -i -e PGOPTIONS='-c client_min_messages=warning' yhc-postgres psql -X -v ON_ERROR_STOP=1 -qAt -U yhcpower_app "$@"; }
@@ -20,7 +22,13 @@ if [ -n "$files" ]; then
   [ ! -e "$ROOT/site.env" ] || stop "这台服务器已经装了网站，不会覆盖它的配置和密钥。只恢复数据库时，不要写第二个文件"
   grep -q "^${ROOT#/}/site.env$" <(tar -tzf "$files") || stop "$files 不是这个网站的备份"
   say "放回配置和密钥"
+  [ -z "$static" ] || [ -f "$static" ] || stop "找不到 $static"
   tar -xzf "$files" -C / --same-owner "${ROOT#/}"
+  if [ -n "$static" ]; then
+    # 要在安装和下面检查“有没有收到过数据”之前放好，不然会当成新服务器重新下载
+    say "放回气候文件、图片和 3D 模型"
+    tar -xzf "$static" -C / --same-owner "${ROOT#/}" || stop "$static 没有解开，可能没有下载完整"
+  fi
   chmod 755 "$ROOT" "$ROOT"/{secrets,data}; chmod 700 "$ROOT/private"
   origin=$(sed -n 's|^YHC_ORIGIN=https://||p' "$ROOT/site.env")
   bash "$here/install.sh" "$origin" || stop "网站没有装好。解决以后，再运行：sudo bash $0 $dump"

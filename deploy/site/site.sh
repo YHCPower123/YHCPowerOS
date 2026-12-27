@@ -334,6 +334,7 @@ Nice=10
 Environment=YHC_BACKUP_DIR=$YHC_BACKUP_DIR YHC_BACKUP_DATABASE=yhcpower YHC_BACKUP_KEEP_DAYS=14
 Environment="YHC_BACKUP_PG_DUMP=docker exec $PG pg_dump -U yhcpower_app"
 Environment="YHC_BACKUP_FILES=$ROOT/data/cloud-projects $ROOT/data/site-config $ROOT/data/ai $ROOT/secrets $ROOT/private $ROOT/site.env $ROOT/api.env"
+Environment="YHC_BACKUP_STATIC=$ROOT/own $ROOT/data/content $ROOT/data/catalog"
 Environment="YHC_BACKUP_UPLOAD=/bin/sh $ROOT/backup/offsite.sh"
 ExecStart=/bin/sh $ROOT/backup/backup.sh
 END
