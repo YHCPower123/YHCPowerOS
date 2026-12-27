@@ -122,12 +122,20 @@ function Save-Screen([string]$File) {
     $canvas.Dispose(); $picture.Dispose()
 }
 
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
+# 制作机用管理员身份运行，页面组件这时不看环境变量，只看电脑的策略。
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item -Path $policy -Force | Out-Null
+Set-ItemProperty -Path $policy -Name 'YHCPowerOS.exe' -Value '--remote-debugging-port=9333'
 $program = Start-Process -FilePath (Join-Path $installed 'YHCPowerOS.exe') -WorkingDirectory $installed -PassThru
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
 try {
     $project = node (Join-Path $work 'project.mjs')
-    if ($LASTEXITCODE) { Save-Screen "$Version-old.png"; throw '旧版本里没有建成项目' }
+    if ($LASTEXITCODE) {
+        Save-Screen "$Version-old.png"
+        "窗口标题 $((Get-Process -Id $program.Id -ErrorAction SilentlyContinue).MainWindowTitle)"
+        Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object CommandLine -NotMatch '--type=' | ForEach-Object CommandLine
+        throw '旧版本里没有建成项目'
+    }
+    Remove-Item -Path $policy
     Start-Sleep -Seconds 5
     try { Save-Screen "$Version-old.png" } catch { "没有截到图：$_" }
     $identity = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($origin))).Substring(0, 16).ToLowerInvariant()
