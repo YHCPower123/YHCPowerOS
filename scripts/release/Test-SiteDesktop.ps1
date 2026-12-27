@@ -32,6 +32,7 @@ Export-Certificate -Cert $signing -FilePath (Join-Path $work 'signing.cer') | Ou
 Import-Certificate -FilePath (Join-Path $work 'signing.cer') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 Set-Content -LiteralPath (Join-Path $work 'sign.ps1') -Value @'
 param([string]$File, [string]$Thumbprint)
+Import-Module Microsoft.PowerShell.Security
 $result = Set-AuthenticodeSignature -LiteralPath $File -Certificate (Get-Item "Cert:\CurrentUser\My\$Thumbprint") -HashAlgorithm SHA256
 if ($result.Status -ne 'Valid') { $result | Format-List | Out-String; exit 1 }
 '@
@@ -42,7 +43,7 @@ import subprocess, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from desktop_package import signed_program
-signed_program(Path(sys.argv[2]), Path(sys.argv[3]), lambda file: subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", sys.argv[4], str(file), sys.argv[5]], check=True))
+signed_program(Path(sys.argv[2]), Path(sys.argv[3]), lambda file: subprocess.run(["pwsh.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", sys.argv[4], str(file), sys.argv[5]], check=True))
 "@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $Desktop $signed (Join-Path $work 'sign.ps1') $signing.Thumbprint
 if ($LASTEXITCODE) { throw '软件和安装程序没有签上名' }
 $valid = { param($file) $found = Get-AuthenticodeSignature -LiteralPath $file; if ($found.Status -ne 'Valid' -or $found.SignerCertificate.Thumbprint -ne $signing.Thumbprint) { throw "签名无效（$($found.Status)）：$file" } }
