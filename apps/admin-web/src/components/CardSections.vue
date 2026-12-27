@@ -28,7 +28,7 @@ const sections = computed(() => {
 
 <style scoped>
 .group { display: grid; gap: 1.5rem; }
-h2 { margin: 0 0 .7rem; color: var(--yhc-text-muted); font-size: .95rem; font-weight: 600; }
+h2 { margin: 0 0 .7rem; color: var(--yhc-text-muted); font-size: var(--yhc-text-body); font-weight: 600; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: 1rem; }
 .cards :deep(.yhc-module-card) { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: .6rem .75rem; align-items: center; min-height: 8.5rem; }
 .cards :deep(.yhc-module-card__section), .cards :slotted(*) { grid-column: 1 / -1; }

@@ -169,25 +169,24 @@ function priceText(prices: Readonly<Record<string, string | null>>): string {
 </template>
 
 <style scoped>
-.v5-review { margin: 12px 0; padding: 14px; border: 1px solid #cddfea; border-radius: 12px; background: #f7fbff; color: #173452; font-size: 13px; }
+.v5-review { margin: 12px 0; padding: 14px; border: 1px solid #cddfea; border-radius: var(--yhc-radius-control); background: #f7fbff; color: #173452; font-size: var(--yhc-text-hint); }
 .review-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
-h3,h4,p { margin: 0; } h3 { font-size: 16px; } h4 { font-size: 14px; }
+h3,h4 { margin: 0; }
+p { margin: 0; }
 .review-head p { margin-top: 4px; color: #61758c; }.count { white-space: nowrap; font-weight: 700; color: #195886; }
 .review-grid { display: grid; grid-template-columns: minmax(220px, 26%) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
-.choice-list { max-height: 420px; overflow: auto; border: 1px solid #dbe7f0; border-radius: 8px; background: white; }
-.choice-item { display: block; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #e3edf4; background: white; text-align: left; cursor: pointer; color: inherit; }
-.choice-item:hover,.choice-item.active { background: #eaf4fb; }.choice-item strong,.choice-item small { display: block; }.choice-item small { margin-top: 3px; color: #61758c; }
-.choice-detail { max-height: 560px; overflow: auto; padding: 12px; border: 1px solid #dbe7f0; border-radius: 8px; background: white; }
-.identity { margin: 4px 0 10px; color: #6b7d90; font-size: 11px; overflow-wrap: anywhere; }
-fieldset { margin: 10px 0; padding: 8px; border: 1px solid #dce8f2; border-radius: 8px; } legend { padding: 0 5px; font-weight: 700; }
+.choice-list { max-height: 420px; overflow: auto; border: 1px solid #dbe7f0; border-radius: var(--yhc-radius-control); background: white; }
+.choice-item { display: block; width: 100%; padding: var(--yhc-card-padding); border: 0; border-bottom: 1px solid #e3edf4; background: white; text-align: left; cursor: pointer; color: inherit; }
+.choice-item:hover,.choice-item.active { background: #eaf4fb; }.choice-item strong { display: block; }.choice-item small { display: block; }.choice-item small { margin-top: 3px; }
+.choice-detail { max-height: 560px; overflow: auto; padding: var(--yhc-card-padding); border: 1px solid #dbe7f0; border-radius: var(--yhc-radius-card); background: white; }
+.identity { margin: 4px 0 10px; color: #6b7d90; font-size: var(--yhc-text-hint); overflow-wrap: anywhere; }
+fieldset { margin: 10px 0; } legend { padding: 0 5px; }
 .option { display: flex; gap: 8px; align-items: start; padding: 7px; border-bottom: 1px solid #edf2f6; cursor: pointer; }.option:last-child { border: 0; }
-.option input { margin-top: 3px; }.option small { display: block; margin-top: 3px; color: #667d91; overflow-wrap: anywhere; }
+.option input { margin-top: 3px; }.option small { display: block; margin-top: 3px; overflow-wrap: anywhere; }
 .determined,.empty { padding: 12px; color: #61758c; }.feedback { margin-top: 8px; padding: 8px; border-radius: 6px; }.feedback.error { background: #fff2ef; color: #a52e2e; }.feedback.success { background: #e7f6ee; color: #11634b; }
-button { min-height: 30px; border: 1px solid #c9dce9; border-radius: 6px; background: white; color: #1e547e; cursor: pointer; } button:disabled { opacity: .55; cursor: not-allowed; }
-button.primary { padding: 6px 12px; border-color: #165a91; background: #165a91; color: white; }
 .pagination,.dialog-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
 .confirm-backdrop { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; background: #071b3180; }
-.confirm-dialog { width: min(520px, calc(100vw - 32px)); padding: 22px; border-radius: 12px; background: white; box-shadow: 0 20px 60px #071b3133; }.confirm-dialog p { margin-top: 10px; line-height: 1.5; }
-.confirmation-values { margin-top: 10px; padding: 9px; border: 1px solid #dbe7f0; border-radius: 6px; background: #f7fbff; overflow-wrap: anywhere; }.confirmation-values p { margin-top: 3px; }.confirmation-values small { color: #61758c; }
+.confirm-dialog { width: min(520px, calc(100vw - 32px)); padding: 22px; border-radius: var(--yhc-radius-control); background: white; box-shadow: 0 20px 60px #071b3133; }.confirm-dialog p { margin-top: 10px; }
+.confirmation-values { margin-top: 10px; padding: 9px; border: 1px solid #dbe7f0; border-radius: 6px; background: #f7fbff; overflow-wrap: anywhere; }.confirmation-values p { margin-top: 3px; }
 @media (max-width: 800px) { .review-grid { grid-template-columns: 1fr; }.choice-list { max-height: 190px; } }
 </style>

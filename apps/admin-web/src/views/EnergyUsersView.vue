@@ -23,9 +23,10 @@ onMounted(load);
 
 <template>
   <div class="rule-panel" data-energy-users>
+    <div class="filter-card"><form class="filter-fields" @submit.prevent="find"><label>用户名称<input v-model="search" name="energy-user-search" maxlength="40"></label><button class="primary" :disabled="busy">查询</button></form></div>
+    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <section class="card">
-      <form class="toolbar-line" @submit.prevent="find"><label>用户名称<input v-model="search" name="energy-user-search" maxlength="40"></label><button :disabled="busy">查询</button></form>
-      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+      <div class="toolbar-line"><h3>用户的企业</h3></div>
       <template v-if="found">
         <p v-if="found.users" class="status-line"><span>{{ found.users }} 个用户</span><span>{{ found.companies }} 家企业</span><span>{{ found.parks }} 个园区</span></p>
         <div v-if="found.items.length" class="table-scroll" tabindex="0"><table>

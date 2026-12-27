@@ -295,23 +295,22 @@ onMounted(refresh);
 </script>
 
 <template>
- <section class="preset-panel" data-simulation-preset-panel :aria-busy="busy">
-  
-  <div class="filters">
-   <label>国家/地区<select v-model="country" :disabled="busy||!!editor" data-preset-country><option value="CN">中国</option><option value="VN">越南</option></select></label>
-   <button v-if="!editor&&category!=='COUPLED_SIMULATION_PROFILE'" type="button" :disabled="busy" @click="refresh">重新读取</button>
-  </div>
+ <section data-simulation-preset-panel :aria-busy="busy">
+  <div v-if="!editor" class="filter-card"><div class="filter-fields">
+   <label>国家／地区<select v-model="country" :disabled="busy||!!editor" data-preset-country><option value="CN">中国</option><option value="VN">越南</option></select></label>
+   <label v-if="category==='PV_FORMAL_DEFAULTS'">项目类型<select v-model="newProjectType" :disabled="busy" data-preset-new-project><option v-for="[key,label] in projectTypes" :key="key" :value="key">{{label}}</option></select></label>
+  </div></div>
   <CoupledParameterSuiteEditor v-if="category==='COUPLED_SIMULATION_PROFILE'" :key="country" :country-code="country"/>
   <template v-else>
-  <p v-if="busy" role="status">正在处理…</p><p v-if="error" class="error" role="alert" data-preset-error>{{error}}</p><p v-if="message" role="status">{{message}}</p>
-  <template v-if="!editor">
-   <form class="filters" @submit.prevent="create"><label v-if="category==='PV_FORMAL_DEFAULTS'">新增时适用于<select v-model="newProjectType" :disabled="busy" data-preset-new-project><option v-for="[key,label] in projectTypes" :key="key" :value="key">{{label}}</option></select></label><button type="submit" class="primary" :disabled="busy" data-preset-new>新增参数</button></form>
+  <p v-if="busy" role="status">正在处理…</p><p v-if="error" class="notice error" role="alert" data-preset-error>{{error}}</p><p v-if="message" class="notice" role="status">{{message}}</p>
+  <section v-if="!editor" class="card">
+   <div class="toolbar-line"><h3>参数列表</h3><button type="button" :disabled="busy" @click="refresh">重新读取</button><button type="button" class="primary" :disabled="busy" data-preset-new @click="create">新增参数</button></div>
    <p v-if="!busy&&!rows.length">暂无此类参数，可新建草稿。</p>
    <div v-if="rows.length" class="table-scroll"><table><thead><tr><th>预设名称</th><th>适用项目类型</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.presetKey"><td>{{(row.draft??row.current)?.configuration.name?.replace(/^CN/,'')??row.presetKey}}</td><td>{{((row.draft??row.current)?.configuration.projectTypes??[]).map(type=>projectTypes.find(item=>item[0]===type)?.[1]??type).join('、')}}</td><td>{{statusLabel(row.status)}}</td><td><button type="button" :disabled="busy" @click="edit(row.presetKey)">编辑</button></td></tr></tbody></table></div>
-   <nav v-if="total>50" class="actions" aria-label="参数列表分页"><button type="button" :disabled="busy||offset===0" @click="offset-=50;refresh()">上一页</button><span>{{offset+1}}–{{Math.min(total,offset+50)}} / {{total}}</span><button type="button" :disabled="busy||offset+50>=total" @click="offset+=50;refresh()">下一页</button></nav>
-  </template>
-  <form v-else data-preset-form @submit.prevent="save">
-   <div class="actions"><strong>{{editor.name?.replace(/^CN/,'')||'新增参数'}} · {{statusLabel(current?.status??'MISSING')}}</strong><button type="button" :disabled="busy" @click="leave()">返回列表</button></div>
+   <nav v-if="total>50" class="list-pager" aria-label="参数列表分页"><button type="button" :disabled="busy||offset===0" @click="offset-=50;refresh()">上一页</button><span>{{offset+1}}–{{Math.min(total,offset+50)}} / {{total}}</span><button type="button" :disabled="busy||offset+50>=total" @click="offset+=50;refresh()">下一页</button></nav>
+  </section>
+  <form v-else class="card" data-preset-form @submit.prevent="save">
+   <div class="toolbar-line"><h3>{{editor.name?.replace(/^CN/,'')||'新增参数'}} · {{statusLabel(current?.status??'MISSING')}}</h3><button type="button" :disabled="busy" @click="leave()">返回列表</button></div>
    <button v-if="category==='PV_FORMAL_DEFAULTS'" type="button" :disabled="busy" data-preset-common-defaults @click="fillCommonDefaults">补上空着的通用参数</button>
    <div v-if="confirmLeave" class="confirmation" role="group" aria-label="放弃未保存修改"><p>放弃尚未保存的修改并返回列表？</p><button type="button" @click="leave(true)">放弃修改</button><button type="button" @click="confirmLeave=false">继续编辑</button></div>
    <fieldset :disabled="busy"><legend>适用范围</legend><div class="fields"><label>预设名称<input v-model="editor.name" data-preset-name></label>
@@ -355,10 +354,9 @@ onMounted(refresh);
 </template>
 
 <style scoped>
-.preset-panel{color:var(--yhc-text);background:var(--yhc-surface);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);padding:1rem;margin-block:1rem;box-shadow:var(--yhc-shadow-card);font-family:var(--yhc-font-ui)}
-h2{font-size:1.25rem;margin:.25rem 0}.preset-panel p{line-height:1.6}.filters,.actions,.checks{display:flex;align-items:end;flex-wrap:wrap;gap:.75rem;margin-block:1rem}.actions{align-items:center}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.fields>.wide{grid-column:1/-1}
-label,.field{display:grid;gap:.4rem;min-width:0;align-content:start}.check{display:inline-flex;align-items:center;margin-right:.75rem}.check input{min-height:auto;width:auto}fieldset{min-width:0;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-control);padding:1rem;margin-block:1rem}legend{padding-inline:.4rem;font-weight:600}
-.control{display:flex;align-items:center;gap:.5rem;min-width:0}.unit{white-space:nowrap;color:var(--yhc-text-muted)}
-input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);background:var(--yhc-surface);padding:.5rem .75rem;box-sizing:border-box;min-height:var(--yhc-control-height)}input,select,textarea{width:100%;min-width:0}textarea{resize:vertical;line-height:1.5;font-family:var(--yhc-font-mono)}button{cursor:pointer;color:var(--yhc-blue-action)}button.primary{background:var(--yhc-blue-action);color:var(--yhc-on-primary,#fff)}button:disabled{opacity:.55;cursor:not-allowed}button:not(:disabled):hover{box-shadow:var(--yhc-shadow-card)}:is(input,select,textarea,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}.error{color:var(--yhc-danger)}.confirmation{padding:1rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control)}.confirmation button{margin-right:.75rem}
-.identity{display:grid;gap:.5rem}.identity div{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.5rem}.identity dd{margin:0;overflow-wrap:anywhere}.identity dt{color:var(--yhc-text-muted)}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:.75rem;text-align:left;border-bottom:1px solid var(--yhc-line);overflow-wrap:anywhere}th{background:var(--yhc-paper)}@media(max-width:48rem){.fields{grid-template-columns:1fr}.filters>*{width:100%}}
+.checks{display:flex;align-items:end;flex-wrap:wrap;gap:.75rem}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.fields>.wide{grid-column:1/-1}
+label{display:grid;gap:.4rem;min-width:0;align-content:start}
+.field{display:grid;gap:.4rem;min-width:0;align-content:start}.check{display:inline-flex;align-items:center;margin-right:.75rem}.check input{width:auto}fieldset{min-width:0;margin-block:1rem}legend{padding-inline:.4rem}
+.control{display:flex;align-items:center;gap:.5rem;min-width:0}.unit{white-space:nowrap;color:var(--yhc-text-muted)}input,select,textarea{width:100%;min-width:0}textarea{font-family:var(--yhc-font-mono)}.error{color:var(--yhc-danger)}
+.identity{display:grid;gap:.5rem}.identity div{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.5rem}.identity dd{margin:0;overflow-wrap:anywhere}.identity dt{color:var(--yhc-text-muted)}th,td{overflow-wrap:anywhere}@media(max-width:48rem){.fields{grid-template-columns:1fr}}
 </style>

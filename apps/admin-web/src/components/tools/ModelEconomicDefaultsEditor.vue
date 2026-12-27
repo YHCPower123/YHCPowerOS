@@ -120,10 +120,9 @@ onBeforeUnmount(()=>{alive=false;epoch++;financialEpoch++;});
  </section>
 </template>
 <style scoped>
-.economic-defaults{margin-block:1rem;padding:1rem;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);color:var(--yhc-text);background:var(--yhc-surface)}
+.economic-defaults{margin:0}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem;margin-block:1rem}
-.reference-summary{border:1px solid var(--yhc-line,#d9e3ec);border-radius:9px;padding:1rem;margin-block:1rem}.reference-summary dd{margin-inline-start:0;line-height:1.6;overflow-wrap:anywhere}
-label{display:grid;gap:.4rem}.control{display:flex;align-items:center;gap:.5rem}.control>span{font-size:.9em}.control input,.control select{width:100%;min-width:0;flex:1}
-.charging-default-source textarea{font:inherit;color:inherit;background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);padding:.5rem;width:100%;box-sizing:border-box;resize:vertical}.charging-default-source textarea:focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
-input,select,button{font:inherit;color:inherit;background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);min-height:44px;padding:.5rem;box-sizing:border-box}button{cursor:pointer;margin-inline-end:.5rem}button:disabled{opacity:.55;cursor:default}details{margin-block:1rem}summary{cursor:pointer;font-weight:600}p{line-height:1.6}[role=alert]{color:var(--yhc-danger)}:is(input,select,button,summary):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
+.reference-summary{padding:.7rem 1rem;margin-block:1rem;background:var(--yhc-paper);border-radius:var(--yhc-radius-control)}.reference-summary dd{margin-inline-start:0;line-height:1.6;overflow-wrap:anywhere}
+label{display:grid;gap:.4rem}.control{display:flex;align-items:center;gap:.5rem}.control input,.control select{width:100%;min-width:0;flex:1}
+.charging-default-source textarea{width:100%}button{margin-inline-end:.5rem}details{margin-block:1rem}summary{margin-bottom:.75rem}h4{margin-top:1.25rem}.economic-defaults>label{max-width:24rem}.economic-defaults>.charging-default-source{max-width:none}
 </style>

@@ -70,8 +70,8 @@ async function save() {
   <section class="settings-panel home-info-settings" data-home-info>
     <p>用户打开桌面端时看到的主题语和三张介绍卡片。</p>
     <p v-if="busy && !draft" role="status">正在读取首页信息…</p>
-    <p v-if="error" class="home-error" role="alert">{{ error }}
-      <button type="button" :disabled="busy" @click="load">重新读取</button>
+    <p v-if="error" class="notice error" role="alert">{{ error }}
+      <button type="button" class="quiet" :disabled="busy" @click="load">重新读取</button>
     </p>
     <form v-if="draft" class="editor" data-home-info-form :aria-busy="busy" @submit.prevent="save">
       <label class="span">首页主题语
@@ -86,8 +86,8 @@ async function save() {
           <label>说明<textarea v-model="card.description" name="homeCardDescription" rows="3" maxlength="240" :disabled="busy" required /></label>
         </fieldset>
       </div>
-      <div class="span home-actions">
-        <button type="submit" :disabled="busy || !valid">{{ busy ? '正在保存…' : '保存首页信息' }}</button>
+      <div class="span actions">
+        <button type="submit" class="primary" :disabled="busy || !valid">{{ busy ? '正在保存…' : '保存首页信息' }}</button>
         <span role="status">{{ status }}</span>
       </div>
     </form>
@@ -95,10 +95,8 @@ async function save() {
 </template>
 
 <style scoped>
-.home-info-settings :is(button, input, textarea):focus-visible { outline: 2px solid var(--yhc-blue-action); outline-offset: 2px; }
-.home-info-settings textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: .65rem; font: inherit; color: inherit; border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+.home-info-settings textarea { width: 100%; }
 .home-card-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .8rem; }
-.home-card-fields fieldset { min-width: 0; display: grid; gap: .6rem; border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
-.home-actions { display: flex; align-items: center; gap: .8rem; }
+.home-card-fields fieldset { min-width: 0; display: grid; gap: .6rem; }
 .home-error { color: var(--yhc-danger); }
 </style>

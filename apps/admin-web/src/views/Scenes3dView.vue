@@ -47,7 +47,6 @@ function move(index: number, by: number) { const list = scenes.value, [row] = li
 </template>
 
 <style scoped>
-fieldset { border: 1px solid var(--yhc-line); }
 .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .scenes li { display: grid; gap: .5rem; padding: .7rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card); }
 .rule-panel .scenes .picture { padding: 0; overflow: hidden; background: #eef3f5; border: 0; }
@@ -55,7 +54,6 @@ fieldset { border: 1px solid var(--yhc-line); }
 .off img { opacity: .4; }
 .line { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
 .line span { display: flex; gap: .35rem; }
-.rule-panel .line button { min-height: 0; padding: .25rem .6rem; }
 .stage-head { display: flex; justify-content: space-between; align-items: start; }
-iframe { display: block; width: 100%; height: min(70vh, 40rem); border: 1px solid var(--yhc-line); border-radius: 8px; }
+iframe { display: block; width: 100%; height: min(70vh, 40rem); border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); }
 </style>

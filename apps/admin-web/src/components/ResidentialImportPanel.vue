@@ -68,5 +68,5 @@ onBeforeUnmount(()=>{stopped.value=true;++generation;emit('busy',false);});
 </template>
 
 <style scoped>
-.resident-import{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:12px 0;background:#f8fafc}.import-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.import-counts{font-weight:600}.import-items{max-height:55vh;overflow:auto}.import-item{border-top:1px solid #dbe2ea;padding:12px 0}.import-item span{margin-left:8px;color:#456}.import-issue{color:#9a3412}table{border-collapse:collapse;width:100%;margin:8px 0;font-size:13px}th,td{border:1px solid #dbe2ea;padding:6px;text-align:left;overflow-wrap:anywhere}summary{cursor:pointer;padding:6px 0}button,input{font:inherit}button{padding:6px 10px}h3{margin-top:0}
+.resident-import{border:1px solid #cbd5e1;border-radius:var(--yhc-radius-control);padding:16px;margin:12px 0;background:#f8fafc}.import-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.import-counts{font-weight:600}.import-items{max-height:55vh;overflow:auto}.import-item{border-top:1px solid #dbe2ea;padding:12px 0}.import-item span{margin-left:8px;color:#456}.import-issue{color:#9a3412}table{width:100%;margin:8px 0}th,td{overflow-wrap:anywhere}summary{padding:6px 0}h3{margin-top:0}
 </style>

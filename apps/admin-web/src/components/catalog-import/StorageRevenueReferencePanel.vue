@@ -109,15 +109,14 @@ watch(scope,()=>{
 watch(acceptanceSession,()=>{epoch++;busy.value=false;publishReady.value=false;closeMaintenance();message.value='登录状态已变化，输入已保留；请重新读取后核对。';});
 onBeforeUnmount(()=>{alive=false;epoch++;unlock.value='';emit('guard-change',false);});
 </script>
-<template><section class="storage-rules" data-storage-rule-panel :aria-busy="busy">
+<template><section class="card" data-storage-rule-panel :aria-busy="busy">
 <p>没有确定的数字请留空，项目的服务量由用户填写。</p>
-<p role="status">{{message||(!provinceObjectId?'请选择省份。':busy?'正在处理…':'')}}</p>
-<div class="actions"><button type="button" :disabled="busy||dirty||!!maintenance||!provinceObjectId" @click="reload">重新读取储能收益参数</button>
-<button type="button" data-storage-rule-new :disabled="busy||dirty||!!maintenance||!provinceObjectId" @click="begin">新增储能收益参考</button></div>
-<div class="table-scroll"><table><caption>{{provinceLabel||'所选省份'}} · 储能收益参考</caption><thead><tr><th>名称</th><th>生效月份</th><th>截止 / 停用月份</th><th>容量基准<br>元/kW·年</th><th>基准时长<br>小时</th><th>调峰服务价<br>元/kWh</th><th>调频里程价<br>元/kW里程</th><th>状态</th><th>操作</th></tr></thead><tbody>
+<p v-if="message||!provinceObjectId||busy" role="status">{{message||(!provinceObjectId?'请选择省份。':'正在处理…')}}</p>
+<div class="toolbar-line"><h3>{{provinceLabel||'所选省份'}} · 储能收益参考</h3><button type="button" :disabled="busy||dirty||!!maintenance||!provinceObjectId" @click="reload">重新读取</button><button type="button" class="primary" data-storage-rule-new :disabled="busy||dirty||!!maintenance||!provinceObjectId" @click="begin">新增储能收益参考</button></div>
+<div class="table-scroll"><table><thead><tr><th>名称</th><th>生效月份</th><th>截止 / 停用月份</th><th>容量基准<br>元/kW·年</th><th>基准时长<br>小时</th><th>调峰服务价<br>元/kWh</th><th>调频里程价<br>元/kW里程</th><th>状态</th><th>操作</th></tr></thead><tbody>
 <tr v-for="row in rows" :key="String(row.release.releaseId)"><th>{{row.data.displayName}}</th><td>{{row.data.effectiveFromMonth}}</td><td>{{(row.release.stoppedFromMonth?`${row.release.stoppedFromMonth} 起停用`:'')||row.release.businessEndMonth||row.data.effectiveToMonthExclusive||'未设截止'}}</td>
 <td>{{price(row.data.capacityPriceCnyPerKwYear)}}</td><td>{{row.data.peakReferenceDurationHours??'待补'}}</td><td>{{price(row.data.peakServicePriceCnyPerKwh)}}</td><td>{{price(row.data.frequencyMileagePriceCnyPerKw)}}</td><td>{{row.release.status==='DRAFT'?'草稿':'已发布'}}</td>
-<td><div class="actions"><button type="button" :disabled="busy||dirty||!!maintenance" @click="open(row)">{{row.release.status==='DRAFT'?'编辑':'修改'}}</button>
+<td><div class="row-actions"><button type="button" :disabled="busy||dirty||!!maintenance" @click="open(row)">{{row.release.status==='DRAFT'?'编辑':'修改'}}</button>
 <button v-if="row.release.status==='PUBLISHED'" type="button" :disabled="busy||dirty||!!maintenance" @click="startMaintenance(row,row.release.stoppedFromMonth?'RESTORE':'STOP')" :class="{danger:!row.release.stoppedFromMonth}">{{row.release.stoppedFromMonth?'恢复':'停用'}}</button>
 <button type="button" :disabled="busy||dirty||!!maintenance" @click="startMaintenance(row,'DELETE')" class="danger">删除</button></div></td></tr>
 <tr v-if="!rows.length"><td colspan="9">{{ready?'这个省还没有储能收益参考。':'读取失败，请重新读取。'}}</td></tr>
@@ -132,8 +131,8 @@ onBeforeUnmount(()=>{alive=false;epoch++;unlock.value='';emit('guard-change',fal
 <label>来源类型<select v-model="form.sourceTypeCode"><option value="USER_PROVIDED_REFERENCE">人工提供参考</option><option value="OFFICIAL_DOCUMENT">已核清官方文件</option></select></label><label>来源和说明<input v-model="form.sourceLocator" data-storage-rule="sourceLocator" required></label><label>版本或日期<input v-model="form.sourceVersion"></label>
 </div></fieldset><div class="actions"><button type="submit" :disabled="busy||staleForm">保存草稿</button><button type="button" :disabled="busy||dirty||!saved||staleForm" @click="prepare">核对并准备发布</button>
 <button type="button" :disabled="busy" @click="form=null;saved=null;dirty=false;publishReady=false">关闭编辑（放弃未保存输入）</button></div></form>
-<aside v-if="publishReady"><p>确认发布 {{form?.displayName}}？已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布</button><button type="button" :disabled="busy" @click="publishReady=false">取消</button></aside>
-<aside v-if="maintenance&&maintenance.operation!=='DELETE'" data-storage-rule-stop><h3>{{maintenance.operation==='STOP'?'停用':'恢复'}}：{{maintenance.row.data.displayName}}</h3>
+<aside class="confirmation" v-if="publishReady"><p>确认发布 {{form?.displayName}}？已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布</button><button type="button" :disabled="busy" @click="publishReady=false">取消</button></aside>
+<aside class="confirmation" v-if="maintenance&&maintenance.operation!=='DELETE'" data-storage-rule-stop><h3>{{maintenance.operation==='STOP'?'停用':'恢复'}}：{{maintenance.row.data.displayName}}</h3>
 <p>{{maintenance.operation==='STOP'?'从所选月份起停用，以前的月份和已保存的项目不变，停用后可以恢复。':'恢复后，新的测算会重新使用，已保存的项目不变。'}}</p>
 <label v-if="maintenance.operation==='STOP'">从哪个月开始停用<input v-model="stopMonth" type="month" :disabled="busy"></label>
 <div class="actions"><button type="button" :disabled="busy||maintenance.operation==='STOP'&&!stopMonth" @click="changeStop">{{maintenance.operation==='STOP'?'确认停用':'确认恢复'}}</button><button type="button" :disabled="busy" @click="closeMaintenance">取消</button></div></aside>
@@ -145,6 +144,5 @@ onBeforeUnmount(()=>{alive=false;epoch++;unlock.value='';emit('guard-change',fal
 </section></template>
 <style scoped>
 :is(th,td):nth-last-child(2){white-space:nowrap}
-.storage-rules{padding:1rem;margin-block:1rem;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);background:var(--yhc-surface);color:var(--yhc-text)}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}label{display:grid;gap:.4rem;min-width:0}input,select,button{font:inherit;min-height:44px;padding:.5rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);background:var(--yhc-surface);color:inherit;box-sizing:border-box;min-width:0}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-block:.6rem}fieldset{min-width:0;border:1px solid var(--yhc-line)}p{line-height:1.6}aside{border:2px solid var(--yhc-blue-action);padding:1rem;margin-block:1rem}.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border:1px solid var(--yhc-line);padding:.6rem;text-align:left}caption{text-align:left;font-weight:700;padding:.5rem}:is(input,select,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
+
 </style>

@@ -33,7 +33,7 @@ async function save() {
 </template>
 
 <style scoped>
-.hint, small { color: var(--yhc-text-muted); font-size: .9rem; }
+.hint { color: var(--yhc-text-muted); }
 .fields label { align-content: start; }
 .error { color: var(--yhc-danger); }
 .hint, .actions { margin: 1rem 0 0; }

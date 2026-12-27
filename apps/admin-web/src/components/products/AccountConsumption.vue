@@ -84,7 +84,6 @@ onMounted(() => { void load(); });
 </template>
 
 <style scoped>
-details { color: var(--yhc-text-muted); font-size: .85rem; }
-summary { color: var(--yhc-blue-action); cursor: pointer; }
+details { color: var(--yhc-text-muted); }
 details span { display: block; }
 </style>

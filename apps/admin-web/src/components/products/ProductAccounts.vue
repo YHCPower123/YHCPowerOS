@@ -143,22 +143,18 @@ void load(0);
 <style scoped>
 .filter-card { margin: 0; }
 .search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-block: .25rem; }
-.search input { min-height: var(--yhc-density-control-height); padding: .3rem .6rem; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
 .search input[name=account-search] { width: 16rem; }
-.search button { min-height: var(--yhc-density-control-height); padding: .3rem 1rem; color: var(--yhc-blue-action); cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
 .dates { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-inline: .5rem; color: var(--yhc-text-muted); }
 .toolbar-line { align-items: center; }
 .toolbar-line h3 { flex: 1; margin: 0; }
 .table-scroll { margin-top: 0; }
 table { min-width: 56rem; }
-table[aria-label] :is(th, td) { padding: .65rem .75rem; vertical-align: middle; }
-thead { background: var(--yhc-paper); }
 tbody tr:hover { background: var(--yhc-selected-soft); }
 [aria-busy=true] tbody { opacity: .55; }
-.person strong, .person small { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person small { color: var(--yhc-text-muted); }
+.person strong { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person small { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-edition] { white-space: nowrap; }
-[data-edition] small { display: block; color: var(--yhc-text-muted); }
+[data-edition] small { display: block; }
 .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .status::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; background: var(--yhc-warning); border-radius: 50%; }
 .status[data-status=ACTIVE]::before { background: var(--yhc-success); }
@@ -166,5 +162,5 @@ dialog.card { width: min(28rem, calc(100% - 2rem)); margin: auto; }
 dialog::backdrop { background: rgb(10 31 52 / 45%); }
 .stack { display: grid; gap: 1rem; }
 .stack :is(h3, p) { margin: 0; }
-.stack label { display: grid; gap: .4rem; font-size: .9rem; }
+.stack label { display: grid; gap: .4rem; }
 </style>

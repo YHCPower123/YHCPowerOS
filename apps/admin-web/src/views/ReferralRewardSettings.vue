@@ -43,12 +43,12 @@ onMounted(() => void run(false));
         <input v-model="points" inputmode="numeric" :disabled="busy || !loaded" placeholder="留空不发放" />
       </label>
       <p v-if="!valid" role="alert">请输入 1 至 1,000,000 的整数，或留空停发。</p>
-      <div class="settings-actions">
-        <button type="submit" :disabled="busy || !loaded || !valid">保存</button>
+      <div class="actions">
+        <button type="submit" class="primary" :disabled="busy || !loaded || !valid">保存</button>
         <button v-if="error && !loaded" type="button" :disabled="busy" @click="run(false)">重新读取</button>
       </div>
       <p v-if="message" role="status">{{ message }}</p>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     </form>
   </section>
 </template>

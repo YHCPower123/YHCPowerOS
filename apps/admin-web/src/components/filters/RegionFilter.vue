@@ -42,7 +42,6 @@ const chosen = (event: Event) => (event.target as HTMLSelectElement).value;
 .region-line > label { flex: 0 1 8rem; }
 fieldset { display: grid; flex: 1 1 24rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-label { display: grid; gap: .35rem; min-width: 0; color: #354b64; font-size: .78rem; font-weight: 700; }
-select { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--yhc-control-height); padding: .35rem .55rem; color: var(--yhc-text); font-size: var(--yhc-density-body-font); background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+select { width: 100%; }
 p { flex-basis: 100%; margin: 0; color: var(--yhc-danger); }
 </style>

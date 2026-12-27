@@ -14,9 +14,9 @@ it('opens the guarded energy category and reads only the cloud project',async()=
  try{
   await view.get('[data-menu-group="energy"]').trigger('click')
   await view.get('[data-page="energy"]').trigger('click')
-  await vi.waitFor(()=>expect(view.find('[data-energy-management]').text()).toContain('25.00 kW'),{timeout:5000})
+  await vi.waitFor(()=>expect(view.find('[data-energy-management]').text()).toContain('25.00'),{timeout:5000})
   const panel=view.get('[data-energy-management]')
-  expect(panel.text()).toContain('25.00 kW')
+  expect(panel.text()).toContain('25.00')
   expect(panel.text()).toContain('仅本机')
   expect(panel.text()).not.toContain('99,997')
   expect(read.mock.calls.some(c=>String(c[0]).endsWith('?campus=true'))).toBe(true)

@@ -109,23 +109,21 @@ onMounted(() => dialog.value?.showModal?.());
 </template>
 
 <style scoped>
-.drawer { width: min(56rem, 100vw); height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 1.25rem; overflow: auto; color: var(--yhc-text); background: var(--yhc-surface); border: 0; box-shadow: -8px 0 24px rgb(0 0 0 / 16%); }
+.drawer { width: min(56rem, 100vw); height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: var(--yhc-card-padding); overflow: auto; color: var(--yhc-text); background: var(--yhc-surface); border: 0; box-shadow: -8px 0 24px rgb(0 0 0 / 16%); }
 .drawer::backdrop { background: rgb(16 42 67 / 35%); }
 header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; } header h3 { margin: 0; }
 form { display: grid; gap: 1rem; }
 .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; } .fields .wide { grid-column: 1 / -1; }
-label { display: grid; gap: .3rem; font-size: .85rem; }
-input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 100%; min-height: var(--yhc-control-height); padding: .4rem .6rem; color: var(--yhc-text); background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+label { display: grid; gap: .3rem; }
+input:not([type=checkbox]), select, textarea { width: 100%; }
 :disabled { opacity: .65; }
-.muted { margin: 0; color: var(--yhc-text-muted); font-size: .85rem; }
+.muted { margin: 0; color: var(--yhc-text-muted); }
 .places, .season { min-width: 0; margin: 0; padding: .9rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card); } .places p { margin: 0 0 .6rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem 1rem; } .chips label { display: flex; gap: .35rem; align-items: center; } .county { max-width: 16rem; margin-top: .75rem; }
 .season-head { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; } .season-head label { display: flex; gap: .5rem; align-items: center; } .season-head select { width: auto; } .season-head button { margin-left: auto; }
 .months { display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0; }
-.months button { min-height: 2rem; padding: .2rem .6rem; color: var(--yhc-text-muted); cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); } .months button[aria-pressed=true] { color: #fff; background: var(--yhc-blue-700); border-color: var(--yhc-blue-700); }
-table { width: 100%; border-collapse: collapse; } th, td { padding: .35rem; text-align: left; font-size: .85rem; } td { min-width: 5.5rem; }
-button.quiet, .primary { justify-self: start; min-height: var(--yhc-control-height); padding: .4rem .9rem; color: var(--yhc-blue-action); cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
-.primary { color: #fff; background: var(--yhc-blue-action); border-color: var(--yhc-blue-action); }
+table { width: 100%; } td { min-width: 5.5rem; }
+button.quiet, .primary { justify-self: start; }
 footer { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; } footer p { flex-basis: 100%; margin: 0; color: var(--yhc-danger); }
 @media (max-width: 46rem) { .fields { grid-template-columns: 1fr; } .season { overflow-x: auto; } }
 </style>

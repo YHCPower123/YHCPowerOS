@@ -43,5 +43,5 @@ async function reconcile() {
 
 <style scoped>
 .refund { display: grid; gap: 1rem; max-width: 32rem; margin-bottom: 1rem; }
-label { display: grid; gap: .4rem; font-size: .9rem; }
+label { display: grid; gap: .4rem; }
 </style>

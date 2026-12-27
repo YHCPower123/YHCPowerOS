@@ -123,3 +123,7 @@ onMounted(() => void run('load', async () => {
     </section>
   </div>
 </template>
+
+<style scoped>
+td:nth-child(2) { min-width: 11rem; }
+</style>

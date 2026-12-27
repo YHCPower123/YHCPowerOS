@@ -25,36 +25,31 @@ export default {
   }
  },
  render(this:View){
-  const layout='display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px'
-  const muted='color:#507075;font-size:14px'
-  const card='padding:22px;border-radius:14px;border:1px solid #d9e7e7;background:white;margin:16px 0'
-  return h('section',{'data-energy-management':'',style:'max-width:1180px;color:#123b42;line-height:1.6'},[
-   h('header',{style:layout},[
-    h('h2',null,'示例项目'),
-    h('button',{type:'button',disabled:this.busy,onClick:this.refresh,style:'padding:9px 20px;color:#fff;background:#116b66;border:0;border-radius:8px;cursor:pointer'},this.busy?'正在更新…':'刷新数据')
-   ]),
-   h('div',{style:muted},'企业接入与云端同步'+(this.time?'　更新于 '+clock(this.time):'')),
-   ...(this.message?[h('p',{role:'alert'},this.message)]:[]),
-   h('div',{style:layout+';'+card},[
-    h('strong',null,'接入企业　'+this.items.length+' 家'),
-    h('strong',null,'计量点　'+this.items.reduce((n,x)=>n+x.count,0)+' 个'),
-    h('strong',null,'云端同步　'+this.items.filter(x=>x.cloud).length+' 家')
-   ]),
-   ...this.items.map((item,i)=>{
-    const last=item.last
-    const state=item.state!=='running'?'已暂停':item.cloud?(!last?'等待读数':this.time-last.at>15?'等待更新':'已同步'):item.linked?'已关联':'待关联'
-    return h('article',{key:i,style:card},[
-     h('div',{style:layout},[h('strong',null,item.name),h('span',{style:'color:#08695f'},(item.cloud?'云端同步':'仅本机')+' · '+state)]),
-     h('p',{style:muted},item.park+'　'+item.count+' 个计量点'),
-     ...(item.cloud&&last?[h('div',{style:layout},[
-       h('span',null,'电网购电　'+format(last.grid)+' kW'),
-       h('span',null,'光伏发电　'+format(last.pv)+' kW'),
-       h('span',null,'余电上网　'+format(last.export)+' kW'),
-       h('span',null,'储能净放电　'+format(last.storage)+' kW'),
-       h('span',null,'荷电状态　'+format(last.soc)+' %')
-     ]),h('small',{style:muted},'最近同步　'+clock(last.at))]:[h('p',{style:muted},item.cloud?'暂无可用读数':'此项目的用能明细只在桌面端查看。')])
-    ])
-   })
+  const state=(item:Entry)=>item.state!=='running'?'已暂停':item.cloud?(!item.last?'等待读数':this.time-item.last.at>15?'等待更新':'已同步'):item.linked?'已关联':'待关联'
+  return h('section',{class:'rule-panel','data-energy-management':''},[
+   ...(this.message?[h('p',{class:'notice error',role:'alert'},this.message)]:[]),
+   h('section',{class:'card'},[
+    h('div',{class:'toolbar-line'},[
+     h('h3',null,'企业接入与云端同步'),
+     h('button',{type:'button',class:'quiet',disabled:this.busy,onClick:this.refresh},this.busy?'正在更新…':'刷新数据')
+    ]),
+    h('p',{class:'status-line'},[
+     h('span',null,'接入企业 '+this.items.length+' 家'),
+     h('span',null,'计量点 '+this.items.reduce((n,x)=>n+x.count,0)+' 个'),
+     h('span',null,'云端同步 '+this.items.filter(x=>x.cloud).length+' 家'),
+     ...(this.time?[h('span',null,'更新于 '+clock(this.time))]:[])
+    ]),
+    h('div',{class:'table-scroll',tabindex:0},[h('table',null,[
+     h('thead',null,[h('tr',null,['企业','园区','计量点','状态','电网购电（kW）','光伏发电（kW）','余电上网（kW）','储能净放电（kW）','荷电状态（%）'].map(name=>h('th',null,name)))]),
+     h('tbody',null,this.items.map(item=>h('tr',{key:item.name+item.park},[
+      h('td',null,item.name),h('td',null,item.park),h('td',null,String(item.count)),
+      h('td',null,[(item.cloud?'云端同步':'仅本机')+' · '+state(item),...(item.cloud&&item.last?[h('small',null,'最近同步 '+clock(item.last.at))]:[])]),
+      ...(item.cloud&&item.last?[item.last.grid,item.last.pv,item.last.export,item.last.storage,item.last.soc].map(value=>h('td',null,format(value)))
+       :[h('td',{class:'muted',colspan:5},item.cloud?'暂无可用读数':'用能明细只在桌面端查看。')])
+     ])))
+    ])]),
+    ...(this.items.length||this.busy?[]:[h('p',{class:'empty'},'还没有接入的企业。')])
+   ])
   ])
  }
 }

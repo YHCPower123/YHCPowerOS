@@ -13,7 +13,7 @@ it('submits the explicit brand to the existing query and retains it on the next 
  const w=mount(ProductManagementView);await flushPromises();
  expect(w.find('input[name=product-brand-filter]').exists()).toBe(true);
  await w.get('input[name=product-brand-filter]').setValue('TEST品牌');
- await w.get('.toolbar').trigger('submit');await flushPromises();
+ await w.get('.filter-fields').trigger('submit');await flushPromises();
  expect(api.list).toHaveBeenLastCalledWith({category:'PV_MODULE',brand:'TEST品牌',search:'',status:'',offset:0});
  await w.findAll('button').find(b=>b.text()==='下一页')!.trigger('click');await flushPromises();
  expect(api.list).toHaveBeenLastCalledWith({category:'PV_MODULE',brand:'TEST品牌',search:'',status:'',offset:50});
@@ -25,28 +25,28 @@ it('clears the previous brand and page when category or country changes',async()
  const w=mount(ProductManagementView);await flushPromises();
  expect(w.find('input[name=product-brand-filter]').exists()).toBe(true);
  await w.get('input[name=product-brand-filter]').setValue('TEST旧分类品牌');
- await w.get('.toolbar').trigger('submit');await flushPromises();
+ await w.get('.filter-fields').trigger('submit');await flushPromises();
  await w.findAll('button').find(b=>b.text()==='下一页')!.trigger('click');await flushPromises();
- await w.get('.toolbar select').setValue('CABLE');await flushPromises();
+ await w.findAll('.filter-fields select')[1]!.setValue('CABLE');await flushPromises();
  expect((w.get('input[name=product-brand-filter]').element as HTMLInputElement).value).toBe('');
  expect(api.list).toHaveBeenLastCalledWith({category:'MATERIAL',subcategory:'CABLE',search:'',status:'',offset:0});
  await w.get('input[name=product-brand-filter]').setValue('TEST旧国家品牌');
- await w.get('.toolbar').trigger('submit');await flushPromises();
- await w.get('.country select').setValue('VN');await flushPromises();
+ await w.get('.filter-fields').trigger('submit');await flushPromises();
+ await w.get('.filter-fields select').setValue('VN');await flushPromises();
  expect((w.get('input[name=product-brand-filter]').element as HTMLInputElement).value).toBe('');
  expect(api.list).toHaveBeenLastCalledWith({category:'MATERIAL',subcategory:'CABLE',search:'',status:'',offset:0});
  w.unmount();
 });
 it('offers Chinese cable and tray filters and resets stale search and pagination with exact canonical queries',async()=>{
  api.list.mockResolvedValue({items:[],total:295});api.list.mockClear();const w=mount(ProductManagementView);await flushPromises();
- const choices=w.get('.toolbar select');expect(choices.text()).toContain('线缆');expect(choices.text()).toContain('桥架');await choices.setValue('CABLE');await flushPromises();expect(api.list).toHaveBeenLastCalledWith({category:'MATERIAL',subcategory:'CABLE',search:'',status:'',offset:0});
- await w.findAll('button').find(b=>b.text()==='下一页')!.trigger('click');await flushPromises();expect(api.list.mock.calls.at(-1)![0].offset).toBe(50);await w.get('.toolbar input').setValue('旧筛选');
+ const choices=w.findAll('.filter-fields select')[1]!;expect(choices.text()).toContain('线缆');expect(choices.text()).toContain('桥架');await choices.setValue('CABLE');await flushPromises();expect(api.list).toHaveBeenLastCalledWith({category:'MATERIAL',subcategory:'CABLE',search:'',status:'',offset:0});
+ await w.findAll('button').find(b=>b.text()==='下一页')!.trigger('click');await flushPromises();expect(api.list.mock.calls.at(-1)![0].offset).toBe(50);await w.get('.filter-fields input').setValue('旧筛选');
  await choices.setValue('TRAY');await flushPromises();expect(api.list).toHaveBeenLastCalledWith({category:'MATERIAL',subcategory:'TRAY',search:'',status:'',offset:0});await choices.setValue('STORAGE');await flushPromises();expect(api.list).toHaveBeenLastCalledWith({category:'STORAGE',search:'',status:'',offset:0});w.unmount();
 });
 it.each(['CABLE','TRAY'])('keeps existing MATERIAL/%s identity when adding and editing through the Chinese category entry',async subcategory=>{
  const draft=newDraft('MATERIAL');draft.name='既有物料';draft.subcategory=subcategory;draft.price.unitPrice='0';
  const row={productId:'material',revision:1,status:'PUBLISHED',draft};api.list.mockResolvedValue({items:[row],total:1});api.details.mockResolvedValue({draft:row,current:row,source:{}});api.save.mockClear();api.publish.mockClear();api.save.mockResolvedValue({});
- const w=mount(ProductManagementView);await flushPromises();await w.get('.toolbar select').setValue(subcategory);await flushPromises();
+ const w=mount(ProductManagementView);await flushPromises();await w.findAll('.filter-fields select')[1]!.setValue(subcategory);await flushPromises();
  await w.findAll('button').find(b=>b.text()==='编辑')!.trigger('click');await flushPromises();await w.get('[name=product-name]').setValue('编辑保留类别');await w.get('[data-save-platform-product]').trigger('submit');await flushPromises();expect(api.save.mock.calls.at(-1)![0]).toMatchObject({category:'MATERIAL',subcategory,parameters:{kind:'MATERIAL'},price:{unitPrice:'0'}});expect(api.save.mock.calls.at(-1)![1]).toMatchObject({productId:'material',revision:1});
  await w.get('[data-new-platform-product]').trigger('click');await w.get('[name=product-name]').setValue('新增物料');await w.get('[data-save-platform-product]').trigger('submit');await flushPromises();expect(api.save.mock.calls.at(-1)![0]).toMatchObject({category:'MATERIAL',subcategory,parameters:{kind:'MATERIAL'}});expect(api.save.mock.calls.at(-1)![1]).toBeNull();expect(api.publish).not.toHaveBeenCalled();w.unmount();api.save.mockClear();
 });

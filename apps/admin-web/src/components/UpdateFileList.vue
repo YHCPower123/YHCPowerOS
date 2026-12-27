@@ -31,8 +31,7 @@ const more = computed(() => props.files.changed - (props.files.list?.length ?? 0
 
 <style scoped>
 .files { margin: 1rem 0; }
-.names { max-height: 18rem; margin: .5rem 0 0; padding: 0; overflow: auto; font-size: .9rem; list-style: none; }
+.names { max-height: 18rem; margin: .5rem 0 0; padding: 0; overflow: auto; list-style: none; }
 .names li { word-break: break-all; }
 .wrong { color: var(--yhc-danger); }
-summary { cursor: pointer; }
 </style>

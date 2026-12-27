@@ -45,8 +45,8 @@ async function save() {
   <section class="settings-panel" data-update-notice-settings>
     <p>旧版软件启动时自动弹出，用户点“立即更新”开始更新。换了新版本，公告自动跟着换。</p>
     <p v-if="busy && !draft" role="status">正在读取更新公告…</p>
-    <p v-if="error" role="alert">{{ error }}
-      <button type="button" :disabled="busy" @click="request()">重新读取</button>
+    <p v-if="error" class="notice error" role="alert">{{ error }}
+      <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button>
     </p>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
       <p class="span">公告的版本：<strong>{{ draft.version || '还没有填写' }}</strong>，在左侧“多端生成管理”里修改。</p>
@@ -54,9 +54,9 @@ async function save() {
       <label class="span">{{ draft.version }} 更新了什么（一行写一条，可以不填）
         <textarea v-model="draft.notes" name="updateNotes" rows="6" maxlength="2000" :disabled="busy" />
       </label>
-      <div class="span notice-actions">
-        <button type="button" :disabled="!draft.version" @click="showPreview = !showPreview">{{ showPreview ? '收起预览' : '预览' }}</button>
-        <button type="submit" :disabled="busy">{{ busy ? '请稍候…' : '保存更新公告' }}</button>
+      <div class="span actions">
+        <button type="submit" class="primary" :disabled="busy">{{ busy ? '请稍候…' : '保存更新公告' }}</button>
+        <button type="button" class="quiet" :disabled="!draft.version" @click="showPreview = !showPreview">{{ showPreview ? '收起预览' : '预览' }}</button>
         <span role="status">{{ status }}</span>
       </div>
       <div v-if="showPreview && draft.version" class="span notice-preview">
@@ -68,8 +68,7 @@ async function save() {
 
 <style scoped>
 .notice-toggle { display:flex; align-items:center; gap:.5rem; }
-.notice-toggle input { width:auto; min-height:auto; }
-textarea { width:100%; box-sizing:border-box; padding:.65rem; resize:vertical; color:inherit; font:inherit; border:1px solid var(--yhc-control-line); border-radius:var(--yhc-radius-control); }
-.notice-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
-.notice-preview { width:min(100%,40rem); padding-bottom:1rem; border:1px solid var(--yhc-control-line); border-radius:.6rem; overflow:hidden; }
+.notice-toggle input { width:auto; }
+textarea { width:100%; }
+.notice-preview { width:min(100%,40rem); padding-bottom:1rem; border:1px solid var(--yhc-control-line); border-radius:var(--yhc-radius-control); overflow:hidden; }
 </style>

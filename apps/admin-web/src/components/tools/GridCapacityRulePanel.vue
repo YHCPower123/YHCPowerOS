@@ -122,7 +122,7 @@ function addLine() {
                   <td><input v-model="line.alternativeVoltageKv" :aria-label="`第 ${index + 1} 行可选电压`" inputmode="decimal" placeholder="无"></td>
                   <td class="tiers"><textarea v-model="line.tiers" :aria-label="`第 ${index + 1} 行档位`" rows="3" /></td>
                   <td><input v-model="line.step" :aria-label="`第 ${index + 1} 行递增值`" inputmode="decimal"></td>
-                  <td><button v-if="index < form.UTILITY_SCALE.lines.length - 1" type="button" class="quiet" @click="form.UTILITY_SCALE.lines.splice(index, 1)">删除</button></td>
+                  <td><button v-if="index < form.UTILITY_SCALE.lines.length - 1" type="button" class="danger" @click="form.UTILITY_SCALE.lines.splice(index, 1)">删除</button></td>
                 </tr>
               </tbody>
             </table>

@@ -53,7 +53,7 @@ function economicEdit(type:EconomicProjectType,path:string){update('economicProf
 <template>
  <section class="coupled-model-fields">
   <p>没有单独设置的项目使用原来的默认参数。</p>
-  <div class="fields"><label v-for="field in fields" :key="field.path">{{field.label}} <span v-if="field.unit">{{field.unit}}</span>
+  <div class="fields"><label v-for="field in fields" :key="field.path">{{field.label}}{{field.unit?`（${field.unit}）`:''}}
    <select v-if="field.schema.enum||field.schema.type==='boolean'" :data-suite-field="field.path" :disabled="disabled" :value="read(changes,field.path)===undefined?'INHERIT':display(field,read(changes,field.path))" @change="($event.target as HTMLSelectElement).value==='INHERIT'?reset(field.path):edit(field,$event)">
     <option value="INHERIT">默认：{{display(field,read(source,field.path))||'未设置'}}</option><option value="">明确留空</option>
     <template v-if="field.schema.type==='boolean'"><option value="true">是</option><option value="false">否</option></template><option v-for="v in field.schema.enum" v-else :key="v" :value="v">{{options[v]??names[v]??v}}</option>
@@ -66,5 +66,5 @@ function economicEdit(type:EconomicProjectType,path:string){update('economicProf
  </section>
 </template>
 <style scoped>
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}label{display:flex;flex-direction:column;gap:.4rem}input,select,button{font:inherit;min-height:2.75rem;padding:.5rem;color:var(--yhc-text);background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control)}p{color:var(--yhc-text-muted);line-height:1.6}button{cursor:pointer}:is(input,select,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}label{display:flex;flex-direction:column;gap:.4rem}p{color:var(--yhc-text-muted)}
 </style>

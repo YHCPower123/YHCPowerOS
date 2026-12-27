@@ -248,39 +248,38 @@ onMounted(() => void run(fetchRecords));
 
 <template>
   <section class="release-page__frame knowledge-admin">
-    <nav class="knowledge-actions" aria-label="知识库管理栏目">
+    <nav class="page-tabs" aria-label="知识库管理栏目">
       <button v-for="[id, label] in ([['articles','知识条目'],['featured','首页推荐'],['wechat','公众号文章'],['categories','分类管理']] as const)"
         :key="id" type="button" :disabled="busy" :aria-pressed="panel === id" @click="selectPanel(id)">{{ label }}</button>
-      <button type="button" class="list-toolbar-end" :disabled="busy" @click="run(fetchRecords)">重新读取</button>
     </nav>
-    <p v-if="error" class="knowledge-error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <p v-if="busy" role="status">正在处理…</p>
 
-    <section v-if="removal" class="knowledge-panel" aria-labelledby="knowledge-removal-title">
-      <h2 id="knowledge-removal-title">确认删除「{{ removal.title }}」？</h2>
-      <div class="knowledge-actions">
-        <button type="button" :disabled="busy" class="knowledge-danger" @click="remove">确认删除</button>
+    <section v-if="removal" class="card" aria-labelledby="knowledge-removal-title">
+      <h3 id="knowledge-removal-title">确认删除「{{ removal.title }}」？</h3>
+      <div class="actions">
+        <button type="button" :disabled="busy" class="danger" @click="remove">确认删除</button>
         <button type="button" :disabled="busy" @click="removal = null">取消</button>
       </div>
     </section>
 
-    <section v-if="panel === 'featured'" class="knowledge-panel">
-      <h2>用户打开知识库先看到的文章</h2>
+    <section v-if="panel === 'featured'" class="card">
+      <h3>用户打开知识库先看到的文章</h3>
       <p>最多 {{ featuredLimit }} 篇，按下面的顺序显示。一篇都不选时，自动显示每个分类的第一篇。</p>
       <ol class="knowledge-rows">
         <li v-for="(id, index) in featured.articles" :key="id">
           <div><b>{{ index + 1 }}. {{ readable.get(id) ?? '这篇文章已撤回' }}</b></div>
-          <div class="knowledge-actions">
+          <div class="row-actions">
             <button type="button" :disabled="busy || !index" @click="moveFeatured(index, -1)">上移</button>
             <button type="button" :disabled="busy || index === featured.articles.length - 1" @click="moveFeatured(index, 1)">下移</button>
-            <button type="button" :disabled="busy" @click="toggleFeatured(id)">移除</button>
+            <button type="button" class="danger" :disabled="busy" @click="toggleFeatured(id)">移除</button>
           </div>
         </li>
       </ol>
-      <div class="knowledge-actions"><button type="button" class="primary" :disabled="busy" @click="saveFeatured">保存推荐</button></div>
+      <div class="actions"><button type="button" class="primary" :disabled="busy" @click="saveFeatured">保存推荐</button></div>
       <h3 class="knowledge-pick">添加文章</h3>
-      <div class="knowledge-actions knowledge-filters">
+      <div class="filter-fields">
         <label>关键词<input v-model="query" type="search" placeholder="搜索标题" /></label>
         <label>分类<select v-model="categoryFilter"><option value="">全部分类</option><option v-for="row in categories" :key="row.id" :value="row.id">{{ row.label }}</option></select></label>
       </div>
@@ -293,28 +292,28 @@ onMounted(() => void run(fetchRecords));
       <ListPager v-if="candidates.length" v-model="page" :total="candidates.length" :page-size="pageSize" />
     </section>
     <template v-else-if="panel === 'categories'">
-      <form v-if="categoryEdit" class="knowledge-panel knowledge-form" @submit.prevent="saveCategory">
-        <h2>{{ categoryEdit.revision ? '编辑分类' : '新建分类' }}</h2>
+      <form v-if="categoryEdit" class="card knowledge-form" @submit.prevent="saveCategory">
+        <h3>{{ categoryEdit.revision ? '编辑分类' : '新建分类' }}</h3>
         <fieldset :disabled="busy">
           <label>分类名称<input v-model.trim="categoryEdit.label" maxlength="180" required /></label>
           <label>排序<input v-model.number="categoryEdit.position" type="number" min="0" max="9999" required /></label>
         </fieldset>
-        <div class="knowledge-actions"><button type="submit" :disabled="busy">保存分类</button><button type="button" :disabled="busy" @click="categoryEdit = null">取消</button></div>
+        <div class="actions"><button type="submit" class="primary" :disabled="busy">保存分类</button><button type="button" :disabled="busy" @click="categoryEdit = null">取消</button></div>
       </form>
-      <section v-else class="knowledge-panel">
-        <button type="button" class="primary" :disabled="busy" @click="editCategory()">新建分类</button>
+      <section v-else class="card">
+        <div class="toolbar-line"><h3>分类</h3><button type="button" class="primary" :disabled="busy" @click="editCategory()">新建分类</button></div>
         <ul class="knowledge-rows">
           <li v-for="row in categories" :key="row.id">
             <div><b>{{ row.label }}</b><small>排序 {{ row.position }}</small></div>
-            <div class="knowledge-actions"><button type="button" :disabled="busy" @click="editCategory(row)">编辑</button>
-              <button type="button" :disabled="busy" @click="removal = { kind:'categories', ...row, title:row.label }">删除</button></div>
+            <div class="row-actions"><button type="button" :disabled="busy" @click="editCategory(row)">编辑</button>
+              <button type="button" class="danger" :disabled="busy" @click="removal = { kind:'categories', ...row, title:row.label }">删除</button></div>
           </li>
         </ul>
       </section>
     </template>
 
-    <form v-else-if="articleEdit" class="knowledge-panel knowledge-form" @submit.prevent="saveArticle">
-      <h2>{{ articleEdit.revision ? '编辑草稿' : panel === 'wechat' ? '收录公众号文章' : '新建知识条目' }}</h2>
+    <form v-else-if="articleEdit" class="card knowledge-form" @submit.prevent="saveArticle">
+      <h3>{{ articleEdit.revision ? '编辑草稿' : panel === 'wechat' ? '收录公众号文章' : '新建知识条目' }}</h3>
       <fieldset :disabled="busy">
         <label>标题<input v-model.trim="articleEdit.draft.title" maxlength="180" required /></label>
         <label>分类<select v-model="articleEdit.draft.categoryId" required><option v-for="row in categories" :key="row.id" :value="row.id">{{ row.label }}</option></select></label>
@@ -374,35 +373,40 @@ onMounted(() => void run(fetchRecords));
               <label>来源链接<input v-model.trim="source.url" type="url" maxlength="1600" /></label>
               <button v-if="excerpt.sources.length > 1" type="button" @click="excerpt.sources.splice(sourceIndex, 1)">移除出处</button>
             </div>
-            <div class="knowledge-actions">
+            <div class="actions">
               <button type="button" :disabled="excerpt.sources.length >= 8" @click="addSource(excerpt.sources)">添加片段出处</button>
-              <button type="button" @click="articleEdit.draft.excerpts.splice(index, 1)">移除片段</button>
+              <button type="button" class="danger" @click="articleEdit.draft.excerpts.splice(index, 1)">移除片段</button>
             </div>
           </fieldset>
           <button type="button" @click="addExcerpt">添加引用片段</button>
         </section>
       </fieldset>
-      <div class="knowledge-actions"><button type="submit" :disabled="busy || coverLoading">保存草稿</button><button type="button" :disabled="busy" @click="articleEdit = null">返回列表</button></div>
+      <div class="actions"><button type="submit" class="primary" :disabled="busy || coverLoading">保存草稿</button><button type="button" :disabled="busy" @click="articleEdit = null">返回列表</button></div>
     </form>
 
     <template v-else>
-      <form v-if="publication" class="knowledge-panel" @submit.prevent="publish">
-        <h2>发布「{{ publication.row.draft.title }}」</h2>
+      <form v-if="publication" class="card" @submit.prevent="publish">
+        <h3>发布「{{ publication.row.draft.title }}」</h3>
         <p>详情权限 · {{ knowledgeVisibilityLabels[publication.row.draft.visibility ?? 'LOGIN'] }}</p>
         <label><input v-model="publication.desktop" type="checkbox" :disabled="busy" />桌面展示</label>
         <label><input v-model="publication.ai" type="checkbox" :disabled="busy || !publication.row.draft.excerpts.length" />AI 可引用</label>
         <p v-if="!publication.row.draft.excerpts.length">添加并保存带出处的片段后，可开启 AI 引用。</p>
-        <div class="knowledge-actions">
-          <button type="submit" :disabled="busy || !(publication.desktop || publication.ai)">发布</button>
+        <div class="actions">
+          <button type="submit" class="primary" :disabled="busy || !(publication.desktop || publication.ai)">发布</button>
           <button type="button" :disabled="busy" @click="publication = null">取消</button>
         </div>
       </form>
-      <section class="knowledge-panel">
-        <div class="knowledge-actions knowledge-filters">
+      <div class="filter-card">
+        <div class="filter-fields">
           <label>关键词<input v-model="query" type="search" placeholder="搜索标题或公众号" /></label>
           <label>分类<select v-model="categoryFilter"><option value="">全部分类</option><option v-for="row in categories" :key="row.id" :value="row.id">{{ row.label }}</option></select></label>
           <label>发布状态<select v-model="statusFilter"><option value="">全部状态</option><option value="published">已发布</option><option value="draft">未发布</option></select></label>
-          <button type="button"  class="primary list-toolbar-end" :disabled="busy || !categories.length" @click="editArticle()">{{ panel === 'wechat' ? '收录文章' : '新建知识' }}</button>
+        </div>
+      </div>
+      <section class="card">
+        <div class="toolbar-line"><h3>{{ panel === 'wechat' ? '公众号文章' : '知识条目' }}</h3>
+          <button type="button" class="quiet" :disabled="busy" @click="run(fetchRecords)">重新读取</button>
+          <button type="button" class="primary" :disabled="busy || !categories.length" @click="editArticle()">{{ panel === 'wechat' ? '收录文章' : '新建知识' }}</button>
         </div>
         <p v-if="panel === 'wechat'">在「系统配置」同步公众号文章，或手工填写自有公众号的原文链接和授权正文。收录后由管理员选择发布渠道。</p>
         <p v-if="!categories.length">请先在「分类管理」新建分类。</p>
@@ -412,7 +416,7 @@ onMounted(() => void run(fetchRecords));
               {{ row.publishedVersion ? '已发布' + (row.draftChanged ? ' · 有新草稿' : '') : row.lastVersion ? '已撤回' : '草稿' }}
               <span> · {{ knowledgeVisibilityLabels[row.publishedVisibility ?? row.draft.visibility ?? 'LOGIN'] }}</span>
               <span v-if="row.desktop"> · 桌面展示</span><span v-if="row.ai"> · AI 可引用</span></small></div>
-            <div class="knowledge-actions">
+            <div class="row-actions">
               <button type="button" :disabled="busy" @click="editArticle(row)">编辑</button>
               <button type="button" :disabled="busy" @click="choosePublication(row)">发布</button>
               <button v-if="row.publishedVersion" type="button" :disabled="busy" @click="withdraw(row)">撤回</button>
@@ -428,30 +432,19 @@ onMounted(() => void run(fetchRecords));
 </template>
 
 <style scoped>
-.knowledge-admin { display: grid; gap: 14px; }
-.knowledge-admin h2, .knowledge-admin h3 { margin: 0 0 10px; }
-.knowledge-panel { padding: 18px; border: 1px solid var(--yhc-line); border-radius: 12px; background: white; }
-.knowledge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.knowledge-admin button, .knowledge-admin input:not([type="checkbox"]), .knowledge-admin select, .knowledge-admin textarea {
-  min-height: 38px; font: inherit; color: inherit; border: 1px solid var(--yhc-control-line); border-radius: 8px; background: white; padding: 7px 10px;
-}
-.knowledge-admin button { color: var(--yhc-blue-action); cursor: pointer; }
-.knowledge-admin button[aria-pressed="true"], .knowledge-admin button:is([type="submit"], .primary) { color: white; background: #155b93; }
-.knowledge-admin button:disabled { opacity: .55; cursor: default; }
-.knowledge-admin :is(button,input,textarea,select):focus-visible { outline: 2px solid #246597; outline-offset: 2px; }
-.knowledge-admin .knowledge-danger, .knowledge-error { color: #a1292b; }
-.knowledge-filters { align-items: end; }
-.knowledge-admin .knowledge-pick { margin-top: 22px; }
-.knowledge-form fieldset { display: grid; gap: 10px; border: 0; margin: 0 0 12px; padding: 0; }
-.knowledge-form label, .knowledge-filters label { display: grid; gap: 4px; }
-.knowledge-form textarea { width: 100%; resize: vertical; }
-.knowledge-cover-field { display: grid; gap: 6px; justify-items: start; }
-.knowledge-cover-field small { color: var(--yhc-muted); }
-.knowledge-cover-preview { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
-.knowledge-cover-preview img { width: min(240px, 100%); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
-.knowledge-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
-.knowledge-form .knowledge-excerpt { padding: 10px; border: 1px solid var(--yhc-line); }
-.knowledge-rows { list-style: none; margin: 12px 0 0; padding: 0; }
-.knowledge-rows li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--yhc-line); padding: 12px 0; }
-.knowledge-rows small { display: block; color: var(--yhc-muted); }
+.filter-fields { margin: 0; }
+.card > .filter-fields { padding: 0; border: 0; }
+.knowledge-pick { margin-top: 1.5rem; }
+.knowledge-form fieldset { display: grid; gap: .75rem; margin: 0 0 1rem; padding: 0; border: 0; }
+.knowledge-form textarea { width: 100%; }
+.knowledge-form section > button, .knowledge-form fieldset > button { justify-self: start; }
+.knowledge-cover-field { display: grid; gap: .5rem; justify-items: start; }
+.knowledge-cover-preview { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.knowledge-cover-preview img { width: min(240px, 100%); aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--yhc-radius-control); }
+.knowledge-fields { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: .5rem; }
+.knowledge-form .knowledge-excerpt { padding: .75rem; border: 1px solid var(--yhc-line); }
+.knowledge-rows { margin: 0; padding: 0; list-style: none; }
+.knowledge-rows li { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; padding: .6rem 0; border-top: 1px solid var(--yhc-line); }
+.knowledge-rows b { font-weight: 400; }
+.knowledge-rows small { display: block; }
 </style>

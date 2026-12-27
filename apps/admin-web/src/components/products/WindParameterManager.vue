@@ -61,5 +61,6 @@ onBeforeUnmount(()=>{++epoch;++auxEpoch;});
  </section>
 </template>
 <style scoped>
-.wind-parameters,fieldset{display:grid;gap:1rem}fieldset{border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-control);padding:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}fieldset>p,fieldset>table,fieldset>.actions{grid-column:1/-1}nav,.actions{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}label{display:grid;gap:.5rem;min-width:0}button,input,select{font:inherit;color:inherit;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);padding:.75rem 1rem;min-width:0;background:var(--yhc-surface)}button{cursor:pointer}button[aria-pressed=true]{background:var(--yhc-blue-action);color:var(--yhc-surface)}button:disabled{opacity:.6;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--yhc-focus-color);outline-offset:2px}table{border-collapse:collapse}th,td{padding:.5rem;border:1px solid var(--yhc-line)}td input{width:100%}p,h3{margin:0}
+.wind-parameters{display:grid;gap:1rem}
+fieldset{display:grid;gap:1rem}fieldset{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}fieldset>p{grid-column:1/-1}fieldset>table{grid-column:1/-1}fieldset>.actions{grid-column:1/-1}nav{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}.actions{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}label{display:grid;gap:.5rem;min-width:0}button,input,select{min-width:0}td input{width:100%}p{margin:0}h3{margin:0}
 </style>

@@ -52,11 +52,11 @@ onMounted(() => void request());
 
 <template>
   <section class="settings-panel">
-    <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="request()">重新读取</button></p>
+    <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button></p>
     <p v-if="busy && !rule" role="status">正在读取扣费规则…</p>
     <template v-if="rule">
       <p>{{ rule.settlementMode === 'LIVE' ? '联网 AI 对话从个人源力点余额扣点。' : rule.settlementMode === 'LOCAL_SIMULATION' ? '试用账号只扣模拟的源力点，不扣现金。' : '当前为试算，实际扣点和扣款均为零。' }}</p>
-      <h2>模型调用</h2>
+      <h3>模型调用</h3>
       <p>以 DeepSeek V4 Pro 高峰牌价为基准，每 {{ rule.pointsPerYuan }} 源力点折合 1 元。</p>
       <form class="editor" :aria-busy="busy" @submit.prevent="request(true)">
         <label v-for="[key, title] in fields" :key="key">
@@ -65,7 +65,7 @@ onMounted(() => void request());
             maxlength="12" required :disabled="busy">
         </label>
         <div class="span">
-          <h2>数据／算法费</h2>
+          <h3>数据／算法费</h3>
           <p>只有在云端暂存项目时按用量计费，超出套餐的部分按下面的单价扣源力点。查询和桌面端测算免费。</p>
           <p v-if="rule.dataCnyPerGiB == null">流量费率尚未配置。</p>
         </div>
@@ -77,8 +77,8 @@ onMounted(() => void request());
           <input :value="allowance" type="number" min="0" max="1048576" step="1"
             :required="dataPrice !== ''" :disabled="busy" @input="allowance = ($event.target as HTMLInputElement).value">
         </label>
-        <div class="span">
-          <button type="submit" :disabled="busy">保存扣费规则</button>
+        <div class="span actions">
+          <button type="submit" class="primary" :disabled="busy">保存扣费规则</button>
           <span role="status">{{ status }}</span>
         </div>
       </form>

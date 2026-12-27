@@ -43,11 +43,9 @@ async function confirm() {
 </template>
 
 <style scoped>
-.tou-stop-panel{margin:12px 0;padding:16px;border:1px solid #b9cde0;border-radius:12px;background:#fff;color:#23374e;box-shadow:0 8px 24px rgba(25,48,73,.08)}
-.heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tou-stop-panel p{line-height:1.5}.tou-stop-panel code{overflow-wrap:anywhere}
-.tou-stop-panel label{display:block;margin:10px 0}.tou-stop-panel input[type=month],.tou-stop-panel input[type=password]{display:block;width:min(100%,420px);padding:9px;border:1px solid #bac9d9;border-radius:7px}
-.tou-stop-panel button{padding:8px 13px;border:1px solid #aac0d4;border-radius:8px;background:#f4f8fc;color:#164a76;cursor:pointer}.tou-stop-panel button:disabled{cursor:not-allowed;opacity:.55}
-.tou-stop-panel .ack{display:flex;gap:8px;align-items:flex-start}.tou-stop-panel [role=alert]{color:#a6262b}
-.tou-stop-panel .impact{margin-top:12px;padding:12px;background:#f7f9fc;border-radius:8px}.tou-stop-panel .impact ul{margin:4px 0;padding-left:20px}
+.tou-stop-panel{margin:12px 0;padding:var(--yhc-card-padding);border:1px solid #b9cde0;border-radius:var(--yhc-radius-card);background:#fff;color:#23374e;box-shadow:0 8px 24px rgba(25,48,73,.08)}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.tou-stop-panel code{overflow-wrap:anywhere}
+.tou-stop-panel label{display:block;margin:10px 0}.tou-stop-panel input[type=month],.tou-stop-panel input[type=password]{display:block;width:min(100%,420px)}
+.tou-stop-panel .ack{display:flex;gap:8px;align-items:flex-start}
+.tou-stop-panel .impact{margin-top:12px;padding:12px;background:#f7f9fc;border-radius:var(--yhc-radius-control)}.tou-stop-panel .impact ul{margin:4px 0;padding-left:20px}
 </style>

@@ -150,12 +150,14 @@ function undo(id: string) { (rule.form as ModelLibraryRule).models = changes.val
 
       <RuleActions :rule="rule" effect="发布后，桌面端和网页端几分钟内换成新的模型，只下载有变化的部分。已保存的效果图不变。" />
 
-      <section class="card">
-        <form class="list-toolbar" @submit.prevent><label>查找模型<input v-model="search" type="search" maxlength="80" placeholder="名称、产品编号" data-model-search></label>
-          <button type="button" class="list-toolbar-end" data-add-model :disabled="working" @click="add">新增模型</button></form>
+      <div class="filter-card">
+        <form class="filter-fields" @submit.prevent><label>查找模型<input v-model="search" type="search" maxlength="80" placeholder="名称、产品编号" data-model-search></label></form>
         <FilterRow label="类别" :options="groups" :model-value="group" @update:model-value="group = $event" />
+      </div>
+      <section class="card">
+        <div class="toolbar-line"><h3>模型</h3><button type="button" class="primary" data-add-model :disabled="working" @click="add">新增模型</button></div>
         <ul class="models">
-          <li v-for="model in shown" :key="model.id"><button type="button" :class="{ off: model.hidden }" :data-model="model.id" :disabled="working" @click="edit(model)">
+          <li v-for="model in shown" :key="model.id"><button type="button" class="quiet" :class="{ off: model.hidden }" :data-model="model.id" :disabled="working" @click="edit(model)">
             <img :src="thumbUrl(model)" alt="" width="160" height="120" loading="lazy">
             <strong>{{ model.name }}</strong><small>{{ sizeText(model.size) }}</small><small>{{ model.products.length ? `${model.products.length} 个产品在用` : '没有产品在用' }}，{{ bytesText(model.bytes) }}</small>
             <span v-if="model.hidden" class="tag">已停用</span><span v-else-if="changed.has(model.id)" class="tag">改过</span></button></li>
@@ -170,19 +172,18 @@ function undo(id: string) { (rule.form as ModelLibraryRule).models = changes.val
 
 <style scoped>
 .models { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .75rem; margin: 1rem 0; padding: 0; list-style: none; }
-.rule-panel .models button { position: relative; display: grid; gap: .2rem; width: 100%; height: 100%; min-height: 0; padding: .6rem; color: var(--yhc-text); text-align: left; background: var(--yhc-surface); border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card); }
-.rule-panel .models button:hover { border-color: var(--yhc-blue-700); }
-.models img { width: 100%; height: auto; background: #eef3f5; border-radius: 8px; }
-.models .off img, .models .off strong { opacity: .45; }
-.models small { color: var(--yhc-text-muted); }
+.rule-panel .models button { position: relative; display: grid; gap: .2rem; width: 100%; text-align: left; }
+.models img { width: 100%; height: auto; background: #eef3f5; border-radius: var(--yhc-radius-control); }
+.models .off img { opacity: .45; }
+.models .off strong { opacity: .45; }
 .models .tag { position: absolute; top: .9rem; right: .9rem; }
 .editor-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.25rem; }
 .fields-column { display: grid; gap: .9rem; align-content: start; }
-.fields-column label { display: grid; gap: .35rem; font-size: .9rem; }
+.fields-column label { display: grid; gap: .35rem; }
 .bound { display: grid; gap: .3rem; max-height: 14rem; margin: .5rem 0; padding: 0; overflow: auto; list-style: none; }
 .bound li { display: flex; gap: .6rem; align-items: center; justify-content: space-between; }
-.bound small { display: block; color: var(--yhc-text-muted); }
-.rule-panel .bound button { min-height: 0; padding: .2rem .6rem; }
+.bound small { display: block; }
 .find { display: flex; gap: .5rem; }
+.find button { flex: none; }
 @media (max-width: 60rem) { .editor-columns { grid-template-columns: 1fr; } }
 </style>

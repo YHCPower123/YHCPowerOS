@@ -111,7 +111,6 @@ function deleteHolidayDate(index:number,dateIndex:number){
 function addWorkday(){activeCalendarYear.value?.adjustedWorkdays.push('');markCalendarManual();}
 function deleteWorkday(index:number){activeCalendarYear.value?.adjustedWorkdays.splice(index,1);markCalendarManual();}
 
-
 function newDraft():PolicyDraft{
   // Editing convenience only: this function is called by an explicit new action, never GET/mount.
   return {name:"系统默认配置",systemDefault:configurations.value.length===0,policy:{loadAlgorithmVersion:"5.0.0",initializationAlgorithm:"SHA256_TRIANGLE_V1",distribution:"SYMMETRIC_TRIANGLE",
@@ -255,14 +254,11 @@ async function confirm(){
 onMounted(refresh);
 </script>
 <style scoped>
-.configuration-dialog.configuration-dialog{font-size:.875rem;line-height:1.45;padding:1.1rem;--yhc-control-height:2.35em;--yhc-control-height-mobile:2.35em}
-.configuration-dialog h3{font-size:1.1em;margin:0 0 .6em}
-.configuration-dialog h4{font-size:1em}
+.configuration-dialog.configuration-dialog{line-height:1.45;padding:1.1rem;--yhc-control-height:2.35em;--yhc-control-height-mobile:2.35em}
+.configuration-dialog h3{margin:0 0 .6em}
 .configuration-dialog label{min-width:0;gap:.3em;align-content:start}
-.configuration-dialog small,.configuration-dialog .hint{font-size:.9em}
-.configuration-dialog input,.configuration-dialog select,.configuration-dialog button{min-height:2.35em;padding:.35em .55em;box-sizing:border-box;font:inherit}
-.configuration-dialog textarea{min-width:0;width:100%;box-sizing:border-box;font:inherit}
-.configuration-dialog input[type=checkbox]{width:1.1em;height:1.1em;min-height:0;min-width:0;padding:0;flex:none;accent-color:var(--yhc-blue-action)}
+.configuration-dialog textarea{min-width:0;width:100%}
+.configuration-dialog input[type=checkbox]{width:1.1em;min-width:0;flex:none;accent-color:var(--yhc-blue-action)}
 .configuration-dialog label:has(>input[type=checkbox]){display:flex;align-items:center;gap:.5em}
 .load-configuration-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
 .load-configuration-editor>.configuration-columns{margin:0;gap:1rem;align-items:start}
@@ -278,18 +274,20 @@ onMounted(refresh);
 
 <template>
   <section class="policy-panel" data-load-policy-panel :aria-busy="busy">
-    <header class="list-toolbar">
-      <label>国家
+    <div class="filter-card"><div class="filter-fields">
+      <label>国家／地区
         <select aria-label="规则国家" v-model="country" :disabled="busy || !!editor || !!confirmation" @change="countryChanged"><option value="CN">中国</option><option value="VN">越南</option></select>
         <datalist id="load-policy-countries"><option value="CN">中国</option><option value="VN">越南</option></datalist>
       </label>
       <label>行业<select aria-label="行业筛选" v-model="industryFilter"><option :value="generalIndustry">{{generalIndustry}}</option></select></label>
       <label>排班分类<select v-model="shiftFilter"><option value="">全部</option><option v-for="category in categories" :key="category">{{category}}</option></select></label>
-      <button ref="createButton" type="button" class="primary list-toolbar-end" :disabled="busy||!!editor||!!confirmation" @click="createNamed">新增配置</button>
-    </header>
+    </div></div>
+    <section class="card">
+    <div class="toolbar-line"><h3>负荷配置</h3><button ref="createButton" type="button" class="primary" :disabled="busy||!!editor||!!confirmation" @click="createNamed">新增配置</button></div>
     <div ref="list" class="table-scroll"><table aria-label="负荷配置列表"><thead><tr><th>配置名称</th><th>行业</th><th>排班分类</th><th>配置简介</th><th>状态</th><th>操作</th></tr></thead><tbody>
      <tr v-for="row in shown" :key="row.policyId" :data-policy-id="row.policyId"><td>{{row.name}}</td><td>{{generalIndustry}}</td><td>{{(row.draft?.defaultParameters.configurationInfo??row.current.defaultParameters?.configurationInfo)?.shiftCategory??'其他排班'}}</td><td>{{(row.draft?.defaultParameters.configurationInfo??row.current.defaultParameters?.configurationInfo)?.description||'-'}}</td><td>{{row.current.status==='PUBLISHED'?'已发布':row.current.revision>0?'已停用':'草稿'}}{{row.draft?' · 草稿':''}}</td><td><button type="button" :disabled="busy||!!editor||!!confirmation" @click="editRow(row.policyId,$event)">编辑</button></td></tr>
      <tr v-if="!shown.length"><td colspan="6">暂无符合条件的配置。</td></tr></tbody></table></div>
+    </section>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="message" class="success" role="status">{{ message }}</p>
     <div v-if="editor" class="modal-backdrop"><section ref="modal" class="configuration-dialog" role="dialog" aria-modal="true" aria-label="负荷配置编辑" tabindex="-1" @keydown="trap">
@@ -417,26 +415,25 @@ onMounted(refresh);
 </template>
 
 <style scoped>
-.policy-panel { margin-top: 1.5rem; padding: 1.25rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card); background: var(--yhc-surface); color: var(--yhc-text); box-shadow: var(--yhc-shadow-card); }
+
 header { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
-h2 { margin: .2rem 0 .6rem; font-size: 1.25rem; } h3 { margin: 0 0 .5rem; }
-.eyebrow { margin: 0; color: var(--yhc-blue-700); font: 700 .72rem var(--yhc-font-mono); letter-spacing: .08em; }
-.hint, small, dt { color: var(--yhc-text-muted); line-height: 1.55; } small { font-size: .8rem; }
+h2 { margin: .2rem 0 .6rem; } h3 { margin: 0 0 .5rem; }
+.eyebrow { margin: 0; color: var(--yhc-blue-700); font: var(--yhc-text-hint) var(--yhc-font-mono); letter-spacing: .08em; }
+.hint { color: var(--yhc-text-muted); line-height: 1.55; }
+dt { color: var(--yhc-text-muted); line-height: 1.55; }
 label { display: grid; gap: .4rem; }
 .parameter-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
 .actions { display: flex; gap: .65rem; flex-wrap: wrap; margin-top: 1.1rem; }
-button, input, select { min-height: var(--yhc-control-height); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); padding: .5rem .85rem; color: var(--yhc-text); background: var(--yhc-surface); font: inherit; }
-input { width: 100%; box-sizing: border-box; min-width: 0; } button { cursor: pointer; } .primary { background: var(--yhc-blue-action); color: var(--yhc-surface); }
-.danger, .error { color: var(--yhc-danger); } .success { color: var(--yhc-success); }
-button:disabled { opacity: .65; cursor: not-allowed; } button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--yhc-focus-color); outline-offset: 2px; }
+input { width: 100%; min-width: 0; }
+.error { color: var(--yhc-danger); } .success { color: var(--yhc-success); } summary:focus-visible { outline: 3px solid var(--yhc-focus-color); outline-offset: 2px; }
 .confirmation { margin-top: 1rem; padding: 1rem; border: 1px solid var(--yhc-danger); border-radius: var(--yhc-radius-control); }
 .confirmation-backdrop{position:fixed;inset:0;z-index:200;background:#08243d99}
 @media(max-width:60rem) { .parameter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:40rem) { header { flex-direction: column; } .parameter-grid { grid-template-columns:1fr; } }
 </style>
 <style scoped>
-.configuration-columns{border:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;margin:1.5rem 0}.configuration-columns>section{min-width:0;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-control);padding:1rem}.configuration-columns .parameter-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}.configuration-columns label,.parameter-stack{margin-bottom:.8rem}.holiday-choice{padding:.8rem 0;border-bottom:1px solid var(--yhc-line)}.holiday-choice small{display:block}.range{display:flex;align-items:center;gap:.5rem}.range input{min-width:0}.confirmation{position:fixed;z-index:200;top:50%;left:50%;transform:translate(-50%,-50%);width:min(34rem,85vw);background:var(--yhc-surface);box-shadow:0 0 0 100vmax #08243d99}button[aria-pressed=true]{background:var(--yhc-blue-action);color:var(--yhc-surface)}@media(max-width:65rem){.configuration-columns{grid-template-columns:1fr}}
+.configuration-columns{border:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;margin:1.5rem 0}.configuration-columns>section{min-width:0;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-control);padding:1rem}.configuration-columns .parameter-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}.configuration-columns label{margin-bottom:.8rem}.parameter-stack{margin-bottom:.8rem}.holiday-choice{padding:.8rem 0;border-bottom:1px solid var(--yhc-line)}.holiday-choice small{display:block}.range{display:flex;align-items:center;gap:.5rem}.range input{min-width:0}.confirmation{position:fixed;z-index:200;top:50%;left:50%;transform:translate(-50%,-50%);width:min(34rem,85vw);background:var(--yhc-surface);box-shadow:0 0 0 100vmax #08243d99}@media(max-width:65rem){.configuration-columns{grid-template-columns:1fr}}
 </style>
 <style scoped>
-.table-scroll{overflow:auto;margin:1rem 0}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--yhc-line)}th{background:var(--yhc-paper)}.modal-backdrop{position:fixed;inset:0;background:#08243d99;z-index:100;display:flex;align-items:center;justify-content:center;padding:1.5rem}.configuration-dialog{width:min(82rem,100%);max-height:calc(100vh - 3rem);overflow:auto;background:var(--yhc-surface);border-radius:var(--yhc-radius-card);padding:1.5rem;box-sizing:border-box}.configuration-dialog:focus{outline:none}textarea{font:inherit;color:var(--yhc-text);background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);min-height:4rem;resize:vertical}
+.table-scroll{overflow:auto;margin:1rem 0}table{width:100%}.modal-backdrop{position:fixed;inset:0;background:#08243d99;z-index:100;display:flex;align-items:center;justify-content:center;padding:1.5rem}.configuration-dialog{width:min(82rem,100%);max-height:calc(100vh - 3rem);overflow:auto;background:var(--yhc-surface);border-radius:var(--yhc-radius-card);padding:1.5rem;box-sizing:border-box}.configuration-dialog:focus{outline:none}
 </style>

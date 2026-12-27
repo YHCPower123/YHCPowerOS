@@ -72,12 +72,10 @@ function cancel() { clear(); emit("cancel"); }
 </template>
 
 <style scoped>
-.tou-delete-panel{margin:12px 0;padding:16px;border:1px solid #d4dce7;border-radius:12px;background:#fff;color:#23374e;box-shadow:0 8px 24px rgba(25,48,73,.08)}
+.tou-delete-panel{margin:12px 0;padding:var(--yhc-card-padding);border:1px solid #d4dce7;border-radius:var(--yhc-radius-card);background:#fff;color:#23374e;box-shadow:0 8px 24px rgba(25,48,73,.08)}
 .tou-delete-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tou-delete-panel p{margin:9px 0;line-height:1.5}.tou-delete-panel code{overflow-wrap:anywhere}
-.tou-delete-panel label{display:block;margin:10px 0}.tou-delete-panel input[type=password]{display:block;width:min(100%,420px);padding:9px;border:1px solid #bac9d9;border-radius:7px}
-.tou-delete-panel button{padding:8px 13px;border:1px solid #aac0d4;border-radius:8px;background:#f4f8fc;color:#164a76;cursor:pointer}
-.tou-delete-panel button:disabled{cursor:not-allowed;opacity:.55}.tou-delete-impact{margin-top:12px;padding:12px;background:#f7f9fc;border-radius:8px}
+.tou-delete-panel p{margin:9px 0}.tou-delete-panel code{overflow-wrap:anywhere}
+.tou-delete-panel label{display:block;margin:10px 0}.tou-delete-panel input[type=password]{display:block;width:min(100%,420px)}.tou-delete-impact{margin-top:12px;padding:12px;background:#f7f9fc;border-radius:var(--yhc-radius-control)}
 .tou-delete-impact ul{margin:4px 0;padding-left:20px}.tou-delete-error{color:#a6262b}.tou-delete-ack{display:flex!important;gap:8px;align-items:flex-start}
 .tou-delete-danger{background:#a6262b!important;color:#fff!important;border-color:#a6262b!important;font-weight:700}
 </style>

@@ -77,7 +77,7 @@ onMounted(() => void load());
 <template>
   <section class="settings-panel" data-ai-model-settings>
     <p>填写 DeepSeek 和阿里云百炼的账号密钥。电费单图片用 DeepSeek 识别，PDF 用阿里千问识别。</p>
-    <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="load">重新读取</button></p>
+    <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" :disabled="busy" @click="load">重新读取</button></p>
     <p v-if="status" role="status">{{ status }}</p>
     <p v-if="busy && !config" role="status">正在读取模型设置…</p>
     <form v-if="config" autocomplete="off" @submit.prevent="save">
@@ -108,18 +108,17 @@ onMounted(() => void load());
         <label class="ai-toggle"><input v-model="config.knowledgeEnabled" type="checkbox" :disabled="!config.chatEnabled" /> 允许 AI 使用已发布的知识库内容</label>
         <label class="ai-toggle"><input v-model="config.billEnabled" type="checkbox" /> 启用电费单识别</label>
       </fieldset>
-      <button type="submit" :disabled="busy">保存模型设置</button>
+      <button type="submit" class="primary" :disabled="busy">保存模型设置</button>
     </form>
   </section>
 </template>
 
 <style scoped>
 .ai-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
-fieldset { display: grid; gap: 10px; min-width: 0; border: 1px solid #d9e6ee; border-radius: 8px; padding: 12px; }
-legend { font-weight: 700; padding: 0 4px; }
+fieldset { display: grid; gap: 10px; min-width: 0; }
+legend { padding: 0 4px; }
 label { display: grid; gap: 4px; }
 .ai-toggle { display: flex; align-items: center; gap: 6px; }
 .ai-capabilities { margin: 12px 0; }
-input:not([type="checkbox"]), select { width: 100%; box-sizing: border-box; }
-[role="alert"] { color: #963422; }
+input:not([type="checkbox"]), select { width: 100%; }
 </style>

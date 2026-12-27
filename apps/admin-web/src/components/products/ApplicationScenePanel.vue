@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { roleNames } from './roleNames';
 import {computed,nextTick,onMounted,onUnmounted,ref,watch} from 'vue';
 import {productApi,type SceneEntry,type SceneFullReference,type SceneAdminRow,type SceneEditorConfiguration,type SceneEditorDraft,type SceneDeletePreview} from '../../api/products';
 import {sceneMethodsApi,type MethodState,type MethodConfiguration,type PvGenerationParameters,type PublishedMethods} from '../../api/sceneMethods';
@@ -317,23 +318,22 @@ onMounted(refresh);onUnmounted(()=>{listEpoch++;methodEpoch++;});
 </script>
 
 <template>
-  <section data-application-scene-panel aria-label="应用场景与容量档位" class="scene-panel">
+  <section data-application-scene-panel aria-label="应用场景与容量档位">
     <section v-if="tierPage==='PV'" data-pv-tier-page>
-     <h2 id="application-scene-title">光伏档位</h2>
-     <div v-if="!tierEntry" class="filters">
-      <label>国家/地区<select v-model="country" data-preview-country><option value="CN">中国</option><option value="VN">越南</option></select></label>
+     <div v-if="!tierEntry" class="filter-card"><div class="filter-fields">
+      <label>国家／地区<select v-model="country" data-preview-country><option value="CN">中国</option><option value="VN">越南</option></select></label>
       <label>应用分类<select v-model="tierClass" data-pv-class :disabled="tierLoading"><option>户用</option><option>工商业</option><option>集中式</option></select></label>
       <label>应用场景<select v-model="tierId" data-pv-configuration-choice :disabled="tierLoading" @change="chooseTierConfiguration"><option value="">请选择应用场景</option><option v-for="row in tierRows" :key="row.configurationId" :value="row.configurationId">{{row.reference.name}}</option></select></label>
-     </div>
+     </div></div>
      <p v-if="tierLoading" role="status">正在读取光伏配置…</p>
      <p v-if="tierError" role="alert">{{tierError}}<button type="button" @click="tierId?chooseTierConfiguration():readTierConfigurations()">重试</button></p>
-     <section v-if="tierEntry&&tierMethodState" data-tier-maintenance aria-label="光伏档位参数">
+     <section v-if="tierEntry&&tierMethodState" class="card" data-tier-maintenance aria-label="光伏档位参数">
       <h3>{{tierEntry.reference.name}} · 光伏档位参数</h3>
       <p v-if="tierMaintenanceConflict" role="alert" data-tier-maintenance-conflict>草稿里还有其他改动，请先处理那份草稿。</p>
       <form data-tier-maintenance-form @submit.prevent="saveTierMaintenance">
        <label>光伏档位测算总效率（%）<input v-model="tierMaintenanceEfficiency" data-tier-maintenance-efficiency inputmode="decimal" :disabled="tierMaintenanceBusy||tierMaintenanceConflict" :aria-invalid="tierMaintenanceDirty&&!tierMaintenanceValid" aria-describedby="tier-maintenance-validation" @input="editTierMaintenance" /></label>
        <p v-if="tierMaintenanceDirty&&!tierMaintenanceValid" id="tier-maintenance-validation" role="alert">请填写大于0、不超过100%的总效率。</p>
-       <div class="actions"><button type="submit" data-tier-maintenance-save :disabled="!canSaveTier">保存参数草稿</button><button type="button" data-tier-maintenance-publish :disabled="!canPublishTier" @click="publishTierMaintenance">发布计算参数</button></div>
+       <div class="actions"><button type="submit" class="primary" data-tier-maintenance-save :disabled="!canSaveTier">保存参数草稿</button><button type="button" data-tier-maintenance-publish :disabled="!canPublishTier" @click="publishTierMaintenance">发布计算参数</button></div>
       </form>
       <p v-if="tierMaintenanceBusy" role="status">正在保存或发布…</p>
       <p v-if="tierMaintenanceError" role="alert">{{tierMaintenanceError}}<button type="button" :disabled="tierMaintenanceBusy" @click="chooseTierConfiguration">重新读取</button></p>
@@ -349,33 +349,31 @@ onMounted(refresh);onUnmounted(()=>{listEpoch++;methodEpoch++;});
      </fieldset>
     </section>
     <section v-else-if="tierPage==='STORAGE'" data-storage-tier-page>
-     <h2 id="application-scene-title">储能档位</h2>
      <StorageBudgetPreview :country="country" :business-month="businessMonth" @country-change="country=$event" />
     </section>
-    <section v-else-if="tierPage==='WIND'" data-wind-tier-page><h2 id="application-scene-title">风电档位</h2><WindTierPreview :country="country" :business-month="businessMonth" @country-change="country=$event" /></section>
+    <section v-else-if="tierPage==='WIND'" data-wind-tier-page><WindTierPreview :country="country" :business-month="businessMonth" @country-change="country=$event" /></section>
     <template v-else>
-    
-    <div class="filters"><label>国家/地区<select v-model="country" data-scene-country :disabled="busy||configBusy"><option value="CN">中国</option><option value="VN">越南</option></select></label>
+    <div class="filter-card"><div class="filter-fields"><label>国家／地区<select v-model="country" data-scene-country :disabled="busy||configBusy"><option value="CN">中国</option><option value="VN">越南</option></select></label>
       <label>应用分类<select v-model="primary" data-config-class :disabled="busy||configBusy"><option value="">全部分类</option><option>户用</option><option>工商业</option><option>集中式</option></select></label>
       <label>模型<select v-model="model" data-config-model :disabled="busy||configBusy"><option value="">全部模型</option><option value="PV">光伏</option><option value="WIND">风电</option><option value="STORAGE">储能</option><option value="CHARGING">充电</option><option value="DIESEL">柴油发电</option></select></label>
       <label>应用场景<select v-model="configBase" data-config-base :disabled="busy||configBusy||!!sourceError"><option value="">全部场景</option><option v-for="source in configSourceOptions" :key="source.sceneId" :value="source.sceneId">{{source.name}}</option></select></label></div>
+    <form data-config-query class="filter-fields" @submit.prevent="queryConfigurations"><label>归属<select v-model="configOwnership" data-config-ownership :disabled="configBusy"><option value="">全部来源</option><option value="PLATFORM">平台</option><option value="PERSONAL">个人</option><option value="TEAM">团队</option></select></label><label>账号名称<input v-model="configUserSearch" data-config-user-search maxlength="500" :disabled="configBusy" /></label><label>状态<select v-model="configStatus" :disabled="configLoading||configBusy||configOwnership==='PERSONAL'"><option value="">全部状态</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已发布</option><option value="STOPPED">已停用</option></select></label><label>场景名称<input v-model="configSearch" maxlength="500" :disabled="configBusy" /></label><button type="submit" class="primary" :disabled="configLoading||configBusy">查询场景</button></form></div>
     <p v-if="sourceError" role="alert">{{sourceError}}<button type="button" @click="readConfigSources">重试</button></p>
     <p v-if="configSource" data-config-source>{{configSource.conditions}}</p>
-    <section aria-label="场景配置" class="config-library">
-      <form data-config-query class="filters" @submit.prevent="queryConfigurations"><label>归属<select v-model="configOwnership" data-config-ownership :disabled="configBusy"><option value="">全部来源</option><option value="PLATFORM">平台</option><option value="PERSONAL">个人</option><option value="TEAM">团队</option></select></label><label>账号名称<input v-model="configUserSearch" data-config-user-search maxlength="500" :disabled="configBusy" /></label><label>状态<select v-model="configStatus" :disabled="configLoading||configBusy||configOwnership==='PERSONAL'"><option value="">全部状态</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已发布</option><option value="STOPPED">已停用</option></select></label><label>场景名称<input v-model="configSearch" maxlength="500" :disabled="configBusy" /></label><button type="submit" :disabled="configLoading||configBusy">查询场景</button></form>
-      <div class="actions"><button type="button" data-config-create :disabled="configBusy||!configSource||!!sourceError" @click="createConfiguration">新建平台场景</button></div>
+    <section aria-label="场景配置" class="card config-library">
+      <div class="toolbar-line"><h3>场景配置</h3><button type="button" class="primary" data-config-create :disabled="configBusy||!configSource||!!sourceError" @click="createConfiguration">新建平台场景</button></div>
       <p v-if="configNotice&&!configDialog&&!configEditor" role="status" aria-live="polite">{{configNotice}}</p>
       <p v-if="configLoading" role="status">正在读取场景配置…</p>
       <p v-else-if="configError" role="alert" data-config-error>{{configError}}<button type="button" @click="readConfigurations">重试</button></p>
       <p v-else-if="!configRows.length" data-config-empty>暂无场景配置。</p>
-      <div v-else class="config-table"><table><thead><tr><th>场景</th><th>配置产品</th><th>归属</th><th>账号</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="row in configRows" :key="row.configurationId+':'+row.ownerUserId"><td>{{modelNames[row.reference.modelCode]??''}} · {{row.reference.primaryClass}} · {{row.reference.name}}</td><td class="config-product-summary" data-config-product-summary>{{configurationSummary(row)}}</td><td>{{row.ownership==='PLATFORM'?'平台':'个人'}}</td><td>{{row.account?row.account.displayName+' · '+row.account.loginName:'-'}}</td><td>{{row.ownership==='PERSONAL'?'已保存':row.status==='DRAFT'?'草稿':row.status==='PUBLISHED'?'已发布':'已停用'}}</td><td><button type="button" :data-config-more="row.configurationId" :disabled="configBusy" :aria-expanded="configMore===row.configurationId" @click="moreConfiguration(row,$event)">更多</button><nav v-if="configMore===row.configurationId" aria-label="配置操作" class="actions" @keydown.esc.prevent="closeConfigurationMore"><button type="button" data-config-details @click="openConfiguration(row,'DETAIL')">查看</button><button type="button" data-config-edit @click="openConfiguration(row,'EDIT')">编辑</button><button v-if="row.ownership==='PLATFORM'&&row.status!=='PUBLISHED'" type="button" data-config-publish @click="transitionConfiguration(row,'PUBLISH')">发布</button><button v-if="row.ownership==='PLATFORM'&&row.status==='PUBLISHED'" type="button" data-config-stop @click="transitionConfiguration(row,'STOP')" class="danger">停用</button><button type="button" data-config-delete @click="previewConfigurationDelete(row)" class="danger">删除</button></nav></td></tr></tbody></table></div>
-      <nav v-if="configTotal>50" class="actions" aria-label="场景配置分页"><button :disabled="configLoading||configOffset===0" @click="pageConfigurations(-1)">上一页</button><span>{{Math.floor(configOffset/50)+1}} / {{Math.ceil(configTotal/50)}}</span><button :disabled="configLoading||configOffset+50>=configTotal" @click="pageConfigurations(1)">下一页</button></nav>
+      <div v-else class="table-scroll"><table><thead><tr><th>场景</th><th>配置产品</th><th>归属</th><th>账号</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="row in configRows" :key="row.configurationId+':'+row.ownerUserId"><td>{{modelNames[row.reference.modelCode]??''}} · {{row.reference.primaryClass}} · {{row.reference.name}}</td><td class="config-product-summary" data-config-product-summary>{{configurationSummary(row)}}</td><td>{{row.ownership==='PLATFORM'?'平台':'个人'}}</td><td>{{row.account?row.account.displayName+' · '+row.account.loginName:'-'}}</td><td>{{row.ownership==='PERSONAL'?'已保存':row.status==='DRAFT'?'草稿':row.status==='PUBLISHED'?'已发布':'已停用'}}</td><td><button type="button" :data-config-more="row.configurationId" :disabled="configBusy" :aria-expanded="configMore===row.configurationId" @click="moreConfiguration(row,$event)">更多</button><nav v-if="configMore===row.configurationId" aria-label="配置操作" class="actions" @keydown.esc.prevent="closeConfigurationMore"><button type="button" data-config-details @click="openConfiguration(row,'DETAIL')">查看</button><button type="button" data-config-edit @click="openConfiguration(row,'EDIT')">编辑</button><button v-if="row.ownership==='PLATFORM'&&row.status!=='PUBLISHED'" type="button" data-config-publish @click="transitionConfiguration(row,'PUBLISH')">发布</button><button v-if="row.ownership==='PLATFORM'&&row.status==='PUBLISHED'" type="button" data-config-stop @click="transitionConfiguration(row,'STOP')" class="danger">停用</button><button type="button" data-config-delete @click="previewConfigurationDelete(row)" class="danger">删除</button></nav></td></tr></tbody></table></div>
+      <nav v-if="configTotal>50" class="list-pager" aria-label="场景配置分页"><button :disabled="configLoading||configOffset===0" @click="pageConfigurations(-1)">上一页</button><span>{{Math.floor(configOffset/50)+1}} / {{Math.ceil(configTotal/50)}}</span><button :disabled="configLoading||configOffset+50>=configTotal" @click="pageConfigurations(1)">下一页</button></nav>
     </section>
     <template v-if="!configurationOnly">
     <p v-if="listState==='loading'" role="status">正在读取应用场景…</p>
     <div v-else-if="listState==='error'" role="alert">暂时无法读取应用场景。<button data-scene-retry @click="refresh">重试</button></div>
     <p v-else-if="!visible.length">暂无应用场景。</p>
-    <div v-else class="scene-layout"><nav aria-label="应用场景" class="scene-list"><button v-for="entry in visible" :key="entry.reference.sceneId"
+    <div v-else class="card scene-layout"><nav aria-label="应用场景" class="scene-list"><button v-for="entry in visible" :key="entry.reference.sceneId"
       :data-scene-id="entry.reference.sceneId" :aria-pressed="selectedId===entry.reference.sceneId" :disabled="busy"
       @click="choose(entry.reference.sceneId)">{{entry.reference.name}}</button></nav>
       <section v-if="selected" class="scene-details"><h3>{{selected.reference.name}}</h3>
@@ -401,7 +399,7 @@ onMounted(refresh);onUnmounted(()=>{listEpoch++;methodEpoch++;});
           <fieldset v-if="tierEnabled" :disabled="busy"><label>光伏档位测算总效率（%）
             <input v-model="tierEfficiency" inputmode="decimal" data-pv-tier-efficiency :aria-invalid="!!pvTierParameterError" aria-describedby="pv-tier-error" @input="dirty=true" />
           </label><span v-if="pvTierParameterError" id="pv-tier-error" class="field-error" role="alert">{{pvTierParameterError}}</span></fieldset>
-          <div class="actions"><button type="submit" data-method-save :disabled="!canSave">保存参数草稿</button>
+          <div class="actions"><button type="submit" class="primary" data-method-save :disabled="!canSave">保存参数草稿</button>
             <button type="button" data-method-publish :disabled="busy||!methods.draft||dirty" @click="publishMethod">发布计算参数</button></div>
         </form><p v-else>当前场景暂无可设置的计算参数。</p></template>
         </template>
@@ -411,26 +409,21 @@ onMounted(refresh);onUnmounted(()=>{listEpoch++;methodEpoch++;});
     <SceneProductEditor v-if="configEditor" :entry="configEditor.entry" :configuration="configEditor.configuration" :sources="configReferences" configuration-mode :country="country" :busy="configBusy" :error="configNotice" @save-configuration="saveConfiguration" @close="configEditor=null;configNotice=''" />
     <div v-if="configDialog&&configDetail" class="config-overlay"><section ref="configDialogElement" role="dialog" aria-modal="true" :aria-label="configDialog==='DELETE'?'删除场景配置':'场景配置详情'" class="config-dialog" @keydown="configDialogKeys">
       <h3>{{configDetail.reference.name}}</h3><p>{{modelNames[configDetail.reference.modelCode]??''}} · {{configDetail.reference.primaryClass}}</p>
-      <template v-if="configDialog==='DETAIL'"><p>{{configDetail.reference.conditions}}</p><section v-for="(refs,role) in displayRoles(configDetail.roles)" :key="role"><h4>{{role}}</h4><ol><li v-for="reference in refs" :key="reference.ownership+':'+reference.ownerUserId+':'+reference.productId">{{reference.ownership==='PERSONAL'?'个人产品':'平台产品'}}</li></ol><p v-if="!refs.length">没有设置自动匹配的产品。</p></section></template>
+      <template v-if="configDialog==='DETAIL'"><p>{{configDetail.reference.conditions}}</p><section v-for="(refs,role) in displayRoles(configDetail.roles)" :key="role"><h4>{{roleNames[role]??role}}</h4><ol><li v-for="reference in refs" :key="reference.ownership+':'+reference.ownerUserId+':'+reference.productId">{{reference.ownership==='PERSONAL'?'个人产品':'平台产品'}}</li></ol><p v-if="!refs.length">没有设置自动匹配的产品。</p></section></template>
       <template v-else><p>{{configDeleteStep===1?'确定删除这个场景配置？':'请再次确认删除，删除后不能撤销。'}}</p><p>项目已保存的选择不受影响。</p><p v-if="configDetail.ownership==='PERSONAL'">用户在其他电脑上没有同步的修改会提示冲突。</p></template>
-      <p v-if="configNotice" role="alert">{{configNotice}}</p><footer class="actions"><button type="button" data-config-dialog-close :disabled="configBusy" @click="closeConfigDialog">{{configDialog==='DETAIL'?'关闭':'取消'}}</button><button v-if="configDialog==='DELETE'&&configDeleteStep===1" type="button" data-config-delete-next :disabled="configBusy||!configProof" @click="configDeleteStep=2">继续删除</button><button v-if="configDialog==='DELETE'&&configDeleteStep===2" type="button" data-config-delete-confirm :disabled="configBusy||!configProof" @click="deleteConfiguration">确认删除</button></footer>
+      <p v-if="configNotice" role="alert">{{configNotice}}</p><footer class="actions"><button class="danger" v-if="configDialog==='DELETE'&&configDeleteStep===1" type="button" data-config-delete-next :disabled="configBusy||!configProof" @click="configDeleteStep=2">继续删除</button><button class="danger" v-if="configDialog==='DELETE'&&configDeleteStep===2" type="button" data-config-delete-confirm :disabled="configBusy||!configProof" @click="deleteConfiguration">确认删除</button><button type="button" class="quiet" data-config-dialog-close :disabled="configBusy" @click="closeConfigDialog">{{configDialog==='DETAIL'?'关闭':'取消'}}</button></footer>
     </section></div>
     </template>
   </section>
 </template>
 
 <style scoped>
-.config-product-summary{max-width:28rem;overflow-wrap:anywhere}.config-table td:last-child{white-space:nowrap}
-.scene-panel{padding:1rem;margin-top:1rem;background:var(--yhc-surface);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);color:var(--yhc-text)}
-.tier-preview-lock{display:block;padding:0;min-width:0}
-.config-table{overflow:auto;margin-top:1rem}.config-table table{width:100%;border-collapse:collapse}.config-table th,.config-table td{padding:.7rem;text-align:left;border-bottom:1px solid var(--yhc-line)}.config-overlay{position:fixed;inset:0;z-index:60;background:var(--yhc-overlay,rgba(7,28,49,.65));display:grid;place-items:center;padding:1rem}.config-dialog{width:min(44rem,100%);max-height:85vh;overflow:auto;padding:1.5rem;background:var(--yhc-surface);border-radius:var(--yhc-radius-card)}.config-dialog footer{justify-content:flex-end}
-h2{margin:0 0 1rem;font-size:1.25rem}h3{font-size:1.05rem}.filters,.actions{display:flex;flex-wrap:wrap;gap:.75rem}.actions{margin:1rem 0}
-label{display:grid;gap:.4rem}.enabled{display:flex;align-items:center;gap:.6rem}.filters{align-items:end;margin-bottom:.75rem}.filters label,fieldset label{flex:1;min-width:10rem}.filters :is(input,select){box-sizing:border-box;width:100%;min-width:0}
-button,input,select{font:inherit;min-height:var(--yhc-control-height);padding:.5rem .8rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);color:var(--yhc-text);background:var(--yhc-surface)}
-input[type=checkbox]{min-height:0;width:1.1em;height:1.1em}button{cursor:pointer;color:var(--yhc-blue-action)}button:disabled{opacity:.55;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
+.config-product-summary{max-width:28rem;overflow-wrap:anywhere}
+.tier-preview-lock{display:block;margin:0;padding:0;border:0}
+.config-overlay{position:fixed;inset:0;z-index:60;background:var(--yhc-overlay,rgba(7,28,49,.65));display:grid;place-items:center;padding:1rem}.config-dialog{width:min(44rem,100%);max-height:85vh;overflow:auto;padding:var(--yhc-card-padding);background:var(--yhc-surface);border-radius:var(--yhc-radius-card)}
+fieldset label{flex:1;min-width:10rem}
 .scene-layout{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,2fr);gap:1rem;margin-top:1rem}.scene-list{display:flex;flex-direction:column;gap:.5rem;max-height:30rem;overflow:auto;padding:.25rem}
-.scene-list button{text-align:left;flex-shrink:0}.scene-list button[aria-pressed=true]{color:var(--yhc-surface);background:var(--yhc-blue-action)}
-.scene-details{padding:.25rem 1rem;border-left:1px solid var(--yhc-line)}fieldset{display:flex;flex-wrap:wrap;gap:1rem;padding:1rem 0;border:0;margin:0}.field-error,[role=alert]{color:var(--yhc-danger)}.field-error{min-height:1.5em;font-size:.85em}
+.scene-list button{text-align:left;flex-shrink:0}
+.scene-details{padding:.25rem 1rem;border-left:1px solid var(--yhc-line)}fieldset{display:flex;flex-wrap:wrap;gap:1rem;padding:1rem 0;border:0;margin:0}.field-error{color:var(--yhc-danger)}.field-error{min-height:1.5em}
 @media(max-width:48rem){.scene-layout{grid-template-columns:1fr}.scene-list{max-height:15rem}.scene-details{border-left:0;border-top:1px solid var(--yhc-line);padding:0}}
 </style>

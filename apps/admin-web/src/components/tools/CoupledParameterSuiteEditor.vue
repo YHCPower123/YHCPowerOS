@@ -118,23 +118,23 @@ watch(()=>props.countryCode,()=>{generation++;current.value=null;draft.value=nul
 onBeforeUnmount(()=>{alive=false;generation++;});
 </script>
 <template>
- <section class="suite-editor" :aria-busy="busy" aria-label="耦合测算整套默认参数">
-  <p>户用、工商业、集中式各一套。只需要填写与默认参数不同的项目。</p>
-  <p v-if="error" ref="errorBox" role="alert" tabindex="-1">{{error}}</p><p v-if="message" role="status">{{message}}</p><p v-if="busy" role="status">正在处理整套参数…</p>
-  <template v-if="!draft">
-   <div class="actions"><button type="button" class="primary" :disabled="busy" @click="create">新增整套参数</button><button type="button" :disabled="busy" @click="operation(reload)">刷新列表</button></div>
+ <section :aria-busy="busy" aria-label="耦合测算整套默认参数">
+    <p v-if="error" ref="errorBox" class="notice error" role="alert" tabindex="-1">{{error}}</p><p v-if="message" class="notice" role="status">{{message}}</p><p v-if="busy" role="status">正在处理整套参数…</p>
+  <section v-if="!draft" class="card">
+   <div class="toolbar-line"><h3>整套参数</h3><button type="button" :disabled="busy" @click="operation(reload)">重新读取</button><button type="button" class="primary" :disabled="busy" @click="create">新增整套参数</button></div>
+   <p class="hint">户用、工商业、集中式各一套。只需要填写与默认参数不同的项目。</p>
    <div class="table-scroll"><table><thead><tr><th>名称</th><th>项目分类</th><th>状态</th><th>操作</th></tr></thead><tbody>
     <tr v-for="row in rows" :key="row.presetKey"><td>{{(row.draft?.profile??row.current?.profile??row.legacyProfile)?.configuration.name?.replace(/^CN/,'')??row.presetKey}}</td><td>{{label(row.draft?.payload.projectType??row.current?.payload.projectType??row.legacyProfile?.configuration.projectTypes[0]??'')}}</td><td>{{status(row)}}</td><td><button type="button" data-suite-open :disabled="busy" @click="open(row)">编辑</button></td></tr>
    </tbody></table></div><p v-if="!rows.length&&!busy">当前没有可维护记录。</p>
-  </template>
-  <template v-else>
-   <div class="actions"><button type="button" :disabled="busy" @click="back">返回列表</button><span>{{draft.profile.name?.replace(/^CN/,'')||'新增整套参数'}} · {{current?status(current):'草稿'}}</span></div>
+  </section>
+  <section v-else class="card">
+   <div class="toolbar-line"><h3>{{draft.profile.name?.replace(/^CN/,'')||'新增整套参数'}} · {{current?status(current):'草稿'}}</h3><button type="button" :disabled="busy" @click="back">返回列表</button></div>
    <fieldset :disabled="busy"><legend>本分类公共设置</legend><div class="fields">
     <label>名称<input v-model="draft.profile.name"></label><label>项目分类<select v-model="draft.projectType" data-suite-project-type :disabled="!!current?.revision" @change="changeClass"><option v-for="[id,name] in projectTypes" :key="id" :value="id">{{name}}</option></select></label>
-    <label v-for="field in fields" :key="field.key" :id="'suite-'+field.key">{{field.label}} <span>{{field.unit}}</span><select v-if="field.options" :value="fieldText(field)" @change="fieldEdit(field,$event)"><option value="">未设置</option><option v-for="v in field.options" :key="v" :value="v">{{presetOptionLabels[v]??v}}</option></select><input v-else :value="fieldText(field)" @input="fieldEdit(field,$event)"></label>
+    <label v-for="field in fields" :key="field.key" :id="'suite-'+field.key">{{field.label}}{{field.unit?`（${field.unit}）`:''}}<select v-if="field.options" :value="fieldText(field)" @change="fieldEdit(field,$event)"><option value="">未设置</option><option v-for="v in field.options" :key="v" :value="v">{{presetOptionLabels[v]??v}}</option></select><input v-else :value="fieldText(field)" @input="fieldEdit(field,$event)"></label>
    </div></fieldset>
-   <nav class="tabs" role="tablist" aria-label="模型"><button v-for="m in suiteModels" :key="m" type="button" role="tab" :aria-selected="model===m" :disabled="busy" @click="model=m">{{suiteModelLabels[m]}}</button></nav>
-   <nav class="tabs" role="tablist" aria-label="参数分类"><button v-for="[id,name] in suiteGroups" :key="id" type="button" role="tab" :data-suite-group="id" :aria-selected="group===id" :disabled="busy" @click="group=id">{{name}}</button></nav>
+   <nav class="page-tabs" role="tablist" aria-label="模型"><button v-for="m in suiteModels" :key="m" type="button" role="tab" :aria-selected="model===m" :disabled="busy" @click="model=m">{{suiteModelLabels[m]}}</button></nav>
+   <nav class="page-tabs" role="tablist" aria-label="参数分类"><button v-for="[id,name] in suiteGroups" :key="id" type="button" role="tab" :data-suite-group="id" :aria-selected="group===id" :disabled="busy" @click="group=id">{{name}}</button></nav>
    <button v-if="model==='DIESEL'" type="button" data-suite-inherit-diesel-nulls :disabled="busy" @click="inheritDieselNulls">柴油空覆盖恢复继承</button>
    <CoupledModelParameterEditor v-if="group!=='COMMON'" :key="model+group" :model="model" :group="group" :project-type="draft.projectType" :source="ownerView[model]?.source.defaults??{}" v-model:changes="draft.models[model].changes" :disabled="busy"/>
    <fieldset v-else :disabled="busy"><legend>项目公共费用（仅综合计一次）</legend><label><input v-model="draft.commonFinance.enabled" type="checkbox">计入公共费用</label>
@@ -144,9 +144,9 @@ onBeforeUnmount(()=>{alive=false;generation++;});
    <div class="actions"><button type="button" :disabled="busy" @click="refreshSources()">重新读取原参数</button><button type="button" data-suite-refresh-current :disabled="busy" @click="refreshSources(model)">重新读取当前模型原参数</button><span>设备数量和项目费用请按实际填写。</span></div>
    <SourceNotes v-model="sourceText" :disabled="busy"/>
    <div class="actions"><button type="button" class="primary" data-suite-save :disabled="busy" @click="save">保存整套草稿</button><button type="button" :disabled="busy||dirty||!current?.draft" @click="validate">核对</button><button type="button" class="primary" :disabled="busy||dirty||!fingerprint" @click="publish">发布整套</button><button type="button" :disabled="busy||current?.status!=='PUBLISHED'" @click="stop">停用</button><button type="button" class="danger" data-suite-remove :disabled="busy||!current?.revision" @click="remove">删除</button></div>
-  </template>
+  </section>
  </section>
 </template>
 <style scoped>
-.suite-editor{color:var(--yhc-text)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}label{display:grid;gap:.4rem}fieldset{border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);padding:1rem;margin-block:1rem}.actions,.tabs{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin-block:1rem}.tabs{gap:0}.tabs button{border-radius:0;background:var(--yhc-paper);border:1px solid transparent}.tabs button[aria-selected=true]{background:var(--yhc-surface);border-color:var(--yhc-control-line)}input,select,textarea,button{font:inherit;color:inherit;background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);min-height:2.75rem;padding:.55rem;box-sizing:border-box}input,select,textarea{width:100%}input[type=checkbox]{width:auto;min-height:auto}.primary{background:var(--yhc-blue-action,#176197);color:var(--yhc-on-action,#fff)}button{cursor:pointer}.danger,[role=alert]{color:var(--yhc-danger)}button:disabled{opacity:.55;cursor:default}:is(button,input,select,textarea):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}p{line-height:1.6;color:var(--yhc-text-muted)}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:.75rem;text-align:left;border-bottom:1px solid var(--yhc-line)}
+.actions{margin-bottom:1rem}
 </style>

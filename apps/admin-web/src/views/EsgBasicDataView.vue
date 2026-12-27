@@ -87,6 +87,3 @@ onBeforeUnmount(()=>{epoch++;marketEpoch++;controller?.abort();emit('guard-chang
 <template v-else><ProvinceCarbonReferencePanel v-show="part==='factors'" :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :region-options="geo?.regions??[]" :business-month="businessMonth" @guard-change="guard(1,$event)"/>
 <StorageRevenueReferencePanel v-show="part==='storage'" :country-code="country" :actor-id="actor" :province-object-id="province" :province-label="provinceLabel" :business-month="businessMonth" @guard-change="guard(3,$event)"/></template>
 </div></section></template>
-<style scoped>
-p{line-height:1.6}
-</style>

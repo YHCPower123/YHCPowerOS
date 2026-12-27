@@ -13,6 +13,6 @@ defineEmits<{ open: [part: string] }>();
 </template>
 
 <style scoped>
-.state { justify-self: start; align-self: end; padding: .15rem .6rem; color: var(--yhc-text-muted); font-size: .8rem; background: var(--yhc-paper); border-radius: 1rem; }
+.state { justify-self: start; align-self: end; padding: .15rem .6rem; color: var(--yhc-text-muted); font-size: var(--yhc-text-hint); background: var(--yhc-paper); border-radius: 1rem; }
 .state.todo { color: var(--yhc-warning); background: var(--yhc-warning-bg); }
 </style>

@@ -30,5 +30,5 @@ const reason = (entry: Entry) => entry.kind === 'REFERRAL' ? '推荐注册奖励
 </template>
 
 <style scoped>
-small { display: block; margin-top: .2rem; color: var(--yhc-text-muted); overflow-wrap: anywhere; }
+small { display: block; margin-top: .2rem; overflow-wrap: anywhere; }
 </style>

@@ -114,7 +114,6 @@ onMounted(loadContact);
 
 <style scoped>
 .settings-actions { display: flex; align-items: center; gap: 1rem; }
-[role="alert"] { color: var(--yhc-danger); }
 .contact-asset { display: grid; align-content: start; justify-items: start; gap: .5rem; }
 .contact-asset img { width: 7.5rem; height: 7.5rem; object-fit: contain; background: var(--yhc-surface); }
 </style>

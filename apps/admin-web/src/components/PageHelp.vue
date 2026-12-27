@@ -18,8 +18,6 @@ watch(() => props.title, () => { open.value = false; });
 
 <style scoped>
 .page-help { position: relative; }
-.page-help > button { min-height: 2.25rem; padding: .35rem .9rem; color: var(--yhc-blue-action); cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
-aside { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 30; width: min(26rem, 80vw); padding: 1.1rem 1.25rem; line-height: 1.75; background: var(--yhc-surface); border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card); box-shadow: 0 12px 32px rgb(16 42 67 / 18%); }
+aside { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 30; width: min(26rem, 80vw); padding: var(--yhc-card-padding); line-height: 1.75; background: var(--yhc-surface); border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card); box-shadow: 0 12px 32px rgb(16 42 67 / 18%); }
 aside p { margin: 0 0 .7rem; }
-aside button { padding: .3rem .9rem; color: #fff; cursor: pointer; background: var(--yhc-blue-action); border: 0; border-radius: var(--yhc-radius-control); }
 </style>

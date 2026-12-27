@@ -19,21 +19,20 @@ const add = () => save([...rows.value, { sourceId: crypto.randomUUID(), sourceTy
 </script>
 
 <template>
-  <details data-source-notes><summary>数据来源（{{ rows.length }}）</summary><div class="source-notes">
+  <details class="notes" data-source-notes><summary>数据来源（{{ rows.length }}）</summary><div class="source-notes">
     <div v-for="(row, index) in rows" :key="String(row.sourceId ?? index)">
       <label>文件名称、文号或网址<input :value="row.locator ?? ''" :disabled="disabled" @input="edit(index, 'locator', $event)"></label>
       <label>版本或日期<input :value="row.version ?? ''" :disabled="disabled" @input="edit(index, 'version', $event)"></label>
-      <button type="button" :disabled="disabled" @click="save(rows.filter((_, position) => position !== index))">移除</button>
+      <button type="button" class="danger quiet" :disabled="disabled" @click="save(rows.filter((_, position) => position !== index))">移除</button>
     </div>
-    <button type="button" :disabled="disabled" @click="add">添加来源</button>
+    <button type="button" class="quiet" :disabled="disabled" @click="add">添加来源</button>
   </div></details>
 </template>
 
 <style scoped>
-summary { cursor: pointer; }
+.notes { margin: 0 0 1rem; }
 .source-notes { margin-top: .75rem; display: grid; gap: .6rem; justify-items: start; }
 .source-notes > div { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) auto; gap: .75rem; align-items: end; width: 100%; }
-.source-notes label { display: grid; gap: .3rem; font-size: .85rem; }
-.source-notes input { box-sizing: border-box; width: 100%; padding: .55rem .7rem; border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
-.source-notes button { padding: .5rem .9rem; color: var(--yhc-blue-action); cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+.source-notes label { display: grid; gap: .3rem; }
+.source-notes input { width: 100%; }
 </style>

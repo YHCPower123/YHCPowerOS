@@ -93,13 +93,13 @@ watch(acceptanceSession,()=>{epoch++;busy.value=false;confirmation.value=false;m
 onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change',false);});
 </script>
 <template>
- <section class="mechanism" data-esg-market-panel :aria-busy="busy">
+ <section class="card" data-esg-market-panel :aria-busy="busy">
   <p>测算使用所选月份以前最近一次发布的价格。</p>
   <p v-if="message" role="status">{{message}}</p>
   <label v-if="!controlled">适用省级区域<select v-model="region" data-esg-market-region :disabled="busy||dirty"><option value="">全国及所有省</option><option v-for="p in provinces" :key="p.regionObjectId" :value="p.regionObjectId">{{p.displayName}}</option></select></label>
-  <div class="actions"><button type="button" :disabled="busy||dirty" @click="reload">重新读取市场参考记录</button><button type="button" data-esg-market-new :disabled="busy||dirty" @click="begin">新增市场参考记录</button></div>
-  <div class="table-scroll"><table><caption>碳交易 / 上网交易参考 · {{businessMonth||'请选择有效年月'}}</caption><thead><tr><th>名称</th><th>类别</th><th>光伏 / 风电</th><th>参考月份</th><th>单价</th><th>单位</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>
-<tr v-for="row in visibleRows" :key="String(row.release.releaseId)"><th>{{row.data.displayName}}</th><td>{{row.data.referenceKind==='CARBON_CEA'?'全国碳市场配额':'新能源上网交易均价'}}</td><td>{{row.data.modelCode==='PV'?'光伏':row.data.modelCode==='WIND'?'风电':'不区分'}}</td><td>{{show(row.data.referenceMonth)}}</td><td>{{show(row.data.price)}}<small v-if="row.data.priceBasis==='USER_SPECIFIED_REFERENCE'"> · 人工指定参考价</small></td><td>{{show(row.data.unit).replace('CNY','元').replace('/tCO2','/吨 CO₂')}}</td><td>{{sourceLabel(row)}}<details><summary>查看来源</summary>{{sources(row)}}</details></td><td>{{row.release.status==='PUBLISHED'?'已发布':'草稿'}}</td><td><button v-if="row.release.status!=='INACTIVE'" type="button" :disabled="busy||dirty" @click="open(row)">{{row.release.status==='PUBLISHED'?'修改':'编辑草稿'}}</button></td></tr>
+  <div class="toolbar-line"><h3>碳交易 / 上网交易参考 · {{businessMonth||'请选择有效年月'}}</h3><button type="button" :disabled="busy||dirty" @click="reload">重新读取</button><button type="button" class="primary" data-esg-market-new :disabled="busy||dirty" @click="begin">新增市场参考记录</button></div>
+  <div class="table-scroll"><table><thead><tr><th>名称</th><th>类别</th><th>光伏 / 风电</th><th>参考月份</th><th>单价</th><th>单位</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>
+<tr v-for="row in visibleRows" :key="String(row.release.releaseId)"><th>{{row.data.displayName}}</th><td>{{row.data.referenceKind==='CARBON_CEA'?'全国碳市场配额':'新能源上网交易均价'}}</td><td>{{row.data.modelCode==='PV'?'光伏':row.data.modelCode==='WIND'?'风电':'不区分'}}</td><td>{{show(row.data.referenceMonth)}}</td><td>{{show(row.data.price)}}<small v-if="row.data.priceBasis==='USER_SPECIFIED_REFERENCE'">人工指定参考价</small></td><td>{{show(row.data.unit).replace('CNY','元').replace('/tCO2','/吨 CO₂')}}</td><td>{{sourceLabel(row)}}<details><summary>查看来源</summary>{{sources(row)}}</details></td><td>{{row.release.status==='PUBLISHED'?'已发布':'草稿'}}</td><td><button v-if="row.release.status!=='INACTIVE'" type="button" :disabled="busy||dirty" @click="open(row)">{{row.release.status==='PUBLISHED'?'修改':'编辑草稿'}}</button></td></tr>
 <tr v-if="!visibleRows.length"><td colspan="9">{{readState==='READY'?'这个地区还没有参考价。':readState==='ERROR'?'读取失败，请重新读取。':'请重新读取。'}}</td></tr></tbody></table></div>
   <form v-if="form" @submit.prevent="save" @input="edit" @change="edit">
    <fieldset :disabled="locked"><legend>适用月份与市场参考参数</legend><div class="fields">
@@ -113,15 +113,10 @@ onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change'
    <div class="actions"><button type="submit" :disabled="locked">保存市场参考草稿</button><button type="button" :disabled="locked||dirty||!saved" @click="prepare">核对并准备发布</button>
     <button type="button" :disabled="busy" @click="form=null;saved=null;dirty=false;confirmation=false">关闭编辑（放弃未保存输入）</button></div>
   </form>
-  <aside v-if="confirmation"><p>确认发布 {{form?.displayName}}？发布后用于新的测算，已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布市场参考记录</button><button type="button" :disabled="busy" @click="confirmation=false">取消</button></aside>
+  <aside class="confirmation" v-if="confirmation"><p>确认发布 {{form?.displayName}}？发布后用于新的测算，已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布市场参考记录</button><button type="button" :disabled="busy" @click="confirmation=false">取消</button></aside>
  </section>
 </template>
 <style scoped>
-.mechanism{padding:1rem;margin-block:1rem;color:var(--yhc-text);background:var(--yhc-surface);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card)}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}label{display:grid;gap:.4rem}input,select,button{font:inherit;min-height:44px;padding:.5rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);color:inherit;background:var(--yhc-surface);box-sizing:border-box;min-width:0}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-block:1rem}fieldset{min-width:0;border:1px solid var(--yhc-line)}li{padding:.4rem}aside{border:2px solid var(--yhc-blue-action);padding:1rem}:is(input,select,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}p{line-height:1.6}
-.table-scroll{overflow-x:auto;margin-block:1rem}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border:1px solid var(--yhc-line);padding:.6rem;text-align:left;overflow-wrap:anywhere}caption{text-align:left;padding:.5rem;font-weight:700}details{max-width:24rem}summary{cursor:pointer;min-height:24px}
+
+th,td{overflow-wrap:anywhere}details{max-width:24rem}
 </style>
-
-
-
-

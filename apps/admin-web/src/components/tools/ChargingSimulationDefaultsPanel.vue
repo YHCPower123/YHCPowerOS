@@ -69,11 +69,11 @@ onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;epoch++;});
 <template>
  <div>
  <PageCards v-if="!part" :parts="parts" @open="openPart"/>
- <section v-show="part" class="charging-defaults" data-charging-default-panel :aria-busy="busy">
+ <section v-show="part" class="card" data-charging-default-panel :aria-busy="busy">
   
-  <p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p><p v-if="busy" role="status">正在处理…</p>
-  <button type="button" data-charging-reload :disabled="busy" @click="reload()">重新读取</button>
-  <div v-if="confirmReload" role="group" aria-label="确认放弃未保存修改"><p>重新读取将放弃当前未保存修改。</p><button @click="reload(true)">放弃修改并读取</button><button @click="confirmReload=false">继续编辑</button></div>
+  <p v-if="error" class="notice error" role="alert">{{error}}<button v-if="!current" type="button" class="quiet" data-charging-reload :disabled="busy" @click="reload()">重新读取</button></p><p v-if="message" class="notice" role="status">{{message}}</p><p v-if="busy" role="status">正在处理…</p>
+  
+  <div v-if="confirmReload" class="confirmation" role="group" aria-label="确认放弃未保存修改"><p>重新读取将放弃当前未保存修改。</p><button @click="reload(true)">放弃修改并读取</button><button @click="confirmReload=false">继续编辑</button></div>
   <form v-if="current" @submit.prevent="save" @input="dirty=true" @change="dirty=true">
    <fieldset v-show="part==='station'" :disabled="busy"><div class="fields">
     <label>默认策略<select v-model="inputs.strategy" aria-label="默认策略"><option value="IMMEDIATE">即时充电</option><option value="LOW_PRICE_FIRST">低价优先</option><option value="PEAK_SHAVING">削峰充电</option></select></label>
@@ -90,11 +90,11 @@ onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;epoch++;});
    <fieldset v-for="[kind,label] in kinds" v-show="part==='equipment'" :key="kind" :disabled="busy"><legend>{{label}}</legend><div class="fields"><label v-for="[key,name] in equipmentFields" :key="key">{{name}}<input v-model="equipment[kind]![key]" :aria-label="label+name"><small v-if="key!=='source'">填写 0 到 1 之间的小数</small></label></div></fieldset>
    <div v-show="part==='finance'"><ModelEconomicDefaultsEditor model="CHARGING" embedded untitled :model-value="economic" :disabled="busy" @update:model-value="editEconomic"/>
    </div>
-   <div class="save-bar"><button type="submit" class="primary" :disabled="busy">保存为默认设置</button></div>
+   <div class="actions save-bar"><button type="submit" class="primary" :disabled="busy">保存为默认设置</button><button type="button" data-charging-reload :disabled="busy" @click="reload()">重新读取</button></div>
   </form>
  </section>
  </div>
 </template>
 <style scoped>
-.charging-defaults{padding:1rem;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);background:var(--yhc-surface);color:var(--yhc-text)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}fieldset{margin-block:1rem;padding:1rem;min-width:0;border:1px solid var(--yhc-line)}label{display:grid;gap:.4rem}.unit{display:flex;align-items:center;gap:.5rem}.unit input{flex:1;width:0}input,select,textarea,button{font:inherit;color:inherit;background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);padding:.6rem;min-width:0;box-sizing:border-box}button{cursor:pointer;min-height:44px}button:disabled{opacity:.55;cursor:default}p{line-height:1.6}[role=alert]{color:var(--yhc-danger)}:is(input,select,textarea,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
+.unit{display:flex;align-items:center;gap:.5rem}.unit input{flex:1;width:0}
 </style>

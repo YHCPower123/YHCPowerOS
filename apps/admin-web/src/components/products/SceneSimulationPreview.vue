@@ -300,9 +300,9 @@ onBeforeUnmount(()=>{++defaultEpoch;++readEpoch;++loadEpoch;++countyEpoch;genera
 </template>
 
 <style scoped>
-.unit-input{display:flex;align-items:center;gap:.5rem;min-width:0}.unit-input input{flex:1;width:0}.unit-input select,[data-preview-unit]{flex:none;white-space:nowrap}
-.scene-preview{color:var(--yhc-text);padding-top:1rem}h3,caption{font-size:1.05rem}p{color:var(--yhc-text-muted)}fieldset{border:0;padding:0;margin:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem;margin:1rem 0}label{display:grid;gap:.4rem}.energy{display:flex;gap:.4rem}.energy input{min-width:0;width:100%}input,select,button{font:inherit;min-height:var(--yhc-control-height);padding:.5rem .8rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);background:var(--yhc-surface);color:var(--yhc-text)}button{cursor:pointer;background:var(--yhc-blue-action);color:var(--yhc-surface);margin:1rem 0}button:disabled{opacity:.55;cursor:default}input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}summary{cursor:pointer;padding:.8rem 0}[role=alert]{color:var(--yhc-danger)}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse}caption{text-align:left;font-weight:600;margin-bottom:.75rem}td,th{border:1px solid var(--yhc-line);padding:.7rem;white-space:nowrap;text-align:center}thead{background:var(--yhc-table-head)}tbody th{background:var(--yhc-paper)}
+.unit-input{display:flex;align-items:center;gap:.5rem;min-width:0}.unit-input input{flex:1;width:0}.unit-input select{flex:none;white-space:nowrap}[data-preview-unit]{flex:none;white-space:nowrap}
+.scene-preview{color:var(--yhc-text);padding-top:1rem}p{color:var(--yhc-text-muted)}fieldset{border:0;padding:0;margin:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem;margin:1rem 0}label{display:grid;gap:.4rem}.energy{display:flex;gap:.4rem}.energy input{min-width:0;width:100%}button{margin:1rem 0}summary:focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}summary{padding:.8rem 0}.table-scroll{overflow:auto}table{width:100%}caption{margin-bottom:.75rem}td,th{white-space:nowrap;text-align:center}
 .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
 .fields label{min-width:0}
-.fields input,.fields select{min-width:0;max-width:100%;box-sizing:border-box}
+.fields input,.fields select{min-width:0;max-width:100%}
 </style>

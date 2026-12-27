@@ -161,11 +161,11 @@ onMounted(() => run(async () => show(await userMessages.load())));
 </template>
 
 <style scoped>
-td small { display: block; color: var(--yhc-text-muted); }
+td small { display: block; }
 .toolbar-line p { flex: 1; margin: 0; }
 .toolbar-line:last-child { margin: 0; }
 .days { display: flex; gap: .4rem; align-items: center; margin-top: .4rem; }
-.rule-panel .card .days input { width: 4rem; padding: .25rem .4rem; }
+.rule-panel .card .days input { width: 4rem; }
 .picker { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--yhc-line); }
 form .actions { margin-top: 1rem; }
 .when { white-space: nowrap; }

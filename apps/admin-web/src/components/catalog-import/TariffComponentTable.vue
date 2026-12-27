@@ -41,5 +41,5 @@ function component(row: Record<string, unknown>, key: string) { return display((
 </template>
 
 <style scoped>
-.supplemental-table{margin-top:.5rem;overflow:auto;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);background:var(--yhc-surface)}table{width:100%;border-collapse:collapse;font-size:var(--yhc-density-caption-font)}caption{padding:.55rem .65rem;text-align:left;font-weight:700}th,td{padding:.35rem .45rem;border-top:1px solid var(--yhc-line);text-align:left}thead th{background:var(--yhc-table-head)}tbody th{background:var(--yhc-paper)}td details{max-width:24rem}summary{color:var(--yhc-blue-action);cursor:pointer}details div{padding:.15rem 0;color:var(--yhc-text-muted)}
+.supplemental-table{margin-top:.5rem;overflow:auto;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);background:var(--yhc-surface)}table{width:100%}caption{padding:.55rem .65rem}td details{max-width:24rem}details div{padding:.15rem 0;color:var(--yhc-text-muted)}
 </style>

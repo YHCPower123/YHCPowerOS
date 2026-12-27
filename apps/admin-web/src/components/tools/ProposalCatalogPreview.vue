@@ -78,7 +78,8 @@ onBeforeUnmount(() => { ticket++; clearImages(); });
 
 <style scoped>
 .admin-template-preview { padding:1rem; background:var(--yhc-paper); border:1px solid var(--yhc-line); border-radius:var(--yhc-radius-card); min-width:0; }
-h3,p { margin:.1rem 0 .55rem; }
+h3 { margin:.1rem 0 .55rem; }
+p { margin:.1rem 0 .55rem; }
 p { color:var(--yhc-text-muted); }
 iframe { display:block; width:100%; height:32rem; border:1px solid var(--yhc-line); border-radius:var(--yhc-radius-control); background:var(--yhc-surface); }
 .preview-images { display:grid; gap:.8rem; max-height:36rem; overflow:auto; justify-items:center; }

@@ -84,8 +84,8 @@ onMounted(() => run(async () => show(await workNotices.load())));
 </template>
 
 <style scoped>
-fieldset { display: grid; gap: .8rem; margin: 1rem 0; padding: 1rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); }
-.check small { display: block; color: var(--yhc-text-muted); }
+fieldset { display: grid; gap: .8rem; margin: 1rem 0; }
+.check small { display: block; }
 .actions { margin-top: 1rem; }
 pre { margin: 1rem 0 0; padding: 1rem; font: inherit; line-height: 1.8; white-space: pre-wrap; background: var(--yhc-paper); border-radius: var(--yhc-radius-control); }
 .when { white-space: nowrap; }

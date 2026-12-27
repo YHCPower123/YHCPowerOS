@@ -110,6 +110,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-fieldset { border: 1px solid var(--yhc-line); }
 table select { min-width: 14rem; }
 </style>

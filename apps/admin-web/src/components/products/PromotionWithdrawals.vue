@@ -96,5 +96,5 @@ dialog.card { width: min(30rem, calc(100% - 2rem)); margin: auto; }
 dialog::backdrop { background: rgb(10 31 52 / 45%); }
 dialog form { display: grid; gap: 1rem; }
 dialog h3 { margin: 0; }
-dialog label { display: grid; gap: .4rem; font-size: .9rem; }
+dialog label { display: grid; gap: .4rem; }
 </style>

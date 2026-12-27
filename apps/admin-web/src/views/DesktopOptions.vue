@@ -114,11 +114,11 @@ function add(kind: UploadState['kind'], event: Event) {
 
 <style scoped>
 .options { display: grid; gap: .5rem; min-width: 0; margin: 0 0 1rem; padding: .75rem 1rem 1rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); }
-legend { padding: 0 .4rem; font-weight: 700; }
-label { display: flex; gap: .55rem; align-items: baseline; line-height: 1.6; }
+legend { padding: 0 .4rem; }
+label { display: flex; gap: .55rem; align-items: baseline; }
 label input { flex: none; width: auto; }
 label b { margin-right: .4rem; }
-.off, small { color: var(--yhc-text-muted); }
+.off { color: var(--yhc-text-muted); }
 .inner { display: grid; gap: .5rem; padding-left: 1.6rem; }
 .inner p { margin: .25rem 0 0; }
 .file { display: grid; }

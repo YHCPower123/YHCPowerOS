@@ -66,10 +66,8 @@ function cancel() { clear(); emit("cancel"); }
 </template>
 
 <style scoped>
-.geo-delete-panel{margin:12px 0;padding:16px;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-card);background:var(--yhc-surface);color:var(--yhc-text)}
-.geo-delete-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.geo-delete-panel p{margin:9px 0;line-height:1.5}.geo-delete-panel code{overflow-wrap:anywhere}
-.geo-delete-panel label{display:block;margin:10px 0}.geo-delete-panel input[type=password]{display:block;width:min(100%,420px);padding:9px;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control)}
-.geo-delete-panel button{padding:8px 13px;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);background:var(--yhc-surface);color:var(--yhc-blue-action);cursor:pointer}
-.geo-delete-panel button:disabled{cursor:not-allowed;opacity:.55}.geo-delete-impact{margin-top:12px;padding:12px;background:var(--yhc-paper);border-radius:var(--yhc-radius-control)}
+.geo-delete-panel{margin:12px 0;padding:var(--yhc-card-padding);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-card);background:var(--yhc-surface);color:var(--yhc-text)}
+.geo-delete-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.geo-delete-panel p{margin:9px 0}.geo-delete-panel code{overflow-wrap:anywhere}
+.geo-delete-panel label{display:block;margin:10px 0}.geo-delete-panel input[type=password]{display:block;width:min(100%,420px)}.geo-delete-impact{margin-top:12px;padding:12px;background:var(--yhc-paper);border-radius:var(--yhc-radius-control)}
 .geo-delete-error{color:var(--yhc-danger)}.geo-delete-ack{display:flex!important;gap:8px;align-items:flex-start}.geo-delete-danger{background:var(--yhc-danger)!important;color:#fff!important;border-color:var(--yhc-danger)!important;font-weight:700}
 </style>

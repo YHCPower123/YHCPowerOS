@@ -40,7 +40,7 @@ onMounted(load);
 <template>
   <section class="settings-panel" :aria-busy="busy">
     <p v-if="busy && !settings" role="status">正在读取设置…</p>
-    <p v-if="error" role="alert">{{ error }} <button type="button" :disabled="busy" @click="load">重新读取</button></p>
+    <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" :disabled="busy" @click="load">重新读取</button></p>
     <form v-if="settings" class="editor" data-update-settings @submit.prevent="save">
       <label for="update-delay">启动后检查延迟（分钟）
         <input id="update-delay" v-model="delay" name="startupDelayMinutes" type="number" min="0" step="1"
@@ -57,13 +57,12 @@ onMounted(load);
           :disabled="busy" :aria-invalid="invalidDays" aria-describedby="days-error" />
         <span v-if="invalidDays" id="days-error" class="field-error">请输入正整数。</span>
       </label>
-      <div class="span settings-actions"><button type="submit" :disabled="busy || invalidDelay || invalidDays">{{ busy ? '正在保存…' : '保存' }}</button>
+      <div class="span actions"><button type="submit" class="primary" :disabled="busy || invalidDelay || invalidDays">{{ busy ? '正在保存…' : '保存' }}</button>
         <span role="status">{{ message }}</span></div>
     </form>
   </section>
 </template>
 
 <style scoped>
-.settings-actions { display: flex; align-items: center; gap: 1rem; }
-.field-error, [role="alert"] { color: var(--yhc-danger); }
+.field-error { color: var(--yhc-danger); }
 </style>

@@ -206,33 +206,30 @@ onMounted(refresh);
 </script>
 
 <template>
-  <section class="proposal-catalog" :aria-label="title">
-    <header class="proposal-header">
-      <div>
-        <p v-if="selection" class="proposal-breadcrumb">{{ title }} / {{ currentEntry ? '编辑' : '新建' }}</p>
-        <h2 v-if="selection" id="proposal-catalog-title">{{ form.name || (companyMode ? '新建企业' : '新建模板组') }}</h2>
-      </div>
-      <button v-if="selection" data-proposal-list-back type="button" :disabled="busy || readingAsset" @click="back">返回列表</button>
-      <button v-else type="button" :disabled="busy" @click="refresh">重新读取</button>
-    </header>
-    <p v-if="error" class="proposal-error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+  <section :aria-label="title">
+    <div v-if="!selection" class="filter-card"><div class="filter-fields">
+      <slot />
+      <label>名称或所属企业<input v-model="search" type="search" placeholder="输入名称或账号"></label>
+      <label>归属<select v-model="scopeFilter"><option value="">全部来源</option><option value="PLATFORM">平台</option><option value="OEM">OEM</option></select></label>
+      <label>状态<select v-model="statusFilter"><option value="">全部状态</option><option v-for="(label,key) in statusNames" :key="key" :value="key">{{ label }}</option></select></label>
+      <template v-if="!companyMode">
+        <label>档位<select v-model="levelFilter"><option value="">全部档位</option><option v-for="(label,key) in proposalLevels" :key="key" :value="key">{{ label }}</option></select></label>
+        <label>格式<select v-model="formatFilter" name="proposal-format-filter"><option value="">全部格式</option><option v-for="(label,key) in proposalFormats" :key="key" :value="key">{{ label }}</option></select></label>
+      </template>
+    </div></div>
+    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <p v-if="busy && !loaded" role="status">正在读取资料…</p>
 
-    <template v-if="loaded && !selection">
-      <div class="proposal-toolbar">
-        <label>名称或所属企业<input v-model="search" type="search" placeholder="输入名称或账号"></label>
-        <label>归属<select v-model="scopeFilter"><option value="">全部来源</option><option value="PLATFORM">平台</option><option value="OEM">OEM</option></select></label>
-        <label>状态<select v-model="statusFilter"><option value="">全部状态</option><option v-for="(label,key) in statusNames" :key="key" :value="key">{{ label }}</option></select></label>
-        <template v-if="!companyMode">
-          <label>档位<select v-model="levelFilter"><option value="">全部档位</option><option v-for="(label,key) in proposalLevels" :key="key" :value="key">{{ label }}</option></select></label>
-          <label>格式<select v-model="formatFilter" name="proposal-format-filter"><option value="">全部格式</option><option v-for="(label,key) in proposalFormats" :key="key" :value="key">{{ label }}</option></select></label>
-        </template>
-        <button class="proposal-primary" :data-proposal-company-new="companyMode ? '' : undefined" type="button" :disabled="busy" @click="createEntry()">
+    <section v-if="!selection" class="card">
+      <div class="toolbar-line">
+        <h3>{{ companyMode ? '企业列表' : '模板列表' }}</h3>
+        <button type="button" class="quiet" :disabled="busy" @click="refresh">重新读取</button>
+        <button v-if="loaded" class="primary" :data-proposal-company-new="companyMode ? '' : undefined" type="button" :disabled="busy" @click="createEntry()">
           {{ companyMode ? '新建 OEM 企业' : '新建模板组' }}
         </button>
       </div>
-      <div class="proposal-table" role="region" :aria-label="title" tabindex="0">
+      <div v-if="loaded" class="table-scroll" role="region" :aria-label="title" tabindex="0">
         <table>
           <thead><tr>
             <th scope="col">{{ companyMode ? '企业名称' : '模板组名称' }}</th>
@@ -246,7 +243,7 @@ onMounted(refresh);
             <td v-else><span v-for="variant in variantsOf(row)" :key="variant.level + variant.format" class="proposal-tag">{{ proposalLevels[variant.level] }} · {{ proposalFormats[variant.format] }}</span></td>
             <td>{{ accountName(row) }} <small v-if="row.scope === 'OEM'">OEM</small></td>
             <td>{{ statusNames[stateOf(row)] }}<small v-if="row.scope === 'OEM'">等待会员权益接入</small><small v-else-if="row.draft && row.current">有待发布草稿</small></td>
-            <td><div class="proposal-actions">
+            <td><div class="row-actions">
               <button data-proposal-edit type="button" :disabled="busy" @click="choose(row.id)">编辑</button>
               <button type="button" :disabled="busy || row.scope === 'OEM' || !row.draft" @click="publish(row)">发布</button>
               <button type="button" :disabled="busy || stateOf(row) !== 'PUBLISHED'" @click="stop(row)" class="danger">停用</button>
@@ -254,17 +251,20 @@ onMounted(refresh);
             </div></td>
           </tr></tbody>
         </table>
-        <p v-if="!visibleRows.length" class="proposal-empty">暂无符合条件的记录。</p>
+        <p v-if="!visibleRows.length" class="empty">暂无符合条件的记录。</p>
       </div>
-    </template>
+    </section>
 
-    <form v-else-if="selection" data-proposal-save @submit.prevent="save">
+    <form v-else-if="loaded" class="card" data-proposal-save @submit.prevent="save">
+      <div class="toolbar-line">
+        <h3 id="proposal-catalog-title">{{ form.name || (companyMode ? '新建企业' : '新建模板组') }}</h3>
+        <button data-proposal-list-back type="button" class="quiet" :disabled="busy || readingAsset" @click="back">返回列表</button>
+      </div>
       <p class="proposal-release">
         <strong>{{ currentEntry ? statusNames[stateOf(currentEntry)] : '尚未保存' }}</strong>
-        <span v-if="currentEntry?.current">已发布</span>
         <span v-if="scope === 'OEM'">会员功能开通后可以发布，目前可以先保存草稿。</span>
       </p>
-      <fieldset class="proposal-fields" :disabled="busy || readingAsset">
+      <fieldset class="fields proposal-fields" :disabled="busy || readingAsset">
         <label>{{ companyMode ? '企业名称' : '模板组名称' }}<input v-model="form.name" name="proposal-name" maxlength="200" required></label>
         <label v-if="!companyMode">使用范围
           <select v-model="scope" :disabled="!!currentEntry?.current">
@@ -286,7 +286,7 @@ onMounted(refresh);
         </label>
         <template v-if="companyMode">
           <label>联系电话<input v-model="form.phone" type="tel" maxlength="80"></label>
-          <label class="proposal-wide">企业简介<textarea v-model="form.introduction" rows="4" maxlength="5000"></textarea></label>
+          <label class="wide">企业简介<textarea v-model="form.introduction" rows="4" maxlength="5000"></textarea></label>
           <label>地址<input v-model="form.address" maxlength="500"></label>
           <label>网址<input v-model="form.website" type="url" placeholder="https://" maxlength="1000"></label>
 
@@ -295,43 +295,43 @@ onMounted(refresh);
             <small>PNG 或 JPEG，最大 512 KB。</small>
             <template v-if="form[field]">
               <img :src="form[field]" :alt="label">
-              <button type="button" @click="delete form[field]">移除{{ label }}</button>
+              <button type="button" class="danger quiet" @click="delete form[field]">移除{{ label }}</button>
             </template>
           </div>
 
-          <section class="proposal-wide proposal-rows" aria-labelledby="proposal-cases">
+          <section class="wide proposal-rows" aria-labelledby="proposal-cases">
             <h3 id="proposal-cases">企业案例</h3>
             <div v-for="(entry, index) in form.cases" :key="index" class="proposal-list-row">
               <label>案例 {{ index + 1 }} 名称<input v-model="entry.name" maxlength="200"></label>
               <label>案例 {{ index + 1 }} 简介<textarea v-model="entry.description" rows="2" maxlength="2000"></textarea></label>
-              <button type="button" :aria-label="`移除案例 ${index + 1}`" @click="form.cases.splice(index, 1)">移除</button>
+              <button type="button" class="danger quiet" :aria-label="`移除案例 ${index + 1}`" @click="form.cases.splice(index, 1)">移除</button>
             </div>
-            <button type="button" :disabled="form.cases.length >= 30" @click="form.cases.push({ name: '', description: '' })">添加案例</button>
+            <button type="button" class="quiet" :disabled="form.cases.length >= 30" @click="form.cases.push({ name: '', description: '' })">添加案例</button>
           </section>
 
-          <section class="proposal-wide proposal-rows" aria-labelledby="proposal-contacts">
+          <section class="wide proposal-rows" aria-labelledby="proposal-contacts">
             <h3 id="proposal-contacts">业务员名片</h3>
             <div v-for="(entry, index) in form.contacts" :key="index" class="proposal-list-row">
               <label>业务员 {{ index + 1 }} 姓名<input v-model="entry.name" maxlength="200"></label>
               <label>业务员 {{ index + 1 }} 电话<input v-model="entry.phone" type="tel" maxlength="80"></label>
-              <button type="button" :aria-label="`移除业务员 ${index + 1}`" @click="form.contacts.splice(index, 1)">移除</button>
+              <button type="button" class="danger quiet" :aria-label="`移除业务员 ${index + 1}`" @click="form.contacts.splice(index, 1)">移除</button>
             </div>
-            <button type="button" :disabled="form.contacts.length >= 30" @click="form.contacts.push({ name: '', phone: '' })">添加业务员</button>
+            <button type="button" class="quiet" :disabled="form.contacts.length >= 30" @click="form.contacts.push({ name: '', phone: '' })">添加业务员</button>
           </section>
 
         </template>
       </fieldset>
       <section v-if="!companyMode" class="proposal-preview-panel" aria-label="模板版式">
-        <div class="proposal-toolbar">
+        <div class="toolbar-line">
           <label>预览档位<select v-model="previewLevel" name="proposal-preview-level"><option v-for="(label,key) in proposalLevels" :key="key" :value="key">{{ label }}</option></select></label>
           <label>预览格式<select v-model="previewFormat" name="proposal-preview-format"><option v-for="(label,key) in proposalFormats" :key="key" :value="key">{{ label }}</option></select></label>
-          <button type="button" :disabled="busy" @click="toggleVariant">{{ previewEnabled ? '从组内移除此版式' : '将此版式加入模板组' }}</button>
+          <button type="button" class="quiet" :disabled="busy" @click="toggleVariant">{{ previewEnabled ? '从组内移除此版式' : '将此版式加入模板组' }}</button>
         </div>
         <ProposalCatalogPreview :title="form.name" :level="previewLevel" :format="previewFormat" />
       </section>
-      <div class="proposal-actions">
-        <button class="proposal-primary" type="submit" :disabled="busy || readingAsset || !dirty || !usable">保存草稿</button>
-        <button data-proposal-publish type="button" :disabled="busy || readingAsset || scope === 'OEM' || !currentEntry?.draft || dirty" @click="currentEntry && publish(currentEntry)">发布草稿</button>
+      <div class="actions">
+        <button class="primary" type="submit" :disabled="busy || readingAsset || !dirty || !usable">保存草稿</button>
+        <button data-proposal-publish class="quiet" type="button" :disabled="busy || readingAsset || scope === 'OEM' || !currentEntry?.draft || dirty" @click="currentEntry && publish(currentEntry)">发布草稿</button>
         <small v-if="dirty">保存草稿后可以发布平台资料。</small>
       </div>
     </form>
@@ -339,36 +339,13 @@ onMounted(refresh);
 </template>
 
 <style scoped>
-.proposal-catalog { display:grid; gap:1rem; padding:1.25rem; border:1px solid var(--yhc-line); border-radius:var(--yhc-radius-card); background:var(--yhc-surface); }
-.proposal-header,.proposal-toolbar,.proposal-actions,.proposal-release { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
-.proposal-header { justify-content:space-between; }
-.proposal-header h2,.proposal-header p,.proposal-release,.proposal-rows h3,.proposal-empty { margin:0; }
-.proposal-header h2 { margin-block-end:.35rem; }
-.proposal-breadcrumb,.proposal-catalog small { color:var(--yhc-text-muted); }
-.proposal-breadcrumb { font-size:.82rem; }
-.proposal-error { color:var(--yhc-danger,#a42727); }
-.proposal-toolbar { align-items:end; }
-.proposal-toolbar label,.proposal-fields label { display:grid; gap:.35rem; min-width:0; }
-.proposal-catalog :is(input,select,textarea,button) { font:inherit; color:var(--yhc-text); border:1px solid var(--yhc-control-line); border-radius:var(--yhc-radius-control); padding:.45rem .6rem; background:var(--yhc-surface); }
-.proposal-catalog button { cursor:pointer; min-block-size:2.35rem; }
-.proposal-catalog button:disabled { opacity:.5; cursor:default; }
-.proposal-catalog button.proposal-primary { background:var(--yhc-blue-action); color:white; border-color:var(--yhc-blue-action); }
-.proposal-catalog :is(button,input,textarea,select):focus-visible { outline:2px solid var(--yhc-blue-action); outline-offset:2px; }
-.proposal-table { overflow:auto; border:1px solid var(--yhc-line); border-radius:var(--yhc-radius-card); }
-table { width:100%; min-width:46rem; border-collapse:collapse; text-align:left; }
-thead { background:var(--yhc-paper); }
-td,th { padding:.7rem .75rem; border-block-end:1px solid var(--yhc-line); vertical-align:top; }
-td small { display:block; margin-top:.25rem; }
-.proposal-tag { display:inline-block; margin:.1rem; padding:.12rem .4rem; border-radius:.3rem; background:var(--yhc-paper); font-size:.85rem; }
-.proposal-empty { padding:1rem; color:var(--yhc-text-muted); }
-form,.proposal-asset,.proposal-rows,.proposal-preview-panel { display:grid; gap:.8rem; }
-.proposal-fields,.proposal-list-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
-.proposal-fields { padding:0; margin:0; border:0; min-inline-size:0; }
-.proposal-fields input,.proposal-fields textarea { min-width:0; width:100%; box-sizing:border-box; }
-.proposal-wide { grid-column:1/-1; }
-.proposal-asset img { width:6rem; height:6rem; object-fit:contain; }
-.proposal-rows,.proposal-preview-panel { padding-block:.75rem; border-block-start:1px solid var(--yhc-line); }
-.proposal-list-row { grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto; align-items:end; }
-.proposal-rows button,.proposal-asset button { justify-self:start; }
-@media(max-width:46rem) { .proposal-fields,.proposal-list-row { grid-template-columns:minmax(0,1fr); } }
+.proposal-tag { display: inline-block; margin: .1rem; padding: .12rem .4rem; background: var(--yhc-paper); border-radius: .3rem; }
+form, .proposal-asset, .proposal-rows, .proposal-preview-panel { display: grid; gap: .8rem; align-content: start; }
+form > .toolbar-line, .proposal-release { margin: 0; }
+.proposal-fields { margin: 0; padding: 0; border: 0; }
+.proposal-asset img { width: 6rem; height: 6rem; object-fit: contain; }
+.proposal-rows, .proposal-preview-panel { padding-block: .75rem; border-block-start: 1px solid var(--yhc-line); }
+.proposal-list-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: .75rem; align-items: end; }
+.proposal-rows button, .proposal-asset button { justify-self: start; }
+@media (max-width: 46rem) { .proposal-list-row { grid-template-columns: minmax(0, 1fr); } }
 </style>

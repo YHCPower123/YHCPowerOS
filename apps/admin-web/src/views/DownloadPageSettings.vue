@@ -88,12 +88,12 @@ async function save() {
   <section class="settings-panel" data-download-page>
     <p>用户主要从网盘下载。先把新安装包传到网盘，再在这里更新版本号。分享整个文件夹时，以后只要把新安装包放进去，链接不用改。</p>
     <p v-if="busy && !draft" role="status">正在读取…</p>
-    <p v-if="error" class="download-error" role="alert">{{ error }}
-      <button type="button" :disabled="busy" @click="request()">重新读取</button>
+    <p v-if="error" class="notice error" role="alert">{{ error }}
+      <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button>
     </p>
     <div v-if="draft && behind.length" class="notice" role="status" data-behind>
       <p>最新版本是 {{ draft.version }}，还需要传到：{{ behind.map(channel => `${names[channel.id]}（${channel.version ? `现在是 ${channel.version}` : '没有填写版本'}）`).join('、') }}。先在“桌面端程序”下载安装包，传到网盘，核对链接，再点下面的按钮。</p>
-      <button type="button" :disabled="busy || !!missing" data-uploaded @click="uploaded">网盘里都已换成 {{ draft.version }}</button>
+      <button type="button" class="quiet" :disabled="busy || !!missing" data-uploaded @click="uploaded">网盘里都已换成 {{ draft.version }}</button>
     </div>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
       <label>版本号
@@ -118,8 +118,8 @@ async function save() {
         <input v-model.trim="draft.serverUrl" name="downloadServerUrl" type="url" maxlength="2048" :disabled="busy" />
         <small>没有用总后台生成安装包时才需要。填写对象存储里安装包的地址，用户扫码验证后才能下载。</small>
       </label>
-      <div class="span download-actions">
-        <button type="submit" :disabled="busy || !!missing">{{ busy ? '请稍候…' : '保存下载页' }}</button>
+      <div class="span actions">
+        <button type="submit" class="primary" :disabled="busy || !!missing">{{ busy ? '请稍候…' : '保存下载页' }}</button>
         <a href="/download" target="_blank" rel="noopener">打开下载页</a>
         <span role="status">{{ status }}</span>
       </div>
@@ -131,7 +131,6 @@ async function save() {
 .download-channel { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .8rem; align-items: end; border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
 .download-toggle { display: flex; align-items: center; gap: .5rem; }
 .download-toggle input { width: auto; }
-.download-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
 .notice { margin-bottom: 1rem; }
 .download-error { color: var(--yhc-danger); }
 </style>

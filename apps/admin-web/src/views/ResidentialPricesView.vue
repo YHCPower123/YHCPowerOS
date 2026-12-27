@@ -94,10 +94,11 @@ onMounted(() => run('read', reload));
       <FilterRow v-model="tou" label="峰谷电价" :options="[all, ...Object.entries(touNames).map(([value, label]) => ({ value, label }))]" />
     </RegionFilter>
     <section class="card">
-      <div class="list-toolbar actions">
-        <button type="button" data-price-new :disabled="!book || !!busy" @click="editing = { item: null }">新增地区电价</button>
+      <div class="toolbar-line">
+        <h3>居民电价</h3>
         <button type="button" class="quiet" data-price-download :disabled="!book || !!busy" @click="download">下载表格</button>
         <label class="upload" :aria-disabled="!book || !!busy">上传表格<input type="file" accept=".xlsx" data-price-upload :disabled="!book || !!busy" @change="upload" /></label>
+        <button type="button" class="primary" data-price-new :disabled="!book || !!busy" @click="editing = { item: null }">新增地区电价</button>
         <span v-if="busy" role="status" class="muted">{{ busy === 'import' ? `正在保存 ${done}/${actionable.length}` : '正在处理…' }}</span>
       </div>
       <p v-if="message" class="notice" :class="{ error: failed }" :role="failed ? 'alert' : 'status'">{{ message }}</p>
@@ -134,13 +135,14 @@ onMounted(() => run('read', reload));
 </template>
 
 <style scoped>
-td small { display: block; color: var(--yhc-text-muted); } td .note { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-td { font-size: .85rem; white-space: nowrap; }
+td small { display: block; } td .note { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td { white-space: nowrap; }
 /* A place may cover many cities; its name wraps so that the actions stay in view. */
 td[data-place] { width: 13rem; min-width: 11rem; max-width: 13rem; white-space: normal; }
-td[data-actions] { position: sticky; right: 0; background: var(--yhc-surface, #fff); } .bands span { display: block; }
+td[data-actions] { position: sticky; right: 0; background: var(--yhc-surface); } .bands span { display: block; }
 tbody { border-bottom: 1px solid var(--yhc-line); }
-.upload { display: inline-flex; align-items: center; min-height: var(--yhc-control-height); padding: .5rem 1rem; color: var(--yhc-blue-action); font-size: inherit; cursor: pointer; border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); } .rule-panel .upload { font-size: .78rem; } .upload input { position: absolute; width: 1px; height: 1px; opacity: 0; } .upload[aria-disabled=true] { opacity: .5; }
+.rule-panel .upload { position: relative; display: inline-flex; align-items: center; min-height: var(--yhc-control-height); padding: .4rem 1rem; color: var(--yhc-blue-action); cursor: pointer; border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+.rule-panel .upload input { position: absolute; width: 1px; height: 1px; opacity: 0; } .upload[aria-disabled=true] { opacity: .5; }
 .import { margin: 0 0 1rem; padding: 1rem; background: var(--yhc-paper); border-radius: var(--yhc-radius-control); }
 .problems { max-height: 14rem; margin: 0 0 1rem; overflow: auto; color: var(--yhc-danger); }
 .notice { margin-bottom: 1rem; }

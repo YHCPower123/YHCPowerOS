@@ -70,8 +70,8 @@ onMounted(load);
 </template>
 
 <style scoped>
-fieldset { display: grid; gap: .8rem; margin: 1rem 0; padding: 1rem; border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-control); }
-.check small { display: block; color: var(--yhc-text-muted); }
+fieldset { display: grid; gap: .8rem; margin: 1rem 0; }
+.check small { display: block; }
 .toolbar-line h3 { flex: 1; margin: 0; }
 .picker, .editor-form { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--yhc-line); }
 </style>

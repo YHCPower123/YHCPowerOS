@@ -148,10 +148,10 @@ onUnmounted(() => {
       <header class="page-bar">
         <div><button v-if="back" type="button" class="back" data-back :disabled="blocked && back.key !== current" @click="open(back.key)">‹ {{ back.title }}</button><h1>{{ title }}</h1></div>
         <p v-if="blocked" role="status">有未保存的修改，保存或撤回后才能切换页面。</p>
-        <button v-if="canImport" type="button" class="import" data-open-import :disabled="blocked" @click="open('imports')">表格导入</button>
+        <button v-if="canImport" type="button" class="primary" data-open-import :disabled="blocked" @click="open('imports')">表格导入</button>
         <PageHelp v-if="info" :title="info.title" :help="info.help" />
       </header>
-      <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
+      <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" class="link" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
       <main :key="current" class="page-body">
         <GroupView v-if="!info" :pages="groupPages" />
         <component v-else :is="pages[current]!.view" v-bind="pages[current]!.props"
@@ -178,15 +178,12 @@ nav button:disabled { cursor: not-allowed; opacity: .5; }
 nav button:focus-visible { outline: 2px solid var(--yhc-nav-accent); outline-offset: -2px; }
 .page-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; width: min(100%, 90rem); margin: 0 auto 1.25rem; }
 .page-bar > div:first-child { flex: 1; }
-.back { min-height: 0; padding: .1rem 0; color: var(--yhc-blue-action); font-size: .9rem; cursor: pointer; background: none; border: 0; }
+.page-bar .back { min-height: 0; padding: .1rem 0; background: none; border: 0; }
 .back:hover:not(:disabled) { text-decoration: underline; }
-.back:disabled { cursor: not-allowed; opacity: .5; }
-.import { min-height: 2.25rem; padding: .35rem .9rem; color: #fff; cursor: pointer; background: var(--yhc-blue-action); border: 1px solid var(--yhc-blue-action); border-radius: var(--yhc-radius-control); }
-.import:disabled { cursor: not-allowed; opacity: .5; }
 .page-bar h1 { margin: .15rem 0 0; font-size: 1.5rem; }
 .page-bar p { margin: 0; color: var(--yhc-warning); }
 .identity { width: min(100%, 90rem); margin: 0 auto 1rem; padding: .6rem 1rem; background: var(--yhc-selected-soft); border-radius: var(--yhc-radius-control); }
-.identity button { margin-left: 1rem; color: var(--yhc-blue-action); cursor: pointer; background: none; border: 0; text-decoration: underline; }
+.identity button { margin-left: 1rem; }
 .page-body { width: min(100%, 90rem); margin: 0 auto; }
 @media (max-width: 52rem) { .admin-shell { grid-template-columns: 1fr; }.sidebar { position: static; height: auto; max-height: 50vh; } }
 </style>

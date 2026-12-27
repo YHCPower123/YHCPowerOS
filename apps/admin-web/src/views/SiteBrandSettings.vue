@@ -65,7 +65,7 @@ onMounted(load);
         <label>更换 LOGO<input type="file" accept="image/png,image/jpeg,image/webp" :disabled="busy" @change="choose" /></label>
         <button v-if="shownLogo" type="button" :disabled="busy" data-shipped @click="logo = null">用自带的 LOGO</button>
       </div>
-      <div class="span"><button type="submit" :disabled="busy || nameWrong || !name.trim()">{{ busy ? '正在保存…' : '保存品牌' }}</button> <span role="status">{{ status }}</span></div>
+      <div class="span"><button type="submit" class="primary" :disabled="busy || nameWrong || !name.trim()">{{ busy ? '正在保存…' : '保存品牌' }}</button> <span role="status">{{ status }}</span></div>
     </form>
   </section>
 </template>

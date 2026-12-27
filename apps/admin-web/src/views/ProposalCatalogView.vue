@@ -8,8 +8,7 @@ const country = ref<'CN' | 'VN'>('CN');
 </script>
 
 <template>
-  <section>
-    <label class="page-filter">国家／地区<select v-model="country" data-proposal-country><option value="CN">中国</option><option value="VN">越南</option></select></label>
-    <ProposalCatalogPanel :key="kind + country" :kind="kind" :country="country" />
-  </section>
+  <ProposalCatalogPanel :key="kind + country" :kind="kind" :country="country" >
+    <label>国家／地区<select v-model="country" data-proposal-country><option value="CN">中国</option><option value="VN">越南</option></select></label>
+  </ProposalCatalogPanel>
 </template>

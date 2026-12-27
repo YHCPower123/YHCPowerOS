@@ -43,8 +43,8 @@ async function save() {
   <section class="settings-panel" data-service-account-replies>
     <p>每条回复后面会自动加上“了解源和储”和“下载桌面端”两个链接。</p>
     <p v-if="busy && !draft" role="status">正在读取…</p>
-    <p v-if="error" class="replies-error" role="alert">{{ error }}
-      <button type="button" :disabled="busy" @click="request()">重新读取</button>
+    <p v-if="error" class="notice error" role="alert">{{ error }}
+      <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button>
     </p>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
       <label class="span">新关注时的欢迎语（每人一次）
@@ -54,8 +54,8 @@ async function save() {
       <label class="span">自动回复内容
         <textarea v-model="draft.answer" name="answerReply" rows="3" maxlength="500" required :disabled="busy" />
       </label>
-      <div class="span replies-actions">
-        <button type="submit" :disabled="busy">{{ busy ? '请稍候…' : '保存自动回复' }}</button>
+      <div class="span actions">
+        <button type="submit" class="primary" :disabled="busy">{{ busy ? '请稍候…' : '保存自动回复' }}</button>
         <span role="status">{{ status }}</span>
       </div>
     </form>
@@ -65,6 +65,5 @@ async function save() {
 <style scoped>
 .replies-toggle { display: flex; align-items: center; gap: .5rem; }
 .replies-toggle input { width: auto; }
-.replies-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
 .replies-error { color: var(--yhc-danger); }
 </style>

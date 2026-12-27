@@ -73,5 +73,5 @@ function label(id:string){return props.priceAreas.find(a=>a.objectId===id)?.labe
 </template>
 
 <style scoped>
-.range-maintenance{margin:1rem 0;padding:1rem;border:1px solid #cbd5e1;border-radius:8px}.range-maintenance label{display:inline-flex;gap:.4rem;align-items:center;margin:.4rem}.range-maintenance button{margin:.3rem}.range-maintenance fieldset,.range-maintenance aside{margin-top:1rem;padding:1rem}.range-maintenance input{max-width:20rem}[role=alert]{color:#a32020}
+.range-maintenance{margin:1rem 0;padding:1rem;border:1px solid #cbd5e1;border-radius:var(--yhc-radius-control)}.range-maintenance label{display:inline-flex;gap:.4rem;align-items:center;margin:.4rem}.range-maintenance button{margin:.3rem}.range-maintenance fieldset{margin-top:1rem}.range-maintenance aside{margin-top:1rem;padding:1rem}.range-maintenance input{max-width:20rem}
 </style>

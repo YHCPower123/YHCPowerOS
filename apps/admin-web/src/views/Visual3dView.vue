@@ -32,10 +32,10 @@ const light = (hour: number) => hour < 9 ? '清晨，影子长' : hour < 11 ? '�
 </template>
 
 <style scoped>
-.settings { display: grid; gap: 1.1rem; max-width: 46rem; border: 1px solid var(--yhc-line); }
+.settings { display: grid; gap: 1.1rem; }
 .settings > label:not(.check) { display: grid; gap: .4rem; }
 .settings .check { align-items: start; }
 .settings .check input { margin-top: .3rem; }
-small { display: block; color: var(--yhc-text-muted); }
-.link { padding: 0 .2rem; color: var(--yhc-blue-action); font: inherit; background: none; border: 0; cursor: pointer; text-decoration: underline; }
+small { display: block; }
+.link { text-decoration: underline; }
 </style>

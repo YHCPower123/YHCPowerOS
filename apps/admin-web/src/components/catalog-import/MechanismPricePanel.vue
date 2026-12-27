@@ -113,12 +113,11 @@ watch(acceptanceSession,()=>{epoch++;busy.value=false;confirmation.value=false;m
 onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change',false);});
 </script>
 <template>
- <section class="mechanism" data-mechanism-panel :aria-busy="busy">
-  
+ <section class="card" data-mechanism-panel :aria-busy="busy">
   <p v-if="message" role="status">{{message}}</p>
   <label v-if="!controlled">适用省级区域<select v-model="region" data-mechanism-region :disabled="busy||dirty"><option value="">请选择</option><option v-for="p in provinces" :key="p.regionObjectId" :value="p.regionObjectId">{{p.displayName}}</option></select></label>
-  <div class="actions"><button type="button" :disabled="busy||dirty||!region" @click="reload">重新读取机制记录</button><button type="button" data-mechanism-new :disabled="busy||dirty||!region" @click="begin">新增机制记录</button></div>
-  <div class="table-scroll"><table><caption>机制结算 · {{businessMonth||'请选择有效年月'}}</caption><thead><tr><th>名称</th><th>模型 / 类型</th><th>机制电价 元/kWh</th><th>结算比例</th><th>执行年限</th><th>新能源上网交易均价 元/kWh</th><th>燃煤标杆电价 元/kWh（参考）</th><th>生效月份</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  <div class="toolbar-line"><h3>机制结算 · {{businessMonth||'请选择有效年月'}}</h3><button type="button" :disabled="busy||dirty||!region" @click="reload">重新读取</button><button type="button" class="primary" data-mechanism-new :disabled="busy||dirty||!region" @click="begin">新增机制记录</button></div>
+  <div class="table-scroll"><table><thead><tr><th>名称</th><th>模型 / 类型</th><th>机制电价 元/kWh</th><th>结算比例</th><th>执行年限</th><th>新能源上网交易均价 元/kWh</th><th>燃煤标杆电价 元/kWh（参考）</th><th>生效月份</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>
 <tr v-for="row in visibleRows" :key="String(row.release.releaseId)"><th>{{row.data.displayName}}</th><td>{{row.data.modelCode==='PV'?'光伏':'风电'}} / {{({RESIDENTIAL:'户用',COMMERCIAL_INDUSTRIAL:'工商业',UTILITY_SCALE:'集中式'} as Record<string,string>)[String(row.data.projectType)]??''}}</td><td>{{show(row.data.mechanismPriceCnyPerKwh)}}</td><td>{{ratio(row.data.eligibleRatio)}}</td><td>{{show(row.data.executionYears)}}</td><td>{{exportPrice(row)}}</td><td>{{show(row.data.coalBenchmarkCnyPerKwh)}}</td><td>{{show(row.data.effectiveFromMonth)}}</td><td>{{sourceLabel(row)}}<details><summary>查看来源及说明</summary>{{sources(row)}}<p>{{row.data.notes}}</p></details></td><td>{{row.release.status==='PUBLISHED'?'已发布':'草稿'}}</td><td><button v-if="row.release.status!=='INACTIVE'" type="button" :disabled="busy||dirty" @click="open(row)">{{row.release.status==='PUBLISHED'?'修改':'编辑草稿'}}</button></td></tr>
 <tr v-if="!visibleRows.length"><td colspan="11">{{provinceObjectId===undefined||region?(readState==='READY'?'这个地区和月份还没有数据。':readState==='ERROR'?'读取失败，请重新读取。':'请重新读取。'):'请选择省份后查看机制结算。'}}</td></tr></tbody></table></div>
   <form v-if="form" @submit.prevent="save" @input="edit" @change="edit">
@@ -134,14 +133,12 @@ onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change'
    <div class="actions"><button type="submit" :disabled="locked">保存机制草稿</button><button type="button" :disabled="locked||dirty||!saved" @click="prepare">核对并准备发布</button>
     <button type="button" :disabled="busy" @click="form=null;saved=null;dirty=false;confirmation=false">关闭编辑（放弃未保存输入）</button></div>
   </form>
-  <aside v-if="confirmation"><p>确认发布 {{form?.displayName}}？发布后用于新的测算，已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布机制记录</button><button type="button" :disabled="busy" @click="confirmation=false">取消</button></aside>
+  <aside class="confirmation" v-if="confirmation"><p>确认发布 {{form?.displayName}}？发布后用于新的测算，已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布机制记录</button><button type="button" :disabled="busy" @click="confirmation=false">取消</button></aside>
  </section>
 </template>
 <style scoped>
 :is(th,td):nth-last-child(2){white-space:nowrap}
-.mechanism{padding:1rem;margin-block:1rem;color:var(--yhc-text);background:var(--yhc-surface);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card)}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}label{display:grid;gap:.4rem}input,select,button{font:inherit;min-height:44px;padding:.5rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);color:inherit;background:var(--yhc-surface);box-sizing:border-box;min-width:0}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-block:1rem}fieldset{min-width:0;border:1px solid var(--yhc-line)}li{padding:.4rem}aside{border:2px solid var(--yhc-blue-action);padding:1rem}:is(input,select,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}p{line-height:1.6}
-.table-scroll{overflow-x:auto;margin-block:1rem}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border:1px solid var(--yhc-line);padding:.6rem;text-align:left;overflow-wrap:break-word}caption{text-align:left;padding:.5rem;font-weight:700}details{max-width:24rem}summary{cursor:pointer;min-height:24px}
-.fields textarea{font:inherit;min-height:96px;min-width:0;padding:.5rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);color:inherit;background:var(--yhc-surface);resize:vertical}.fields textarea:focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}
-</style>
 
+th,td{overflow-wrap:break-word}details{max-width:24rem}
+.fields textarea{min-width:0}
+</style>

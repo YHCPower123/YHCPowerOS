@@ -108,12 +108,14 @@ function bindingObjectId(releaseId:string,field:"regionObjectId"|"priceAreaObjec
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  padding: 1.25rem;
+  padding: var(--yhc-card-padding);
   border: 1px solid var(--border, #d9e4ef);
-  border-radius: 0.75rem;
+  border-radius: var(--yhc-radius-card);
   background: #fff;
 }
-.price-area-editor h3,
+.price-area-editor h3 {
+  grid-column: 1 / -1;
+}
 .price-area-editor .span {
   grid-column: 1 / -1;
 }

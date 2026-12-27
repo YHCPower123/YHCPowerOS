@@ -139,7 +139,7 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
 <template>
   <section class="settings-panel" data-payment-settings :aria-busy="busy">
     <p v-if="busy && !settings" role="status">正在读取支付设置…</p>
-    <p v-if="error" role="alert">{{ error }}
+    <p v-if="error" class="notice error" role="alert">{{ error }}
       <button v-if="!settings" type="button" :disabled="busy" @click="load">重新读取</button>
     </p>
     <form v-if="settings" class="editor" @submit.prevent="save">
@@ -151,26 +151,24 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
         <label class="payment-option">
           <input v-model="paymentEnabled" name="paymentEnabled" type="checkbox" aria-describedby="payment-channel-status"
             :disabled="busy || (!paymentConfigured && !paymentEnabled)">
-          启用在线收款
+          <span>启用在线收款<small>控制源力点充值和 OEM 新订单。</small></span>
         </label>
-        <p class="payment-hint">控制源力点充值和 OEM 新订单。</p>
         <label class="payment-option">
           <input v-model="aiDebitEnabled" name="aiDebitEnabled" type="checkbox" aria-describedby="payment-channel-status"
             :disabled="busy || (!paymentConfigured && !aiDebitEnabled)">
-          启用联网 AI 实际扣点
+          <span>启用联网 AI 实际扣点<small>按模型实际用量扣点，余额低于 1,000 点时提示充值。</small></span>
         </label>
-        <p class="payment-hint">按模型实际用量扣点，余额低于 1,000 点时提示充值。</p>
       </template>
       <template v-if="part === 'rewards'">
         <label>新用户注册赠送（源力点）
           <input v-model.trim="welcomeLoginPoints" name="welcomeLoginPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
+          <small>新账号首次登录时到账，填 0 停发。</small>
         </label>
-        <p class="payment-hint">新账号首次登录时到账，填 0 停发。</p>
         <template v-if="settings.referralRewardPoints !== undefined">
           <label>每位有效推荐奖励（源力点）
             <input v-model.trim="referralRewardPoints" name="referralRewardPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
+            <small>受邀新用户确认注册后，向推荐人发放一次，填 0 停发。</small>
           </label>
-          <p class="payment-hint">受邀新用户确认注册后，向推荐人发放一次，填 0 停发。</p>
         </template>
       </template>
       <template v-if="part === 'oem'">
@@ -196,7 +194,7 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
         </label>
       </template>
       <div v-if="part === 'tiers'" class="span recharge-tiers">
-        <p class="payment-hint">充值折扣按 ¥10／10,000 点计算。</p>
+        <p class="hint">充值折扣按 ¥10／10,000 点计算。</p>
         <div v-for="(tier, index) in tiers" :key="tier.id" class="recharge-tier" role="group" :aria-label="'充值档位 ' + (index + 1)">
           <label>档位编号
             <input v-model.trim="tier.code" name="tierCode" maxlength="32" autocapitalize="characters" required :disabled="busy">
@@ -207,14 +205,14 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
           <label>到账点数
             <input v-model.trim="tier.points" name="tierPoints" inputmode="numeric" maxlength="10" required :disabled="busy">
           </label>
-          <button type="button" class="secondary" :disabled="busy" @click="tiers.splice(index, 1)">移除档位</button>
+          <button type="button" class="quiet" :disabled="busy" @click="tiers.splice(index, 1)">移除档位</button>
         </div>
-        <button type="button" class="secondary" data-add-recharge-tier :disabled="busy || tiers.length >= maxTiers" @click="addTier">添加充值档位</button>
+        <button type="button" class="quiet" data-add-recharge-tier :disabled="busy || tiers.length >= maxTiers" @click="addTier">添加充值档位</button>
       </div>
       <p v-if="validation" class="span field-error" role="status">{{ validation }}</p>
-      <div class="span settings-actions">
-        <button type="submit" :disabled="busy || Boolean(validation)">保存</button>
-        <button type="button" class="secondary" :disabled="busy" @click="load">重新读取</button>
+      <div class="span actions">
+        <button type="submit" class="primary" :disabled="busy || Boolean(validation)">保存</button>
+        <button type="button" class="quiet" :disabled="busy" @click="load">重新读取</button>
         <span role="status">{{ message }}</span>
       </div>
     </form>
@@ -225,15 +223,11 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
 .editor .payment-option { display: flex; align-items: center; gap: 8px; align-self: end; }
 .payment-channel-status { display: flex; flex-wrap: wrap; gap: 6px 20px; }
 .payment-channel-status p { margin: 0; }
-.payment-option input { width: auto; }
-.payment-hint { align-self: end; margin: 0; }
-.settings-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.field-error, [role="alert"] { color: var(--yhc-danger); }
-.editor button.secondary { color: var(--yhc-blue-action); background: var(--yhc-surface); border-color: var(--yhc-control-line); }
+.field-error { color: var(--yhc-danger); }
 .recharge-tiers { display: grid; gap: 12px; }
 .recharge-tiers > button { justify-self: start; }
 .recharge-tier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
-.recharge-tier input { width: 100%; min-width: 0; box-sizing: border-box; }
+.recharge-tier input { width: 100%; min-width: 0; }
 @media (max-width: 720px) {
   .recharge-tier { grid-template-columns: 1fr; }
   .recharge-tier > button { justify-self: start; }

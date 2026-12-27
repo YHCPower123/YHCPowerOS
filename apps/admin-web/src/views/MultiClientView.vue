@@ -249,7 +249,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
 <style scoped>
 .actions, .confirm, .automatic, .actions + .muted { margin-top: 1rem; }
 .automatic { display: flex; align-items: center; gap: .5rem; }
-.card button.link { min-height: 0; padding: 0 .2rem; font-size: inherit; color: var(--yhc-blue-action); cursor: pointer; background: none; border: 0; text-decoration: underline; }
+.card button.link { text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 form.automatic { flex-wrap: wrap; }
 .automatic input[type='number'] { width: 5rem; }
@@ -265,7 +265,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .settings-view :deep(.settings-panel) { margin: 0; }
 .notice + dl { margin-top: .75rem; }
 details { margin-top: 1rem; }
-summary { cursor: pointer; }
 ol + .muted { margin-top: .75rem; }
 h4 { margin: 1rem 0 0; }
 ol { margin: .5rem 0 0; padding-left: 1.3rem; line-height: 1.8; }

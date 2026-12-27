@@ -54,8 +54,8 @@ async function save() {
 <template>
   <section class="settings-panel announcement-settings">
     <p v-if="busy && !draft" role="status">正在读取登录公告…</p>
-    <p v-if="error" role="alert">{{ error }}
-      <button type="button" :disabled="busy" @click="request()">重新读取</button>
+    <p v-if="error" class="notice error" role="alert">{{ error }}
+      <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button>
     </p>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">
       <label class="announcement-toggle">
@@ -73,11 +73,11 @@ async function save() {
           aria-describedby="announcement-format" />
         <small id="announcement-format">可以直接输入文字，也可以粘贴带标题、列表、图片和链接的网页内容。</small>
       </label>
-      <div class="span announcement-actions">
-        <button type="button" :disabled="!draft.title.trim() || !draft.body.trim()" @click="showPreview = !showPreview">
+      <div class="span actions">
+        <button type="submit" class="primary" :disabled="busy || !valid">保存公告</button>
+        <button type="button" class="quiet" :disabled="!draft.title.trim() || !draft.body.trim()" @click="showPreview = !showPreview">
           {{ showPreview ? '收起预览' : '预览 H5' }}
         </button>
-        <button type="submit" :disabled="busy || !valid">保存公告</button>
         <span role="status">{{ status }}</span>
       </div>
       <div v-if="showPreview" class="span announcement-preview">
@@ -89,8 +89,7 @@ async function save() {
 
 <style scoped>
 .announcement-toggle { align-self:start; }
-.announcement-toggle input { min-height:auto; width:auto; margin-right:.4rem; }
-textarea { width:100%; box-sizing:border-box; padding:.65rem; resize:vertical; color:inherit; font:inherit; border:1px solid var(--yhc-control-line); border-radius:var(--yhc-radius-control); }
-.announcement-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
-.announcement-preview { width:min(100%,40rem); border:1px solid var(--yhc-control-line); border-radius:.6rem; overflow:hidden; }
+.announcement-toggle input { width:auto; margin-right:.4rem; }
+textarea { width:100%; }
+.announcement-preview { width:min(100%,40rem); border:1px solid var(--yhc-control-line); border-radius:var(--yhc-radius-control); overflow:hidden; }
 </style>

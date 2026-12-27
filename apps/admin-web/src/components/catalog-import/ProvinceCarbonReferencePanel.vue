@@ -89,12 +89,12 @@ watch(acceptanceSession,()=>{epoch++;busy.value=false;confirmation.value=false;m
 onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change',false);});
 </script>
 <template>
- <section class="mechanism" data-carbon-panel :aria-busy="busy">
+ <section class="card" data-carbon-panel :aria-busy="busy">
   <p>只用于估算可能的碳收入。</p>
   <p v-if="message" role="status">{{message}}</p>
   <label v-if="!controlled">适用省级区域<select v-model="region" data-carbon-region :disabled="busy||dirty"><option value="">请选择</option><option v-for="p in provinces" :key="p.regionObjectId" :value="p.regionObjectId">{{p.displayName}}</option></select></label>
-  <div class="actions"><button type="button" :disabled="busy||dirty||!region" @click="reload">重新读取碳参考记录</button><button type="button" data-carbon-new :disabled="busy||dirty||!region" @click="begin">新增碳参考记录</button></div>
-  <div class="table-scroll"><table><caption>碳排放因子 · {{businessMonth||'请选择有效年月'}}</caption><thead><tr><th>名称</th><th>因子 kgCO₂/kWh</th><th>因子年份</th><th>碳参考单价 元/吨</th><th>适用期</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  <div class="toolbar-line"><h3>碳排放因子 · {{businessMonth||'请选择有效年月'}}</h3><button type="button" :disabled="busy||dirty||!region" @click="reload">重新读取</button><button type="button" class="primary" data-carbon-new :disabled="busy||dirty||!region" @click="begin">新增碳参考记录</button></div>
+  <div class="table-scroll"><table><thead><tr><th>名称</th><th>因子 kgCO₂/kWh</th><th>因子年份</th><th>碳参考单价 元/吨</th><th>适用期</th><th>来源</th><th>状态</th><th>操作</th></tr></thead><tbody>
 <tr v-for="row in visibleRows" :key="String(row.release.releaseId)"><th>{{row.data.displayName}}</th><td>{{show(row.data.emissionFactorKgCo2PerKwh)}}</td><td>{{show(row.data.factorYear)}}</td><td>{{row.data.priceSourceMode==='NATIONAL_CEA_MONTHLY'?'用全国碳市场月度均价':show(row.data.priceCnyPerTonne)}}</td><td>{{show(row.data.effectiveFromMonth)}} — {{row.data.effectiveToMonthExclusive??'无已知截止'}}</td><td>{{sourceLabel(row)}}<details><summary>查看来源</summary>{{row.data.factorSource}}；{{row.data.priceSource}}；{{sources(row)}}</details></td><td>{{row.release.status==='PUBLISHED'?'已发布':'草稿'}}</td><td><button v-if="row.release.status!=='INACTIVE'" type="button" :disabled="busy||dirty" @click="open(row)">{{row.release.status==='PUBLISHED'?'修改':'编辑草稿'}}</button></td></tr>
 <tr v-if="!visibleRows.length"><td colspan="8">{{provinceObjectId===undefined||region?(readState==='READY'?'这个地区和月份还没有数据。':readState==='ERROR'?'读取失败，请重新读取。':'请重新读取。'):'请选择省份后查看碳排放因子。'}}</td></tr></tbody></table></div>
   <form v-if="form" @submit.prevent="save" @input="edit" @change="edit">
@@ -104,14 +104,11 @@ onBeforeUnmount(()=>{alive=false;epoch++;controller?.abort();emit('guard-change'
    <div class="actions"><button type="submit" :disabled="locked">保存碳参考草稿</button><button type="button" :disabled="locked||dirty||!saved" @click="prepare">核对并准备发布</button>
     <button type="button" :disabled="busy" @click="form=null;saved=null;dirty=false;confirmation=false">关闭编辑（放弃未保存输入）</button></div>
   </form>
-  <aside v-if="confirmation"><p>确认发布 {{form?.displayName}}？发布后用于新的测算，已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布碳参考记录</button><button type="button" :disabled="busy" @click="confirmation=false">取消</button></aside>
+  <aside class="confirmation" v-if="confirmation"><p>确认发布 {{form?.displayName}}？发布后用于新的测算，已保存的项目不变。</p><button type="button" :disabled="busy" @click="publish">确认发布碳参考记录</button><button type="button" :disabled="busy" @click="confirmation=false">取消</button></aside>
  </section>
 </template>
 <style scoped>
 :is(th,td):nth-last-child(2){white-space:nowrap}
-.mechanism{padding:1rem;margin-block:1rem;color:var(--yhc-text);background:var(--yhc-surface);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card)}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}label{display:grid;gap:.4rem}input,select,button{font:inherit;min-height:44px;padding:.5rem;border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);color:inherit;background:var(--yhc-surface);box-sizing:border-box;min-width:0}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-block:1rem}fieldset{min-width:0;border:1px solid var(--yhc-line)}li{padding:.4rem}aside{border:2px solid var(--yhc-blue-action);padding:1rem}:is(input,select,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}p{line-height:1.6}
-.table-scroll{overflow-x:auto;margin-block:1rem}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border:1px solid var(--yhc-line);padding:.6rem;text-align:left;overflow-wrap:break-word}caption{text-align:left;padding:.5rem;font-weight:700}details{max-width:24rem}summary{cursor:pointer;min-height:24px}
+
+th,td{overflow-wrap:break-word}details{max-width:24rem}
 </style>
-
-

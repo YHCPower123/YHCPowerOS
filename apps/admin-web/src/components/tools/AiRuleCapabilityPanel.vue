@@ -163,37 +163,33 @@ onMounted(refresh);
 
 <template>
   <section class="rules-panel" :aria-busy="busy">
-    <header class="row heading">
-      <div>
-        <p>AI 问答和电费单识别都使用这里已发布的规则。</p>
-      </div>
-      <button type="button" :disabled="busy" @click="leave('reload')">重新读取</button>
-    </header>
+    <div class="list-toolbar"><p class="muted">AI 问答和电费单识别都使用这里已发布的规则。</p>
+      <button type="button" class="quiet list-toolbar-end" :disabled="busy" @click="leave('reload')">重新读取</button></div>
 
-    <div v-if="confirmDiscard" class="confirmation row" role="group" aria-label="放弃未保存更改">
+    <div v-if="confirmDiscard" class="confirmation" role="group" aria-label="放弃未保存更改">
       <p>当前有未保存的更改。</p>
       <button type="button" @click="discard">放弃更改并{{ confirmDiscard === 'reload' ? '重新读取' : '返回' }}</button>
       <button type="button" @click="confirmDiscard = undefined">继续编辑</button>
     </div>
     <p v-if="busy" role="status">正在处理规则…</p>
-    <p v-if="status" role="status">{{ status }}</p>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="status" class="notice" role="status">{{ status }}</p>
+    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
 
     <template v-if="state && draft">
       <div class="version-grid">
-        <section class="surface" data-ai-rule-active aria-labelledby="ai-rule-active-title">
+        <section class="card" data-ai-rule-active aria-labelledby="ai-rule-active-title">
           <h3 id="ai-rule-active-title">当前使用</h3>
           <p>{{ state.active.config.name }} · {{ state.active.config.notes || '暂无变更说明' }}</p>
           <button type="button" :disabled="busy" @click="showPreview(state.active)">查看当前规则</button>
         </section>
-        <section class="surface" aria-labelledby="ai-rule-draft-title">
+        <section class="card" aria-labelledby="ai-rule-draft-title">
           <h3 id="ai-rule-draft-title">草稿</h3>
           <p>{{ dirty ? '有未保存更改' : distinctDraft ? '已保存，待发布' : '与当前使用的一致' }}</p>
           <button data-ai-rule-preview type="button" :disabled="busy" @click="showPreview('draft')">预览草稿</button>
         </section>
       </div>
 
-      <section v-if="previewConfig" class="surface stack" data-ai-rule-preview-content aria-labelledby="ai-rule-preview-title">
+      <section v-if="previewConfig" class="card stack" data-ai-rule-preview-content aria-labelledby="ai-rule-preview-title">
         <header class="row heading">
           <h3 id="ai-rule-preview-title" ref="previewHeading" tabindex="-1">
             {{ preview === 'draft' ? '草稿预览' : '当前使用的内容' }}
@@ -237,14 +233,14 @@ onMounted(refresh);
 
       <PageCards v-else-if="!part" :parts="parts" @open="openPart" />
       <div v-else-if="part !== 'history'" class="stack">
-        <fieldset v-if="part === 'answers'" class="surface stack" :disabled="busy">
+        <fieldset v-if="part === 'answers'" class="card stack" :disabled="busy">
           <label>规则名称<input v-model="draft.name" maxlength="100" required /></label>
           <label>变更说明<textarea v-model="draft.notes" maxlength="1000" rows="2" /></label>
           <label>问答角色<textarea v-model="draft.chat.role" data-ai-rule-role maxlength="300" rows="2" required /></label>
           <label>回答要求<textarea v-model="draft.chat.style" maxlength="1500" rows="4" required /></label>
         </fieldset>
 
-        <fieldset v-if="part === 'knowledge'" class="surface stack" :disabled="busy">
+        <fieldset v-if="part === 'knowledge'" class="card stack" :disabled="busy">
           <p>选择知识库里允许 AI 使用的文章。</p>
           <p v-if="articleStatus === 'loading'" role="status">正在读取知识库条目…</p>
           <div v-else-if="articleStatus === 'error'" class="row">
@@ -278,17 +274,17 @@ onMounted(refresh);
                   <option v-for="article in articleOptions" :key="article.id" :value="article.id">{{ articleName(article.id) }}</option>
                 </select>
               </label>
-              <button type="button" @click="row.related.splice(i, 1)" :aria-label="`移除知识关联问题 ${i + 1}`">移除问题</button>
+              <button type="button" class="danger" @click="row.related.splice(i, 1)" :aria-label="`移除知识关联问题 ${i + 1}`">移除问题</button>
             </div>
             <div class="row">
               <button type="button" :disabled="row.related.length >= 12" @click="row.related.push({ question: '' })">添加关联问题</button>
-              <button type="button" @click="draft.knowledge.splice(index, 1)">移除此条目</button>
+              <button type="button" class="danger" @click="draft.knowledge.splice(index, 1)">移除此条目</button>
             </div>
           </fieldset>
           <div><button data-ai-rule-add-knowledge type="button" :disabled="!articleChoices.length || draft.knowledge.length >= 100 || draft.knowledge.some(row => !row.articleId)" @click="addKnowledge">添加知识条目</button></div>
         </fieldset>
 
-        <fieldset v-if="part === 'project'" class="surface stack" :disabled="busy">
+        <fieldset v-if="part === 'project'" class="card stack" :disabled="busy">
           <p>选择在哪些步骤里显示推荐问题。</p>
           <fieldset v-for="(row, index) in draft.project" :key="row.id" class="stack rule-entry">
             <legend>{{ projectName(row.id) }}</legend>
@@ -309,11 +305,11 @@ onMounted(refresh);
                   <option v-for="node in draft.project" :key="node.id" :value="node.id">{{ projectName(node.id) }}</option>
                 </select>
               </label>
-              <button type="button" @click="row.related.splice(i, 1)" :aria-label="`移除专家关联问题 ${i + 1}`">移除问题</button>
+              <button type="button" class="danger" @click="row.related.splice(i, 1)" :aria-label="`移除专家关联问题 ${i + 1}`">移除问题</button>
             </div>
             <div class="row">
               <button type="button" :disabled="row.related.length >= 12" @click="row.related.push({ question: '' })">添加关联问题</button>
-              <button type="button" @click="draft.project.splice(index, 1)">移除此节点</button>
+              <button type="button" class="danger" @click="draft.project.splice(index, 1)">移除此节点</button>
             </div>
           </fieldset>
           <div v-if="projectChoices.length" class="row align-end">
@@ -327,31 +323,31 @@ onMounted(refresh);
           </div>
         </fieldset>
 
-        <fieldset v-if="part === 'bill'" class="surface stack" :disabled="busy">
+        <fieldset v-if="part === 'bill'" class="card stack" :disabled="busy">
           <label>图片和 PDF 都按这里的要求识别<textarea v-model="draft.bill.guidance" data-ai-rule-bill maxlength="2000" rows="4" required /></label>
           <p>识别结果由用户核对后采用。</p>
         </fieldset>
       </div>
 
-      <div v-if="part !== 'history' || preview === 'draft'" class="row action-row">
-        <button data-ai-rule-save type="button" :class="{ primary: dirty }" :disabled="busy || conflict || !dirty" @click="save">保存草稿</button>
+      <div v-if="part !== 'history' || preview === 'draft'" class="actions">
+        <button data-ai-rule-save type="button" class="primary" :disabled="busy || conflict || !dirty" @click="save">保存草稿</button>
         <button v-if="preview === 'draft'" data-ai-rule-publish type="button" :class="{ primary: canPublish }" :disabled="!canPublish" @click="publish">发布已预览草稿</button>
         <button v-else type="button" :disabled="busy" @click="showPreview('draft')">预览并发布</button>
       </div>
 
-      <section v-if="part === 'history' && !preview" class="surface stack">
+      <section v-if="part === 'history' && !preview" class="card stack">
         <p v-if="!history.length">暂无可恢复的历史版本。</p>
         <p v-else-if="dirty">请保存草稿后恢复历史版本。</p>
         <ul v-if="history.length" class="history-list">
-          <li v-for="release in history" :key="release.releaseId" class="row heading">
+          <li v-for="release in history" :key="release.releaseId">
             <div><strong>版本 {{ release.version }} · {{ release.config.name }}</strong><p>{{ release.config.notes || '暂无变更说明' }}</p></div>
-            <div class="row">
+            <div class="row-actions">
               <button type="button" :disabled="busy" @click="showPreview(release)">查看内容</button>
               <button type="button" :disabled="busy || conflict || dirty" :data-ai-rule-restore="release.version" @click="restoreVersion = release.version">恢复此版本</button>
             </div>
           </li>
         </ul>
-        <div v-if="restoreRelease" class="confirmation row" data-ai-rule-restore-confirmation role="group" aria-label="确认恢复版本">
+        <div v-if="restoreRelease" class="confirmation" data-ai-rule-restore-confirmation role="group" aria-label="确认恢复版本">
           <p>使用版本 {{ restoreRelease.version }} 的内容重新发布。说明： {{ restoreRelease.config.notes || '暂无' }}</p>
           <button type="button" :disabled="busy || conflict || dirty" data-ai-rule-confirm-restore @click="restore">确认恢复</button>
           <button type="button" :disabled="busy" @click="restoreVersion = undefined">取消</button>
@@ -362,44 +358,23 @@ onMounted(refresh);
 </template>
 
 <style scoped>
-.rules-panel, .stack { display: grid; gap: 1rem; }
-.rules-panel { color: var(--yhc-text); margin-top: 1rem; }
-h2, h3, h4, p, dl, dd { margin: 0; }
-.heading { justify-content: space-between; align-items: flex-start; }
-.heading h2 { margin-top: .75rem; }
-.heading p, .surface > p { margin-top: .35rem; }
-p { color: var(--yhc-text-muted); line-height: 1.55; }
-[role='alert'] { color: var(--yhc-danger); }
-.row { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
-.row.heading { align-items: flex-start; }
-.align-end { align-items: end; }
-.version-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem; }
-.version-grid button { margin-top: .75rem; }
-.surface, .rule-entry, .confirmation {
-  min-width: 0; margin: 0; padding: 1rem; background: var(--yhc-surface);
-  border: 1px solid var(--yhc-line); border-radius: var(--yhc-radius-card);
-}
-.rule-entry, .confirmation { background: var(--yhc-paper); }
-legend { padding: 0 .35rem; font-weight: 700; }
-label { display: grid; gap: .3rem; min-width: 0; }
-input, select, textarea, button {
-  box-sizing: border-box; font: inherit; color: inherit; background: var(--yhc-surface);
-  border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control);
-  min-height: var(--yhc-control-height); padding: .45rem .7rem;
-}
-input, select, textarea { width: 100%; min-width: 0; }
-textarea { resize: vertical; }
-button { cursor: pointer; color: var(--yhc-blue-action); }
-button.primary { color: var(--yhc-on-primary, white); background: var(--yhc-blue-action); }
-button:disabled { opacity: .55; cursor: default; }
-:is(input, textarea, select, button, h3):focus-visible { outline: 3px solid var(--yhc-focus-color); outline-offset: 2px; }
-.relation { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); align-items: end; }
+.stack { display: grid; gap: 1rem; }
+.stack > * { margin: 0; }
+.list-toolbar > p { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+.row.heading { justify-content: space-between; align-items: center; }
+.row.heading > h3 { margin: 0; }
+.version-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.version-grid > .card { margin: 0; }
+.rule-entry { background: var(--yhc-paper); }
+.relation { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .75rem; align-items: end; }
 .relation button { justify-self: start; }
-.preview-fields, .release-identity { display: grid; gap: .75rem; }
-.preview-fields dt { font-weight: 700; margin-bottom: .25rem; }
-.preview-fields dd { white-space: pre-wrap; }
-.preview-fields dd, .release-identity dd, .preview-list { overflow-wrap: anywhere; }
-.history-list, .preview-list { padding: 0; margin: 0; list-style: none; }
+.preview-fields { display: grid; gap: .75rem; }
+.preview-fields dt { margin-bottom: .25rem; font-weight: 700; }
+.preview-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.preview-list { overflow-wrap: anywhere; }
+.history-list, .preview-list { margin: 0; padding: 0; list-style: none; }
 .history-list > li, .preview-list > li { padding: .6rem 0; border-bottom: 1px solid var(--yhc-line); }
-.action-row { justify-content: flex-end; }
+.history-list > li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
+.history-list p { margin: 0; color: var(--yhc-text-muted); }
 </style>

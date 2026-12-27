@@ -70,21 +70,15 @@ onMounted(async () => {
 .status-error { color: var(--yhc-danger); }
 .desktop-release-status {
   margin-block-end: 1.5rem;
-  padding: 1.25rem;
+  padding: var(--yhc-card-padding);
   background: var(--yhc-surface);
   border: 1px solid var(--yhc-line);
   border-radius: var(--yhc-radius-card);
   overflow-x: auto;
 }
 
-.desktop-release-status h2 { margin-block: 0 0.75rem; font-size: 1.125rem; }
+.desktop-release-status h2 { margin-block: 0 0.75rem; }
 .desktop-release-status p:last-child { margin-bottom: 0; }
-.desktop-release-status table { width: 100%; border-collapse: collapse; }
-.desktop-release-status caption { text-align: left; margin-block-end: 0.5rem; color: var(--yhc-text-muted); }
-.desktop-release-status th { background: var(--yhc-paper); }
-.desktop-release-status th, .desktop-release-status td {
-  padding: 0.6rem 0.4rem;
-  text-align: left;
-  border-bottom: 1px solid var(--yhc-line);
-}
+.desktop-release-status table { width: 100%; }
+.desktop-release-status caption { margin-block-end: 0.5rem; }
 </style>

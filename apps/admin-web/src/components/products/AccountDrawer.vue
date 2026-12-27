@@ -89,20 +89,18 @@ onUnmounted(() => request.abort());
 .drawer::backdrop { background: rgb(11 31 49 / 35%); }
 .sheet { min-height: 100%; padding: 1.25rem 1.5rem 2rem; }
 header { display: flex; gap: 1rem; align-items: start; justify-content: space-between; }
-h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+h2 { margin: 0; overflow-wrap: anywhere; }
 header p { margin: .25rem 0 0; color: var(--yhc-text-muted); }
 .headline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0; }
 .headline div { padding: .75rem .9rem; background: var(--yhc-paper); border-radius: var(--yhc-radius-control); }
 .headline dd { margin: .3rem 0 0; font-weight: 700; }
-dt { color: var(--yhc-text-muted); font-size: .85rem; }
+dt { color: var(--yhc-text-muted); }
 .facts { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: .5rem 1rem; margin: 0 0 1.25rem; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-.sheet :deep(table) { width: 100%; border-collapse: collapse; }
-.sheet :deep(:is(th, td)) { padding: .55rem .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--yhc-line); }
-.sheet :deep(th) { font-size: .85rem; white-space: nowrap; }
+.sheet :deep(table) { width: 100%; }
+.sheet :deep(th) { white-space: nowrap; }
 .sheet :deep(.number) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sheet :deep(.muted) { color: var(--yhc-text-muted); }
-.sheet :deep([role=alert]) { color: var(--yhc-danger); }
-.sheet :deep(button.quiet) { min-height: 2.25rem; padding: .35rem .9rem; color: var(--yhc-blue-action); white-space: nowrap; cursor: pointer; background: var(--yhc-surface); border: 1px solid var(--yhc-control-line); border-radius: var(--yhc-radius-control); }
+.sheet :deep(button.quiet) { white-space: nowrap; }
 @media (max-width: 40rem) { .headline { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

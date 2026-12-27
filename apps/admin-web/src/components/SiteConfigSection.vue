@@ -50,7 +50,7 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
       <p v-if="address" class="address">{{ section.address }}：<code>{{ address }}</code> <button type="button" class="quiet" :disabled="busy" @click="copy">复制</button></p>
       <div class="fields">
         <label v-for="field in section.fields" :key="field.name" :class="{ wide: field.long, wrong: wrong === field.name }">
-          <span>{{ field.label }}<small v-if="field.optional">（选填）</small></span>
+          <span>{{ field.label }}{{ field.optional ? '（选填）' : '' }}</span>
           <select v-if="field.choices" v-model="draft[field.name]" :name="field.name" :disabled="busy"><option v-for="[value, label] in field.choices" :key="value" :value="value">{{ label }}</option></select>
           <textarea v-else-if="field.long" v-model="draft[field.name]" :name="field.name" rows="3" spellcheck="false" autocomplete="off" :disabled="busy"
             :required="!kept(field.name)" :placeholder="kept(field.name) ? '已设置，留空保留原来的' : ''" />
@@ -74,10 +74,9 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
 </template>
 
 <style scoped>
-.hint, small { color: var(--yhc-text-muted); }
+.hint { color: var(--yhc-text-muted); }
 .address code { word-break: break-all; }
 .fields label { align-content: start; }
-label.wrong :is(input, textarea) { border-color: var(--yhc-danger); }
 .error { color: var(--yhc-danger); }
 .actions { margin-top: 1rem; }
 form > p:last-child { margin: 1rem 0 0; }

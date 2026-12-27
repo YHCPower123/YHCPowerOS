@@ -96,19 +96,19 @@ watch(profile, load);
 
 <style scoped>
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
-.figures h3 { margin: 0 0 .35rem; color: var(--yhc-text-muted); font-size: .9rem; font-weight: 500; }
-.figures p { margin: .35rem 0 0; color: var(--yhc-text-muted); font-size: .85rem; }
-.figure { font-size: 1.6rem; font-weight: 700; }
+.figures h3 { margin: 0 0 .35rem; }
+.figures p { margin: .35rem 0 0; color: var(--yhc-text-muted); }
+.figure { font-size: var(--yhc-text-figure); font-weight: 700; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
 .tiles ul { margin: 0; padding: 0; list-style: none; }
 .tiles li { display: flex; gap: 1rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--yhc-line); }
 .tiles li:first-child { border-top: 0; }
 .tiles li b { margin-left: auto; }
 .home .card > header { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline; }
-.home .card .link { min-height: 0; padding: .2rem 0; color: var(--yhc-blue-action); text-align: left; background: none; border: 0; }
+.home .card .link { text-align: left; }
 .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin: 0; }
-.checks dt { color: var(--yhc-text-muted); font-size: .9rem; }
-.checks dd { display: grid; gap: .2rem; margin: .3rem 0 0; font-size: .85rem; }
-.checks strong { font-size: 1.05rem; }
+.checks dt { color: var(--yhc-text-muted); }
+.checks dd { display: grid; gap: .2rem; margin: .3rem 0 0; }
+.checks strong { font-size: var(--yhc-text-title); }
 .good { color: var(--yhc-success); }.bad { color: var(--yhc-danger); }.none { color: var(--yhc-text-muted); }
 </style>

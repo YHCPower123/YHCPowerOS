@@ -98,9 +98,8 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
 <style scoped>
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
 .field { display: grid; gap: .3rem; max-width: 34rem; margin-bottom: 1rem; }
-small { color: var(--yhc-text-muted); }
 .choice { display: flex; align-items: center; gap: .4rem; }
-.choice input { width: auto; min-height: 0; }
+.choice input { width: auto; }
 progress { width: 100%; max-width: 34rem; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .5rem; }
 dt { color: var(--yhc-text-muted); }

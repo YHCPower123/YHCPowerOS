@@ -65,11 +65,10 @@ onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;generation++;});
 <template>
  <div>
  <PageCards v-if="!part" :parts="parts" @open="openPart"/>
- <section v-show="part" class="wind-defaults" data-wind-default-panel :aria-busy="busy">
+ <section v-show="part" class="card" data-wind-default-panel :aria-busy="busy">
   <p>综合利用率已包含损耗，不再另扣线损。</p>
-  <p v-if="busy" role="status">正在处理…</p><p v-if="error" role="alert">{{error}}</p><p v-if="message" role="status">{{message}}</p>
-  <div class="list-toolbar"><button type="button" :disabled="busy" data-wind-default-reload @click="reload()">重新读取</button><button v-if="current" type="button" :disabled="busy" data-wind-default-initialize @click="initialize">补上空着的通用参数</button></div>
-  <div v-if="confirmReload" role="group" aria-label="确认放弃未保存修改"><p>重新读取将放弃当前未保存修改。</p><button type="button" @click="reload(true)">放弃修改并读取</button><button type="button" @click="confirmReload=false">继续编辑</button></div>
+  <p v-if="busy" role="status">正在处理…</p><p v-if="error" class="notice error" role="alert">{{error}}<button v-if="!current" type="button" class="quiet" data-wind-default-reload :disabled="busy" @click="reload()">重新读取</button></p><p v-if="message" class="notice" role="status">{{message}}</p>
+  <div v-if="confirmReload" class="confirmation" role="group" aria-label="确认放弃未保存修改"><p>重新读取将放弃当前未保存修改。</p><button type="button" @click="reload(true)">放弃修改并读取</button><button type="button" @click="confirmReload=false">继续编辑</button></div>
   <form v-if="current" @submit.prevent="save">
    <div v-show="part==='basis'">
    <fieldset v-for="profile in profiles" :key="profile.key" :disabled="busy"><legend>{{profile.label}}</legend><div class="fields">
@@ -82,13 +81,12 @@ onMounted(()=>reload());onBeforeUnmount(()=>{alive=false;generation++;});
    </div>
    <div v-show="part==='finance'"><ModelEconomicDefaultsEditor model="WIND" embedded untitled :model-value="economic" :disabled="busy" @update:model-value="editEconomic"/>
    </div>
-   <div class="save-bar"><button type="submit" class="primary" :disabled="busy">保存为默认设置</button></div>
+   <div class="actions save-bar"><button type="submit" class="primary" :disabled="busy">保存为默认设置</button><button type="button" :disabled="busy" data-wind-default-reload @click="reload()">重新读取</button><button v-if="current" type="button" :disabled="busy" data-wind-default-initialize @click="initialize">补上空着的通用参数</button></div>
   </form>
  </section>
  </div>
 </template>
 <style scoped>
-.wind-defaults{background:var(--yhc-surface);color:var(--yhc-text);border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-card);padding:1rem;margin-block:1rem}
-.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}fieldset{min-width:0;border:1px solid var(--yhc-line);border-radius:var(--yhc-radius-control);margin-block:1rem;padding:1rem}label{display:block;margin-bottom:.4rem}.control{display:flex;align-items:center;gap:.5rem}.control span{white-space:nowrap}.control input{min-width:0;flex:1;width:100%}input,button{font:inherit;color:inherit;background:var(--yhc-surface);border:1px solid var(--yhc-control-line);border-radius:var(--yhc-radius-control);padding:.5rem .75rem;min-height:var(--yhc-control-height);box-sizing:border-box}button{cursor:pointer;color:var(--yhc-blue-action)}button:disabled{opacity:.55;cursor:not-allowed}p{line-height:1.6}[role=alert]{color:var(--yhc-danger)}:is(input,button):focus-visible{outline:3px solid var(--yhc-focus-color);outline-offset:2px}@media(max-width:60rem){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:40rem){.fields{grid-template-columns:1fr}}
-</style>
 
+.control{display:flex;align-items:center;gap:.5rem}.control span{white-space:nowrap}.control input{min-width:0;flex:1;width:100%}
+</style>

@@ -32,9 +32,10 @@ watch(part, now => {
 <template>
   <div class="rule-panel" data-logs>
     <PageCards v-if="!part" :parts="parts" @open="openPart" />
-    <section v-else class="card">
-      <form class="toolbar-line" @submit.prevent="load()"><label>人员、内容或操作<input v-model="search" name="log-search" maxlength="40"></label><button :disabled="busy">查询</button></form>
-      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+    <template v-else>
+    <div class="filter-card"><form class="filter-fields" @submit.prevent="load()"><label>人员、内容或操作<input v-model="search" name="log-search" maxlength="40"></label><button class="primary" :disabled="busy">查询</button></form></div>
+    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+    <section class="card">
       <div class="table-scroll" tabindex="0"><table>
         <thead><tr><th>时间</th><th>人员</th><template v-if="kind === 'CHANGE'"><th>内容</th><th>操作</th></template><th>结果</th></tr></thead>
         <tbody><tr v-for="row in rows" :key="row.id"><td>{{ time(row.at) }}</td><td>{{ row.person }}</td>
@@ -43,5 +44,6 @@ watch(part, now => {
       <p v-if="!busy && !error && !rows.length" class="muted">还没有记录。</p>
       <button v-if="next" type="button" class="quiet" :disabled="busy" @click="load(true)">查看更早的记录</button>
     </section>
+    </template>
   </div>
 </template>

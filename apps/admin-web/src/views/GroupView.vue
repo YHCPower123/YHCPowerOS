@@ -27,6 +27,6 @@ onMounted(() => { void fetchOverview().then(value => { overview.value = value; }
 
 <style scoped>
 .states { display: flex; flex-wrap: wrap; gap: .4rem; }
-.states strong { padding: .15rem .6rem; color: var(--yhc-warning); font-size: .8rem; background: var(--yhc-warning-bg); border-radius: 1rem; }
-.tool { align-self: end; color: var(--yhc-text-muted); font-size: .8rem; }
+.states strong { padding: .15rem .6rem; color: var(--yhc-warning); font-size: var(--yhc-text-hint); background: var(--yhc-warning-bg); border-radius: 1rem; }
+.tool { align-self: end; color: var(--yhc-text-muted); font-size: var(--yhc-text-hint); }
 </style>

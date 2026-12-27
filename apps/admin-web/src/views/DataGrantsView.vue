@@ -103,19 +103,18 @@ onMounted(() => run(dataGrants.load));
 </template>
 
 <style scoped>
-code { font-size: 1.05rem; user-select: all; overflow-wrap: anywhere; }
+code { font-size: var(--yhc-text-title); user-select: all; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
 .field { display: grid; gap: .3rem; max-width: 26rem; margin-bottom: 1rem; }
-small { color: var(--yhc-text-muted); }
 fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
 legend { margin-bottom: .4rem; padding: 0; }
 .choice { display: flex; align-items: flex-start; gap: .5rem; padding: .3rem 0; }
 .choice small { display: block; }
-input[type='checkbox'], input[type='radio'] { width: auto; min-height: 0; margin-top: .25rem; }
+input[type='checkbox'], input[type='radio'] { width: auto; margin-top: .25rem; }
 .inside { padding-left: 1.5rem; }
 .provinces { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .3rem .8rem; padding: .5rem 0 0 1.5rem; }
 .provinces label { display: flex; gap: .4rem; }
-.state { margin-left: .5rem; font-size: .85rem; font-weight: 400; color: var(--yhc-text-muted); }
+.state { margin-left: .5rem; font-weight: 400; color: var(--yhc-text-muted); }
 .state.off { font-weight: 600; color: var(--yhc-text); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; }
 dt { color: var(--yhc-text-muted); }

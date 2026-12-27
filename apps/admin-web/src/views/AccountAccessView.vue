@@ -133,12 +133,10 @@ onMounted(async () => { try { catalog.value = await fetchAccessCatalog(); } catc
 </template>
 
 <style scoped>
-fieldset { border: 1px solid var(--yhc-line); }
-td { vertical-align: middle; }
 td select { min-width: 9rem; }
 td select[data-access] { width: 14rem; }
-td small { display: block; color: var(--yhc-text-muted); }
-tr.group th { padding-top: 1.1rem; color: var(--yhc-text-muted); }
+td small { display: block; }
+tr.group th { padding-top: 1.1rem; }
 .number { display: inline-flex; gap: .5rem; align-items: center; white-space: nowrap; }
 .rule-panel .card .number input { width: 6rem; }
 .add-on { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
