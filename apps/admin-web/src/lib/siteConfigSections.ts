@@ -10,7 +10,7 @@ export type ConfigField = Readonly<{ name: string; label: string; hint?: string;
   choices?: readonly (readonly [value: string, label: string])[] }>;
 /** Where the section stands on the page. */
 export type ConfigGroup = 'login' | 'payment' | 'ai' | 'files';
-export type ConfigSection = Readonly<{ group: ConfigGroup; key: Exclude<SectionKey, 'verification'>; title: string; icon: ModuleIcon; use: string; where: string; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
+export type ConfigSection = Readonly<{ group: ConfigGroup; key: Exclude<SectionKey, 'verification'>; title: string; icon: ModuleIcon; use: string; where: string; link?: Readonly<{ text: string; address: string }>; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
 
 export const configSections: readonly ConfigSection[] = [
   { group: 'login', key: 'mini', title: '微信小程序', icon: 'geo', use: '用户扫码登录和注册，业务人员登录总后台。', where: '微信公众平台，小程序的“开发管理”里。', check: true, fields: [
@@ -48,6 +48,10 @@ export const configSections: readonly ConfigSection[] = [
   { group: 'files', key: 'signing', title: '代码签名', icon: 'proposal', use: '生成桌面端安装包时自动签名，Windows 会显示证书上的公司名称。不填写时，安装包不签名。', where: 'Certum 的 SimplySign 云端代码签名证书。用激活手机应用时的那张二维码图片，手机里的 6 位数字不能代替。没有保存过图片的，请证书持有人联系 Certum 客服重置，出现二维码时先截图，再用手机扫一次。', check: true, fields: [
     { name: 'email', label: 'SimplySign 登录邮箱' },
     { name: 'secret', label: '激活二维码里的密钥', secret: true, qr: true, hint: '选择二维码图片会自动读出，图片不会上传。拿到它就能用这张证书签名，请不要发给别人' }] },
+  { group: 'files', key: 'publish', title: '发布到正式服', icon: 'release', use: '在“系统更新”里把测试服试好的版本发布给正式服。这个令牌只能启动开源仓库的自动发布，不能改源码，也看不到签名密钥。',
+    where: '点下面的链接，用开源仓库的 GitHub 账号登录。名称、有效期和权限已经填好，只要在“Repository access”选“Only select repositories”，再选 YHCPowerOS，然后点最下面的“Generate token”，复制 github_pat_ 开头的一串。有效期一年，到期后再做一个换上。',
+    link: { text: '打开 GitHub 新建令牌', address: 'https://github.com/settings/personal-access-tokens/new?name=YHCPowerOS-publish&description=YHCPowerOS+test+site&target_name=YHCPower123&expires_in=365&actions=write' }, check: true, fields: [
+      { name: 'token', label: '发布令牌', secret: true, hint: '以 github_pat_ 开头。只填在这里，请不要发给别人' }] },
 ];
 
 export const checkWords: Readonly<Record<CheckResult, string>> = {
@@ -65,4 +69,8 @@ export const checkWords: Readonly<Record<CheckResult, string>> = {
   SIGN_EXPIRED: '登录成功，但证书已经过期，请先续期。',
   SIGN_NO_ANSWER: '暂时没有得到 Certum 的明确回答，请稍后再试。',
   SIGN_PROGRAM_MISSING: '已保存。签名工具随桌面程序一起下载，请先到“多端生成管理”生成一次 0.2.34 或更新的安装包。',
+  PUBLISH_OK: '核对通过，可以在“系统更新”里发布到正式服。',
+  PUBLISH_TOKEN: 'GitHub 不接受这个令牌，可能没有复制完整，或者已经到期。',
+  PUBLISH_RIGHTS: '令牌能登录，但不能启动发布。请核对选中的仓库是 YHCPowerOS，权限里的 Actions 是 Read and write。',
+  PUBLISH_NO_ANSWER: '暂时没有得到 GitHub 的明确回答，请稍后再试。',
 };

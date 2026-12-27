@@ -42,7 +42,7 @@ export type DesktopPrograms = Readonly<{
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING';
-    /** Chosen last time; new versions that are made by themselves use them too. */
+    /** Saved for the next installer; new versions that are made by themselves use them too. */
     options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean; examplesReady: boolean;
     /** Comes along with base data: product pictures, 3D files, lessons. `advanced` is for ALL only. */
     contents: readonly Readonly<{ name: string; ready: boolean; sizeBytes: number }>[]; advanced: readonly Readonly<{ code: string; name: string; ready: boolean }>[] }>;
@@ -57,7 +57,7 @@ const reasons: Readonly<Record<string, string>> = {
   DESKTOP_PROGRAM_MISSING: '还没有可用的桌面程序，请先点“检查新版本”。',
   DESKTOP_PROGRAM_DAMAGED: '桌面程序的文件和清单对不上，没有生成。请点“检查新版本”，再试一次。',
   DESKTOP_PROGRAM_TOO_OLD: '现在的桌面程序太旧，还不能带这些内容。请先点“检查新版本”，再重新生成。',
-  DESKTOP_DATA_MISSING: '选中的国家在本站还没有这些数据，请重新选择。',
+  DESKTOP_DATA_MISSING: '选中的国家在本站还没有这些数据，请到“生成设置”重新选择。',
   DESKTOP_DATA_FAILED: '基础数据没有整理成功，没有生成。请再试一次，仍然这样时请联系维护人员。',
   DESKTOP_SAMPLE_MISSING: '服务器上还没有样例仿真数据，请先添加。',
   DESKTOP_SAMPLE_INVALID: '这个文件不是需要的样例仿真数据，请重新选择。',
@@ -109,6 +109,7 @@ export const clientPrograms = {
   load: () => request(),
   check: () => request('/check'),
   generate: (options: DesktopOptions) => request('/desktop/generate', options),
+  options: (options: DesktopOptions) => request('/desktop/options', options),
   async addSample(file: File, progress: (sent: number) => void, signal: AbortSignal): Promise<ClientPrograms> {
     const name = file.name.endsWith('.sqlite3') ? 'projects.sqlite3' : file.name;
     if (!['public-4.dat.gz', 'reference.gz', 'projects.sqlite3'].includes(name) || file.size > 1 << 25) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));

@@ -12,7 +12,11 @@ vi.mock('../lib/uploadTransport', () => ({ uploadTransport: (progress: (sent: nu
 } }));
 
 enableAutoUnmount(afterEach);
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人', data: 'NONE', countries: [], language: 'zh-CN', simulator: false, projects: false, signedBy: null };
@@ -151,6 +155,7 @@ it('offers only the data, languages and samples that this site has', async () =>
   const sent = server([idle, { ...idle, desktop: { ...none, sampleReady: true } }]);
   const page = show('desktop');
   await flushPromises();
+  await page.get('[data-settings]').trigger('click');
   expect(page.get('[data-language=en]').attributes('disabled')).toBeDefined();
   expect(page.get('[data-simulator=on]').attributes('disabled')).toBeDefined();
   expect(page.find('[data-country]').exists()).toBe(false);
@@ -172,9 +177,34 @@ it('offers only the data, languages and samples that this site has', async () =>
   await flushPromises();
   expect(sent).toEqual(['/desktop/sample/reference.gz']);
   await page.get('[data-simulator=on]').trigger('change');
+  await page.get('[data-save]').trigger('click');
+  await flushPromises();
+  expect(sent.at(-1)).toBe('/desktop/options');
+  expect(bodies.at(-1)).toEqual({ data: 'ALL', countries: ['CN'], language: 'zh-CN', simulator: true, projects: false });
+  expect(page.find('[data-choices]').exists()).toBe(false);
+  expect(page.text()).toContain('生成设置已保存');
+});
+
+it('makes the program from the saved settings and forgets what was not saved', async () => {
+  const chosen = { data: 'PROVINCE', countries: ['CN'], language: 'zh-CN', simulator: true, projects: false }, desktop = { ...none, sampleReady: true, options: chosen };
+  const sent = server([{ ...idle, desktop }, Response.json({ detail: 'DESKTOP_DATA_MISSING' }, { status: 409 }), { ...idle, desktop }]);
+  const page = show('desktop');
+  await flushPromises();
+  expect(page.get('[data-chosen]').text()).toBe('带中国省级基础数据，带仿真机');
+  expect(page.find('[data-choices]').exists()).toBe(false);
+  await page.get('[data-settings]').trigger('click');
+  await page.get('[data-level=ALL]').trigger('change');
+  await page.get('[data-save]').trigger('click');
+  await flushPromises();
+  expect(page.get('[data-choices] [role=alert]').text()).toContain('请到“生成设置”重新选择');
+  await page.get('[data-close]').trigger('click');
+  await page.get('[data-settings]').trigger('click');
+  expect((page.get('[data-level=PROVINCE]').element as HTMLInputElement).checked).toBe(true);
+  await page.get('[data-close]').trigger('click');
   await page.get('[data-generate]').trigger('click');
   await flushPromises();
-  expect(bodies.at(-1)).toEqual({ data: 'ALL', countries: ['CN'], language: 'zh-CN', simulator: true, projects: false });
+  expect(sent).toEqual(['/desktop/options', '/desktop/generate']);
+  expect(bodies.at(-1)).toEqual(chosen);
 });
 
 it('keeps former packages, publishes one of them again and changes how many stay', async () => {
@@ -201,6 +231,7 @@ it('takes the example projects once and packs them only with Chinese data', asyn
   const sent = server([idle, { ...idle, desktop: { ...none, examplesReady: true } }]);
   const page = show('desktop');
   await flushPromises();
+  await page.get('[data-settings]').trigger('click');
   const examples = page.get('[data-examples]');
   Object.defineProperty(examples.element, 'files', { value: [new File(['x'], '示例项目.sqlite3')] });
   await examples.trigger('change');
@@ -255,6 +286,7 @@ it('shows how far a file is and leaves the rest of the page usable', async () =>
   const sent = server([idle, Response.json({ detail: 'DESKTOP_SAMPLE_INVALID' }, { status: 422 })]);
   const page = show('desktop');
   await flushPromises();
+  await page.get('[data-settings]').trigger('click');
   const examples = page.get('[data-examples]');
   Object.defineProperty(examples.element, 'files', { value: [new File(['xx'], '示例项目.sqlite3')] });
   hold = new Promise(() => {});

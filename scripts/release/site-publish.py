@@ -4,6 +4,7 @@
     site-publish.py desktop <build-site-desktop.py 的输出> <源码提交号>
     site-publish.py stable [版本号]
     site-publish.py desktop-stable [版本号]
+    site-publish.py both-stable <版本号> <网站程序的源码提交号> <桌面程序的源码提交号>
 
 在公开仓库的文件夹里运行。签名私钥从环境变量 SITE_SIGNING_KEY 读取（PEM，或电脑上的发布工具生成的 XML），
 YHC_REMOTE 是要推送的仓库，默认 origin。需要 git、openssl 和 cryptography。
@@ -185,19 +186,24 @@ def desktop(folder, release):
         "release": release, "builtAt": now, "publishedAt": now, "sizeBytes": size, "files": sha256(folder / "SHA256SUMS")}, key)
 
 
-def promote(names, version=None):
-    """测试服验收过的同一份内容，只重新签发布信息。写明版本号时，从发布分支的记录里取那一版，测试服可以已经是更新的版本。"""
-    key, source, branch = signing_key(), Branch(names["testing"]), Branch(names["stable"])
+def tested(names, key, version=None, release=None):
+    """测试服发布过的一版。写明版本号时，从发布分支的记录里取那一版，测试服可以已经是更新的版本。"""
+    source = Branch(names["testing"])
     value = signed(source, key)
     if version:
-        for source.old in git("rev-list", source.ref).decode().split():
+        for source.old in git("rev-list", source.ref).decode().split() if source.old else ():
             value = signed(source, key)
-            if value and value["version"] == version:
+            if value and value["version"] == version and release in (None, value["release"]):
                 break
         else:
-            raise SystemExit(f"测试服的发布记录里没有 {version}")
+            raise SystemExit(f"测试服的发布记录里没有 {version}{f'（{release}）' if release else ''}")
     if not value:
         raise SystemExit("还没有发布到测试服")
+    return source, value
+
+
+def promote(names, key, source, value):
+    """测试服验收过的同一份内容，只重新签发布信息。"""
     with tempfile.TemporaryDirectory() as folder:
         archive = subprocess.Popen(["git", "archive", source.old], stdout=subprocess.PIPE)
         subprocess.run(["tar", "-x", "-C", folder], stdin=archive.stdout, check=True)
@@ -205,7 +211,22 @@ def promote(names, version=None):
             raise SystemExit("取不出测试服的版本")
         if sha256(folder + "/SHA256SUMS") != value["files"]:
             raise SystemExit("测试服的版本和签名对不上")
-        publish(branch, Path(folder), {**value, "channel": "stable", "publishedAt": moment()}, key)
+        publish(Branch(names["stable"]), Path(folder), {**value, "channel": "stable", "publishedAt": moment()}, key)
+
+
+def both(version, site, desktop):
+    """总后台“发布到正式服”：测试服正在用的那一版，网站和桌面程序一起。两样都找到了才开始，桌面程序在前。
+    网站最后换：中途停下时，正式服看不到缺了桌面程序的新版本，再发布一次就会接着做完。"""
+    key, ready = signing_key(), []
+    for names, release in ((DESKTOP, desktop), (BRANCH, site)):
+        source, value = tested(names, key, version, release)
+        now = signed(Branch(names["stable"], 1), key)
+        if now and now["builtAt"] > value["builtAt"]:
+            raise SystemExit(f"正式服已经有更新的版本 {now['version']}（{now['release']}）")
+        if not now or now["release"] != release:
+            ready.append((names, source, value))
+    for names, source, value in ready:
+        promote(names, key, source, value)
 
 
 if __name__ == "__main__":
@@ -214,8 +235,10 @@ if __name__ == "__main__":
     elif sys.argv[1:2] == ["desktop"] and len(sys.argv) == 4:
         desktop(*sys.argv[2:])
     elif sys.argv[1:2] == ["stable"] and len(sys.argv) in (2, 3):
-        promote(BRANCH, *sys.argv[2:])
+        promote(BRANCH, key := signing_key(), *tested(BRANCH, key, *sys.argv[2:]))
     elif sys.argv[1:2] == ["desktop-stable"] and len(sys.argv) in (2, 3):
-        promote(DESKTOP, *sys.argv[2:])
+        promote(DESKTOP, key := signing_key(), *tested(DESKTOP, key, *sys.argv[2:]))
+    elif sys.argv[1:2] == ["both-stable"] and len(sys.argv) == 5:
+        both(*sys.argv[2:])
     else:
         sys.exit(__doc__)

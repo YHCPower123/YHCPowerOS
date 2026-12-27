@@ -78,10 +78,7 @@ it.each([
   await flushPromises();
   expect(wrapper.find('[data-original-app]').exists()).toBe(false);
   expect(wrapper.find('input[type=password]').exists()).toBe(false);
-  await wrapper.get('[data-admin-wechat-start]').trigger('click');
-  await flushPromises();
-  expect(wrapper.get('img').attributes('alt')).toBe('微信管理员登录二维码');
-  expect(wrapper.text().includes('在小程序确认')).toBe('mode' in code);
+  expect(wrapper.get('.code img').attributes('alt')).toBe('微信管理员登录二维码');
   await vi.waitFor(() => expect(wrapper.find('[data-original-app]').exists()).toBe(true), { timeout: 3000 });
   expect(fetcher.mock.calls.some(([url]) => url === '/api/v2/admin-access/wechat/poll')).toBe(true);
   await wrapper.get('[data-acceptance-logout]').trigger('click');
@@ -130,7 +127,8 @@ it.each([
   }));
   const wrapper = mount(AcceptanceRoot, { global: { stubs: { App: { template: '<div data-original-app />' } } } });
   await flushPromises();
-  expect(wrapper.find('[data-admin-wechat-start]').exists()).toBe(signIn.wechat);
+  expect(wrapper.find('[data-by-password]').exists()).toBe(signIn.wechat);
+  if (signIn.wechat) await wrapper.get('[data-by-password]').trigger('click');
   const submit = async () => {
     if (setsUp) { await wrapper.get('[name=code]').setValue('abcde-fghjk'); await wrapper.get('[name=again]').setValue('SYNTHETIC pass'); }
     await wrapper.get('[name=password]').setValue('SYNTHETIC pass');

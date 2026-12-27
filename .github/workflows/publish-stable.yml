@@ -1,0 +1,55 @@
+# 把测试服试过的一版发布到正式通道：网站和桌面程序一起，再同步到 Gitee。
+# 由测试服总后台「系统更新 → 发布到正式服」启动。正式服在总后台「系统更新」里看到后，再由人点更新。
+# 只发布测试分支里已有的内容，不重新制作。加密设置和 publish-site.yml 相同。
+name: 发布到正式服
+run-name: 发布 ${{ inputs.version }} 到正式服（${{ inputs.request }}）
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号，例如 0.2.36
+        type: string
+        required: true
+      site:
+        description: 网站程序的源码提交号（7 位）
+        type: string
+        required: true
+      desktop:
+        description: 桌面程序的源码提交号（7 位）
+        type: string
+        required: true
+      request:
+        description: 总后台用它找到这一次发布，手工启动时随便写
+        type: string
+        default: 手工
+concurrency:
+  group: publish-stable
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340 # 同步到 Gitee 有时很慢
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --only-binary :all: cryptography==50.0.2
+      # 总后台按下面两步的名称显示进度（stable_publish.py）
+      - name: 签名并发布
+        env:
+          SITE_SIGNING_KEY: ${{ secrets.SITE_SIGNING_KEY }}
+          VERSION: ${{ inputs.version }}
+          SITE: ${{ inputs.site }}
+          DESKTOP: ${{ inputs.desktop }}
+        run: python scripts/release/site-publish.py both-stable "$VERSION" "$SITE" "$DESKTOP"
+      - name: 同步到 Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: bash scripts/release/gitee-sync.sh desktop desktop-info site site-info

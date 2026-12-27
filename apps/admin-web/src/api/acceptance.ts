@@ -62,7 +62,7 @@ export async function loginAcceptance(secret: string): Promise<void> {
 
 export type AdminWechatChallenge = { qrImage: string; expiresAt: string; mode?: 'mini-program' };
 
-async function wechatRequest(action: 'start' | 'poll' | 'cancel'): Promise<Response> {
+async function wechatRequest(action: 'start' | 'poll'): Promise<Response> {
   const profile = acceptanceProfile.value;
   if (profile?.mode !== 'PLATFORM_ADMIN') throw new Error('管理员微信登录不可用。');
   const response = await fetch('/api/v2/admin-access/wechat/' + action, {
@@ -89,10 +89,6 @@ export async function pollAdminWechat(): Promise<{state: 'waiting' | 'scanned' |
     throw new Error('管理员微信登录状态无效。');
   }
   return value;
-}
-
-export async function cancelAdminWechat(): Promise<void> {
-  await wechatRequest('cancel');
 }
 
 const passwordRefusals: Readonly<Record<string, string>> = {

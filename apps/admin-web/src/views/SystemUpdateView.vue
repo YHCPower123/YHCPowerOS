@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { beijing } from '../api/messages';
+import PublishStable from '../components/PublishStable.vue';
 import UpdateFileList from '../components/UpdateFileList.vue';
 import { size } from '../api/dataSupply';
 import { SiteAway, systemUpdate, type LineKey, type SiteVersion, type SystemUpdate, type UpdateJob, type UpdateLine, type UpdateStep } from '../api/systemUpdate';
@@ -102,6 +103,8 @@ onBeforeUnmount(() => { open = false; clearTimeout(timer); });
           <button v-if="saved.previous && !saved.versions" type="button" class="quiet" :disabled="busy || working || saved.state !== 'READY'" data-rollback @click="back(saved.previous)">退回上一个版本</button>
         </div>
       </section>
+
+      <PublishStable v-if="saved.channel === 'testing'" :key="saved.current?.release ?? ''" />
 
       <section v-if="saved.versions" class="card" data-versions>
         <h3>可以退回的旧版本</h3>

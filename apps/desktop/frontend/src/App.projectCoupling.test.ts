@@ -214,7 +214,7 @@ it('opens the AI sign-in dialog and keeps the question without writing a turn', 
    const input=w.get<HTMLTextAreaElement>('textarea[aria-label="项目目标"]');
    await input.setValue('广东省上个月的分时电价');
    await input.trigger('keydown',{key:'Enter'});await flushPromises();
-   expect(w.get('dialog.wechat-dialog').text()).toContain('微信扫码登录');
+   expect(w.get('dialog.wechat-dialog').text()).toContain('登录源和储');
    expect(input.element.value).toBe('广东省上个月的分时电价');
    expect(calls).not.toContain('append_home_conversation');
    expect(calls).not.toContain('ask_home_ai');

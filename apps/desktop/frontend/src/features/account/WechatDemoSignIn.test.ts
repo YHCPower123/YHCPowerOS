@@ -5,7 +5,7 @@ import Login from './WechatDemoSignIn.vue'
 const call=vi.hoisted(()=>vi.fn())
 vi.mock('./localWechatDemo',()=>({demoWechat:call}))
 const poll=vi.fn()
-const trigger=async()=>{await vi.advanceTimersByTimeAsync(1510);await flushPromises()}
+const trigger=async()=>{await vi.advanceTimersByTimeAsync(1010);await flushPromises()}
 const counts=(name:string)=>call.mock.calls.filter(a=>a[0]===name).length
 beforeEach(()=>{
  vi.useFakeTimers({toFake:['setTimeout','clearTimeout']})
@@ -22,7 +22,7 @@ it('does not retry an already consumed QR or show a false network alert',async()
   await flushPromises();await trigger();await trigger()
   expect(w.text()).toContain('刷新二维码')
   expect(w.text()).not.toContain('正在重试')
-  expect(w.find('img').exists()).toBe(false)
+  expect(w.find('.code img').exists()).toBe(false)
   expect(counts('poll')).toBe(1)
   expect(w.emitted('signedIn')).toBeUndefined()
  }finally{w.unmount()}
@@ -35,7 +35,7 @@ it.each([['ACCOUNT_LOGIN_CLOCK','时间'],['ACCOUNT_LOGIN_TIME_UNVERIFIED','有�
   expect(w.text()).toContain(copy)
   if(code==='ACCOUNT_LOGIN_CLOCK')expect(w.text()).toContain('电脑与服务器的时间不一致')
   else expect(w.text()).not.toContain('同步日期和时间')
-  expect(w.find('img').exists()).toBe(false)
+  expect(w.find('.code img').exists()).toBe(false)
   expect(counts('poll')).toBe(1)
   const proceed=w.findAll('button').find(b=>b.text()==='继续登录')!
   await Promise.all([proceed.trigger('click'),proceed.trigger('click')]);await flushPromises()
@@ -80,7 +80,7 @@ it('blocks further polling after confirmed identity mismatch and never prints ra
  try{
   await flushPromises();await trigger();await trigger()
   expect(w.text()).not.toMatch(/secret-record|继续登录|正在重试/)
-  expect(w.find('img').exists()).toBe(false);expect(counts('poll')).toBe(1)
+  expect(w.find('.code img').exists()).toBe(false);expect(counts('poll')).toBe(1)
  }finally{w.unmount()}
 })
 it('closing a confirmed attempt cancels it and never replays the QR',async()=>{
@@ -88,7 +88,7 @@ it('closing a confirmed attempt cancels it and never replays the QR',async()=>{
  const w=mount(Login)
  try{
   await flushPromises();await trigger()
-  await w.findAll('button').find(b=>b.text()==='关闭')!.trigger('click')
+  await w.findAll('button').find(b=>b.attributes('aria-label')==='关闭')!.trigger('click')
   await flushPromises();await trigger()
   expect(counts('poll')).toBe(1);expect(counts('cancel')).toBe(1);expect(w.emitted('close')).toHaveLength(1)
  }finally{w.unmount()}
@@ -111,7 +111,36 @@ it('names the shown OEM brand and keeps the name of the mini program',async()=>{
  const w=mount(Login)
  try{
   await flushPromises()
-  expect(w.get('header strong').text()).toBe('样品能源')
-  expect(w.text()).toContain('源和储小程序')
+  expect(w.get('h2').text()).toBe('登录样品能源')
  }finally{w.unmount();shownDesktopBrand.value=null}
+})
+it('never speaks of a simulation while the code is on its way or fails',async()=>{
+ let deliver=(_:unknown)=>{}
+ call.mockImplementation((action:string)=>action==='start'?new Promise(done=>{deliver=done}):Promise.resolve(action==='remembered'?null:{state:'waiting'}))
+ const w=mount(Login)
+ try{
+  await flushPromises()
+  expect(w.text()).toContain('正在准备二维码');expect(w.html()).not.toContain('模拟')
+  deliver({challengeId:'a'.repeat(32),mode:'mini-program',qrImage:'data:image/png;base64,AAAA'})
+  await flushPromises();expect(w.text()).toContain('微信扫一扫');expect(w.html()).not.toContain('模拟')
+ }finally{w.unmount()}
+})
+it('asks quickly once the code is scanned',async()=>{
+ poll.mockResolvedValueOnce({state:'scanned'}).mockResolvedValueOnce({state:'scanned'}).mockResolvedValueOnce({state:'confirmed',account:{connected:true}})
+ const w=mount(Login)
+ try{
+  await flushPromises();await vi.advanceTimersByTimeAsync(1000);expect(w.text()).toContain('请在手机上确认')
+  await vi.advanceTimersByTimeAsync(800);expect(counts('poll')).toBe(3);expect(w.emitted('signedIn')).toHaveLength(1)
+ }finally{w.unmount()}
+})
+it('closing while the answer arrives does not lose a sign-in',async()=>{
+ let answer=(_:unknown)=>{}
+ poll.mockReturnValue(new Promise(done=>{answer=done}))
+ const w=mount(Login)
+ try{
+  await flushPromises();await vi.advanceTimersByTimeAsync(1000)
+  await w.get('[aria-label=关闭]').trigger('click')
+  answer({state:'confirmed',account:{connected:true}});await flushPromises()
+  expect(w.emitted('signedIn')).toHaveLength(1);expect(w.emitted('close')).toBeUndefined();expect(counts('cancel')).toBe(0)
+ }finally{w.unmount()}
 })

@@ -4,6 +4,7 @@ This program cannot control the host. deploy/site/updater.py decides from the re
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 import json
 import os
@@ -16,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .admin_staff.routes import person_of
+from .stable_publish import StablePublisher
 
 PREFIX = "/api/v2/admin/system-update"
 SILENT_AFTER = 90  # seconds without a sign of life
@@ -80,8 +82,9 @@ class Updater:
         return {**status, "waiting": True, "requestId": value["id"]}
 
 
-def create_system_update_router(folder: str | None) -> APIRouter:
+def create_system_update_router(folder: str | None, environment: Mapping[str, str] = os.environ, transport=None) -> APIRouter:
     router, updater = APIRouter(prefix=PREFIX), Updater(folder)
+    publisher = StablePublisher(environment, updater, transport)
 
     @router.get("")
     def view(request: Request, response: Response):
@@ -108,5 +111,16 @@ def create_system_update_router(folder: str | None) -> APIRouter:
     @router.post("/rollback")
     def rollback(request: Request, body: Choice):
         return updater.ask(person_of(request), "rollback", body.release)
+
+    @router.get("/stable")
+    def stable(request: Request, response: Response):
+        person_of(request)
+        response.headers["Cache-Control"] = "no-store"
+        return publisher.view()
+
+    @router.post("/stable")
+    def publish(request: Request, body: Choice):
+        person_of(request)
+        return publisher.start(body.release)
 
     return router

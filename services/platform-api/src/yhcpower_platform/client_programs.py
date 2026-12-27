@@ -367,6 +367,13 @@ class DesktopWork:
             return None
         return available if _number(status.get("current")) >= _number(available) else None
 
+    def admit(self, options: Options) -> None:
+        """What the installer carries has to lie on this server."""
+        if options.simulator and not self.packages.sample():
+            raise HTTPException(409, "DESKTOP_SAMPLE_MISSING")
+        if options.projects and not self.packages.examples():
+            raise HTTPException(409, "DESKTOP_EXAMPLES_MISSING")
+
     def start(self, person, options: Options | None = None) -> None:
         if self.task and not self.task.done():
             raise HTTPException(409, "DESKTOP_JOB_RUNNING")
@@ -374,10 +381,7 @@ class DesktopWork:
             raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
         state = self.packages.state()
         options = options or Options(**state["options"])
-        if options.simulator and not self.packages.sample():
-            raise HTTPException(409, "DESKTOP_SAMPLE_MISSING")
-        if options.projects and not self.packages.examples():
-            raise HTTPException(409, "DESKTOP_EXAMPLES_MISSING")
+        self.admit(options)
         status, request = self.updater.read(), None
         available = (status.get("desktop") or {}).get("available")
         if self._newer(available, self.loaded()):
@@ -483,6 +487,7 @@ class DesktopWork:
         return {"ready": ready, "publisher": desktop_signing.last(self.packages.base) if ready else None}
 
     def view(self) -> dict:
+        job = self.job  # Before the packages: a job that has ended must not be shown without its package.
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
         desktop, published = status.get("desktop") or {}, state["published"] or {}
         available = desktop.get("available") or loaded
@@ -502,7 +507,7 @@ class DesktopWork:
                 "desktop": {
                     "available": available and {key: available.get(key) for key in ("version", "builtAt", "sizeBytes")}, "outdated": reason,
                     "package": show(package), "published": show(self.packages.find(state, published.get("package"))),
-                    "previous": show(self.packages.find(state, published.get("previous"))), "job": self.job,
+                    "previous": show(self.packages.find(state, published.get("previous"))), "job": job,
                     "packages": [show(row) for row in state["packages"] if self.packages.find(state, row["id"])], "keep": state["keep"], "space": self.packages.space(state),
                     "signing": signing, "options": state["options"], "sampleReady": self.packages.sample() is not None, "examplesReady": self.packages.examples() is not None,
                     "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
@@ -612,19 +617,35 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         updater.ask(person_of(request), "check")
         return await whole()
 
-    @router.post("/desktop/generate")
-    async def generate(request: Request, options: Options | None = None):
-        person = person_of(request)
-        if options and options.data != "NONE":
+    async def fit(options: Options) -> None:
+        """Refuses data that this site does not have."""
+        if options.data != "NONE":
             ready = {row["code"] for row in await countries(True) if row["supported"] and row["province" if options.data == "PROVINCE" else "all"]}
             if not options.countries or set(options.countries) - ready:
                 raise HTTPException(409, "DESKTOP_DATA_MISSING")
             options.countries = [row["code"] for row in held[1] if row["code"] in options.countries]
-        elif options:
+        else:
             options.countries = []
-        if options and options.projects and "CN" not in options.countries:
+        if options.projects and "CN" not in options.countries:
             raise HTTPException(409, "DESKTOP_DATA_MISSING")
+
+    @router.post("/desktop/generate")
+    async def generate(request: Request, options: Options | None = None):
+        person = person_of(request)
+        if options:
+            await fit(options)
         work.start(person, options)
+        return await whole()
+
+    @router.post("/desktop/options")
+    async def choose(request: Request, options: Options):
+        """For the next installer, also one that is made by itself."""
+        person_of(request)
+        if packages.base is None:
+            raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")
+        await fit(options)
+        work.admit(options)
+        packages.save({**packages.state(), "options": options.model_dump()})
         return await whole()
 
     @router.put("/desktop/sample/{name}")

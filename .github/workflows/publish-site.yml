@@ -1,5 +1,5 @@
 # 每次更新开源仓库的 main，自动做好网站程序、签名，放进发布分支，再把同样的内容同步到 Gitee。
-# 测试服在总后台「系统更新」里就能看到。发布给正式服：Actions → 发布网站 → Run workflow → 选 stable。
+# 测试服在总后台「系统更新」里就能看到。发布给正式服：测试服总后台「系统更新 → 发布到正式服」（publish-stable.yml），或者 Actions → 发布网站 → Run workflow → 选 stable。
 #
 # 需要两项加密设置（Settings → Secrets and variables → Actions）：
 #   SITE_SIGNING_KEY  签名密钥

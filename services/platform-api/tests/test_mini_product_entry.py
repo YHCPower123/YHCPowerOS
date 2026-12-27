@@ -22,11 +22,12 @@ class Fake:
         self.scans={}
         self.identity=WechatIdentity(MINI,'sim-open','sim-union')
         self.history=[]
+        self.drawn=[]
     def mini_program_identity(self,code):
         assert code=='synthetic'
         return self.identity
     def mini_login_qr(self,scene):
-        self.scene=scene
+        self.drawn.append(scene)
         return 'data:image/png;base64,iVBORw0KGgo='
     def throttle(self,key):pass
     async def authenticate_token(self,token):
@@ -42,6 +43,7 @@ class Fake:
         if name=='register-self':return {'state':'registered'}
         key=body['id']
         if name=='start':
+            self.scene=key
             self.scans[key]=dict(proof=body['proof'],state='waiting',web=body['web'])
             return dict(expiresAt=datetime.fromtimestamp(time.time()+300,timezone.utc).isoformat())
         d=self.scans.get(key)
@@ -97,6 +99,7 @@ def test_mini_scan_does_not_login_until_confirmation(root):
 
 def test_unavailable_or_wrong_identity_is_not_redirected_to_official():
     f,login,c=setup()
+    login._draw_ahead=lambda admin:None
     c.post(LOGIN+'/start',json={})
     f.identity=WechatIdentity('other','x',None)
     r=c.post(PREFIX+'/mini/authorize',json=dict(scene=f.scene,code='synthetic',action='identify'))
@@ -105,6 +108,24 @@ def test_unavailable_or_wrong_identity_is_not_redirected_to_official():
     assert c.post(LOGIN+'/start',json={}).status_code==503
     assert f.history[-1]=='mini-cancel'
     assert not asyncio.run(login.remembered_follow({}))['followQrImage']
+
+
+def test_the_next_code_is_drawn_ahead_and_used_once():
+    f,login,_=setup()
+    async def scans():
+        first=await login.start()
+        await login._drawing[False]
+        ahead=login._drawn[False][0]
+        assert f.drawn==[first['challengeId'],ahead]
+        assert ahead not in f.scans  # Nobody can sign in with it before a sign-in starts with it.
+        second=await login.start(web=True)
+        assert second['challengeId']==ahead==f.scene
+        await login._drawing[False]
+        f.mini_login_qr=lambda _: (_ for _ in ()).throw(WechatIdentityError('unavailable'))
+        third=await login.start()
+        await login._drawing[False]
+        assert len({first['challengeId'],ahead,third['challengeId']})==3 and not login._drawn
+    asyncio.run(scans())
 
 
 def test_standalone_mini_registration_explicit_and_one_time():

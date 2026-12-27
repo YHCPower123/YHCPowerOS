@@ -608,7 +608,7 @@ fn is_local_wechat_fixture(user:&Value)->bool {
 fn token_valid(s:&str)->bool{s.len()==43&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')}
 fn client_for_reply(reply:&Value)->Result<reqwest::Client,String>{user_valid(&reply["user"])?;let token=reply["token"].as_str().filter(|s|token_valid(s)).ok_or("ACCOUNT_RESPONSE_INVALID")?;client(Some(token))}
 /// The clients of the visitor and of the account that is signed in now; reads one after another share a connection.
-fn client(token:Option<&str>)->Result<reqwest::Client,String>{
+pub(crate) fn client(token:Option<&str>)->Result<reqwest::Client,String>{
  static KEPT:Mutex<[Option<(Option<String>,reqwest::Client)>;2]>=Mutex::new([None,None]);
  let mut kept=KEPT.lock().map_err(|_|"ACCOUNT_STATE_FAILED")?;
  let place=&mut kept[usize::from(token.is_some())];

@@ -11,6 +11,8 @@ export const defaultDesktopBrandName = siteName ?? shippedName;
 /** The OEM brand that the desktop shows now; null means 源和储. Set by App.vue. */
 export const shownDesktopBrand = shallowRef<DesktopBrand|null>(null);
 export const productName = () => shownDesktopBrand.value?.name.trim() || defaultDesktopBrandName;
+/** The logo that goes with productName; null when the OEM brand has none. */
+export const productLogo = () => shownDesktopBrand.value ? shownDesktopBrand.value.logoUrl : siteLogo ?? '/brand/源和储_注册商标_用户提供原图.png';
 /** Puts the shown brand in a text about the product. The mini program and the company keep their own names. */
 export const withProductName = (text:string) => text.replace(/源和储(?!小程序|公众号|新能源科技)/gu, () => productName());
 /** Issuer of a proposal: the chosen company, else the shown OEM brand, else none (源和储). */

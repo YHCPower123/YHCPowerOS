@@ -410,7 +410,7 @@ it('opens the single local QR dialog from Account and keeps developer access out
   await w.get('[data-screen=account]').trigger('click');await flushPromises();
   expect(api.wechat).toHaveBeenCalledWith({action:'remembered',body:{}});
   const dialog=w.get('dialog.wechat-dialog');
-  expect(dialog.text()).toContain('微信扫码登录');
+  expect(dialog.text()).toContain('登录源和储');
   expect(dialog.text()).toContain('在本机保持登录 7 天');
   expect(dialog.get('input[type=checkbox]').element).toHaveProperty('checked',false);
   expect(w.find('.account-access-dialog').exists()).toBe(false);
@@ -479,7 +479,7 @@ it.each([true,false])('finishes local directory authorization from one QR confir
   await flushPromises();
   expect(api.wechat).toHaveBeenCalledWith({action:'connect-directory',body:{}});
   expect(api.connect).not.toHaveBeenCalled();
-  expect(w.get('dialog').text()).toContain('正在载入项目数据');
+  expect(w.get('dialog').text()).toContain('登录成功');
   expect(api.projects).not.toHaveBeenCalled();
   if(success)api.status.mockResolvedValue({...disconnected,connected:true});
   finish();await flushPromises();
@@ -635,7 +635,7 @@ it('queues manual sign-in through startup restore and its pending directory conn
 it('does not offer seven-day renewal for a short saved session after an offline startup',async()=>{
  vi.stubEnv('VITE_LOOPBACK_ACCEPTANCE','1');const disconnected={environment:'local',origin:'http://127.0.0.1:18205',connected:false};api.status.mockResolvedValue(disconnected);api.scopes.mockResolvedValue([]);
  api.wechat.mockImplementation(async({action}:{action:string})=>{if(action==='restore')throw Error('ACCOUNT_NETWORK_FAILED');if(action==='remembered')return {displayName:'短会话用户',canRenew:false};if(action==='remembered-follow')return {followStatus:'followed',followQrImage:null};return {};});
- const w=mount(App);try{await flushPromises();await w.get('[data-screen=account]').trigger('click');await flushPromises();const dialog=w.get('dialog.wechat-dialog');expect(dialog.text()).toContain('本次登录仍在有效期内');expect(dialog.text()).not.toContain('续 7 天');}finally{w.unmount();api.wechat.mockReset();}
+ const w=mount(App);try{await flushPromises();await w.get('[data-screen=account]').trigger('click');await flushPromises();const dialog=w.get('dialog.wechat-dialog');expect(dialog.text()).toContain('上次登录仍然有效');expect(dialog.text()).not.toContain('7 天');}finally{w.unmount();api.wechat.mockReset();}
 });
 
 
@@ -851,9 +851,9 @@ it('shows the mini-program scan without a follow or simulated handoff',async()=>
   await flushPromises();
   await w.get('[data-screen=account]').trigger('click');await flushPromises();
   const dialog=w.get('dialog.wechat-dialog');
-  expect(dialog.text()).toContain('小程序');
-  expect(dialog.text()).not.toMatch(/服务号|公众号|扫码模拟/);
-  expect(dialog.get('img').attributes('src')).toBe('data:image/png;base64,AA==');
+  expect(dialog.text()).toContain('微信扫一扫');
+  expect(dialog.text()).not.toMatch(/服务号|公众号|模拟/);
+  expect(dialog.get('.code img').attributes('src')).toBe('data:image/png;base64,AA==');
   expect(api.wechat.mock.calls.map(([args])=>args.action)).not.toContain('remembered-follow');
  }finally{w.unmount();}
 });

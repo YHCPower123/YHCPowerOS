@@ -115,6 +115,12 @@ impl Profile {
    (false,false)=>"/api/v1/acceptance/desktop-read-authorization",
   }
  }
+ async fn read_json(self, client: &reqwest::Client, url: String) -> Result<Value, String> {
+  if self.is_product_https() {
+   return update_http_json(client.get(url), 2_000_000).await;
+  }
+  get_json(client, url).await
+ }
  fn extended_catalog(self)->bool{self.is_product_https()||self.environment=="local"||self.environment=="staging"&&cfg!(feature="staging-catalog-parity")}
  pub fn scope(self,country:&str)->ContentScope{ContentScope{country_code:country.into(),scope_type:"GLOBAL".into(),owner_oem_id:None,feature_codes:FEATURES.iter().map(|v|(*v).into()).collect()}}
  pub fn validate_scope(self,scope:&ContentScope)->Result<(),String>{
@@ -707,13 +713,25 @@ impl LoopbackAccess {
    let value=match secret{Some(secret)=>secret,None=>self.saved_credential_locked().ok_or("LOOPBACK_SAVED_CREDENTIAL_REQUIRED")?.secret};
    // Opting out removes the saved copy even if the subsequent network call fails.
    if remember==Some(false){self.clear_saved_credential_locked(None);}value};
-  let client=if let Some((_,token))=product{self.profile.product_client(token)?}else{self.profile.client(&secret)?};
+  let client=match product {
+   // The connection that has just confirmed the account is still open; a new one costs several round trips.
+   Some((_,token)) if self.profile.is_product_https()=>crate::product_account::client(Some(token))?,
+   Some((_,token))=>self.profile.product_client(token)?,
+   None=>self.profile.client(&secret)?,
+  };
+  // Somebody is waiting at the sign-in window: the two countries are read side by side.
   let result:Result<(Vec<Value>,Option<String>),String>=tauri::async_runtime::block_on(async {
    if product.is_none(){let entry=self.entry().await?;self.profile.check_entry(&entry)?;}
    let mut receipts=Vec::new();let mut subject_display_name=None;
-   for country in ["CN","VN"]{
-    if self.profile.extended_catalog() {
-     let value=self.read_profile_json(&client,format!("{}{}?countryCode={country}",self.profile.origin,self.profile.catalog_read_endpoint(true))).await?;
+   let mut contexts=if self.profile.extended_catalog(){["CN","VN"].map(|country|{
+    let (profile,client)=(self.profile,client.clone());
+    Some(tauri::async_runtime::spawn(async move{
+     profile.read_json(&client,format!("{}{}?countryCode={country}",profile.origin,profile.catalog_read_endpoint(true))).await
+    }))
+   })}else{[None,None]};
+   for (country,context) in ["CN","VN"].into_iter().zip(&mut contexts){
+    if let Some(context)=context {
+     let value=context.await.map_err(|_|"LOOPBACK_NETWORK_FAILED")??;
      let display_name=match value.get("subjectDisplayName"){
       None=>None,
       Some(name)=>Some(name.as_str().map(str::trim).filter(|name|!name.is_empty()&&name.chars().count()<=120&&!name.chars().any(char::is_control)).ok_or("CATALOG_READ_AUTHORIZATION_INVALID")?.to_owned()),
@@ -740,9 +758,17 @@ impl LoopbackAccess {
   let (weather_results,spot_results)=if result.is_ok()&&has_root {
    tauri::async_runtime::block_on(async {
     let mut weather=Vec::new();let mut spot=Vec::new();
-    for country in ["CN","VN"] {
-     weather.push((country,crate::weather_resource::response_json(&client,&format!("{}{}",self.profile.origin,self.profile.catalog_read_endpoint(false)),&[("countryCode",country.into())]).await));
-     spot.push((country,crate::weather_resource::response_json(&client,&format!("{}{}",self.profile.origin,self.profile.catalog_read_endpoint(false)),&[("countryCode",country.into()),("featureCode","REALTIME_TARIFF".into())]).await.map_err(|e|e.replace("WEATHER_","SPOT_"))));
+    let reads=["CN","VN"].map(|country|{
+     let (client,url)=(client.clone(),format!("{}{}",self.profile.origin,self.profile.catalog_read_endpoint(false)));
+     (country,tauri::async_runtime::spawn(async move{
+      let weather=crate::weather_resource::response_json(&client,&url,&[("countryCode",country.into())]).await;
+      let spot=crate::weather_resource::response_json(&client,&url,&[("countryCode",country.into()),("featureCode","REALTIME_TARIFF".into())]).await;
+      (weather,spot.map_err(|e|e.replace("WEATHER_","SPOT_")))
+     }))
+    });
+    for (country,read) in reads {
+     let (weather_result,spot_result)=read.await.unwrap_or_else(|_|(Err("WEATHER_NETWORK_UNAVAILABLE".into()),Err("SPOT_NETWORK_UNAVAILABLE".into())));
+     weather.push((country,weather_result));spot.push((country,spot_result));
     }
     (weather,spot)
    })
@@ -808,10 +834,7 @@ impl LoopbackAccess {
   Ok(CLIENT.get_or_init(||client).clone())
  }
  async fn read_profile_json(&self, client: &reqwest::Client, url: String) -> Result<Value, String> {
-  if self.profile.is_product_https() {
-   return update_http_json(client.get(url), 2_000_000).await;
-  }
-  get_json(client, url).await
+  self.profile.read_json(client, url).await
  }
  async fn entry(&self)->Result<Value,String>{
   // Never send the credential to profile discovery, or to an Admin session route.

@@ -50,7 +50,6 @@ class Site:
 
     def qr(self, client, scene):
         assert client._mini_version == self.version
-        self.scene = scene
         return QR
 
     async def call(self, action, body):
@@ -62,6 +61,7 @@ class Site:
             return self.sessions.get(body["proof"], {})
         if action.endswith("start"):
             self.scans[body["id"]] = "waiting"
+            self.scene = body["id"]
             return {"expiresAt": datetime.fromtimestamp(time.time() + 300, timezone.utc).isoformat()}
         if action.endswith(("identify", "confirm")):
             self.scans[body["id"]] = "scanned" if action.endswith("identify") else "confirmed"
@@ -162,7 +162,7 @@ def test_promotion_link_registers_through_the_mini_program(tmp_path, monkeypatch
     # The same address works in any browser; no official-account sign-in starts.
     page = site.web.get(f"/auth/wechat/invite/{code}", follow_redirects=False)
     assert page.status_code == 200 and QR in page.text and "公众号" not in page.text
-    assert "img-src data:" in page.headers["content-security-policy"] and "set-cookie" not in page.headers
+    assert "img-src 'self' data:" in page.headers["content-security-policy"] and "set-cookie" not in page.headers
     gone = site.web.get(f"/auth/wechat/invite/{UUID(int=1)}")
     assert gone.status_code == 404 and "推广链接已失效" in gone.text
     assert len(scenes) == 1 and len(scenes[0]) == 24 and invite_code(scenes[0]) == code and bodies == []

@@ -40,12 +40,15 @@ async function submit() {
 </template>
 
 <style scoped>
-.password { margin-bottom: 1.25rem; }
+.password { text-align: left; }
+.password > p:first-child { margin: 0; }
 label { display: block; margin-top: .9rem; }
-input { box-sizing: border-box; width: 100%; margin-top: .35rem; padding: .6rem; }
-small { display: block; margin-top: .5rem; color: #5b7075; }
-button { margin-top: 1rem; padding: .5rem 1rem; cursor: pointer; }
-.link { color: #1c5f9c; background: none; border: 0; text-decoration: underline; }
-p[role=alert] { margin: 1rem 0 0; }
+input { box-sizing: border-box; width: 100%; min-height: 2.75rem; margin-top: .35rem; padding: .5rem .75rem; border: 1px solid #b4c7d7; border-radius: .6rem; color: inherit; font: inherit; }
+input:focus-visible, button:focus-visible { outline: 2px solid #155b93; outline-offset: 2px; }
+small { display: block; margin-top: .5rem; color: #526f89; }
+button { width: 100%; min-height: 2.75rem; margin-top: 1.25rem; padding: .5rem 1rem; border: 0; border-radius: .6rem; color: white; background: #155b93; font: inherit; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+.link { margin-top: .25rem; color: #155b93; background: none; text-decoration: underline; }
+p[role=alert] { margin: 1rem 0 0; color: #b3261e; }
 code { word-break: break-all; }
 </style>

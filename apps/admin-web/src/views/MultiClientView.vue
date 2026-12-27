@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { clientPrograms, reason, type ClientPrograms, type DesktopOptions as Options, type DesktopPackage, type DownloadLimits } from '../api/clientPrograms';
 import { size } from '../api/dataSupply';
 import { beijing } from '../api/messages';
@@ -15,7 +15,8 @@ const desktop = computed(() => saved.value?.desktop), job = computed(() => deskt
 const mini = computed(() => saved.value?.mini), miniRunning = computed(() => mini.value?.job?.state === 'RUNNING');
 const running = computed(() => job.value?.state === 'RUNNING');
 const fresh = computed(() => !!desktop.value?.package && desktop.value.package.id !== desktop.value.published?.id);
-const choice = ref<Options | null>(null);
+/** The settings while their drawer is open; they count once they are saved. */
+const choice = ref<Options | null>(null), drawer = ref<HTMLDialogElement | null>(null), refused = ref('');
 const contents = (row: Options) => [row.data === 'NONE' ? '不带基础数据' : `带${row.countries.map(code => desktop.value?.countries.find(item => item.code === code)?.name ?? code).join('、')}${row.data === 'ALL' ? '全部' : '省级'}基础数据`,
   ...(row.simulator ? ['带仿真机'] : []), ...(row.projects ? ['带示例项目'] : [])].join('，');
 const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${row.signedBy ? '已签名，' : ''}${beijing(row.createdAt)} 生成`;
@@ -68,7 +69,6 @@ const { part, parts, openPart } = usePageParts(() => {
 let timer: ReturnType<typeof setTimeout> | undefined, open = true;
 function take(value: ClientPrograms) {
   saved.value = value; clearTimeout(timer);
-  choice.value ??= value.desktop.options;
   count.value ??= value.desktop.keep;
   if (!limits.value) { const { enabled, account, address, gigabytes } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes }; }
   if (running.value) followed.value = true;
@@ -87,6 +87,17 @@ async function run(work: () => Promise<ClientPrograms>, done = '') {
 }
 const confirm = () => asking.value === 'publish' ? run(() => clientPrograms.publish(target.value!.id), '已发布到下载页。')
   : run(clientPrograms.withdraw, '已退回，下载页恢复为原来的内容。');
+async function choose() {
+  choice.value = desktop.value!.options; refused.value = '';
+  await nextTick(); drawer.value?.showModal();
+}
+async function saveChoice() {
+  if (busy.value) return;
+  busy.value = true; error.value = notice.value = refused.value = '';
+  try { take(await clientPrograms.options(choice.value!)); notice.value = '生成设置已保存，下次生成时使用。'; drawer.value?.close(); }
+  catch (failure) { refused.value = failure instanceof Error ? failure.message : '没有保存，请稍后重试。'; }
+  finally { busy.value = false; }
+}
 function offer(row: DesktopPackage) { target.value = row; asking.value = 'publish'; }
 const limits = ref<{ -readonly [key in keyof DownloadLimits]: DownloadLimits[key] } | null>(null);
 const countable = computed(() => Number.isInteger(count.value) && count.value! >= 2 && count.value! <= 100);
@@ -142,6 +153,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
           <dt>最新版本</dt><dd>{{ desktop.available ? desktop.available.version : '还没有查到' }}</dd>
           <dt>最近生成</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
           <dt>下载页</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '没有使用本站生成的安装包' }}</dd>
+          <dt>生成设置</dt><dd data-chosen>{{ contents(desktop.options) }}</dd>
           <dt>代码签名</dt><dd data-signing>{{ signature }}。<a href="#/site-config">{{ desktop.signing.ready ? '修改' : '到系统配置填写' }}</a></dd>
         </dl>
         <p v-if="behind" class="muted" data-behind>网站已经是 {{ saved.site.current!.version }}。同一版本的桌面程序通常晚半小时左右做好，可以稍后点“检查新版本”。</p>
@@ -159,12 +171,14 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
             <button type="button" class="quiet" :disabled="busy" @click="asking = null">取消</button></div>
         </div>
         <div v-else class="actions">
+          <button type="button" :class="{ quiet: fresh && !desktop.outdated }" :disabled="busy || running || !desktop.available" data-generate @click="run(() => clientPrograms.generate(desktop!.options))">生成桌面端</button>
+          <button type="button" class="quiet" :disabled="busy" data-settings @click="choose">生成设置</button>
           <button v-if="desktop.package" type="button" class="quiet" :disabled="busy || running" data-download @click="download(desktop.package)">下载试装</button>
           <button v-if="fresh" type="button" :disabled="busy || running" data-publish @click="offer(desktop.package!)">发布到下载页</button>
           <button v-if="desktop.published" type="button" class="quiet" :disabled="busy || running" data-withdraw @click="asking = 'withdraw'">{{ desktop.previous ? '退回上一版' : '不再提供' }}</button>
           <button type="button" class="quiet" :disabled="busy || running || saved.checking || saved.updater !== 'READY'" data-check @click="run(clientPrograms.check)">{{ saved.checking ? '正在检查…' : '检查新版本' }}</button>
         </div>
-        <label class="automatic"><input type="checkbox" :checked="desktop.automatic !== 'OFF'" :disabled="busy" data-automatic @change="run(() => clientPrograms.automatic(($event.target as HTMLInputElement).checked))">有新版本时，自动生成安装包并更新下载页</label>
+        <label class="automatic"><input type="checkbox" :checked="desktop.automatic !== 'OFF'" :disabled="busy" data-automatic @change="run(() => clientPrograms.automatic(($event.target as HTMLInputElement).checked))">有新版本时，按生成设置自动生成，并更新下载页</label>
         <p v-if="desktop.automatic === 'WAITING'" class="muted" data-automatic-waiting>先由您试装并发布一次，之后的新版本才会自动更新。</p>
         <p v-if="desktop.published" class="muted">用户主要从网盘下载：把安装包传到网盘，再到<button type="button" class="link" @click="openPart('download')">桌面端下载页</button>更新版本号。{{ cloud }}</p>
       </section>
@@ -180,12 +194,14 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
         <p class="muted">满了这个数量，才删除最早的一个，最多 100 个。最新的和下载页正在提供的不会删除。<template v-if="countable && count! < desktop.packages.length">改小以后，多出来的安装包会马上删除。</template></p>
         <p class="muted" data-space>最大的一个 {{ size(desktop.space.each) }}，留满 {{ countable ? count : desktop.keep }} 个约需 {{ size(desktop.space.each * (countable ? count! : desktop.keep)) }}。现在共占 {{ size(desktop.space.used) }}，服务器还剩 {{ size(desktop.space.free) }}。空间不够时会停止生成并提示，不会提前删除。</p>
       </section>
-      <section v-if="!running && !asking" class="card" data-choices>
-        <h3>{{ desktop.package ? '重新生成' : '生成安装包' }}</h3>
-        <DesktopOptions v-model="choice!" :desktop="desktop" :disabled="busy" :upload="upload" @samples="addSamples" @cancel="sending?.abort()" />
-        <div class="actions"><button type="button" :disabled="busy || !desktop.available || choice!.data !== 'NONE' && !choice!.countries.length" data-generate @click="run(() => clientPrograms.generate(choice!))">{{ desktop.package ? '按这些选择重新生成' : '生成安装包' }}</button></div>
-        <p class="muted">自动生成的新版本也按最近一次的选择。</p>
-      </section>
+      <dialog v-if="choice" ref="drawer" class="drawer" aria-labelledby="desktop-settings-title" data-choices @close="choice = null" @cancel="busy && $event.preventDefault()">
+        <h3 id="desktop-settings-title">桌面端生成设置</h3>
+        <p class="muted">保存后，手动生成和自动生成都按这里的设置。已经生成的安装包不变。</p>
+        <DesktopOptions v-model="choice" :desktop="desktop" :disabled="busy" :upload="upload" @samples="addSamples" @cancel="sending?.abort()" />
+        <p v-if="refused" class="notice error" role="alert">{{ refused }}</p>
+        <div class="actions"><button type="button" :disabled="busy || choice.data !== 'NONE' && !choice.countries.length" data-save @click="saveChoice">保存</button>
+          <button type="button" class="quiet" :disabled="busy" data-close @click="drawer?.close()">取消</button></div>
+      </dialog>
       </PagePart>
       <PagePart :active="part === 'download'"><section class="catalog-view settings-view"><DownloadPageSettings :key="settings" @saved="run(clientPrograms.load)" /></section>
       <section v-if="limits" class="card limits" data-limits>
@@ -263,7 +279,8 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
 .automatic { display: flex; align-items: center; gap: .5rem; }
 .card button.link { text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-form.automatic { flex-wrap: wrap; }
+form.automatic { flex-wrap: wrap; align-items: flex-end; }
+dialog .actions { position: sticky; bottom: calc(-1 * var(--yhc-card-padding)); margin-bottom: calc(-1 * var(--yhc-card-padding)); padding-block: .75rem; background: var(--yhc-surface); }
 .automatic input[type='number'] { width: 5rem; }
 .limits label { white-space: nowrap; }
 .limits form + p { margin-top: 1rem; }

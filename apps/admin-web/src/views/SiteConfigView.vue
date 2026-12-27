@@ -40,7 +40,8 @@ onUnmounted(() => clearTimeout(timer));
 
 const mark = (isSet: boolean) => isSet ? { state: '已设置' } : { state: '未设置', todo: true };
 /** The cards of the accounts in configSections, with how each one stands now. */
-const accounts = (group: ConfigGroup, section: string): Part[] => configSections.filter(row => row.group === group).map(row => {
+const shown = computed(() => configSections.filter(row => row.key !== 'publish' || config.value?.publisher));
+const accounts = (group: ConfigGroup, section: string): Part[] => shown.value.filter(row => row.group === group).map(row => {
   const source = config.value?.sections[row.key].source;
   return { key: row.key, title: row.title, icon: row.icon, text: row.use, section,
     ...(source === 'ADMIN' ? { state: '已设置' } : source === 'SERVER' ? { state: '使用服务器上的文件' } : source ? { state: '未设置' } : {}) };
@@ -85,7 +86,7 @@ const missing = computed(() => config.value ? [
     </template>
     <PagePart :active="part === 'password'"><OwnerPassword /></PagePart>
     <template v-if="config">
-      <PagePart v-for="section in configSections" :key="section.key" :active="part === section.key"><SiteConfigSection :section="section" :config="config" @saved="take" /></PagePart>
+      <PagePart v-for="section in shown" :key="section.key" :active="part === section.key"><SiteConfigSection :section="section" :config="config" @saved="take" /></PagePart>
       <PagePart :active="part === 'verification'"><VerificationFiles :config="config" @saved="take" /></PagePart>
     </template>
     <div v-show="['ai', 'update-time', 'articles'].includes(part)" class="catalog-view settings-view">

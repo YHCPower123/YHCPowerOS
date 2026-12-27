@@ -202,7 +202,7 @@ def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatc
     assert TestClient(client).get(DOWNLOAD + "x?until=1&key=1").status_code == 404
     staff = Person("2", "小王", roles=("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"))
     assert refusal(staff, "GET", PREFIX) == refusal(staff, "POST", PREFIX + "/desktop/generate") == "ADMIN_OWNER_REQUIRED"
-    assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端生成管理", "生成安装包")
+    assert change("POST", PREFIX + "/desktop/generate")[:2] == ("多端生成管理", "生成桌面端")
 
 
 def test_newer_versions_reach_the_download_page_by_themselves(site, monkeypatch):
@@ -253,6 +253,9 @@ def test_the_owner_chooses_data_and_simulator_from_what_this_site_has(site, monk
     for options in ({"data": "ALL", "countries": ["CN"]}, {"data": "PROVINCE", "countries": ["CN", "VN"]}, {"data": "PROVINCE"}):
         assert generate(**options).json()["detail"] == "DESKTOP_DATA_MISSING"
     assert generate(simulator=True).json()["detail"] == "DESKTOP_SAMPLE_MISSING"
+    choose = lambda **options: site.client.post(PREFIX + "/desktop/options", json=options)
+    assert choose(data="PROVINCE", countries=["VN"]).json()["detail"] == "DESKTOP_DATA_MISSING"
+    assert choose(simulator=True).json()["detail"] == "DESKTOP_SAMPLE_MISSING"
     assert generate(language="en").status_code == 422
     assert site.client.put(PREFIX + "/desktop/sample/reference.gz", content=b"other").json()["detail"] == "DESKTOP_SAMPLE_INVALID"
     assert site.client.put(PREFIX + "/desktop/sample/other.gz", content=b"x").status_code == 422
@@ -280,6 +283,9 @@ def test_the_owner_chooses_data_and_simulator_from_what_this_site_has(site, monk
         content = inner.read(name)
         assert (hashlib.sha256(content).hexdigest(), len(content)) == (sha, int(size))
     assert site.generate()["package"]["data"] == "PROVINCE"  # the last choice stays, also for renewals
+    value = choose(simulator=True).json()["desktop"]  # Saved alone, nothing is made.
+    assert value["options"]["simulator"] and value["options"]["data"] == "NONE" and len(value["packages"]) == 2
+    assert site.generate()["package"]["data"] == "NONE"
 
 
 def test_installed_programs_get_the_published_files_one_by_one(site):

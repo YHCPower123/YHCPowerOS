@@ -49,7 +49,7 @@ const pick = (name: string, event: Event) => run(async () => {
   draft[name] = text;
   message.value = '已读出二维码里的密钥，请点“保存”。';
 });
-const checkLabel = computed(() => ({ storage: '试一次读写', signing: '请 Certum 核对' } as Record<string, string>)[props.section.key] ?? '请微信核对');
+const checkLabel = computed(() => ({ storage: '试一次读写', signing: '请 Certum 核对', publish: '请 GitHub 核对' } as Record<string, string>)[props.section.key] ?? '请微信核对');
 const copy = () => run(async () => { await navigator.clipboard.writeText(address.value!); message.value = '地址已复制。'; });
 </script>
 
@@ -58,6 +58,7 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
     <p>{{ section.use }}</p>
     <form :aria-busy="busy" @submit.prevent="save">
       <p class="hint">在哪里找：{{ section.where }}</p>
+      <p v-if="section.link"><a :href="section.link.address" target="_blank" rel="noopener noreferrer">{{ section.link.text }}</a></p>
       <p v-if="state.source === 'SERVER'" class="hint">现在用的是安装时放在服务器上的文件，可以正常使用。在这里填写并保存后，改用这里的内容。</p>
       <p v-if="section.key === 'alipay' && config.alipaySandbox" class="hint">这是测试环境，请填支付宝沙箱应用的信息，不会真的收款。</p>
       <p v-if="address" class="address">{{ section.address }}：<code>{{ address }}</code> <button type="button" class="quiet" :disabled="busy" @click="copy">复制</button></p>

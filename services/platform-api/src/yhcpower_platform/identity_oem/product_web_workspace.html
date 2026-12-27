@@ -36,8 +36,8 @@
   #cloud-projects{display:grid;gap:.5rem;margin:.7rem 0}#cloud-projects button{text-align:left}
   #cloud-files{padding-left:1.25rem;overflow-wrap:anywhere}
   .catalog-panel{margin-top:.75rem}
-  #login-dialog{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));color:inherit;border:1px solid #bfd1e4;border-radius:1rem;padding:1rem;box-shadow:0 16px 50px #24476940}
-  #login-dialog::backdrop{background:#122e4b55}#login-frame{display:block;width:100%;height:min(29rem,64dvh);border:0}
+  #login-dialog{box-sizing:border-box;width:min(24rem,calc(100% - 2rem));color:inherit;border:1px solid #bfd1e4;border-radius:1rem;padding:1rem;box-shadow:0 16px 50px #24476940}
+  #login-dialog::backdrop{background:#122e4b55}#login-dialog:focus{outline:none}#login-frame{display:block;margin-top:.5rem;width:100%;height:17rem;border:0}
   #login-dialog #mini-auth{padding:1rem 0 0}
   .catalog-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.6rem;margin-block:.85rem}
   .catalog-items .catalog-card{display:grid;align-content:start;gap:.25rem;padding:.65rem .8rem;min-width:0;text-align:left;color:#142d46;background:#f7fbff;border-color:#c6d7e8;border-radius:.7rem;overflow-wrap:anywhere}
@@ -285,7 +285,7 @@
     </div>
   </section>
 </main>
-<dialog id="login-dialog" aria-labelledby="login-title">
+<dialog id="login-dialog" tabindex="-1" aria-labelledby="login-title">
   <div class="drawer-heading"><h2 id="login-title">登录后继续</h2><button class="back" type="button" id="cancel-login">关闭</button></div>
   <iframe id="login-frame" title="微信扫码登录" hidden></iframe>
   <div id="mini-auth" hidden><button id="start-mini" type="button">微信登录</button><p id="mini-status" role="status"></p></div>
@@ -520,6 +520,7 @@
     byId('mini-status').textContent = '';
     if (!miniEntry) frame.src = '/login?inline=1';
     dialog.showModal();
+    dialog.focus();
   }
   function withSession(action) {
     if (currentAccount) return action();
@@ -542,9 +543,9 @@
     if(action)await action();
   }
   window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.source === frame.contentWindow && event.data?.type === 'yhcpower-signed-in') {
-      completeLogin().catch(() => {});
-    }
+    if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
+    if (event.data?.type === 'yhcpower-signed-in') completeLogin().catch(() => {});
+    if (event.data?.type === 'yhcpower-login-size') frame.style.height = event.data.height + 'px';
   });
   byId('start-mini').addEventListener('click', () => {
     const native = window.wx?.miniProgram;

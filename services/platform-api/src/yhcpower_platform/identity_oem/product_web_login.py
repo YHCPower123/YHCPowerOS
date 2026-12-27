@@ -454,7 +454,7 @@ class WebLogin:
                 for key, scan in list(scans.items()):
                     if scan.expires <= now:
                         scans.pop(key, None)
-                if len(scans) >= 64:
+                if len(scans) >= 512:
                     raise HTTPException(429, "WEB_SCAN_LIMIT", headers=HEADERS)
                 challenge = await call(official.web_start if self.mini_product else official.start)
                 remaining = datetime.fromisoformat(challenge["expiresAt"]).timestamp() - time()
