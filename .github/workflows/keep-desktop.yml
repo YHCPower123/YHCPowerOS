@@ -1,0 +1,36 @@
+# 把某一次做好的通用桌面程序留下来，以后每次制作都检查能不能从它直接升级到新版（test-desktop-upgrade.yml）。
+# 制作记录里的文件只保留 3 天，所以放到「升级检查用的旧版本」这个预发布里。里面没有基础数据，也不属于哪个网站。
+name: 留下旧版桌面程序
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 发布桌面程序的运行编号，几个用空格隔开（网址里 /actions/runs/ 后面的数字）
+        type: string
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  keep:
+    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          gh release view desktop-upgrade-check > /dev/null 2>&1 || gh release create desktop-upgrade-check --prerelease --latest=false \
+            --title 升级检查用的旧版本 --notes '制作新版时，用这些旧版本检查能不能直接升级。它们不是安装包，请不要下载使用。'
+          for run in $RUNS; do
+            commit=$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)
+            version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$commit" -H 'Accept: application/vnd.github.raw' | jq -r .version)
+            gh run download "$run" --name desktop --dir "old/$version"
+            gzip -9 < "old/$version/desktop.tar" > "old/$version.tar.gz"
+            gh release upload desktop-upgrade-check "old/$version.tar.gz" --clobber
+          done

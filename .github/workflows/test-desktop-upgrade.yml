@@ -1,0 +1,59 @@
+# 很久没有更新的电脑：装上真正的旧版本，直接升级到刚做好的新版。旧版本由 keep-desktop.yml 留下。
+# 发布桌面程序时自动运行，没有通过就不发布；也可以手动运行，检查以前做好的一次。
+name: 检查旧版直接升级
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 发布桌面程序的运行编号
+        type: string
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: 旧版本
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir new old
+          tar -xf desktop.tar -C new
+          gh release download desktop-upgrade-check --pattern '*.tar.gz' --dir old
+          for file in old/*.tar.gz; do mkdir "${file%.tar.gz}"; tar -xzf "$file" -C "${file%.tar.gz}"; rm "$file"; done
+      - name: 直接升级
+        shell: pwsh
+        run: Get-ChildItem old -Directory | ForEach-Object { ./scripts/release/Test-OldUpgrade.ps1 -Old (Join-Path $_ desktop) -Version $_.Name -Desktop new/desktop -Output out/check }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-upgrade
+          path: out/check
+          retention-days: 3
+          if-no-files-found: ignore

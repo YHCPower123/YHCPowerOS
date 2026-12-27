@@ -83,6 +83,14 @@ jobs:
           path: desktop.tar
           retention-days: 3
 
+  # 很久没有更新的电脑也要能直接升级到这一版。
+  upgrade:
+    needs: build
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/test-desktop-upgrade.yml
+
   # 和最近几版比较，用户升级时只下载差异。用到别人写的比较程序，所以和签名分开。没有算出来时照样发布，用户下载整个文件。
   patches:
     needs: build
@@ -137,8 +145,8 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [build, signer, patches]
-    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' && needs.signer.result == 'success' || inputs.channel == 'stable')
+    needs: [build, signer, patches, upgrade]
+    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' && needs.signer.result == 'success' && needs.upgrade.result == 'success' || inputs.channel == 'stable')
     runs-on: ubuntu-24.04
     timeout-minutes: 340 # 第一次同步到 Gitee 很慢，可以在 Gitee 仓库页面点同步按钮代替
     permissions:
