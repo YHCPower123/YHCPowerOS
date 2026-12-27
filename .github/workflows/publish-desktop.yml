@@ -83,6 +83,33 @@ jobs:
           path: desktop.tar
           retention-days: 3
 
+  # 和最近几版比较，用户升级时只下载差异。用到别人写的比较程序，所以和签名分开。没有算出来时照样发布，用户下载整个文件。
+  patches:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: |
+          python -m pip install --only-binary :all: bsdiff4==1.4.4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop
+      - run: |
+          tar -xf desktop.tar -C "$RUNNER_TEMP"
+          python scripts/release/desktop-patches.py "$RUNNER_TEMP/desktop" patches
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: patches
+          path: patches
+          retention-days: 3
+
   # 总后台「代码签名」用的工具，在各网站自己的服务器上运行。它是别人写的开源程序（MIT），不是 Certum 官方的，
   # 所以固定到看过的一份源码，自己编译。换版本前先看两个提交之间的改动。
   signer:
@@ -110,7 +137,7 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [build, signer]
+    needs: [build, signer, patches]
     if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' && needs.signer.result == 'success' || inputs.channel == 'stable')
     runs-on: ubuntu-24.04
     timeout-minutes: 340 # 第一次同步到 Gitee 很慢，可以在 Gitee 仓库页面点同步按钮代替
@@ -132,6 +159,12 @@ jobs:
         with:
           name: signer
           path: signer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.channel != 'stable'
+        continue-on-error: true
+        with:
+          name: patches
+          path: patches
       - name: 签名并发布
         env:
           SITE_SIGNING_KEY: ${{ secrets.SITE_SIGNING_KEY }}
@@ -142,6 +175,7 @@ jobs:
           if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py desktop-stable ${VERSION:+"$VERSION"}; exit; fi
           tar -xf desktop.tar -C "$RUNNER_TEMP"
           mv signer "$RUNNER_TEMP/desktop/signer"
+          if [ -f patches/index.json ]; then mv patches "$RUNNER_TEMP/desktop/patches"; else echo "::warning::没有算出和旧版本的差异，这一版升级时要下载整个文件"; fi
           python scripts/release/site-publish.py desktop "$RUNNER_TEMP/desktop" "$(git rev-parse --short=7 HEAD)"
       - name: 同步到 Gitee
         env:

@@ -2,7 +2,10 @@
 
 Only the standard library: the build of the general program uses this file as well, to install the result once.
 """
+from base64 import b64encode
 import hashlib
+import json
+import os
 import struct
 from pathlib import Path
 from typing import Callable
@@ -115,6 +118,74 @@ def update_files(package: Path, version: str) -> dict:
                               "packedBytes": entry.compress_size, "packed": entry.compress_type == ZIP_DEFLATED,
                               "start": start(base + entry.header_offset)})
     return {"version": version, "files": files}
+
+
+def _keep(content: bytes, folder: Path) -> str:
+    sha = hashlib.sha256(content).hexdigest()
+    try:
+        os.utime(folder / sha)  # Unused files go after a while: this one is used again.
+    except FileNotFoundError:
+        folder.mkdir(exist_ok=True)
+        temporary = folder / f"{sha}.new"
+        temporary.write_bytes(content)
+        os.replace(temporary, folder / sha)
+    return sha
+
+
+def components(program: Path, folder: Path) -> dict[str, str]:
+    """What the program fetches only when it is used, by its name; kept in `folder` by its checksum."""
+    names = {path.name.split(".part")[0] for path in program.glob("components/*")}
+    return {name: _keep(b"".join(part.read_bytes() for part in _parts(program / "components" / name)), folder) for name in sorted(names)}
+
+
+def _general(content: bytes, form: dict) -> tuple[bytes, bytes] | None:
+    """The general program inside a signed one, and what the signature had put into its header.
+
+    Signing writes the checksum and the place of the signature, and appends the signature (desktop-patches.py)."""
+    size, head = form["sizeBytes"], bytes.fromhex(form["head"])
+    if len(head) != 12 or len(content) < size:
+        return None
+    try:
+        optional = struct.unpack_from("<I", content, 60)[0] + 24
+        directory = optional + (128 if struct.unpack_from("<H", content, optional)[0] == 0x10B else 144)
+    except struct.error:
+        return None
+    general, places = bytearray(content[:size]), ((optional + 64, head[:4]), (directory, head[4:]))
+    if directory + 8 > size:
+        return None
+    seal = b"".join(bytes(general[place:place + len(part)]) for place, part in places)
+    for place, part in places:
+        general[place:place + len(part)] = part
+    return (bytes(general), seal) if hashlib.sha256(general).hexdigest() == form["sha256"] else None
+
+
+def patches(program: Path, listed: dict, signed: Path | None, folder: Path) -> list[dict]:
+    """The differences to earlier versions that fit this package; `seal` puts this site's signature on the result."""
+    try:
+        rows = json.loads((program / "patches/index.json").read_text(encoding="utf-8"))["patches"]
+    except FileNotFoundError:  # made by an earlier version
+        return []
+    files, found, seals = {row["name"]: row for row in listed["files"]}, [], {}
+    for row in rows:
+        name, target = row["name"], files.get(row["name"])
+        if not target or row["packedBytes"] >= target["packedBytes"]:
+            continue
+        if target["sha256"] == row["to"]["sha256"]:
+            seal = None
+        elif signed and (signed / "program" / name).is_file():
+            if name not in seals:
+                content = (signed / "program" / name).read_bytes()
+                general = _general(content, row["to"])
+                seals[name] = general and {"head": general[1].hex(), "tail": b64encode(content[row["to"]["sizeBytes"]:]).decode()}
+            if not (seal := seals[name]):
+                continue
+        else:
+            continue
+        content = (program / "patches" / row["sha256"]).read_bytes()
+        if _keep(content, folder) != row["sha256"] or len(content) != row["packedBytes"]:
+            raise Problem("DESKTOP_PROGRAM_DAMAGED")
+        found.append({**row, "seal": seal})
+    return found
 
 
 def _entry(name: str):

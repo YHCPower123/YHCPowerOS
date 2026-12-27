@@ -5,7 +5,7 @@ import { billFileProblem, billZipMatchesMeter, readBillFiles, recordedBillMonth,
 import { billNumber } from '../../application/couplingBill';
 import type { EnergyBillInput } from '../../application/couplingTypes';
 import { defaultDesktopBrandName, useConversationNames } from '../../application/desktopBrand';
-import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
+import { inspectBills, readerProblem } from '../../infrastructure/billReader';
 import AiRecognitionDialog from './AiRecognitionDialog.vue';
 
 const props = defineProps<{ bill: EnergyBillInput; meterNumber?: string | null; allowFirstMeter?: boolean; retainFile?: ((file: File) => Promise<void>) | undefined }>();
@@ -16,6 +16,7 @@ const documents = shallowRef<readonly File[]>([]);
 const result = shallowRef<BillZipReviewData>();
 const busy = ref(false);
 const error = ref('');
+const download = ref('');
 let active = true;
 onBeforeUnmount(() => { active = false; });
 
@@ -45,13 +46,12 @@ async function recognize(files: File[], accept: () => void) {
   try {
     const input = await readBillFiles(files);
     if (!active) return;
-    const data = await invokeDesktopCommand<BillZipReviewData>('inspect_desktop_bill_archives', input);
+    const data = await inspectBills(input, text => { download.value = text; });
     if (active) result.value = data;
   } catch (reason) {
-    if (active) error.value = String(reason).includes('BILL_ZIP_READER_UNAVAILABLE')
-      ? '暂时无法读取电费单，请重启桌面端后再试。'
-      : '读取电费单失败。请检查文件格式和内容后重试。';
+    if (active) error.value = readerProblem(reason) || '读取电费单失败。请检查文件格式和内容后重试。';
   } finally {
+    download.value = '';
     if (active) busy.value = false;
   }
 }
@@ -83,7 +83,7 @@ async function apply() {
       <b>{{ names?.user ?? '访客' }}</b>
       <p v-for="(file, index) in documents" :key="index">{{ file.name || '粘贴的附件' }}</p>
     </div>
-    <p v-if="busy" role="status">正在处理电费单…</p>
+    <p v-if="busy" role="status">{{ download || '正在处理电费单…' }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="result" class="approved-conversation-reply bill-ai-candidate" aria-label="识别结果">
       <b>{{ names?.assistant ?? defaultDesktopBrandName }}</b>

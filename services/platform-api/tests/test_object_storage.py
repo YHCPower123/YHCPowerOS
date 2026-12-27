@@ -2,22 +2,28 @@
 import asyncio
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import os
 import threading
 from urllib.parse import parse_qs, urlsplit
+import zlib
 
+import httpx
 import pytest
 
 from test_client_programs import DOWNLOAD, PREFIX, SIGNED_IN, WEB, site  # noqa: F401
-from yhcpower_platform import object_storage
-from yhcpower_platform.client_programs import CloudCopies
+from yhcpower_platform import client_programs, download_limits, object_storage
+from yhcpower_platform.client_programs import UPDATE, CloudCopies
+from yhcpower_platform.download_limits import GB, DownloadLimits, Limits
 from yhcpower_platform.object_storage import ObjectStorage
 
 VALUE = {"secretId": "AKID" + "a" * 28, "secretKey": "b" * 32, "bucket": "sun-1250000000", "region": "ap-guangzhou"}
+WITH_CDN = {**VALUE, "cdnDomain": "dl.sun.example", "cdnKey": "cdnkey1"}
 
 
 @pytest.fixture
 def bucket(monkeypatch):
-    files, answer = {}, {"status": 200}
+    files, answer, named = {}, {"status": 200}, {}
+    answer["named"] = named
 
     class Cloud(BaseHTTPRequestHandler):
         def do_PUT(self):
@@ -25,9 +31,20 @@ def bucket(monkeypatch):
             content = self.rfile.read(int(self.headers["Content-Length"]))
             if answer["status"] == 200:
                 files[self.path] = content
+                named[self.path] = self.headers.get("Content-Disposition")
             self.send_response(answer["status"])
             self.send_header("ETag", '"%s"' % hashlib.md5(content).hexdigest())
             self.end_headers()
+
+        def do_GET(self):
+            """The CDN in front of the bucket."""
+            path, _, query = self.path.partition("?sign=")
+            given = query.split("-") if query else []
+            right = len(given) == 4 and given[3] == hashlib.md5(f"{path}-{'-'.join(given[:3])}-{answer.get('key', 'cdnkey1')}".encode()).hexdigest()
+            content = files.get(path, b"") if right or answer.get("open") else b""
+            self.send_response(answer.get("cdn", 200) if content else 403)
+            self.end_headers()
+            self.wfile.write(content)
 
         def do_DELETE(self):
             files.pop(self.path, None)
@@ -82,6 +99,54 @@ def test_the_published_installer_comes_from_the_bucket_and_old_ones_leave_it(sit
         publish(site.generate()["package"])
         asyncio.run(copies.sync())
     assert len(files) == 2 and path not in files
+
+
+def test_installed_programs_are_sent_to_the_cdn(site, bucket, monkeypatch):  # noqa: F811
+    files, answer = bucket
+    monkeypatch.setattr(object_storage, "CDN", object_storage.ENDPOINT)
+    monkeypatch.setattr(ObjectStorage, "configured", classmethod(lambda cls: cls(WITH_CDN)))
+    monkeypatch.setattr(client_programs, "COPIED", 1000)
+    site.report()
+    site.program()
+    (site.updater / "desktop/program/resources/model.bin.part00").write_bytes(content := os.urandom(3000))
+    for index in (1, 2):
+        (site.updater / f"desktop/program/resources/model.bin.part0{index}").unlink()
+    manifest = site.updater / "desktop/manifest.txt"
+    manifest.write_text(manifest.read_text().replace(hashlib.sha256(b"x" * 3000).hexdigest(), hashlib.sha256(content).hexdigest()))
+    package = site.generate()["package"]
+    site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish")
+    rows = {row["name"]: row for row in site.client.get(UPDATE).json()["files"]}
+    ask = lambda name, query="?form=2": site.client.get(f"{UPDATE}/{rows[name]['sha256']}{query}", follow_redirects=False)
+    assert ask("resources/model.bin").status_code == 200  # not copied yet
+    asyncio.run(CloudCopies(site.packages).sync())
+    assert len(files) == 2 and answer["named"][f"/yhcpoweros/desktop/{package['id']}.zip"].startswith("attachment; filename*=UTF-8''")
+    sent = ask("resources/model.bin")
+    assert sent.status_code == 302
+    assert zlib.decompress(httpx.get(sent.headers["location"]).content, -15) == content
+    assert ask("installer.exe").status_code == 200  # too small for a copy
+    for query in ("", "?form=2&direct=true"):  # programs up to 0.2.36, and those that cannot reach the CDN
+        assert zlib.decompress(ask("resources/model.bin", query).content, -15) == content
+
+
+def test_the_daily_amount_for_updates(tmp_path, monkeypatch):
+    monkeypatch.setattr(download_limits, "UPDATE_BYTES", 3 * GB)
+    limits = DownloadLimits(tmp_path)
+    limits.save(Limits(updates=4))
+    assert [limits.update("a", 2 * GB), limits.update("a", 2 * GB), limits.updates_full()] == [None, "DOWNLOAD_LIMIT_ADDRESS", None]
+    assert [limits.update("b", 2 * GB), limits.update("c", 1)] == [None, "DOWNLOAD_LIMIT_DAY"]
+    assert limits.updates_full() == {"bytes": 4 * GB, "gigabytes": 4} and limits.view()["updateBytes"] == 4 * GB
+
+
+def test_the_cdn_is_tried_with_the_bucket(bucket, monkeypatch):
+    files, answer = bucket
+    monkeypatch.setattr(object_storage, "CDN", object_storage.ENDPOINT)
+    check = lambda: asyncio.run(ObjectStorage(WITH_CDN).check())
+    assert check() == "OK" and not files
+    for change, result in (({"open": True}, "STORAGE_CDN_OPEN"), ({"key": "other"}, "STORAGE_CDN_KEY"), ({"cdn": 404}, "STORAGE_CDN_SOURCE")):
+        answer.update(change)
+        assert check() == result
+        for key in change:
+            del answer[key]
 
 
 def test_the_owner_can_try_the_bucket(bucket):

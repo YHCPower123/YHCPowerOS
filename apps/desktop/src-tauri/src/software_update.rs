@@ -124,7 +124,7 @@ fn site_updates(app:&tauri::AppHandle)->Result<PathBuf,String>{
  site_software_update::updates_folder(&app.path().app_local_data_dir().map_err(|_|"SOFTWARE_STAGE_UNAVAILABLE")?)
 }
 async fn check_site(app:&tauri::AppHandle,state:&SoftwareUpdates,session_epoch:u64,origin:&str)->Result<Value,String>{
- let mut response=client()?.get(format!("{origin}{}",site_software_update::PATH)).timeout(Duration::from_secs(20)).send().await.map_err(|_|"SOFTWARE_CHECK_FAILED")?;
+ let mut response=client()?.get(format!("{origin}{}{}",site_software_update::PATH,site_software_update::FORM)).timeout(Duration::from_secs(20)).send().await.map_err(|_|"SOFTWARE_CHECK_FAILED")?;
  let current=version(app);
  // A website that does not hand out installers this way yet.
  if response.status()==reqwest::StatusCode::NOT_FOUND{return finish_check(app,state,session_epoch,current,None,None);}
@@ -135,21 +135,31 @@ async fn check_site(app:&tauri::AppHandle,state:&SoftwareUpdates,session_epoch:u
  let held={let pending=state.pending.lock().map_err(|_|"SOFTWARE_BUSY")?;pending.candidate.clone().filter(|_|pending.release.as_ref()==Some(&UpdateRelease::Site(release.clone())))};
  let candidate=match held{Some(candidate)=>candidate,None=>{
   let (listed,root)=(release.clone(),green_software_update::root()?);
-  let size=tauri::async_runtime::spawn_blocking(move||site_software_update::Plan::new(listed,&root).map(|plan|plan.download_size())).await.map_err(|_|"SOFTWARE_CHECK_FAILED")??;
+  let size=tauri::async_runtime::spawn_blocking(move||site_software_update::Plan::new(listed,&root,true).map(|plan|plan.download_size())).await.map_err(|_|"SOFTWARE_CHECK_FAILED")??;
   Candidate{id:uuid::Uuid::new_v4().to_string(),current_version:current.clone(),version:target,notes:String::new(),size_bytes:size}
  }};
  finish_check(app,state,session_epoch,current,Some(candidate),Some(UpdateRelease::Site(release)))
 }
 async fn download_site(app:&tauri::AppHandle,epoch:u64,release:site_software_update::Release,progress:&tauri::ipc::Channel<Progress>)->Result<tempfile::TempDir,String>{
+ // A difference that does not fit costs one more download, never the update.
+ match download_site_files(app,epoch,release.clone(),progress,true).await{
+  Err(error) if error=="SOFTWARE_PATCH_REFUSED"=>download_site_files(app,epoch,release,progress,false).await,
+  result=>result,
+ }
+}
+async fn download_site_files(app:&tauri::AppHandle,epoch:u64,release:site_software_update::Release,progress:&tauri::ipc::Channel<Progress>,patches:bool)->Result<tempfile::TempDir,String>{
  let origin=site::current().ok_or("SOFTWARE_CHANNEL_REFUSED")?.origin;
  let (updates,root)=(site_updates(app)?,green_software_update::root()?);
  site_software_update::clean(&updates);
- let plan=tauri::async_runtime::spawn_blocking(move||site_software_update::Plan::new(release,&root)).await.map_err(|_|"SOFTWARE_VERIFY_FAILED")??;
+ let plan=tauri::async_runtime::spawn_blocking(move||site_software_update::Plan::new(release,&root,patches)).await.map_err(|_|"SOFTWARE_VERIFY_FAILED")??;
  plan.check_space(&updates)?;
  let job=tempfile::Builder::new().prefix("job-").tempdir_in(&updates).map_err(|_|"SOFTWARE_STAGE_UNAVAILABLE")?;
  let (mut received,total)=(0u64,plan.download_size());
  for artifact in plan.downloads(origin){download_artifact(app,epoch,&artifact,&job.path().join(&artifact.sha256),&mut received,total,progress).await?;}
- tauri::async_runtime::spawn_blocking(move||plan.assemble(job.path()).map(|_|job)).await.map_err(|_|"SOFTWARE_VERIFY_FAILED")?
+ tauri::async_runtime::spawn_blocking(move||match plan.assemble(job.path()){
+  Err(_) if plan.uses_patches()=>Err("SOFTWARE_PATCH_REFUSED".into()),
+  result=>result.map(|_|job),
+ }).await.map_err(|_|"SOFTWARE_VERIFY_FAILED")?
 }
 fn finish_check(app:&tauri::AppHandle,state:&SoftwareUpdates,session_epoch:u64,current:String,candidate:Option<Candidate>,release:Option<UpdateRelease>)->Result<Value,String>{
  require_epoch(&app,session_epoch)?;
@@ -160,35 +170,50 @@ fn finish_check(app:&tauri::AppHandle,state:&SoftwareUpdates,session_epoch:u64,c
  Ok(json!({"currentVersion":current,"candidate":candidate,"checkedAtMs":at}))
 }
 async fn download_artifact(app:&tauri::AppHandle,epoch:u64,artifact:&Artifact,path:&std::path::Path,received:&mut u64,total:u64,progress:&tauri::ipc::Channel<Progress>)->Result<(),String>{
- use std::io::Write;
- let http=client()?;
  let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(path).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
  let starting_progress=*received;
- let mut size=0u64;
- for _ in 0..3{
+ fetch(artifact,&mut file,0,&mut |size|{
   require_epoch(app,epoch)?;
-  let mut request=http.get(&artifact.url).timeout(Duration::from_secs(900));
-  if size>0{request=request.header(reqwest::header::RANGE,format!("bytes={size}-"));}
-  let mut response=match request.send().await{Ok(response)=>response,Err(_)=>continue};
+  let _=progress.send(Progress{downloaded_bytes:starting_progress+size,total_bytes:total});
+  Ok(())
+ }).await?;
+ require_epoch(app,epoch)?;
+ *received=starting_progress+artifact.size_bytes;
+ Ok(())
+}
+/// Fetches the rest of a file behind its first `size` bytes. A broken line is taken up again as long as something arrives.
+/// The website may send the program on to its CDN once; when that does not answer, the website itself is asked.
+pub(crate) async fn fetch(artifact:&Artifact,file:&mut std::fs::File,mut size:u64,progress:&mut (dyn FnMut(u64)->Result<(),String>+Send))->Result<(),String>{
+ use std::io::{Seek,SeekFrom,Write};
+ const TRIES:u32=3;
+ let site=artifact.url.ends_with(site_software_update::FORM);
+ let (http,mut tries,mut direct)=(client()?,0,false);
+ while size<artifact.size_bytes&&tries<TRIES{
+  progress(size)?;
+  let (before,url)=(size,if direct{format!("{}&direct=true",artifact.url)}else{artifact.url.clone()});
+  tries+=1;
+  let ask=|url:&str|{let request=http.get(url).timeout(Duration::from_secs(900));if size>0{request.header(reqwest::header::RANGE,format!("bytes={size}-"))}else{request}};
+  let Ok(mut response)=ask(&url).send().await else{continue};
+  if site&&!direct&&response.status()==reqwest::StatusCode::FOUND{
+   let target=response.headers().get(reqwest::header::LOCATION).and_then(|value|value.to_str().ok()).filter(|value|value.starts_with("https://")).map(str::to_owned);
+   let answer=match target{Some(target)=>ask(&target).send().await.ok().filter(|answer|answer.status().is_success()),None=>None};
+   let Some(answer)=answer else{direct=true;tries-=1;continue};
+   response=answer;
+  }
+  if response.status()==reqwest::StatusCode::TOO_MANY_REQUESTS{return Err("SOFTWARE_DOWNLOAD_LIMIT".into());}
   if !response.status().is_success(){return Err("SOFTWARE_DOWNLOAD_FAILED".into());}
   let offset=download_offset(response.status(),response.headers(),size,artifact.size_bytes)?;
-  if offset!=size{
-   use std::io::{Seek,SeekFrom};
-   file.set_len(0).and_then(|_|file.seek(SeekFrom::Start(0))).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
-   size=offset;
-  }
+  if offset!=size{file.set_len(offset).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;size=offset;}
+  file.seek(SeekFrom::Start(size)).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
   while let Ok(Some(chunk))=response.chunk().await{
-   require_epoch(app,epoch)?;size=size.checked_add(chunk.len() as u64).filter(|n|*n<=artifact.size_bytes).ok_or("SOFTWARE_PACKAGE_SIZE_INVALID")?;
+   size=size.checked_add(chunk.len() as u64).filter(|n|*n<=artifact.size_bytes).ok_or("SOFTWARE_PACKAGE_SIZE_INVALID")?;
    file.write_all(&chunk).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
-   let _=progress.send(Progress{downloaded_bytes:starting_progress+size,total_bytes:total});
+   progress(size)?;
   }
-  if size==artifact.size_bytes{break;}
+  if size>before{tries=0;}
  }
  if size!=artifact.size_bytes{return Err("SOFTWARE_DOWNLOAD_INCOMPLETE".into());}
- require_epoch(app,epoch)?;
- file.sync_all().map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
- *received=starting_progress+size;
- Ok(())
+ file.sync_all().map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED".into())
 }
 fn download_offset(status:reqwest::StatusCode,headers:&reqwest::header::HeaderMap,size:u64,total:u64)->Result<u64,String>{
  let offset=match status{
@@ -360,6 +385,36 @@ pub(crate) fn install_software_update(app:tauri::AppHandle,state:tauri::State<'_
   assert!(download_offset(StatusCode::OK,&headers,40,100).is_err());
   headers.insert(CONTENT_LENGTH,"100".parse().unwrap());
   assert_eq!(download_offset(StatusCode::OK,&headers,40,100).unwrap(),0);
+ }
+ #[test]fn a_download_goes_around_a_silent_cdn_and_takes_up_a_broken_line(){
+  use std::io::{BufRead,BufReader,Write};
+  let server=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+  let origin=format!("http://{}",server.local_addr().unwrap());
+  let answers=[
+   "HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1:1/file\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+   "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123",
+   "HTTP/1.1 206 Partial Content\r\nContent-Length: 6\r\nContent-Range: bytes 4-9/10\r\nConnection: close\r\n\r\n456789",
+   "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+  ];
+  let asked=std::thread::spawn(move||answers.map(|answer|{
+   let (mut stream,_)=server.accept().unwrap();
+   let lines:Vec<_>=BufReader::new(stream.try_clone().unwrap()).lines().map(Result::unwrap).take_while(|line|!line.is_empty()).collect();
+   stream.write_all(answer.as_bytes()).unwrap();
+   let range=lines.iter().find(|line|line.to_ascii_lowercase().starts_with("range:")).map(|line|line.to_ascii_lowercase());
+   (lines[0].clone(),range)
+  }));
+  let artifact=Artifact{url:format!("{origin}/file{}",site_software_update::FORM),size_bytes:10,sha256:String::new(),signature:String::new()};
+  let folder=tempfile::tempdir().unwrap();
+  let path=folder.path().join("file");
+  let mut file=std::fs::File::create(&path).unwrap();
+  let mut seen=0;
+  tauri::async_runtime::block_on(fetch(&artifact,&mut file,0,&mut |size|{seen=size;Ok(())})).unwrap();
+  assert_eq!((std::fs::read(&path).unwrap(),seen),(b"0123456789".to_vec(),10));
+  let refused=tauri::async_runtime::block_on(fetch(&artifact,&mut file,9,&mut |_|Ok(())));
+  assert_eq!(refused.unwrap_err(),"SOFTWARE_DOWNLOAD_LIMIT");
+  let asked=asked.join().unwrap();
+  assert_eq!(asked.each_ref().map(|(line,_)|line.as_str()),["GET /file?form=2 HTTP/1.1","GET /file?form=2&direct=true HTTP/1.1","GET /file?form=2&direct=true HTTP/1.1","GET /file?form=2 HTTP/1.1"]);
+  assert_eq!(asked.map(|(_,range)|range),[None,None,Some("range: bytes=4-".into()),Some("range: bytes=9-".into())]);
  }
  #[test]fn installation_excludes_active_native_operations_and_resets_after_failure(){let gate=ActivityGate::default();let active=gate.enter().unwrap();assert!(gate.install().is_err());drop(active);let install=gate.install().unwrap();assert!(gate.enter().is_err());drop(install);assert!(gate.enter().is_ok());}
  #[cfg(windows)]

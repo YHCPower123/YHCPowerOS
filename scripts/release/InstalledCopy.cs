@@ -209,7 +209,14 @@ internal sealed class InstalledCopy
                 continue;
             }
             string target = Path.Combine(staging, name.Replace('/', Path.DirectorySeparatorChar));
-            if (releaseFiles.Contains(name) || string.Equals(name, ManifestFile, StringComparison.OrdinalIgnoreCase) ||
+            bool dropped = releaseFiles.Contains(name);
+#if YHC_SITE
+            // Up to 0.2.36 the reader of electricity bills was a program file; now it is fetched when it is first used.
+            // A copy that has it keeps it.
+            if (string.Equals(name, "resources/bill-reader/bill-reader.zip", StringComparison.OrdinalIgnoreCase))
+                dropped = false;
+#endif
+            if (dropped || string.Equals(name, ManifestFile, StringComparison.OrdinalIgnoreCase) ||
                 File.Exists(target) || Directory.Exists(target))
                 continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target));

@@ -3,7 +3,9 @@ import { uploadTransport } from '../lib/uploadTransport';
 import type { SiteVersion } from './systemUpdate';
 
 /** What the installer carries. PROVINCE: the hours of a district are fetched when it is used. */
-export type DesktopOptions = Readonly<{ data: 'NONE' | 'PROVINCE' | 'ALL'; countries: readonly string[]; language: string; simulator: boolean; projects: boolean }>;
+export type DesktopOptions = Readonly<{ data: 'NONE' | 'PROVINCE' | 'ALL'; countries: readonly string[]; language: string; simulator: boolean; projects: boolean;
+  /** Recognition of electricity bills; without it the program fetches it when it is used first. */
+  reader: boolean }>;
 /** `province`, `all`: this site has that data. `supported`: the desktop knows this country. */
 export type DesktopCountry = Readonly<{ code: string; name: string; supported: boolean; province: boolean; all: boolean }>;
 export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string;
@@ -18,8 +20,8 @@ export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploa
   /** The note WeChat will show with the next upload. */
   description: string | null; changed: boolean; job: MiniJob | null;
   uploaded: Readonly<{ version: string; appId: string; uploadedAt: string; by: string }> | null }>;
-/** For a day: downloads of one account, of one address, and the amount of the whole site. */
-export type DownloadLimits = Readonly<{ enabled: boolean; account: number; address: number; gigabytes: number }>;
+/** For a day: downloads of one account, of one address, and the amount of the whole site. `updates`: the amount for programs that are installed. */
+export type DownloadLimits = Readonly<{ enabled: boolean; account: number; address: number; gigabytes: number; updates: number }>;
 export type ClientPrograms = Readonly<{
   updater: 'MISSING' | 'SILENT' | 'READY'; checking: boolean; checkedAt: string | null;
   site: Readonly<{ name: string; origin: string; current: SiteVersion | null; available: SiteVersion | null }>;
@@ -38,7 +40,7 @@ export type DesktopPrograms = Readonly<{
     /** `behind`: the net disks on the download page that still hold an older installer. */
     disks: Readonly<{ any: boolean; version: string; behind: readonly Readonly<{ name: string; version: string }>[] }>;
     /** The spare download after a WeChat scan, with what was used today. */
-    limits: DownloadLimits & Readonly<{ times: number; bytes: number }>;
+    limits: DownloadLimits & Readonly<{ times: number; bytes: number; updateBytes: number }>;
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING';

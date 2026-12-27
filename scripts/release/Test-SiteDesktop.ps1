@@ -56,10 +56,10 @@ $description = [Text.UTF8Encoding]::new($false).GetBytes($description)
 Copy-Item -LiteralPath $logo -Destination (Join-Path $oem 'oem-logo.png')
 
 @"
-import json, sys
+import base64, hashlib, importlib.util, json, shutil, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from desktop_package import pack
+from desktop_package import pack, patches, update_files
 logo = Path(sys.argv[2]).read_bytes()
 site = {"schemaVersion": 1, "origin": sys.argv[5], "environment": sys.argv[6], "name": sys.argv[7], "brandKey": sys.argv[8]}
 site = {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": logo}
@@ -67,11 +67,39 @@ work = Path(sys.argv[4])
 # 第一个安装包带数据，更新包不带。这里没有真的基础数据，放三个小文件，看安装和升级是否保留它们。
 for name in ("old.txt", "curves.txt", "model.glbz"):
     (work / name).write_text(name, encoding="utf-8")
-print(pack(Path(sys.argv[3]), site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt", "content/web/models3d/files/model.glbz": work / "model.glbz"}))
-print(pack(Path(sys.argv[3]), site, work / "update.zip", signed=work / "signed"))
+# 0.2.36 以前，电费单识别组件在程序文件里。第一个安装包按那时的样子做，升级后组件要留着。
+desktop, old, reader = Path(sys.argv[3]), work / "old", work / "bill-reader.zip"
+reader.write_bytes(b"".join(part.read_bytes() for part in sorted((desktop / "components").glob("bill-reader.zip*"))))
+shutil.copytree(desktop, old)
+shutil.copyfile(reader, old / "program/resources/bill-reader/bill-reader.zip")
+before = (desktop / "manifest.txt").read_bytes()
+lines = [line for line in before.decode().splitlines() if not line.endswith("bill-reader.txt")]
+lines.append(f"{hashlib.sha256(reader.read_bytes()).hexdigest()}\t{reader.stat().st_size}\tresources/bill-reader/bill-reader.zip")
+after = "".join(line + "\r\n" for line in lines).encode()
+(old / "manifest.txt").write_bytes(after)
+installer, (first, second) = (desktop / "installer.exe").read_bytes(), (hashlib.sha256(text).hexdigest().encode() for text in (before, after))
+assert installer.count(first) == 1
+(old / "installer.exe").write_bytes(installer.replace(first, second))
+print(pack(old, site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt", "content/web/models3d/files/model.glbz": work / "model.glbz"}))
+print(pack(desktop, site, work / "update.zip", signed=work / "signed"))
+# 差异升级先合成没有签名的软件，再放上网站的签名，结果要和网站签好的完全一样。
+found = importlib.util.spec_from_file_location("compared", Path(sys.argv[9]) / "desktop-patches.py")
+compared = importlib.util.module_from_spec(found)
+found.loader.exec_module(compared)
+program = compared.new_file(desktop, "YHCPowerOS.exe")
+form = {**compared.describe(program), "head": compared.header(program)}
+(work / "compared/patches").mkdir(parents=True)
+name = hashlib.sha256(b"x").hexdigest()
+(work / "compared/patches" / name).write_bytes(b"x")
+(work / "compared/patches/index.json").write_text(json.dumps({"patches": [{"name": "YHCPowerOS.exe", "sha256": name, "packedBytes": 1, "from": form, "to": form}]}))
+(row,) = patches(work / "compared", update_files(work / "update.zip", "1"), work / "signed", work / "parts")
+optional = int.from_bytes(program[60:64], "little") + 24
+place, head, made = optional + (128 if program[optional:optional + 2] == b"\x0b\x01" else 144), bytes.fromhex(row["seal"]["head"]), bytearray(program)
+made[optional + 64:optional + 68], made[place:place + 8] = head[:4], head[4:]
+assert made + base64.b64decode(row["seal"]["tail"]) == (work / "signed/program/YHCPowerOS.exe").read_bytes(), "放上签名后和签好的软件不同"
 site |= {".oem/" + file.name: file.read_bytes() for file in (work / "oem").iterdir()}
-print(pack(Path(sys.argv[3]), site, work / "branded.zip", {"catalog/old.txt": work / "old.txt"}, work / "signed"))
-"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name ([Convert]::ToBase64String($key.ExportRSAPublicKey()))
+print(pack(desktop, site, work / "branded.zip", {"catalog/old.txt": work / "old.txt", "components/bill-reader.zip": reader}, work / "signed"))
+"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name ([Convert]::ToBase64String($key.ExportRSAPublicKey())) $PSScriptRoot
 if ($LASTEXITCODE) { throw '没有做成安装包' }
 Expand-Archive -LiteralPath (Join-Path $work 'package.zip') -DestinationPath (Join-Path $work 'package')
 Expand-Archive -LiteralPath (Join-Path $work 'update.zip') -DestinationPath (Join-Path $work 'update')
@@ -167,7 +195,9 @@ try {
     foreach ($file in $data + (Join-Path $installed '我的文件.txt') + (Join-Path $installed 'resources/load-runtime/coupled_kernel.dll')) {
         if (!(Test-Path -LiteralPath $file)) { throw "升级后缺少 $file" }
     }
-    '软件内升级成功，数据保留。'
+    $reader = Join-Path $installed 'resources/bill-reader'
+    if (!(Test-Path -LiteralPath (Join-Path $reader 'bill-reader.zip')) -or !(Test-Path -LiteralPath (Join-Path $reader 'bill-reader.txt'))) { throw '旧版本升级后，电费单识别组件没有留下' }
+    '软件内升级成功，数据和电费单识别组件都保留。'
     if ((& $sha (Join-Path $installed 'installation-kit/installer.exe')) -ne (& $sha (Join-Path $signed 'installer.exe'))) { throw '装好的软件里没有留下安装程序，用户不能做专属安装包' }
     & $valid (Join-Path $installed 'YHCPowerOS.exe')
     & $valid (Join-Path $installed 'installation-kit/installer.exe')
@@ -185,6 +215,8 @@ try {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'branded/双击绿色安装.exe') $programs "$brand$suffix" '无' $own
     if ($LASTEXITCODE) { throw '专属安装包没有安装成功' }
     if (!(Test-Path -LiteralPath (Join-Path $own 'site-data/catalog/old.txt'))) { throw '专属安装包里的数据没有装上' }
+    if (Test-Path -LiteralPath (Join-Path $own 'resources/bill-reader/bill-reader.zip')) { throw '程序文件里不应该再有电费单识别组件' }
+    if (!(Test-Path -LiteralPath (Join-Path $own 'site-data/components/bill-reader.zip'))) { throw '选择放进安装包的电费单识别组件没有装上' }
     $program = Start-Process -FilePath (Join-Path $own 'YHCPowerOS.exe') -WorkingDirectory $own -PassThru
     Start-Sleep -Seconds 20
     try { Save-Screen (Join-Path $Output 'branded.png') } catch { "没有截到图：$_" }

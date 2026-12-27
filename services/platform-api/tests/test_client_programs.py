@@ -270,7 +270,7 @@ def test_the_owner_chooses_data_and_simulator_from_what_this_site_has(site, monk
         assert (options.data, options.countries) == ("PROVINCE", ["CN"])
         return {"catalog/tariff/CN/prices.json": tmp_path / "prices.json"}
     monkeypatch.setattr(client_programs.DesktopWork, "_data", exported)
-    options = {"data": "PROVINCE", "countries": ["CN"], "language": "zh-CN", "simulator": True, "projects": False}
+    options = {"data": "PROVINCE", "countries": ["CN"], "language": "zh-CN", "simulator": True, "projects": False, "reader": False}
     assert site.generate(**options)["job"]["message"] == "DESKTOP_PROGRAM_TOO_OLD"
     site.program("0.1.99", "b" * 7)
     result = site.generate(**options)
@@ -340,6 +340,50 @@ def test_as_many_packages_stay_as_the_owner_wants(site):
     assert site.settings.value["version"] == CONTENT["version"]
 
 
+def test_differences_and_the_reader_for_installed_programs(site, monkeypatch):
+    update, folder = client_programs.UPDATE, site.updater / "desktop"
+    reader, change = b"reader" * 100, b"difference"
+    ask = lambda sha, **more: site.client.get(f"{update}/{sha}", follow_redirects=False, **more)
+    site.report()
+    site.program()
+    (folder / "components").mkdir()
+    (folder / "patches").mkdir()
+    for index in range(2):
+        (folder / f"components/bill-reader.zip.part0{index}").write_bytes(reader[index * 300:index * 300 + 300])
+    form = lambda content: {"sha256": hashlib.sha256(content).hexdigest(), "sizeBytes": len(content), "head": ""}
+    row = {"name": "YHCPowerOS.exe", "sha256": hashlib.sha256(change).hexdigest(), "packedBytes": len(change), "from": form(b"old"), "to": form(b"program1.2.3")}
+    other = {**row, "to": form(b"another program")}
+    (folder / "patches/index.json").write_text(json.dumps({"format": 1, "patches": [row, other]}))
+    (folder / "patches" / row["sha256"]).write_bytes(change)
+
+    package = site.generate()["package"]
+    whole = site.generate(reader=True)["package"]
+    names = lambda one: ZipFile(BytesIO(ZipFile(BytesIO(site.client.get(site.client.post(f"{PREFIX}/desktop/packages/{one['id']}/link").json()["url"]).content))
+                                        .read("程序压缩包.zip"))).namelist()
+    assert "site-data/components/bill-reader.zip" not in names(package) and "site-data/components/bill-reader.zip" in names(whole)
+    site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish")
+    assert "patches" not in site.client.get(update).json()  # programs up to 0.2.36 refuse a list with more in it
+    assert site.client.get(update + "?form=2").json()["patches"] == [{**row, "seal": None}]
+    assert ask(row["sha256"]).content == change
+    sha = hashlib.sha256(reader).hexdigest()
+    assert ask(sha).content == reader and ask(sha, headers={"Range": "bytes=500-"}).content == reader[500:]
+
+    # An older program that is still kept asks for the reader of its own version.
+    site.program("1.2.4", "b" * 7)
+    for part in (folder / "components").iterdir():
+        part.write_bytes(b"new")
+    newer = site.generate(reader=False)["package"]
+    site.client.post(f"{PREFIX}/desktop/packages/{newer['id']}/publish")
+    assert ask(sha).content == reader and ask(hashlib.sha256(b"newnew").hexdigest()).content == b"newnew"
+    assert site.client.get(update + "?form=2").json()["patches"] == []  # made for another program
+
+    # What nobody needs any more goes after a day.
+    monkeypatch.setattr(client_programs, "UNUSED_SECONDS", -1)
+    site.client.post(PREFIX + "/desktop/keep", json={"count": 2})
+    site.client.post(f"{PREFIX}/desktop/packages/{site.generate()['package']['id']}/publish")
+    assert ask(sha).status_code == 404 and not (site.packages.parts / sha).exists()
+
+
 def test_example_projects_and_the_key_for_brands(site, monkeypatch, tmp_path):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -386,7 +430,7 @@ def test_the_net_disks_are_named_until_they_hold_the_new_installer(site):
     with site.client as client:
         limits = {"enabled": True, "account": 1, "address": 5, "gigabytes": 7}
         assert client.post(PREFIX + "/desktop/limits", json={**limits, "gigabytes": 0}).status_code == 422
-        assert client.post(PREFIX + "/desktop/limits", json=limits).json()["desktop"]["limits"] == {**limits, "times": 0, "bytes": 0}
+        assert client.post(PREFIX + "/desktop/limits", json=limits).json()["desktop"]["limits"] == {**limits, "updates": 50, "times": 0, "bytes": 0, "updateBytes": 0}
     package = site.generate()["package"]
     # The number that stood for all belongs to the net disks from now on.
     desktop = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish").json()["desktop"]

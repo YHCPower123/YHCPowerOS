@@ -18,6 +18,7 @@ import {projectConversationMessage} from './application/projectConversationPrese
 import {retainWorkbookForAdoption} from './application/workbookSourceAdoption';
 import { newProjectBusinessMonth } from './application/projectCreationDefaults';
 import { inspectDesktopMeterLoadBatch, isDesktopMeterLoadArchiveCandidate } from "./infrastructure/desktopLoadArchive";
+import {readerProblem} from './infrastructure/billReader';
 import {prepareDesktopMaterial,type DesktopMaterialPreview} from './infrastructure/desktopMaterialPreview';
 import {matchCurrentAttachment} from './application/materialAttachmentMatch';
 import { openRecognitionSession } from "./application/dataRecognitionPlugin";
@@ -1732,7 +1733,7 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
     const current=()=>token===workbookContext()&&context===materialContext()&&generation===materialGeneration;
     if(nativeDraft){
       zipReading.value=true;homeConversationMessage.value='正在整理资料…';
-      try{prepared??=await prepareDesktopMaterial(files);}catch{if(current())homeConversationMessage.value='资料暂时未读完，请检查文件后重试。';return;}finally{zipReading.value=false;}
+      try{prepared??=await prepareDesktopMaterial(files,text=>{if(current())homeConversationMessage.value=text||'正在整理资料…';});}catch(error){if(current())homeConversationMessage.value=readerProblem(error)||'资料暂时未读完，请检查文件后重试。';return;}finally{zipReading.value=false;}
       if(!current())return;
       homeConversationMessage.value='';
       // Isolated build flag only. An unavailable/malformed model answer cannot
@@ -1806,7 +1807,7 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
     const readRoot=()=>rootRead??=(projectId
       ?invokeDesktopCommand<MeterRead>('read_project_meter_scope',{projectId,workspaceId:projectId,page:'SETTINGS'})
       :Promise.resolve(null));
-    const material=prepared??await prepareDesktopMaterial(files);
+    const material=prepared??await prepareDesktopMaterial(files,text=>{if(current())homeConversationMessage.value=text;});
     const excelContent=material.excelContent;
     if(!current())return;
     Object.assign(item,excelContent?{excelContent,workbookContext:workbookToken}:{});
@@ -1940,10 +1941,8 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
     }
   } catch (error) {
     if (epoch === productAccountState.value.epoch && projectId === conversationProjectId.value) {
-      const message = String(error).includes('BILL_ZIP_READER_UNAVAILABLE')
-        ? '暂时无法读取电费单，请重启桌面端后再试。'
-        : document ? '读取电费单失败。请使用清晰、完整的图片、PDF 或 Excel。'
-        : '读取 ZIP 资料失败。请核对压缩包和电费单内容后重试。';
+      const message = readerProblem(error) || (document ? '读取电费单失败。请使用清晰、完整的图片、PDF 或 Excel。'
+        : '读取 ZIP 资料失败。请核对压缩包和电费单内容后重试。');
       updateBillZipItem({ ...item, phase: 'error', message: message +
         (originalsSaved ? ' 原件已保存，可在项目文件管理中下载。' : '') });
     }

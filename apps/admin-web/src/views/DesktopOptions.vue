@@ -45,7 +45,7 @@ function add(kind: UploadState['kind'], event: Event) {
   <fieldset class="options" :disabled="disabled" data-options>
     <legend>基础数据</legend>
     <label><input type="radio" name="desktop-data" :checked="choice.data === 'NONE'" data-level="NONE" @change="level('NONE')" />
-      <span><b>不带</b> 安装包约 130 MB。使用时连接本站服务器下载。</span></label>
+      <span><b>不带</b> 安装包约 30 MB。使用时连接本站服务器下载。</span></label>
     <label><input type="radio" name="desktop-data" :checked="choice.data !== 'NONE'" :disabled="!anything" data-level="WITH" @change="level('PROVINCE')" />
       <span><b>带基础数据</b> 装好后就有数据，联网时只同步更新。</span></label>
     <div v-if="choice.data !== 'NONE'" class="inner">
@@ -54,9 +54,9 @@ function add(kind: UploadState['kind'], event: Event) {
         @change="country(item.code, ($event.target as HTMLInputElement).checked)" /><span>{{ item.name }}<small v-if="why(item)">（{{ why(item) }}）</small></span></label>
       <p>带到哪一级</p>
       <label><input type="radio" name="desktop-level" :checked="choice.data === 'PROVINCE'" data-level="PROVINCE" @change="change({ data: 'PROVINCE' })" />
-        <span><b>省级</b> 安装包约 270 MB。含省和市，区县用到时再下载。</span></label>
+        <span><b>省级</b> 安装包约 160 MB。含省和市，区县用到时再下载。</span></label>
       <label :class="{ off: withoutDistricts }"><input type="radio" name="desktop-level" :checked="choice.data === 'ALL'" :disabled="!!withoutDistricts" data-level="ALL" @change="change({ data: 'ALL' })" />
-        <span><b>全部</b> 安装包约 580 MB。含省、市和全部区县。<small v-if="withoutDistricts">（{{ withoutDistricts }}还没有区县数据）</small></span></label>
+        <span><b>全部</b> 安装包约 470 MB。含省、市和全部区县。<small v-if="withoutDistricts">（{{ withoutDistricts }}还没有区县数据）</small></span></label>
       <p class="muted">大小按中国的完整数据计算，本站数据较少时安装包也较小。</p>
       <p>一起带上</p>
       <ul data-contents>
@@ -67,6 +67,14 @@ function add(kind: UploadState['kind'], event: Event) {
       <label v-for="item in desktop.advanced" :key="item.code" class="off"><input type="checkbox" disabled :data-advanced="item.code" /><span>{{ item.name }}<small>（本站还没有这类内容）</small></span></label>
       <p class="muted">会员才能看的内容不放进安装包，会员打开时从网站读取。</p>
     </div>
+  </fieldset>
+
+  <fieldset class="options" :disabled="disabled">
+    <legend>电费单识别</legend>
+    <label><input type="radio" name="desktop-reader" :checked="!choice.reader" data-reader="off" @change="change({ reader: false })" />
+      <span><b>用到时再下载</b> 第一次识别电费单时自动下载，约 109 MB，只下载一次。</span></label>
+    <label><input type="radio" name="desktop-reader" :checked="choice.reader" data-reader="on" @change="change({ reader: true })" />
+      <span><b>放进安装包</b> 不联网也能识别，安装包增加约 109 MB。</span></label>
   </fieldset>
 
   <fieldset class="options" :disabled="disabled">

@@ -70,7 +70,7 @@ let timer: ReturnType<typeof setTimeout> | undefined, open = true;
 function take(value: ClientPrograms) {
   saved.value = value; clearTimeout(timer);
   count.value ??= value.desktop.keep;
-  if (!limits.value) { const { enabled, account, address, gigabytes } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes }; }
+  if (!limits.value) { const { enabled, account, address, gigabytes, updates } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes, updates }; }
   if (running.value) followed.value = true;
   if (open && (running.value || miniRunning.value || value.checking || value.desktop.storage.state === 'RUNNING')) timer = setTimeout(follow, 2000);
 }
@@ -207,16 +207,17 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
       <section v-if="limits" class="card limits" data-limits>
         <h3>备用下载</h3>
         <p>网盘打不开时，用户用微信扫码验证，再从本站下载。下载链接两分钟内有效，次数和流量每天零点重新计算。</p>
-        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。</p>
+        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。软件内升级用了 {{ size(desktop.limits.updateBytes) }}。</p>
         <form @submit.prevent="run(() => clientPrograms.limits(limits!), '限制已保存。')">
           <label class="automatic"><input v-model="limits.enabled" type="checkbox" :disabled="busy" /> 提供备用下载</label>
           <label class="automatic">每人每天最多 <input v-model.number="limits.account" type="number" min="1" max="100" required :disabled="busy || !limits.enabled" /> 次</label>
           <label class="automatic">同一网络每天最多 <input v-model.number="limits.address" type="number" min="1" max="1000" required :disabled="busy || !limits.enabled" /> 次</label>
           <label class="automatic">全站每天最多 <input v-model.number="limits.gigabytes" type="number" min="1" max="10000" required :disabled="busy || !limits.enabled" /> GB</label>
+          <label class="automatic">软件内升级每天最多 <input v-model.number="limits.updates" type="number" min="1" max="10000" required :disabled="busy" data-updates /> GB</label>
           <div class="actions"><button type="submit" :disabled="busy" data-limits-save>保存限制</button></div>
         </form>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-        <p class="muted">到了全站上限，备用下载当天自动停用，并通知管理员的企业微信群。网盘下载和软件内升级不受影响。</p>
+        <p class="muted">两种上限分开计算，防止有人反复下载。到了上限，当天自动停用，并通知管理员的企业微信群。网盘下载不受影响。</p>
       </section></PagePart>
 
       <PagePart :active="part === 'web'"><section class="card" data-web>

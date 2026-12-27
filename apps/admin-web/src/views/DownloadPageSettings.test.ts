@@ -20,9 +20,10 @@ it('shows and saves the download page', async () => {
   await flushPromises();
   expect(view.text()).toContain('301 MB');
   await view.get('[name=downloadVersion]').setValue('0.1.89');
+  await view.get('[name=downloadNote]').setValue('内有新能源学习资料');
   await view.get('form').trigger('submit');
   await flushPromises();
-  expect(requests.at(-1)).toMatchObject({ method: 'PUT', body: { expectedRevision: 3, version: '0.1.89' } });
+  expect(requests.at(-1)).toMatchObject({ method: 'PUT', body: { expectedRevision: 3, version: '0.1.89', note: '内有新能源学习资料' } });
   expect(view.text()).toContain('已保存');
 
   answer = 409;

@@ -8,9 +8,11 @@ use std::{collections::HashMap, fs, io::{Read, Write}, path::{Path, PathBuf}};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use crate::portable::{self, Artifact};
+use crate::{portable::{self, Artifact}, site_patch::Patch};
 
 pub(crate) const PATH: &str = "/api/v2/desktop-update";
+/// The list with the differences to earlier versions. Files asked for in this form may come from the website's CDN.
+pub(crate) const FORM: &str = "?form=2";
 pub(crate) const LIST_LIMIT: usize = 1024 * 1024;
 const PACKAGE_LIMIT: u64 = 1024 * 1024 * 1024;
 const INSTALLER: &str = "installer.exe";
@@ -23,6 +25,8 @@ const ARCHIVE: &str = "程序压缩包.zip";
 pub(crate) struct Release {
     pub version: Option<String>,
     files: Vec<PackageFile>,
+    #[serde(default)]
+    patches: Vec<Patch>,
 }
 
 #[derive(Clone, Deserialize, PartialEq)]
@@ -42,6 +46,8 @@ pub(crate) struct Plan {
     root: PathBuf,
     /// Files of this copy that the new version keeps, by their content.
     kept: HashMap<String, PathBuf>,
+    /// Files that are made from the one that is here, by the content they get.
+    patched: HashMap<String, (Patch, PathBuf)>,
 }
 
 impl Release {
@@ -55,7 +61,8 @@ impl Release {
                 && file.packed_bytes > 0 && !file.name.contains(['\\', ':']) && !file.name.starts_with('/')
                 && file.name.split('/').all(|part| !part.is_empty() && part != "." && part != ".."))
             && self.files.iter().try_fold(0u64, |sum, file| sum.checked_add(file.size_bytes.max(file.packed_bytes))).is_some_and(|sum| sum <= PACKAGE_LIMIT)
-            && [INSTALLER, MANIFEST, "YHCPowerOS.exe"].iter().all(|name| names.contains(name));
+            && [INSTALLER, MANIFEST, "YHCPowerOS.exe"].iter().all(|name| names.contains(name))
+            && self.patches.iter().all(Patch::valid);
         if !valid || !target.pre.is_empty() || !target.build.is_empty() {
             return Err("SOFTWARE_METADATA_INVALID".into());
         }
@@ -65,7 +72,8 @@ impl Release {
 
 impl Plan {
     /// Reads the files of this copy: a damaged one is fetched again.
-    pub(crate) fn new(release: Release, root: &Path) -> Result<Self, String> {
+    /// Without `patches` every changed file is fetched whole.
+    pub(crate) fn new(release: Release, root: &Path, patches: bool) -> Result<Self, String> {
         let listed = fs::read_to_string(root.join(MANIFEST)).map_err(|_| "SOFTWARE_PORTABLE_LAYOUT_REQUIRED")?;
         let here: HashMap<&str, &str> = listed.lines().filter_map(|line| {
             let mut parts = line.split('\t');
@@ -78,7 +86,19 @@ impl Plan {
             portable::no_link_chain(&path).ok()?;
             (portable::hash_file(&path).ok()? == file.sha256).then(|| (file.sha256.clone(), path))
         }).collect();
-        Ok(Self { release, root: root.to_owned(), kept })
+        let mut plan = Self { release, root: root.to_owned(), kept, patched: HashMap::new() };
+        if patches {
+            plan.patched = plan.missing().filter_map(|file| {
+                let mut rows = plan.release.patches.iter().filter(|patch| patch.name == file.name && patch.packed_bytes < file.packed_bytes).peekable();
+                rows.peek()?;
+                let path = root.join(&file.name);
+                portable::no_link_chain(&path).ok()?;
+                let own = fs::read(&path).ok()?;
+                let patch = rows.find(|patch| patch.from.of(own.clone()).is_some())?;
+                Some((file.sha256.clone(), (patch.clone(), path)))
+            }).collect();
+        }
+        Ok(plan)
     }
 
     fn missing(&self) -> impl Iterator<Item = &PackageFile> {
@@ -87,8 +107,10 @@ impl Plan {
     }
 
     pub(crate) fn download_size(&self) -> u64 {
-        self.missing().map(|file| file.packed_bytes).sum()
+        self.missing().map(|file| self.patched.get(&file.sha256).map_or(file.packed_bytes, |(patch, _)| patch.packed_bytes)).sum()
     }
+
+    pub(crate) fn uses_patches(&self) -> bool { !self.patched.is_empty() }
 
     /// The package is kept once beside the installer and once more while it is unpacked next to the program.
     pub(crate) fn check_space(&self, folder: &Path) -> Result<(), String> {
@@ -98,9 +120,9 @@ impl Plan {
     }
 
     pub(crate) fn downloads(&self, origin: &str) -> Vec<Artifact> {
-        self.missing().map(|file| Artifact {
-            url: format!("{origin}{PATH}/{}", file.sha256),
-            size_bytes: file.packed_bytes, sha256: file.sha256.clone(), signature: String::new(),
+        self.missing().map(|file| {
+            let (sha256, size_bytes) = self.patched.get(&file.sha256).map_or((&file.sha256, file.packed_bytes), |(patch, _)| (&patch.sha256, patch.packed_bytes));
+            Artifact { url: format!("{origin}{PATH}/{sha256}{FORM}"), size_bytes, sha256: sha256.clone(), signature: String::new() }
         }).collect()
     }
 
@@ -113,6 +135,9 @@ impl Plan {
         for file in &self.release.files {
             let mut input: Box<dyn Read> = if let Some(path) = self.kept.get(&file.sha256) {
                 Box::new(fs::File::open(path).map_err(|_| "SOFTWARE_VERIFY_FAILED")?)
+            } else if let Some((patch, path)) = self.patched.get(&file.sha256) {
+                let read = |path: &Path| fs::read(path).map_err(|_| "SOFTWARE_VERIFY_FAILED");
+                Box::new(std::io::Cursor::new(patch.apply(read(path)?, &read(&job.join(&patch.sha256))?).ok_or("SOFTWARE_VERIFY_FAILED")?))
             } else {
                 let source = fs::File::open(job.join(&file.sha256)).map_err(|_| "SOFTWARE_VERIFY_FAILED")?;
                 if file.packed { Box::new(flate2::read::DeflateDecoder::new(source)) } else { Box::new(source) }
@@ -134,7 +159,7 @@ impl Plan {
             }
         }
         archive.finish().and_then(|file| Ok(file.sync_all()?)).map_err(|_| WRITE)?;
-        for file in self.missing() {
+        for file in self.downloads("") {
             let _ = fs::remove_file(job.join(&file.sha256));
         }
         Ok(())
@@ -198,7 +223,7 @@ mod tests {
     fn release(files: &[(&str, &[u8])]) -> Release {
         Release { version: Some("1.3.0".into()), files: files.iter().map(|(name, bytes)| PackageFile {
             name: (*name).into(), sha256: sha(bytes), size_bytes: bytes.len() as u64, packed_bytes: deflate(bytes).len() as u64, packed: true,
-        }).collect() }
+        }).collect(), patches: Vec::new() }
     }
 
     #[test]
@@ -215,7 +240,7 @@ mod tests {
         let release = release(&files);
         assert_eq!(release.newer("1.2.9").unwrap().as_deref(), Some("1.3.0"));
         assert_eq!(release.newer("1.3.0").unwrap(), None);
-        let plan = Plan::new(release, root.path()).unwrap();
+        let plan = Plan::new(release, root.path(), true).unwrap();
         let wanted: Vec<_> = plan.downloads("https://a.example").iter().map(|artifact| artifact.sha256.clone()).collect();
         assert_eq!(wanted, [sha(b"installer"), sha(b"new program"), sha(b"good"), sha(b"list")]);
         for (_, bytes) in files.iter().filter(|(_, bytes)| wanted.contains(&sha(bytes))) {
@@ -234,11 +259,47 @@ mod tests {
     }
 
     #[test]
+    fn a_changed_program_is_made_from_the_old_one() {
+        use crate::site_patch::tests::{difference, form};
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("YHCPowerOS.exe"), b"program one").unwrap();
+        fs::write(root.path().join(MANIFEST), format!("{}\t11\tYHCPowerOS.exe\r\n", sha(b"program one"))).unwrap();
+        let new = [b"program ".as_slice(), &[b'2'; 90], b"the end"].concat();
+        let data = difference(8, &new[8..]);
+        let mut offered = release(&[(INSTALLER, b"installer"), ("YHCPowerOS.exe", &new), (MANIFEST, b"list")]);
+        offered.files[1].packed_bytes = 5000;
+        offered.patches = vec![Patch { name: "YHCPowerOS.exe".into(), sha256: sha(&data), packed_bytes: data.len() as u64, from: form(b"program one"), to: form(&new), seal: None }];
+        assert!(offered.newer("1.0.0").is_ok());
+        let plan = Plan::new(offered.clone(), root.path(), true).unwrap();
+        let wanted: Vec<_> = plan.downloads("").iter().map(|artifact| artifact.sha256.clone()).collect();
+        assert_eq!(wanted, [sha(b"installer"), sha(&data), sha(b"list")]);
+        assert!(plan.uses_patches() && plan.download_size() < 5000);
+        let fetched = |patch: &[u8]| {
+            let job = tempfile::tempdir().unwrap();
+            for (name, bytes) in [(sha(b"installer"), deflate(b"installer")), (sha(&data), patch.to_vec()), (sha(b"list"), deflate(b"list"))] {
+                fs::write(job.path().join(name), bytes).unwrap();
+            }
+            job
+        };
+        let job = fetched(&data);
+        plan.assemble(job.path()).unwrap();
+        let mut content = Vec::new();
+        zip::ZipArchive::new(fs::File::open(job.path().join(ARCHIVE)).unwrap()).unwrap().by_name("YHCPowerOS.exe").unwrap().read_to_end(&mut content).unwrap();
+        assert_eq!(content, new);
+        assert_eq!(fs::read_dir(job.path()).unwrap().count(), 2);
+        assert_eq!(plan.assemble(fetched(b"damaged").path()).unwrap_err(), "SOFTWARE_VERIFY_FAILED");
+        // The way out: everything whole. The same for a program that no difference starts from.
+        assert!(!Plan::new(offered.clone(), root.path(), false).unwrap().uses_patches());
+        fs::write(root.path().join("YHCPowerOS.exe"), b"program 1.5").unwrap();
+        assert!(!Plan::new(offered, root.path(), true).unwrap().uses_patches());
+    }
+
+    #[test]
     fn wrong_content_and_wrong_lists_are_refused() {
         let (root, job) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         fs::write(root.path().join(MANIFEST), "").unwrap();
         let files: [(&str, &[u8]); 3] = [(INSTALLER, b"installer"), ("YHCPowerOS.exe", b"program"), (MANIFEST, b"list")];
-        let plan = Plan::new(release(&files), root.path()).unwrap();
+        let plan = Plan::new(release(&files), root.path(), true).unwrap();
         for (_, bytes) in &files {
             fs::write(job.path().join(sha(bytes)), deflate(b"other")).unwrap();
         }
@@ -247,6 +308,6 @@ mod tests {
             assert!(release(&[files[0], files[1], files[2], (name, b"x")]).newer("1.0.0").is_err(), "{name}");
         }
         assert!(release(&files[..2]).newer("1.0.0").is_err());
-        assert_eq!(Release { version: None, files: Vec::new() }.newer("1.0.0").unwrap(), None);
+        assert_eq!(Release { version: None, files: Vec::new(), patches: Vec::new() }.newer("1.0.0").unwrap(), None);
     }
 }

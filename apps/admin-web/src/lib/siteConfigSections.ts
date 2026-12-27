@@ -42,9 +42,11 @@ export const configSections: readonly ConfigSection[] = [
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true }] },
   { group: 'ai', key: 'render', title: 'AI 效果图', icon: 'rooftop-visual', use: '把摆好的 3D 场景变成写实图片。', where: '火山引擎“火山方舟”的 API Key。', fields: [
     { name: 'apiKey', label: 'API Key', secret: true }] },
-  { group: 'files', key: 'storage', title: '对象存储', icon: 'release', use: '桌面端安装包发布后自动放到这里，作为网盘之外的备用下载，不占用服务器带宽。每日备份也会再存一份到这里，保留 30 天。', where: '腾讯云“对象存储 COS”的存储桶列表，和“访问管理”的 API 密钥。存储桶用“私有读写”，最好和服务器在同一个地域。', check: true, fields: [
+  { group: 'files', key: 'storage', title: '对象存储', icon: 'release', use: '桌面端安装包发布后自动放到这里，作为网盘之外的备用下载，软件内升级也从这里取，不占用服务器带宽。填写加速域名后，下载更快，流量也更便宜。每日备份也会再存一份到这里，保留 30 天。', where: '腾讯云“对象存储 COS”的存储桶列表，和“访问管理”的 API 密钥。存储桶用“私有读写”，最好和服务器在同一个地域。', check: true, fields: [
     { name: 'bucket', label: '存储桶名称', hint: '带后面的数字，例如 download-1250000000' }, { name: 'region', label: '所在地域', hint: '例如 ap-guangzhou' },
-    { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true, hint: '只需要给这个存储桶的读写权限' }] },
+    { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true, hint: '只需要给这个存储桶的读写权限' },
+    { name: 'cdnDomain', label: '加速域名', optional: true, hint: '腾讯云 CDN 里以这个存储桶为源站的域名，例如 dl.example.com，不带 https' },
+    { name: 'cdnKey', label: '加速域名的鉴权密钥', secret: true, optional: true, hint: 'CDN 的“访问控制 → 鉴权配置”，选 TypeA，参数名 sign，有效时间 7200 秒' }] },
   { group: 'files', key: 'signing', title: '代码签名', icon: 'proposal', use: '生成桌面端安装包时自动签名，Windows 会显示证书上的公司名称。不填写时，安装包不签名。', where: 'Certum 的 SimplySign 云端代码签名证书。用激活手机应用时的那张二维码图片，手机里的 6 位数字不能代替。没有保存过图片的，请证书持有人联系 Certum 客服重置，出现二维码时先截图，再用手机扫一次。', check: true, fields: [
     { name: 'email', label: 'SimplySign 登录邮箱' },
     { name: 'secret', label: '激活二维码里的密钥', secret: true, qr: true, hint: '选择二维码图片会自动读出，图片不会上传。拿到它就能用这张证书签名，请不要发给别人' }] },
@@ -63,6 +65,10 @@ export const checkWords: Readonly<Record<CheckResult, string>> = {
   STORAGE_KEY: '腾讯云不接受这个密钥，或者密钥没有这个存储桶的读写权限。',
   STORAGE_BUCKET: '腾讯云找不到这个存储桶，请核对名称和地域。',
   STORAGE_NO_ANSWER: '暂时没有得到腾讯云的明确回答，请稍后再试。',
+  STORAGE_CDN_KEY: '存储桶可以使用，但加速域名不接受这个鉴权密钥。请核对密钥，并确认选的是 TypeA、参数名是 sign。',
+  STORAGE_CDN_SOURCE: '存储桶可以使用，但加速域名读不到里面的文件。请核对源站是不是这个存储桶，并打开“私有存储桶访问”。',
+  STORAGE_CDN_OPEN: '加速域名没有打开鉴权，任何人都能反复下载，会产生费用。请先在 CDN 里打开鉴权，再试一次。',
+  STORAGE_CDN_NO_ANSWER: '存储桶可以使用，但加速域名暂时打不开。刚设置好的域名要等几分钟，还不行时请核对域名解析和 HTTPS 证书。',
   SIGN_OK: '登录成功，找到了可以使用的代码签名证书。以后生成的安装包会自动签名。',
   SIGN_LOGIN: 'Certum 没有接受登录。请核对邮箱和二维码：重置过激活以后，旧的二维码不能再用。',
   SIGN_NO_CERTIFICATE: '登录成功，但这个账号里没有代码签名证书。',

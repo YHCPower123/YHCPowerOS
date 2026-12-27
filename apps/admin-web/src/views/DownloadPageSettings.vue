@@ -9,6 +9,8 @@ interface DownloadPage {
   sizeBytes: number;
   sha256: string;
   serverUrl: string;
+  /** What else lies on the net disks. */
+  note?: string;
   channels: { id: ChannelId; url: string; code: string; version?: string; enabled: boolean }[];
 }
 
@@ -114,6 +116,10 @@ async function save() {
         <label>网盘里的版本<input v-model.trim="channel.version" maxlength="20" placeholder="例如 0.2.21" :disabled="busy" /></label>
         <label>提取码（没有就留空）<input v-model.trim="channel.code" maxlength="16" :disabled="busy" /></label>
       </fieldset>
+      <label class="span">网盘说明（可以不填）
+        <input v-model.trim="draft.note" name="downloadNote" maxlength="40" placeholder="例如 内有新能源学习资料" :disabled="busy" />
+        <small>显示在下载页的百度网盘和夸克网盘旁边。</small>
+      </label>
       <label class="span">备用下载地址（可以不填）
         <input v-model.trim="draft.serverUrl" name="downloadServerUrl" type="url" maxlength="2048" :disabled="busy" />
         <small>没有用总后台生成安装包时才需要。填写对象存储里安装包的地址，用户扫码验证后才能下载。</small>

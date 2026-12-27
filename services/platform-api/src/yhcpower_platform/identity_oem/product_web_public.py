@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
 from ..request_guard import request_address
-from ..system_settings.downloads import CHANNELS, HOSTS, SERVER_HOST, https_link, older
+from ..system_settings.downloads import CHANNELS, HOSTS, NET_DISKS, SERVER_HOST, https_link, older
 from ..system_settings.models import SystemSettingsError
 from .account_service import AccountError
 from .product_web_login import HEADERS, PREFIX
@@ -47,6 +47,8 @@ def download_content(settings, spare):
             code += f'<br>版本 {escape(channel["version"])}'
             if older(channel['version'], settings['version']):
                 code += '，新版本正在上传' if older(channel['version'], UPGRADES) else '，装好后可以在软件里升级'
+        if settings.get('note') and channel['id'] in NET_DISKS:
+            code += f'<br>{escape(settings["note"])}'
         cards.append(f'<a class="channel" href="{escape(channel["url"], quote=True)}" target="_blank" rel="noopener noreferrer">'
                      f'<strong>{CHANNELS[channel["id"]]}</strong><span>{code}</span></a>')
     if spare == 'OPEN':

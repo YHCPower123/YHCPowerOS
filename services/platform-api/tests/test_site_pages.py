@@ -141,7 +141,7 @@ def test_the_spare_download_is_limited(tmp_path, monkeypatch):
     assert limits.view()['bytes'] == 4 * size and limits.full() is None
     monkeypatch.setattr(download_limits, 'today', lambda: '2099-01-01')
     assert limits.view()['times'] == 0 and limits.take('a', '1.1.1.1', size) is None
-    assert limits.update('1.1.1.1', 9 * GB) and not limits.update('1.1.1.1', 2 * GB) and limits.update('2.2.2.2', 2 * GB)
+    assert not limits.update('1.1.1.1', 9 * GB) and limits.update('1.1.1.1', 2 * GB) == 'DOWNLOAD_LIMIT_ADDRESS' and not limits.update('2.2.2.2', 2 * GB)
 
     (tmp_path / 'backup-download-cdn.key').write_text('cdnkey123')
     limits.save(Limits(gigabytes=1, account=2))
@@ -161,11 +161,15 @@ def test_the_net_disks_say_which_version_they_hold():
     page = download_content(value, None)
     assert '版本 0.1.99，装好后可以在软件里升级' in page and '版本 0.2.23<' in page
     assert '0.1.87，新版本正在上传' in download_content({**value, 'channels': [{**channels[0], 'version': '0.1.87'}]}, None)
+    noted = download_content({**value, 'note': '内有<新能源>学习资料', 'channels': [*channels[:2], {**channels[2], 'enabled': True, 'url': 'https://drive.weixin.qq.com/s'}, channels[3]]}, None)
+    assert noted.count('<br>内有&lt;新能源&gt;学习资料') == 2 and noted.count('class="channel"') == 3
     assert [row['id'] for row in downloads.behind(value)] == ['baidu'] and downloads.behind(CONTENT) == []
     class Quiet:
         full = staticmethod(lambda: {'bytes': 20 * GB, 'gigabytes': 20})
-    (disk, text), (full, limit) = download_notices(value, Quiet, '2026-12-27')
+        updates_full = staticmethod(lambda: {'bytes': 50 * GB, 'gigabytes': 50})
+    (disk, text), (full, limit), (updates, renewed) = download_notices(value, Quiet, '2026-12-27')
     assert disk == 'disk:0.2.23' and '百度网盘（0.1.99）' in text and '夸克' not in text
+    assert updates != full and '50' in renewed
     assert full == 'download-limit:2026-12-27' and '20.0 GB' in limit
 
 
@@ -186,10 +190,10 @@ def test_download_settings_are_edited_by_administrators_only():
             other = [{**CONTENT['channels'][0], 'url': 'https://pan.baidu.com.evil.test/s/a'}, *CONTENT['channels'][1:]]
             for wrong in ({'version': 'new'}, {'sizeBytes': -1}, {'sha256': 'zz'}, {'serverUrl': 'https://evil.test/a.zip'},
                           {'serverUrl': 'http://download.yhcpower.com/a.zip'}, {'channels': CONTENT['channels'][:3]},
-                          {'channels': other}, {'channels': [{**CONTENT['channels'][0], 'url': ''}, *CONTENT['channels'][1:]]}):
+                          {'channels': other}, {'note': 'x' * 41}, {'channels': [{**CONTENT['channels'][0], 'url': ''}, *CONTENT['channels'][1:]]}):
                 assert (await client.put(path, json={**body, **wrong}, headers=admin)).status_code == 422, wrong
             saved = await client.put(path, json=body, headers=admin)
-            assert saved.json() == {**CONTENT, 'serverUrl': INSTALLER, 'revision': 2, 'channels': [{**channel, 'version': ''} for channel in CONTENT['channels']]}
+            assert saved.json() == {**CONTENT, 'note': '', 'serverUrl': INSTALLER, 'revision': 2, 'channels': [{**channel, 'version': ''} for channel in CONTENT['channels']]}
             assert (await client.put(path, json=body, headers=admin)).status_code == 409
     asyncio.run(run())
 

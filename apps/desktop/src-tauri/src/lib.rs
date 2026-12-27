@@ -115,7 +115,9 @@ mod catalog_query_cache;
 mod loopback_access;
 mod site;
 mod site_content;
+mod site_patch;
 mod site_software_update;
+mod bill_reader;
 mod loopback_credential_store;
 mod product_catalog;
 mod scene_methods;
@@ -373,7 +375,8 @@ async fn request_desktop_site_visual_ai(
 #[tauri::command]
 async fn inspect_desktop_bill_archives(app: tauri::AppHandle, archives: Vec<String>, document: Option<load_runtime::BillDocument>) -> Result<serde_json::Value, String> {
     let resources = app.path().resource_dir().map_err(|_| "BILL_ZIP_READER_UNAVAILABLE")?;
-    tauri::async_runtime::spawn_blocking(move || load_runtime::inspect_bill_archives(&resources, archives, document))
+    let reader = bill_reader::ready(&app, &resources).await?;
+    tauri::async_runtime::spawn_blocking(move || load_runtime::inspect_bill_archives(&resources, reader, archives, document))
         .await.map_err(|_| "BILL_ZIP_INVALID")?
 }
 

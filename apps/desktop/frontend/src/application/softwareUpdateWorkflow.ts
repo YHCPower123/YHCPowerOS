@@ -45,7 +45,7 @@ export class SoftwareUpdateWorkflow {
   const task=(async()=>{try{await this.port.download(id,value=>{
    if(epoch===this.epoch&&this.candidate?.id===id&&Number.isSafeInteger(value.downloadedBytes)&&value.downloadedBytes>=0&&Number.isSafeInteger(value.totalBytes)&&value.totalBytes>0&&value.downloadedBytes<=value.totalBytes)this.progress={...value};
   });if(epoch===this.epoch&&this.candidate?.id===id){this.status='downloaded';this.progress={downloadedBytes:this.candidate.sizeBytes,totalBytes:this.candidate.sizeBytes};}}
-  catch(error){if(epoch===this.epoch){this.status='failed';this.lastError=error==='SOFTWARE_CDN_DOWNLOAD_FAILED'?'CDN 下载未完成，请重新下载。':'软件下载或验证失败，请重新下载。';this.progress=null;}}})();
+  catch(error){if(epoch===this.epoch){this.status='failed';this.lastError=error==='SOFTWARE_CDN_DOWNLOAD_FAILED'?'CDN 下载未完成，请重新下载。':error==='SOFTWARE_DOWNLOAD_LIMIT'?'今天的下载量已经用完，请明天再升级。':'软件下载或验证失败，请重新下载。';this.progress=null;}}})();
   this.downloading=task;void task.finally(()=>{if(this.downloading===task)this.downloading=null;});return task;
  }
  async installNow():Promise<boolean>{
