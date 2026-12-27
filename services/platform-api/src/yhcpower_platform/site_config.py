@@ -47,6 +47,7 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
                  Field("encodingAesKey", r"[A-Za-z0-9]{43}", secret=True, optional=True),
                  Field("profileUrl", r"https://mp\.weixin\.qq\.com/[!-~]{1,400}", optional=True)),
     "mini": (WECHAT_APP, WECHAT_SECRET),
+    "loginCode": (Field("way", r"link|mini"),),  # what the sign-in pages show, see identity_oem/login_link.py
     "miniUpload": (Field("privateKey", "", secret=True, pem="private"),  # read by mini_program.py, never written to a file
                    Field("testOrigin", r"https://[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{2,5})?/?", optional=True)),
     "sms": (Field("accessKeyId", r"[A-Za-z0-9]{12,128}"), Field("accessKeySecret", r"[A-Za-z0-9]{16,128}", secret=True),
@@ -178,6 +179,13 @@ class Store:
                 raise ConfigError("NOT_SAVED") from None
 
 
+def verification_text(name: str, environment: Mapping[str, str] = os.environ) -> str | None:
+    """One of the small public files by which WeChat checks who owns an address."""
+    folder = environment.get(VERIFICATION)
+    path = Path(folder) / name if folder and VERIFICATION_FILE.fullmatch(name) else None
+    return path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
+
+
 # Handing the settings to the rest of the program
 def put(folder: Path, name: str, content: str | dict) -> str:
     path = folder / name
@@ -202,6 +210,9 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
         put(folder, "mini-program.json", dict(value))
         switch = "YHCPOWER_PRODUCTION_MINI_PRODUCT" if production else "YHCPOWER_STAGING_MINI_PRODUCT"
         return {} if switch in environment else {switch: "1"}
+    if section == "loginCode":
+        # The released mini program belongs to the production site, and WeChat opens no other one by a link.
+        return {"YHCPOWER_LOGIN_LINK": "1"} if production and value["way"] == "link" else {}
     if section in ("miniUpload", "storage", "signing", "publish"):
         return {}
     if section == "sms":

@@ -31,7 +31,7 @@ async function reconcile() {
 <template>
   <section class="card" data-refunds>
     <h3>核对退款</h3>
-    <p class="muted">先在微信支付或支付宝的商户后台退款，再把两个单号填在这里。查到退款成功后，用户的账户会自动更新。</p>
+    <p class="muted">先在微信支付、支付宝的商户后台或小程序的“虚拟支付”里退款，再把两个单号填在这里。查到退款成功后，用户的账户会自动更新。</p>
     <form class="refund" @submit.prevent="reconcile">
       <label>原订单号<input v-model.trim="order" name="refund-order" maxlength="36" required :disabled="busy"></label>
       <label>商户退款单号<input v-model.trim="refund" name="refund-number" maxlength="64" required :disabled="busy"></label>

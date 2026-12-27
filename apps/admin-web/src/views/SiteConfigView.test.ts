@@ -13,7 +13,7 @@ afterEach(() => { shell.part.value = ''; vi.unstubAllGlobals(); vi.useRealTimers
 const none = { source: 'NONE', values: {}, kept: [] } as const;
 const config = (change: Partial<SiteConfig> = {}): SiteConfig => ({ revision: 0, applied: true, origin: 'https://www.example.com', alipaySandbox: false,
   addresses: { wechatPay: 'https://www.example.com/api/v2/payments/wechat/notify' },
-  sections: { official: none, mini: none, miniUpload: none, sms: none, wechatPay: { source: 'SERVER', values: {}, kept: [] }, alipay: none, virtualPay: none, voice: none, render: none, storage: none, signing: none, publish: none, verification: none }, ...change });
+  sections: { official: none, mini: none, loginCode: none, miniUpload: none, sms: none, wechatPay: { source: 'SERVER', values: {}, kept: [] }, alipay: none, virtualPay: none, voice: none, render: none, storage: none, signing: none, publish: none, verification: none }, ...change });
 
 it('saves one section, never shows its secret again and waits until it is in use', async () => {
   vi.useFakeTimers();
@@ -125,4 +125,78 @@ it('reads the signing secret from the picture of the QR code and saves it only o
   expect(part.text()).toContain('自动签名');
   page.unmount();
   shell.part.value = '';
+});
+
+it('switches the sign-in code only after a trial scan, and back at any time', async () => {
+  const sent: unknown[] = [];
+  let saved = config({ loginLink: { prefix: 'https://www.example.com/auth/wechat/go/main/', page: 'pages/workspace/index', trial: 'data:image/png;base64,AA==' } });
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      const { values } = JSON.parse(String(init.body)); sent.push([url, values]);
+      saved = { ...saved, sections: { ...saved.sections, loginCode: { source: 'ADMIN', values, kept: [] } } };
+    }
+    return Response.json(saved);
+  });
+  const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
+  await flushPromises();
+  expect(page.get('[data-part=loginCode]').text()).toContain('小程序码');
+  shell.open('loginCode');
+  await flushPromises();
+  const card = page.get('[data-section=loginCode]');
+  expect(card.text()).toContain('https://www.example.com/auth/wechat/go/main/');
+  expect((card.get('[data-way=link]').element as HTMLButtonElement).disabled).toBe(true);
+  await card.get('input[type=checkbox]').setValue(true);
+  await card.get('[data-way=link]').trigger('click');
+  await flushPromises();
+  await card.get('[data-way=mini]').trigger('click');
+  await flushPromises();
+  const address = '/api/v2/admin/system/site-config/loginCode';
+  expect(sent).toEqual([[address, { way: 'link' }], [address, { way: 'mini' }]]);
+  page.unmount();
+});
+
+it('offers no other sign-in code on a test site', async () => {
+  vi.stubGlobal('fetch', async () => Response.json(config({ alipaySandbox: true, loginLink: null })));
+  const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
+  await flushPromises();
+  expect(page.find('[data-part=loginCode]').exists()).toBe(false);
+  page.unmount();
+});
+
+it('sets up the articles of the mini program one after the other and stops when WeChat refuses the key', async () => {
+  const items = [{ id: 'POINTS-A', name: '300 源力点', amountFen: 200 }, { id: 'TEAM', name: '团队 OEM', amountFen: 298000 }, { id: 'CASH', name: '账户充值 1 元', amountFen: 100 }];
+  const asked: string[] = [];
+  let answers = ['READY', 'EXISTS', 'READY'];
+  let saved = config();
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/virtualPay/goods')) return Response.json({ sandbox: true, items });
+    if (url.includes('/virtualPay/goods/')) { asked.push(`${init?.method} ${url.split('/').pop()}`); return Response.json({ result: answers.shift() }); }
+    if (url.endsWith('/virtualPay/validate')) return Response.json({ result: 'VIRTUAL_KEY' });
+    return Response.json(saved);
+  });
+  const open = async () => {
+    const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
+    await flushPromises(); shell.open('virtualPay'); await flushPromises();
+    return page;
+  };
+  const before = await open();
+  expect(before.find('[data-mini-goods]').exists()).toBe(false);
+  before.unmount();
+  saved = config({ sections: { ...config().sections, virtualPay: { source: 'ADMIN', values: { offerId: '1', environment: 'sandbox' }, kept: ['appKey'] } } });
+  const page = await open();
+  await page.get('[data-section=virtualPay] [data-check]').trigger('click');
+  await flushPromises();
+  expect(page.text()).toContain('现网还是沙箱的 AppKey');
+  const goods = page.get('[data-mini-goods]');
+  expect(goods.get('[data-goods=TEAM]').text()).toContain('2,980');
+  await goods.get('[data-set-up]').trigger('click');
+  await flushPromises();
+  expect(asked).toEqual(['POST POINTS-A', 'POST TEAM', 'POST CASH']);
+  expect(goods.get('[data-goods=TEAM]').text()).toContain('请核对价格');
+  answers = ['KEY']; asked.length = 0;
+  await goods.get('[data-set-up]').trigger('click');
+  await flushPromises();
+  expect(asked).toEqual(['POST POINTS-A']);
+  expect(goods.get('[data-goods=TEAM]').text()).not.toContain('请核对价格');
+  page.unmount();
 });

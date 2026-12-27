@@ -8,10 +8,11 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .admin_staff.routes import person_of
+from .identity_oem import login_link
 from .identity_oem.product_commerce import ALIPAY_NOTIFY_PATH, NOTIFY_PATH
 from .identity_oem.service_account_welcome import CALLBACK
 from . import stable_publish
-from .site_config import APPLIED, MAX_VALUE, ON_SERVER, SECTIONS, VERIFICATION, VERIFICATION_FILE, ConfigError, Store, clean, verify
+from .site_config import APPLIED, CREDENTIALS, MAX_VALUE, ON_SERVER, SECTIONS, ConfigError, Store, clean, verification_text, verify
 
 PREFIX = "/api/v2/admin/system/site-config"
 STATUS = {"REVISION": 409, "UNREADABLE": 503, "NOT_SAVED": 503}
@@ -35,9 +36,24 @@ def ask_wechat(value: Mapping[str, str]) -> str:
         return {"40013": "APP_ID", "40125": "APP_SECRET", "40001": "APP_SECRET", "40164": "ADDRESS_NOT_ALLOWED"}.get(code, "NO_ANSWER")
 
 
+async def ask_virtual_pay(value: Mapping[str, str], environment: Mapping[str, str]) -> str:
+    """The request goes out in the name of the mini program, so that one must be set up too."""
+    from .identity_oem.wechat_identity import WechatIdentityClient
+    from .identity_oem.wechat_virtual_pay import WechatVirtualPay
+    folder = environment.get(CREDENTIALS)
+    if not folder or not (Path(folder) / "mini-program.json").is_file():
+        return "VIRTUAL_MINI_MISSING"
+    return await WechatVirtualPay(value, WechatIdentityClient.from_staging_credentials(Path(folder))).check()
+
+
 def create_site_config_router(environment: Mapping[str, str] = os.environ) -> APIRouter:
     router = APIRouter(prefix=PREFIX)
     origin = environment.get("YHCPOWER_PRODUCT_WEB_ORIGIN") or environment.get("YHCPOWER_WECHAT_LOGIN_ORIGIN") or ""
+
+    # Only the production site: a published rule opens the released mini program, which works with that site.
+    link = login_link.prefix(environment.get("YHCPOWER_WECHAT_LOGIN_ORIGIN") or origin)
+    trial_link = None if environment.get("YHCPOWER_ENVIRONMENT") != "production" else {
+        "prefix": link, "page": login_link.MINI_PAGE, "trial": login_link.link_qr(link + login_link.TRIAL)}
 
     def failed(error: ConfigError) -> HTTPException:
         return HTTPException(STATUS.get(str(error), 422), "SITE_CONFIG_" + str(error), headers={"Cache-Control": "no-store"})
@@ -58,6 +74,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
         return {
             "revision": revision, "applied": environment.get(APPLIED) == str(revision), "origin": origin,
             "addresses": {"official": origin + CALLBACK, "wechatPay": origin + NOTIFY_PATH, "alipay": origin + ALIPAY_NOTIFY_PATH},
+            "loginLink": trial_link,
             "publisher": stable_publish.publishes(environment),
             "alipaySandbox": environment.get("YHCPOWER_ENVIRONMENT") != "production",
             "sections": {name: {
@@ -112,7 +129,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
     async def check(request: Request, response: Response, section: str):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        if section not in ("official", "mini", "storage", "signing", "publish"):
+        if section not in ("official", "mini", "storage", "signing", "publish", "virtualPay"):
             raise HTTPException(404, "SITE_CONFIG_SECTION")
         try:
             _, sections = store().read()
@@ -123,6 +140,8 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
         if section == "storage":
             from .object_storage import ObjectStorage
             return {"result": await ObjectStorage(sections[section]).check()}
+        if section == "virtualPay":
+            return {"result": await ask_virtual_pay(sections[section], environment)}
         if section == "publish":
             return {"result": await asyncio.to_thread(stable_publish.check, sections[section]["token"])}
         if section == "signing":
@@ -140,10 +159,9 @@ def create_verification_router(environment: Mapping[str, str] = os.environ) -> A
 
     @router.get("/{name}.txt", include_in_schema=False)
     def file(name: str):
-        folder = environment.get(VERIFICATION)
-        path = Path(folder) / f"{name}.txt" if folder and VERIFICATION_FILE.fullmatch(f"{name}.txt") else None
-        if path is None or not path.is_file():
+        text = verification_text(f"{name}.txt", environment)
+        if text is None:
             raise HTTPException(404)
-        return Response(path.read_text(encoding="utf-8"), media_type="text/plain", headers={"Cache-Control": "no-store"})
+        return Response(text, media_type="text/plain", headers={"Cache-Control": "no-store"})
 
     return router

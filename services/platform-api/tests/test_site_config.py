@@ -161,3 +161,29 @@ def test_without_a_key_on_the_server_nothing_changes(site, tmp_path):
 def test_only_the_owner_may_open_it():
     everybody = Person("2", "同事", roles=("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"))
     assert refusal(everybody, "GET", PREFIX) == refusal(everybody, "PUT", PREFIX + "/sms") == "ADMIN_OWNER_REQUIRED"
+
+
+def test_only_the_production_site_can_switch_its_sign_in_codes(site, tmp_path):
+    client = admin(site)
+    link = client.get(PREFIX).json()["loginLink"]
+    assert link["prefix"] == ORIGIN + "/auth/wechat/go/main/" and link["trial"].startswith("data:image/png;base64,")
+    assert save(client, "loginCode", {"way": "link"}, 0).status_code == 200
+    assert started(site, tmp_path)[1]["YHCPOWER_LOGIN_LINK"] == "1"
+    trial = {**site, "YHCPOWER_ENVIRONMENT": "staging"}
+    assert "YHCPOWER_LOGIN_LINK" not in started(trial, tmp_path, "trial")[1] and admin(trial).get(PREFIX).json()["loginLink"] is None
+    assert save(client, "loginCode", {"way": "other"}, 1).status_code == 422
+    assert save(client, "loginCode", {"way": "mini"}, 1).status_code == 200
+    assert "YHCPOWER_LOGIN_LINK" not in started(site, tmp_path, "back")[1]
+
+
+def test_the_key_for_payment_in_the_mini_program_is_checked_with_the_saved_mini_program(site, monkeypatch):
+    from yhcpower_platform.identity_oem.wechat_identity import WechatIdentityClient
+    from yhcpower_platform.identity_oem.wechat_virtual_pay import WechatVirtualPay
+    monkeypatch.setattr(WechatIdentityClient, "mini_program_payment", lambda self, path, body, signature: {"errcode": 0})
+    client = admin(site)
+    assert client.post(f"{PREFIX}/virtualPay/validate").status_code == 409
+    assert save(client, "virtualPay", {"offerId": "1450000001", "appKey": "k" * 32, "environment": "sandbox"}, 0).status_code == 200
+    assert client.post(f"{PREFIX}/virtualPay/validate").json() == {"result": "VIRTUAL_OK"}
+    empty = admin({**site, "YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR": "/nonexistent"})
+    assert empty.post(f"{PREFIX}/virtualPay/validate").json() == {"result": "VIRTUAL_MINI_MISSING"}
+    assert WechatVirtualPay.pause > 0

@@ -10,7 +10,7 @@ export type ConfigField = Readonly<{ name: string; label: string; hint?: string;
   choices?: readonly (readonly [value: string, label: string])[] }>;
 /** Where the section stands on the page. */
 export type ConfigGroup = 'login' | 'payment' | 'ai' | 'files';
-export type ConfigSection = Readonly<{ group: ConfigGroup; key: Exclude<SectionKey, 'verification'>; title: string; icon: ModuleIcon; use: string; where: string; link?: Readonly<{ text: string; address: string }>; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
+export type ConfigSection = Readonly<{ group: ConfigGroup; key: Exclude<SectionKey, 'verification' | 'loginCode'>; title: string; icon: ModuleIcon; use: string; where: string; link?: Readonly<{ text: string; address: string }>; address?: string; check?: boolean; fields: readonly ConfigField[] }>;
 
 export const configSections: readonly ConfigSection[] = [
   { group: 'login', key: 'mini', title: '微信小程序', icon: 'geo', use: '用户扫码登录和注册，业务人员登录总后台。', where: '微信公众平台，小程序的“开发管理”里。', check: true, fields: [
@@ -35,8 +35,8 @@ export const configSections: readonly ConfigSection[] = [
     { name: 'appId', label: '应用编号（APPID）' }, { name: 'sellerId', label: '商家编号（PID）', hint: '以 2088 开头' },
     { name: 'appPrivateKey', label: '应用私钥', secret: true, long: true },
     { name: 'alipayPublicKey', label: '支付宝公钥', secret: true, long: true, hint: '支付宝显示的那一个，不是应用公钥' }] },
-  { group: 'payment', key: 'virtualPay', title: '小程序内付款', icon: 'price', use: '用户在小程序里充值。', where: '微信公众平台，小程序的“虚拟支付”。', fields: [
-    { name: 'offerId', label: '应用编号（OfferID）' }, { name: 'appKey', label: '应用密钥（AppKey）', secret: true },
+  { group: 'payment', key: 'virtualPay', title: '小程序内付款', icon: 'price', use: '用户在小程序里充值、开通版本和加购云端项目。', where: '微信公众平台，小程序的“虚拟支付”，“基本配置”。', check: true, fields: [
+    { name: 'offerId', label: '应用编号（OfferID）' }, { name: 'appKey', label: '应用密钥（AppKey）', secret: true, hint: '微信给了现网和沙箱两个，要和“使用环境”选的一致' },
     { name: 'environment', label: '使用环境', choices: [['live', '正式收款'], ['sandbox', '沙箱测试']] }] },
   { group: 'ai', key: 'voice', title: '语音输入', icon: 'load', use: '把说的话变成文字。', where: '腾讯云“访问管理”的 API 密钥，需要开通语音识别。', fields: [
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true }] },
@@ -63,6 +63,10 @@ export const checkWords: Readonly<Record<CheckResult, string>> = {
   APP_SECRET: '微信说密钥不对，请重新复制，或在微信平台重置密钥。',
   ADDRESS_NOT_ALLOWED: '编号和密钥能对上，但微信不允许这台服务器访问。请在微信平台的“IP 白名单”里加上服务器的公网 IP。',
   NO_ANSWER: '暂时没有得到微信的明确回答，请稍后再试。',
+  VIRTUAL_OK: '应用密钥正确。微信不提供应用编号（OfferID）的核对，请自己再对一遍。',
+  VIRTUAL_KEY: '微信说应用密钥不对。请核对复制的是现网还是沙箱的 AppKey，要和选的使用环境一致。',
+  VIRTUAL_NOT_OPEN: '密钥正确，但微信说虚拟支付的商户资料还没有完成，请到微信公众平台的“虚拟支付”查看进度。',
+  VIRTUAL_MINI_MISSING: '请先填写“微信小程序”的编号和密钥，再来核对。',
   STORAGE_KEY: '腾讯云不接受这个密钥，或者密钥没有备份存储桶的读写权限。',
   STORAGE_BUCKET: '腾讯云找不到备份存储桶，请核对名称和地域。',
   STORAGE_NO_ANSWER: '暂时没有得到腾讯云的明确回答，请稍后再试。',

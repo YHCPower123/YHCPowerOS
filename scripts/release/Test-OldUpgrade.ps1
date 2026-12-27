@@ -100,12 +100,23 @@ function Save-Screen([string]$File) {
     $canvas.Dispose(); $picture.Dispose()
 }
 
+# A machine that starts the program for the first time can take much longer than usual.
+function Wait-Window($Process) {
+    for ($second = 0; $second -lt 120; $second++) {
+        $Process.Refresh()
+        if ($Process.HasExited -or $Process.MainWindowTitle) { break }
+        Start-Sleep -Seconds 1
+    }
+    Start-Sleep -Seconds 15
+}
+
 $program = Start-Process -FilePath (Join-Path $installed 'YHCPowerOS.exe') -WorkingDirectory $installed -PassThru
 try {
-    Start-Sleep -Seconds 20
+    Wait-Window $program
     try { Save-Screen "$Version-old.png" } catch { "没有截到图：$_" }
     $program.Refresh()
-    if ($program.HasExited -or !$program.MainWindowTitle) { throw '旧版本没有出现窗口' }
+    if ($program.HasExited) { throw "旧版本自己关闭了，退出码 $($program.ExitCode)" }
+    if (!$program.MainWindowTitle) { throw '旧版本没有出现窗口' }
     $identity = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($origin))).Substring(0, 16).ToLowerInvariant()
     $database = Join-Path $env:LOCALAPPDATA "com.yhcpoweros.product.site.$identity/desktop-local.sqlite3"
     python (Join-Path $work 'project.py') write $database $project
@@ -154,7 +165,7 @@ print(f"旧版本要下载 {fetched / 1e6:.1f} MB，程序全部重新下载是 
         $program = Get-Process -Name YHCPowerOS -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $before -and $_.Path -eq (Join-Path $installed 'YHCPowerOS.exe') } | Select-Object -First 1
     }
     if (!$program) { Save-Screen "$Version-new.png"; throw '升级后软件没有自己打开' }
-    Start-Sleep -Seconds 15
+    Wait-Window $program
     try { Save-Screen "$Version-new.png" } catch { "没有截到图：$_" }
     $program.Refresh()
     if ($program.HasExited -or !$program.MainWindowTitle) { throw '升级后的软件没有出现窗口' }

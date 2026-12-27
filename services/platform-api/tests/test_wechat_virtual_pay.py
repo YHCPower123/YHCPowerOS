@@ -14,7 +14,7 @@ import pytest
 
 from test_product_commerce import Provider, configure, fixture_admin, owned_database, repositories, seed_account
 from yhcpower_platform.identity_oem.account_service import AccountError
-from yhcpower_platform.identity_oem.product_commerce import MINI_PAYMENT, BalanceQuote, ProductCommerce, create_commerce_router
+from yhcpower_platform.identity_oem.product_commerce import MINI_GOODS, MINI_PAYMENT, BalanceQuote, ProductCommerce, create_commerce_router
 from yhcpower_platform.identity_oem.product_web_login import WebLogin
 from yhcpower_platform.identity_oem.staging_wechat_login import MINI_APP
 from yhcpower_platform.identity_oem.wechat_demo import DemoError
@@ -212,4 +212,131 @@ def test_mini_program_orders_are_paid_checked_and_delivered_once(owned_database)
             with pytest.raises(HTTPException, match="PAYMENT_CHANNEL_UNAVAILABLE"):
                 await commerce.virtual_checkout(owner, "POINTS-SMALL", "open-anna", "key")
 
+    asyncio.run(run())
+
+
+class Shop(Wechat):
+    """The articles as WeChat keeps them: made, then released, one task at a time."""
+
+    def __init__(self, known=()):
+        super().__init__()
+        self.known, self.sent, self.last, self.slow, self.refuse = set(known), [], {}, 0, {}
+
+    def mini_program_payment(self, path, body, signature):
+        if path == "/xpay/query_order" or "goods" not in path or path.endswith("provide_goods"):
+            return super().mini_program_payment(path, body, signature)
+        assert signature == signed(APP_KEY, path + "&" + body)
+        if self.error:
+            raise WechatIdentityError(self.error)
+        asked, step = json.loads(body), path.split("_")[1]
+        assert asked["env"] == 1
+        if path.startswith("/xpay/start_"):
+            (item,) = asked[step + "_item"]
+            self.sent.append((step, item))
+            known = item["id"] in self.known if step == "upload" else False
+            self.last = {"id": item["id"], step + "_status": self.refuse.get(step) or (1 if known else 2)}
+            return {"errcode": 0}
+        if self.slow:
+            self.slow -= 1
+            return {"errcode": 0, "status": 1, step + "_item": [{"id": self.last["id"], step + "_status": 0}]}
+        return {"errcode": 0, "status": 3, step + "_item": [self.last]}
+
+
+def shop_payment(wechat):
+    payment = WechatVirtualPay(CONFIG, wechat)
+    payment.pause = 0
+    return payment
+
+
+def test_long_codes_fit_into_the_article_ids_of_wechat():
+    first, second = (goods("POINTS-" + "A" * 31 + end, 100)[0] for end in "BC")
+    assert len(first) == len(second) == 20 and first != second
+    assert goods("PROJECTS-10000-RENEW", 100) == goods("PROJECTS-10000", 100)
+
+
+def test_articles_are_made_and_released_with_their_price():
+    async def run():
+        wechat = Shop(known={"TEAM"})
+        payment = shop_payment(wechat)
+        wechat.slow = 3
+        assert await payment.set_up("PERSONAL", "源和储个人 OEM", 98_000, SITE + "/logo.png") == "READY"
+        assert wechat.sent == [("upload", {"id": "PERSONAL", "name": "源和储个人 OEM", "price": 98_000, "remark": "源和储个人 OEM",
+                                           "item_url": SITE + "/logo.png"}), ("publish", {"id": "PERSONAL"})]
+        assert await payment.set_up("TEAM", "团队", 1, "x") == "EXISTS"
+        wechat.slow = 99
+        assert await payment.set_up("TEAM", "团队", 1, "x") == "BUSY"
+        wechat.slow = 0
+        wechat.refuse = {"publish": 3}
+        assert await payment.set_up("PERSONAL", "x", 1, "x") == "FAILED"
+        for error, result, check in (("API_268490003", "KEY", "VIRTUAL_KEY"), ("API_268490012", "BUSY", "VIRTUAL_OK"),
+                                     ("API_268490007", "FAILED", "NO_ANSWER"), ("UPSTREAM_FAILED", "NO_ANSWER", "NO_ANSWER"),
+                                     ("API_268490021", "FAILED", "VIRTUAL_NOT_OPEN")):
+            wechat.error = "WECHAT_IDENTITY_" + error
+            assert await payment.set_up("PERSONAL", "x", 1, "x") == result
+            assert await payment.check() == check
+        wechat.error = None
+        assert await payment.check() == "VIRTUAL_OK"
+    asyncio.run(run())
+
+
+def test_refunds_are_read_from_what_is_left_of_an_order():
+    async def run():
+        wechat = Wechat()
+        payment = WechatVirtualPay(CONFIG, wechat)
+        order = {"openid": "o", "status": 4, "order_fee": 500, "left_fee": 500}
+        wechat.orders["t"] = order
+        for status, left, expected in ((4, 500, 0), (4, 0, 0), (4, 200, 300), (5, 200, 300), (8, 0, 500), (7, 500, 0)):
+            order.update(status=status, left_fee=left)
+            assert await payment.refunded("t", "o") == expected
+        for left in (None, 501, -1):
+            order["left_fee"] = left
+            with pytest.raises(WechatPayError):
+                await payment.refunded("t", "o")
+    asyncio.run(run())
+
+
+@database
+def test_the_admin_sets_up_the_articles_and_records_a_refund(owned_database):
+    async def run():
+        billing, settings = repositories(owned_database)
+        wechat = Shop()
+        commerce = ProductCommerce(billing, settings, None, wechat_wallet_recharge_enabled=True, virtual=shop_payment(wechat))
+        async with fixture_admin(owned_database) as admin:
+            owner = await seed_account(admin)
+            await configure(settings, owner)
+
+            async def administrator(request):
+                if request.headers.get("x-admin") != "1":
+                    raise HTTPException(401)
+                return {"subject": {"user": {"userId": str(owner)}}}
+            web = SimpleNamespace(origin=SITE)
+            app = FastAPI()
+            app.include_router(create_commerce_router(commerce, None, SimpleNamespace(require_platform_administrator=administrator), web_login=web))
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=SITE, headers={"x-admin": "1"}) as client:
+                assert (await client.get(MINI_GOODS, headers={"x-admin": ""})).status_code == 401
+                shown = (await client.get(MINI_GOODS)).json()
+                assert shown["sandbox"] is True
+                prices = {row["id"]: row["amountFen"] for row in shown["items"]}
+                assert prices["POINTS-SMALL"] == 200 and prices["CASH"] == 100 and {"PERSONAL", "TEAM", "PERSONAL_MONTHLY"} <= set(prices)
+                assert (await client.post(MINI_GOODS + "/NOTHING")).status_code == 404
+                assert (await client.post(MINI_GOODS + "/POINTS-SMALL")).json() == {"result": "READY"}
+                assert wechat.sent[0][1]["price"] == 200 and wechat.sent[0][1]["item_url"] == SITE + "/workspace/brand.png"
+
+                row, payment = await commerce.virtual_checkout(owner, "CASH-5000", "open-anna", "session-anna")
+                trade = wechat.pay(payment, "anna")["outTradeNo"]
+                await commerce.check_virtual_orders()
+                wechat.orders[trade]["left_fee"] = 5000
+
+                async def refund(number):
+                    return await client.post("/api/v2/admin/product-accounts/refunds/reconcile",
+                                             json={"orderId": str(row["order_id"]), "refundNumber": number})
+                assert (await refund("R1")).json() == {"detail": "PAYMENT_REFUND_NOT_CONFIRMED"}
+                wechat.orders[trade]["left_fee"] = 3000
+                assert (await refund("R1")).json() == (await refund("R1")).json() == {"amountFen": 2000}
+                assert (await refund("R2")).status_code == 409
+                wechat.orders[trade].update(left_fee=0, status=8)
+                assert (await refund("R2")).json() == {"amountFen": 3000}
+                assert (await commerce.overview(owner, include_funds=True))["funds"]["prepaidFen"] == 0
+                commerce.virtual = None
+                assert (await client.get(MINI_GOODS)).status_code == 503
     asyncio.run(run())

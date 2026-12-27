@@ -1,4 +1,5 @@
 const site=require('./site.js');
+const linkCode=require('./lib/link.js');
 const homePath='pages/workspace/index';
 const scanScenes=[1011,1012,1013,1017,1047,1048,1049];
 const businessKeys=['scene','login','open','article','verifyPhone','alarmTrial','browse','action',
@@ -6,7 +7,7 @@ const businessKeys=['scene','login','open','article','verifyPhone','alarmTrial',
 function ordinary(options){
   if(!options)return false;
   const query=options.query||{};
-  return !businessKeys.some(key=>Object.prototype.hasOwnProperty.call(query,key));
+  return linkCode(query.q)===null&&!businessKeys.some(key=>Object.prototype.hasOwnProperty.call(query,key));
 }
 function route(path){
   return String(path||'').replace(/^\/+/,'').replace(/\.html$/,'');

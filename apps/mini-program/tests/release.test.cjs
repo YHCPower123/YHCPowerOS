@@ -84,3 +84,19 @@ test('a promotion code goes with the first registration only',()=>{
  p=open(workspace,{scene:'i.'+'A'.repeat(21)});
  assert.equal(p.data.scanState,'error');assert.equal(calls.length,3);
 });
+test('an ordinary link of this site carries the same sign-in code',()=>{
+ const code='b'.repeat(32),path='/auth/wechat/go/main/';
+ const {calls,open}=launch('release');
+ open(workspace,{q:encodeURIComponent(site+path+code)});
+ assert.equal(calls[0].url,site+'/api/v2/account/web-login/mini/authorize');
+ assert.equal(calls[0].data.scene,code);assert.equal(calls[0].data.action,'identify');
+ let p=open(workspace,{q:encodeURIComponent(site+path+'test')});
+ assert.match(p.data.message,/设置正确/);
+ for(const q of ['https://other.example'+path+code,site+'.other.example'+path+code,site+path+code+'0',site+path]){
+   p=open(workspace,{q:encodeURIComponent(q)});
+   assert.equal(p.data.scanState,'error');assert.match(p.data.message,/登录码无效/);
+ }
+ assert.equal(calls.length,1);
+ // Any other link opens the mini program as usual.
+ for(const q of [encodeURIComponent(site+'/login'),'opaque','%E0%A4%A'])assert.notEqual(open(workspace,{q}).data.scanState,'error');
+});

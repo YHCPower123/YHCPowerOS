@@ -12,6 +12,7 @@ from uuid import UUID
 from ..site_identity import MINI_APP, ORIGIN, PROFILE_URL
 from .account_service import hash_password, token_hash
 from .aliyun_sms import AliyunSms, SmsError
+from .login_link import link_qr, prefix as link_prefix
 from .wechat_demo import DemoError, matching, qr
 from .wechat_identity import MINI_INVITE, WechatIdentity, WechatIdentityClient, WechatIdentityError
 
@@ -125,7 +126,7 @@ def invite_code(scene):
 
 
 class StagingWechatLogin:
-    def __init__(self, repository, identity=None, sms=None, *, origin=ORIGIN, admin_identity=None, mini_product=False,
+    def __init__(self, repository, identity=None, sms=None, *, origin=ORIGIN, admin_identity=None, mini_product=False, link_codes=False,
                  mini_release=False):
         self.repository = repository
         self.origin = origin
@@ -140,6 +141,8 @@ class StagingWechatLogin:
             raise ValueError("Trial mini-program origin mismatch")
         self.mini_product = mini_product
         self.mini_release = mini_release
+        # The admin keeps mini program codes, so its owner can always come in and switch back.
+        self.link_codes = link_codes and mini_product and mini_release
         # Without an owner in WeChat the scan is for the staff, who are known by the mini program.
         self.admin_mini = admin_identity.app_id == MINI_APP if admin_identity else mini_product
         if self.admin_mini and not mini_product:
@@ -171,7 +174,10 @@ class StagingWechatLogin:
     async def start(self, *, admin=False, separate_mobile=False, web=False):
         if admin and self.admin_identity is None and not (self.admin_mini and self.admin_staff):
             raise DemoError(404, "WECHAT_LOGIN_UNAVAILABLE")
-        challenge_id, image = self._drawn.pop(admin, None) or (self._new_challenge_id(admin), None)
+        linked = self.link_codes and not admin
+        challenge_id, image = (None if linked else self._drawn.pop(admin, None)) or (self._new_challenge_id(admin), None)
+        if linked:
+            image = link_qr(link_prefix(self.origin) + challenge_id)
         proof = secrets.token_urlsafe(32)
         if self.admin_mini if admin else self.mini_product:
             prefix = "mini-admin-" if admin else "mini-"
@@ -182,7 +188,8 @@ class StagingWechatLogin:
             except WechatIdentityError:
                 await self.repository.call(prefix+"cancel",body)
                 raise DemoError(503,"MINI_LOGIN_UNAVAILABLE") from None
-            self._draw_ahead(admin)
+            if not linked:
+                self._draw_ahead(admin)
             return {**result, "mode":"mini-program", "challengeId":challenge_id, "proof":proof,
                     "scanPath":"pages/workspace/index", "qrImage":image}
         result = await self.repository.call("start", {"id": challenge_id, "proof": token_hash(proof)})
@@ -257,6 +264,15 @@ class StagingWechatLogin:
         result=await self.repository.call("mini-web",{"appId":who.app_id,"openId":who.open_id,
                                                       "tokenHash":token_hash(token)})
         return token if result.get("userId") else None
+
+    async def link_image(self, challenge_id):
+        """The mini program code of a sign-in, for a phone on which WeChat showed the page instead of the mini program."""
+        if not self.mini_product or matching(challenge_id, CHALLENGE).startswith(ADMIN_CHALLENGE_PREFIX):
+            raise DemoError(404, "WECHAT_LOGIN_INPUT")
+        try:
+            return await asyncio.to_thread(self.identity.mini_login_qr, challenge_id)
+        except WechatIdentityError:
+            raise DemoError(503, "MINI_LOGIN_UNAVAILABLE") from None
 
     async def invite_image(self, code):
         """The mini-program code shown by a promotion link."""

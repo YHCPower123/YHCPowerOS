@@ -22,7 +22,7 @@ MODEL_FILES = {
 
 
 def read(address: str) -> bytes:
-    for wait in (5, 20, None):
+    for wait in (5, 20, 60, 180, None):
         try:
             with urlopen(Request(address, headers={"User-Agent": "python"}), timeout=120) as answer:
                 return answer.read()

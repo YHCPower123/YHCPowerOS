@@ -2,12 +2,15 @@
 
 import json
 from pathlib import Path
+import re
 import secrets
 from uuid import UUID
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
+from ..site_config import verification_text
+from .login_link import FOLDER, OURS, OWNER, TRIAL
 from .staging_wechat_login import ADMIN_CHALLENGE_PREFIX, ADMIN_PREFIX, PREFIX
 from .wechat_demo import DemoError
 
@@ -48,9 +51,9 @@ def create_staging_wechat_router(login, *, production: bool = False, admin_only=
             f"base-uri 'none'; form-action 'none'; connect-src 'self'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'",
         })
 
-    def invite_page(image):
+    def code_page(name, image):
         nonce = secrets.token_urlsafe(18)
-        template = Path(__file__).with_name("mini_invite.html").read_text(encoding="utf-8")
+        template = Path(__file__).with_name(name).read_text(encoding="utf-8")
         return HTMLResponse(template.replace("__NONCE__", nonce).replace("__IMAGE__", image), headers={
             **HEADERS, "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
             f"form-action 'none'; img-src 'self' data:; style-src 'nonce-{nonce}'",
@@ -62,7 +65,7 @@ def create_staging_wechat_router(login, *, production: bool = False, admin_only=
             if login.mini_product:
                 try:
                     promotion_guard(request)
-                    return invite_page(await login.invite_image(code))
+                    return code_page("mini_invite.html", await login.invite_image(code))
                 except DemoError as error:
                     return page(message="推广链接已失效，请向推荐人重新获取。" if error.status == 404
                                 else "推广链接暂时不可用，请稍后重试。", status=error.status)
@@ -74,6 +77,26 @@ def create_staging_wechat_router(login, *, production: bool = False, admin_only=
             except DemoError as error:
                 return page(message="推广链接暂时不可用。", status=error.status)
             return RedirectResponse(path, status_code=302, headers=HEADERS)
+
+    if promotion_guard is not None and not admin_only:
+        @router.get(FOLDER.removeprefix(PREFIX) + "{owner}/{name}")
+        async def linked_login(owner: str, name: str, request: Request):
+            """WeChat opens the mini program for this address. The page appears only when it did not."""
+            text = verification_text(name) if re.fullmatch(OWNER, owner) else None
+            if text is not None:  # Every owner's rule at WeChat is checked by a file beside its links.
+                return PlainTextResponse(text, headers=HEADERS)
+            if owner != OURS:
+                return page(message="登录码无效，请在电脑上刷新二维码后重试。", status=404)
+            if name == TRIAL:
+                return page(message="微信没有打开小程序。请检查小程序后台的规则是否已经发布。")
+            if "micromessenger" not in request.headers.get("user-agent", "").lower():
+                return page(message="请用微信扫一扫登录。", status=400)
+            try:
+                promotion_guard(request)
+                return code_page("mini_login_link.html", await login.link_image(name))
+            except DemoError as error:
+                return page(message="登录码无效，请在电脑上刷新二维码后重试。" if error.status in (404, 422)
+                            else DEFAULT_ERROR, status=error.status)
 
     @router.get("/scan/{challenge_id}")
     async def scan(challenge_id: str, request: Request):

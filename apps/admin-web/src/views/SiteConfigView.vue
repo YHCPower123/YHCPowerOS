@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { siteConfig, type SiteConfig } from '../api/siteConfig';
+import LoginCodeSettings from '../components/LoginCodeSettings.vue';
 import OwnerPassword from '../components/OwnerPassword.vue';
 import PageCards from '../components/PageCards.vue';
 import PagePart from '../components/PagePart.vue';
 import SiteConfigSection from '../components/SiteConfigSection.vue';
+import VirtualPayGoods from '../components/VirtualPayGoods.vue';
 import VerificationFiles from '../components/VerificationFiles.vue';
 import { passwordSet } from '../lib/acceptanceSession';
 import { usePageParts, type PagePart as Part } from '../lib/pageParts';
@@ -50,6 +52,8 @@ const files = computed(() => Object.keys(config.value?.sections.verification.val
 const { part, parts, openPart } = usePageParts(() => [
   { key: 'password', title: '管理员密码', icon: 'account', text: '微信不能用时，负责人也能用密码登录。', section: '登录和通知', ...mark(passwordSet.value) },
   ...accounts('login', '登录和通知'),
+  ...(config.value?.loginLink ? [{ key: 'loginCode', title: '登录二维码', icon: 'recognition', text: '登录页显示小程序码，还是平台自己生成的二维码。', section: '登录和通知',
+    state: config.value.sections.loginCode.values.way === 'link' ? '平台二维码' : '小程序码' } as const] : []),
   { key: 'verification', title: '域名校验文件', icon: 'proposal', text: '在微信平台填写网站域名时，微信要求放到网站上的小文件。', section: '登录和通知', ...(files.value ? { state: `${files.value} 个文件` } : {}) },
   ...accounts('payment', '收款'),
   { key: 'ai', title: 'AI 模型', icon: 'recognition', text: 'AI 对话和电费单识别用的模型账号，以及是否启用。', section: 'AI' },
@@ -86,7 +90,9 @@ const missing = computed(() => config.value ? [
     </template>
     <PagePart :active="part === 'password'"><OwnerPassword /></PagePart>
     <template v-if="config">
-      <PagePart v-for="section in shown" :key="section.key" :active="part === section.key"><SiteConfigSection :section="section" :config="config" @saved="take" /></PagePart>
+      <PagePart v-for="section in shown" :key="section.key" :active="part === section.key"><SiteConfigSection :section="section" :config="config" @saved="take" />
+        <VirtualPayGoods v-if="section.key === 'virtualPay' && part === 'virtualPay' && config.applied && config.sections.virtualPay.source !== 'NONE'" :key="config.revision" /></PagePart>
+      <PagePart v-if="config.loginLink" :active="part === 'loginCode'"><LoginCodeSettings :config="config" @saved="take" @files="openPart('verification')" /></PagePart>
       <PagePart :active="part === 'verification'"><VerificationFiles :config="config" @saved="take" /></PagePart>
     </template>
     <div v-show="['ai', 'update-time', 'articles'].includes(part)" class="catalog-view settings-view">

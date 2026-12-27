@@ -176,3 +176,37 @@ def test_promotion_link_registers_through_the_mini_program(tmp_path, monkeypatch
     assert choice(action="register", nickname="新用户", invite="a" * 32).status_code == 422
     with pytest.raises(wx.WechatIdentityError):
         WechatIdentityClient(lambda _: (MINI_APP, "fixture")).mini_invite_qr("a" * 32)
+
+
+def test_the_platform_draws_a_link_that_leads_to_the_mini_program(tmp_path, monkeypatch):
+    import base64
+    import io
+    from PIL import Image
+    monkeypatch.setenv("YHCPOWER_LOGIN_LINK", "1")
+    monkeypatch.setenv("YHCPOWER_VERIFICATION_DIR", str(tmp_path))
+    (tmp_path / "AbCd1234.txt").write_text("proof", encoding="utf-8")
+    drawn = []
+    monkeypatch.setattr("yhcpower_platform.identity_oem.staging_wechat_login.link_qr", lambda link: drawn.append(link) or link_qr(link))
+    from yhcpower_platform.identity_oem.login_link import link_qr
+    site = Site(tmp_path, monkeypatch)
+    asked = []
+    monkeypatch.setattr(site, "qr", lambda client, scene: asked.append(scene) or QR)
+    started = site.web.post(LOGIN + "/start", json={}).json()
+    link = "https://auth.example.test/auth/wechat/go/main/" + site.scene
+    assert drawn == [link] and asked == []
+    kind, data = started["qrImage"].split(",")
+    image = Image.open(io.BytesIO(base64.b64decode(data)))
+    assert kind == "data:image/png;base64" and image.format == "PNG" and 280 <= image.width <= 1280
+    # The page behind the link shows the mini program code of the same sign-in, only inside WeChat.
+    path, phone = "/auth/wechat/go/main/", {"User-Agent": "MicroMessenger"}
+    assert site.web.get(path + site.scene).status_code == 400 and asked == []
+    page = site.web.get(path + site.scene, headers=phone)
+    assert page.status_code == 200 and QR in page.text and asked == [site.scene]
+    # A customer's own mini program gets links of its own; WeChat checks each with a file beside them.
+    for owner in ("main", "customer-1"):
+        assert site.web.get(f"/auth/wechat/go/{owner}/AbCd1234.txt").text == "proof"
+    assert site.web.get("/auth/wechat/go/customer-1/" + "b" * 32, headers=phone).status_code == 404
+    assert site.web.get(path + ADMIN_CHALLENGE_PREFIX + "b" * 24, headers=phone).status_code == 404
+    assert site.web.get(path + "nonsense", headers=phone).status_code in (404, 422)
+    # The admin keeps mini program codes.
+    assert site.admin.post(ACCESS + "/start", json={}).json()["qrImage"] == QR and len(drawn) == 1

@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..commerce_wallet import LiveCommerceWallet
-from ..site_brand import branded
+from ..site_brand import OWN_LOGO, branded
 from ..consumption_billing import POINTS_PER_YUAN, PREPAID_TOTAL_SQL, PROMOTION_SPENT_SQL, available_wallet_points
 from ..request_guard import request_address
 from .account_service import AccountError
@@ -22,6 +22,7 @@ from .alipay_web_pay import AlipayPayError
 from .wechat_demo import qr
 from .wechat_identity import WechatIdentityError
 from .wechat_native_pay import MAX_NOTIFY_BYTES, WechatPayError
+from .wechat_virtual_pay import goods
 
 
 PREFIX = "/api/v2/account/payment"
@@ -39,6 +40,7 @@ MAX_RECHARGE_FEN = 300_000
 LEGACY_MONTHLY_PRICE_FEN = 990
 PAYMENT_CONTRACT = "x-yhc-payment-contract"
 MINI_CONTRACT = "x-yhc-mini-payment"
+MINI_GOODS = "/api/v2/admin/system/site-config/virtualPay/goods"
 Channel = Literal["WECHAT", "ALIPAY"]
 PROVIDER_ERRORS = (WechatPayError, AlipayPayError)
 ORDER_NOT_FOUND = {"WECHAT_PAY_ORDER_NOT_FOUND", "ALIPAY_ORDER_NOT_FOUND"}
@@ -188,6 +190,27 @@ class ProductCommerce:
         result = offers(settings)
         if not self.monthly_enabled:
             del result[MONTHLY]
+        return result
+
+    async def mini_goods(self):
+        """Every article that WeChat must know before the mini program can sell it, with its present price."""
+        settings = await self.settings.read()
+        prices = {sku: amount for sku, (_, amount, _) in self.available_offers(settings).items()}
+        titles = {"POINTS-" + tier.code: f"{tier.points} 源力点" for tier in settings.rechargeTiers}
+        if self.project_packs:
+            async with self.billing.connect() as connection:
+                pack = await connection.fetchrow(
+                    "SELECT (r.content->'addOn'->>'projects')::integer AS projects, (r.content->'addOn'->>'yearlyPriceFen')::integer AS price "
+                    "FROM public.calculation_rule_state s JOIN public.calculation_rule_release r USING(country_code,rule_key,published_revision) "
+                    "WHERE s.country_code='CN' AND s.rule_key='ACCOUNT_ACCESS'")
+            # The same terms as cloud_project_pack_state when nothing was published yet.
+            projects, price = (pack["projects"] or 100, pack["price"] or 9900) if pack else (100, 9900)
+            prices[f"PROJECTS-{projects}"] = price
+            titles[f"PROJECTS-{projects}"] = f"云端项目加购 {projects} 个"
+        result = [{"id": goods(sku, amount)[0], "name": titles.get(sku) or branded(DESCRIPTIONS[sku]), "amountFen": amount}
+                  for sku, amount in prices.items()]
+        if self.prepaid_enabled:
+            result.append({"id": "CASH", "name": "账户充值 1 元", "amountFen": 100})
         return result
 
     async def project_state(self, connection, owner):
@@ -461,12 +484,12 @@ class ProductCommerce:
         async with self.billing.connect() as connection, connection.transaction():
             await connection.execute(ORDER_LOCK, str(order_id))
             order = await connection.fetchrow(
-                "SELECT user_id, channel, kind, amount_fen, transaction_id FROM public.product_payment_order "
+                "SELECT user_id, channel, kind, amount_fen, transaction_id, payer_open_id FROM public.product_payment_order "
                 "WHERE order_id=$1 AND state='FULFILLED'", order_id,
             )
             if not order or order["channel"] == "BALANCE":
                 raise HTTPException(404, "PAYMENT_REFUND_ORDER_NOT_FOUND")
-            wechat_topup = order["kind"] == CASH_TOPUP and order["channel"] == "WECHAT"
+            wechat_topup = order["kind"] == CASH_TOPUP and order["channel"] in ("WECHAT", VIRTUAL)
             if not (self.funds_enabled or wechat_topup):
                 raise HTTPException(404, "PAYMENT_REFUND_ORDER_NOT_FOUND")
             recorded = await connection.fetchval(
@@ -474,18 +497,22 @@ class ProductCommerce:
             )
             if recorded is not None:
                 return {"amountFen": recorded}
-            provider = self.providers.get(order["channel"])
-            if provider is None:
-                raise HTTPException(503, "PAYMENT_CHANNEL_UNAVAILABLE")
-            verification = {"require_original": True} if wechat_topup else {}
-            refunded = await provider.confirmed_refund_amount(
-                number, order_id.hex, order["transaction_id"], order["amount_fen"], **verification,
-            )
-            if refunded is None:
-                raise HTTPException(409, "PAYMENT_REFUND_NOT_CONFIRMED")
             total = await connection.fetchval(
                 "SELECT coalesce(sum(amount_fen),0) FROM public.product_verified_refund WHERE order_id=$1", order_id,
             )
+            provider = self.virtual if order["channel"] == VIRTUAL else self.providers.get(order["channel"])
+            if provider is None:
+                raise HTTPException(503, "PAYMENT_CHANNEL_UNAVAILABLE")
+            if order["channel"] == VIRTUAL:
+                # WeChat tells what an order has given back in all, not each refund by its number.
+                refunded = await provider.refunded(order_id.hex, order["payer_open_id"]) - total or None
+            else:
+                verification = {"require_original": True} if wechat_topup else {}
+                refunded = await provider.confirmed_refund_amount(
+                    number, order_id.hex, order["transaction_id"], order["amount_fen"], **verification,
+                )
+            if refunded is None:
+                raise HTTPException(409, "PAYMENT_REFUND_NOT_CONFIRMED")
             if not 0 < refunded <= order["amount_fen"] - total:
                 raise HTTPException(409, "PAYMENT_REFUND_AMOUNT_MISMATCH")
             locked_account = order["user_id"] if order["kind"] == CASH_TOPUP else await connection.fetchval(
@@ -1079,6 +1106,28 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
             return await commerce.reconcile_refund(body, UUID(actor["subject"]["user"]["userId"]))
         except PROVIDER_ERRORS as error:
             raise HTTPException(502, error.code) from None
+
+    def mini_shop():
+        if commerce.virtual is None:
+            raise HTTPException(503, "PAYMENT_CHANNEL_UNAVAILABLE")
+        return commerce.virtual
+
+    @router.get(MINI_GOODS)
+    async def mini_goods(request: Request, response: Response):
+        await access.require_platform_administrator(request)
+        response.headers["Cache-Control"] = "no-store"
+        return {"sandbox": mini_shop().sandbox, "items": await commerce.mini_goods()}
+
+    @router.post(MINI_GOODS + "/{article}")
+    async def set_up_mini_goods(request: Request, response: Response, article: str):
+        """One article a call: WeChat takes some seconds for each."""
+        await access.require_platform_administrator(request)
+        response.headers["Cache-Control"] = "no-store"
+        shop = mini_shop()
+        item = next((row for row in await commerce.mini_goods() if row["id"] == article), None)
+        if item is None or web_login is None:
+            raise HTTPException(404, "PAYMENT_OFFER_UNAVAILABLE")
+        return {"result": await shop.set_up(article, item["name"], item["amountFen"], web_login.origin + OWN_LOGO)}
 
     @router.get("/api/v2/admin/product-accounts/payment")
     async def admin_overview(request: Request, response: Response, userId: UUID):

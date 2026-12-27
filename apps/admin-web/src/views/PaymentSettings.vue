@@ -194,7 +194,7 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
         </label>
       </template>
       <div v-if="part === 'tiers'" class="span recharge-tiers">
-        <p class="hint">充值折扣按 ¥10／10,000 点计算。</p>
+        <p class="hint">充值折扣按 ¥10／10,000 点计算。小程序里也能付款时，改价后请到“系统配置”的“小程序内付款”重新建立商品。</p>
         <div v-for="(tier, index) in tiers" :key="tier.id" class="recharge-tier" role="group" :aria-label="'充值档位 ' + (index + 1)">
           <label>档位编号
             <input v-model.trim="tier.code" name="tierCode" maxlength="32" autocapitalize="characters" required :disabled="busy">
