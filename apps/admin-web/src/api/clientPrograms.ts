@@ -41,6 +41,8 @@ export type DesktopPrograms = Readonly<{
     disks: Readonly<{ any: boolean; version: string; behind: readonly Readonly<{ name: string; version: string }>[] }>;
     /** The spare download after a WeChat scan, with what was used today. */
     limits: DownloadLimits & Readonly<{ times: number; bytes: number; updateBytes: number }>;
+    /** The small installer for the download page; `ready`: a package that it can fetch is published. */
+    starter?: Readonly<{ fileName: string; sizeBytes: number; signedBy: string | null; createdAt: string; address: string; ready: boolean }> | null;
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING';

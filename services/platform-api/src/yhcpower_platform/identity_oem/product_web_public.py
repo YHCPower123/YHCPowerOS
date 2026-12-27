@@ -36,8 +36,9 @@ def signed_download(server_url, key_file):
     return url._replace(query=f'sign={fields}-{digest}').geturl()
 
 
-def download_content(settings, spare):
-    """The net disks come first. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None."""
+def download_content(settings, spare, starter=None):
+    """The net disks come first. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None.
+    `starter`: the small installer of this site, where it can be used."""
     cards = []
     for channel in settings['channels']:
         if not channel['enabled'] or https_link(channel['url'], HOSTS[channel['id']]) is None:
@@ -56,7 +57,11 @@ def download_content(settings, spare):
     elif spare:
         other = f'<p class="spare">{"备用下载" if cards else ""}今天的下载名额已经用完，请{"使用网盘" if cards else "明天再来"}。</p>'
     else:
-        other = '' if cards else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
+        other = '' if cards or starter else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
+    if starter:
+        size = f'{max(1, round(starter["sizeBytes"] / 1024))} KB' if starter['sizeBytes'] < 2**20 else f'{starter["sizeBytes"] / 2**20:.1f} MB'
+        cards.insert(0, f'<a class="channel" href="{escape(starter["address"], quote=True)}" download><strong>在线安装</strong>'
+                        f'<span>小安装程序，只有 {size}<br>双击后自动下载最新版本</span></a>')
     channels = (f'<div class="channels">{"".join(cards)}</div>' if cards else '') + other
     release = []
     if settings['version']:
@@ -120,7 +125,8 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
             value = await repository.get()
         except SystemSettingsError:
             value = {'version': '', 'sizeBytes': 0, 'sha256': '', 'serverUrl': '', 'channels': []}
-        return page('product_web_download.html', download_content(value, spare(value)))
+        started = packages.started() if packages is not None else None
+        return page('product_web_download.html', download_content(value, spare(value), started and {**started, 'address': packages.STARTER}))
 
     @router.get('/download/verify', include_in_schema=False)
     async def verify_page(request: Request):

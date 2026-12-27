@@ -9,7 +9,7 @@ export type SiteConfig = Readonly<{ revision: number; applied: boolean; origin: 
   /** True only on the test site whose versions become the ones for production. */
   publisher?: boolean; sections: Readonly<Record<SectionKey, SectionState>> }>;
 export type CheckResult = 'OK' | 'APP_ID' | 'APP_SECRET' | 'ADDRESS_NOT_ALLOWED' | 'NO_ANSWER' | 'STORAGE_KEY' | 'STORAGE_BUCKET' | 'STORAGE_NO_ANSWER'
-  | 'STORAGE_CDN_KEY' | 'STORAGE_CDN_SOURCE' | 'STORAGE_CDN_OPEN' | 'STORAGE_CDN_NO_ANSWER'
+  | 'STORAGE_DOWNLOAD_KEY' | 'STORAGE_DOWNLOAD_BUCKET' | 'STORAGE_CDN_KEY' | 'STORAGE_CDN_SOURCE' | 'STORAGE_CDN_OPEN' | 'STORAGE_CDN_NO_ANSWER'
   | 'SIGN_OK' | 'SIGN_LOGIN' | 'SIGN_NO_CERTIFICATE' | 'SIGN_EXPIRED' | 'SIGN_NO_ANSWER' | 'SIGN_PROGRAM_MISSING'
   | 'PUBLISH_OK' | 'PUBLISH_TOKEN' | 'PUBLISH_RIGHTS' | 'PUBLISH_NO_ANSWER';
 
@@ -23,7 +23,7 @@ const refusals: Readonly<Record<string, string>> = {
 };
 /** The server names the field that it could not accept. */
 export class FieldRefused extends Error {
-  constructor(readonly field: string) { super('标红的一项格式不对，请重新复制。'); }
+  constructor(readonly field: string) { super('标红的一项没有填好，请按下面的说明核对。'); }
 }
 
 async function request<T>(path = '', init?: RequestInit): Promise<T> {

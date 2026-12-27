@@ -25,6 +25,7 @@ const countries = [{ code: 'CN', name: '中国', supported: true, province: true
   { code: 'VN', name: '越南', supported: true, province: false, all: false }];
 const languages = [{ code: 'zh-CN', name: '中文', ready: true }, { code: 'en', name: '英文', ready: false }];
 const contents = [{ name: '产品图片、3D 模型和 3D 场景', ready: true, sizeBytes: 17 * 1048576 }, { name: '知识库图片', ready: false, sizeBytes: 0 }];
+const starter = { fileName: '晴天能源-安装程序.exe', sizeBytes: 90 * 1024, signedBy: null, createdAt: '2026-12-28T00:00:00Z', address: '/api/v2/desktop-setup', ready: true };
 const limits = { enabled: true, account: 3, address: 10, gigabytes: 20, updates: 50, times: 4, bytes: 1100 * 1048576, updateBytes: 0 };
 const none = { signing: { ready: false, publisher: null }, limits, disks: { any: true, version: '0.1.94', behind: [] }, options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, examplesReady: false, packages: [], keep: 5, space: { used: 0, each: 0, free: 1e10 }, storage: { state: 'NONE', percent: null, message: null }, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
 const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, testOrigin: null, trialCodesConflict: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
@@ -48,7 +49,7 @@ function server(answers: (object | Response)[]) {
 
 it('makes the installer, follows it and publishes it after a confirmation', async () => {
   const done = { ...none, package: made, job: { ...running, state: 'DONE', step: null } };
-  const sent = server([idle, { ...idle, desktop: { ...none, job: running } }, { ...idle, desktop: done }, { ...idle, desktop: { ...done, published: made } }]);
+  const sent = server([idle, { ...idle, desktop: { ...none, job: running } }, { ...idle, desktop: done }, { ...idle, desktop: { ...done, published: made, starter } }]);
   const page = show('desktop');
   await flushPromises();
   expect(page.text()).toContain('https://sun.example');
@@ -66,6 +67,8 @@ it('makes the installer, follows it and publishes it after a confirmation', asyn
   expect(sent).toEqual(['/desktop/generate', '/desktop/packages/a1/publish']);
   expect(page.get('[data-published]').text()).toContain('0.1.94');
   expect(page.find('[data-publish]').exists()).toBe(false);
+  expect(page.get('[data-starter]').text()).toContain('90 KB，没有签名');
+  expect(page.get('[data-starter] a').attributes('href')).toBe('/api/v2/desktop-setup');
   expect(page.get('[data-withdraw]').text()).toBe('不再提供');
 });
 

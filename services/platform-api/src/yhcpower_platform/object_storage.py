@@ -1,6 +1,9 @@
 """The site's own bucket at Tencent Cloud (COS), set in 系统配置. It hands out the desktop installers and updates, so that many
 downloads at once do not fill the line of the server. The bucket stays private: addresses are signed and end after a while.
 With a CDN domain in front of the bucket the visitors get addresses of the CDN, whose traffic costs less.
+
+The daily backup (backup_copy.py) goes to `bucket`. Downloads go to `downloadBucket` where one is set, so that a CDN never
+stands in front of the backups; without one they share `bucket`.
 """
 from __future__ import annotations
 
@@ -32,6 +35,7 @@ def _quoted(values: Mapping[str, str]) -> list[tuple[str, str]]:
 
 class ObjectStorage:
     def __init__(self, value: Mapping[str, str]):
+        self.value = value
         self.identity, self.secret = value["secretId"], value["secretKey"]
         self.place = f"{value['region']}/{value['bucket']}"
         self.address = ENDPOINT.format(**value)
@@ -46,6 +50,14 @@ class ObjectStorage:
         except ConfigError:
             return None
         return cls(value) if value else None
+
+    def for_downloads(self) -> "ObjectStorage":
+        return type(self)({**self.value, "bucket": self.value.get("downloadBucket") or self.value["bucket"]})
+
+    @classmethod
+    def downloads(cls) -> "ObjectStorage | None":
+        storage = cls.configured()
+        return storage.for_downloads() if storage else None
 
     def signature(self, method: str, name: str, seconds: int, parameters: Mapping[str, str] = {}, headers: Mapping[str, str] = {}) -> str:
         """https://cloud.tencent.com/document/product/436/7778"""
@@ -107,12 +119,22 @@ class ObjectStorage:
         await self._send("DELETE", name)
 
     async def check(self) -> str:
-        """Writes a small file and takes it away again."""
+        """Writes a small file to each bucket and takes it away again. The CDN belongs to the one for downloads."""
+        downloads = self.for_downloads()
+        if downloads.place == self.place:
+            return await self._check(self.cdn)
+        result = await self._check(None)
+        if result != "OK":
+            return result
+        result = await downloads._check(self.cdn)
+        return {"STORAGE_KEY": "STORAGE_DOWNLOAD_KEY", "STORAGE_BUCKET": "STORAGE_DOWNLOAD_BUCKET"}.get(result, result)
+
+    async def _check(self, cdn: str | None) -> str:
         name = TRIAL.format(uuid4().hex)
         try:
             await self._send("PUT", name, b"ok", 2)
             try:
-                return await self._check_cdn(name) if self.cdn else "OK"
+                return await self._check_cdn(name) if cdn else "OK"
             finally:
                 await self.remove(name)
         except StorageError as error:

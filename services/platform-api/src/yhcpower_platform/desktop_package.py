@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 DATA, DATA_LIST = "site-data/", ".oem/data.txt"  # StandardPortablePayload.cs
 INSTALLER, README, ARCHIVE = "双击绿色安装.exe", "安装前阅读.txt", "程序压缩包.zip"
 PROGRAM = "YHCPowerOS.exe"
+STARTER_ROOM = b"YHC-STARTER".ljust(4096)  # build-site-desktop.py
 PACKED = (".zip", ".gz", ".png", ".jpg", ".webp", ".glbz")  # Packing these again only costs time.
 
 
@@ -130,6 +131,19 @@ def _keep(content: bytes, folder: Path) -> str:
         temporary.write_bytes(content)
         os.replace(temporary, folder / sha)
     return sha
+
+
+def starter(program: Path, site: dict[str, str]) -> tuple[bytes, str] | None:
+    """The small installer with the address and the name of the site, not signed yet, and a mark that changes only with
+    its source or the site (`SiteStarter.cs`)."""
+    try:
+        content, identity = (program / "starter/starter.exe").read_bytes(), (program / "starter/id.txt").read_text(encoding="utf-8")
+    except FileNotFoundError:  # made by an earlier version
+        return None
+    text = json.dumps(site, ensure_ascii=False, sort_keys=True).encode()
+    if content.count(STARTER_ROOM) != 1 or len(text) > len(STARTER_ROOM):
+        raise Problem("DESKTOP_PROGRAM_DAMAGED")
+    return content.replace(STARTER_ROOM, text.ljust(len(STARTER_ROOM))), hashlib.sha256(identity.encode() + text).hexdigest()
 
 
 def components(program: Path, folder: Path) -> dict[str, str]:

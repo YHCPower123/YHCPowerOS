@@ -163,6 +163,8 @@ def test_the_net_disks_say_which_version_they_hold():
     assert '0.1.87，新版本正在上传' in download_content({**value, 'channels': [{**channels[0], 'version': '0.1.87'}]}, None)
     noted = download_content({**value, 'note': '内有<新能源>学习资料', 'channels': [*channels[:2], {**channels[2], 'enabled': True, 'url': 'https://drive.weixin.qq.com/s'}, channels[3]]}, None)
     assert noted.count('<br>内有&lt;新能源&gt;学习资料') == 2 and noted.count('class="channel"') == 3
+    small = download_content(value, None, {'sizeBytes': 90 * 1024, 'address': '/api/v2/desktop-setup'})
+    assert small.index('只有 90 KB') < small.index('百度网盘') and small.count('class="channel"') == 3
     assert [row['id'] for row in downloads.behind(value)] == ['baidu'] and downloads.behind(CONTENT) == []
     class Quiet:
         full = staticmethod(lambda: {'bytes': 20 * GB, 'gigabytes': 20})

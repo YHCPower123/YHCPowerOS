@@ -15,9 +15,11 @@ from yhcpower_platform import client_programs, download_limits, object_storage
 from yhcpower_platform.client_programs import UPDATE, CloudCopies
 from yhcpower_platform.download_limits import GB, DownloadLimits, Limits
 from yhcpower_platform.object_storage import ObjectStorage
+from yhcpower_platform.site_config import ConfigError, clean
 
 VALUE = {"secretId": "AKID" + "a" * 28, "secretKey": "b" * 32, "bucket": "sun-1250000000", "region": "ap-guangzhou"}
-WITH_CDN = {**VALUE, "cdnDomain": "dl.sun.example", "cdnKey": "cdnkey1"}
+APART = {**VALUE, "downloadBucket": "moon-1250000000"}
+WITH_CDN = {**APART, "cdnDomain": "dl.sun.example", "cdnKey": "cdnkey1"}
 
 
 @pytest.fixture
@@ -98,7 +100,8 @@ def test_the_published_installer_comes_from_the_bucket_and_old_ones_leave_it(sit
         site.program(f"1.3.{index}", str(index) * 7)
         publish(site.generate()["package"])
         asyncio.run(copies.sync())
-    assert len(files) == 2 and path not in files
+    # Two packages, and each once more without its data for the small installer.
+    assert len(files) == 4 and path not in files and sum('/files/' in name for name in files) == 2
 
 
 def test_installed_programs_are_sent_to_the_cdn(site, bucket, monkeypatch):  # noqa: F811
@@ -119,7 +122,7 @@ def test_installed_programs_are_sent_to_the_cdn(site, bucket, monkeypatch):  # n
     ask = lambda name, query="?form=2": site.client.get(f"{UPDATE}/{rows[name]['sha256']}{query}", follow_redirects=False)
     assert ask("resources/model.bin").status_code == 200  # not copied yet
     asyncio.run(CloudCopies(site.packages).sync())
-    assert len(files) == 2 and answer["named"][f"/yhcpoweros/desktop/{package['id']}.zip"].startswith("attachment; filename*=UTF-8''")
+    assert len(files) == 3 and answer["named"][f"/yhcpoweros/desktop/{package['id']}.zip"].startswith("attachment; filename*=UTF-8''")
     sent = ask("resources/model.bin")
     assert sent.status_code == 302
     assert zlib.decompress(httpx.get(sent.headers["location"]).content, -15) == content
@@ -155,3 +158,33 @@ def test_the_owner_can_try_the_bucket(bucket):
     for status, result in ((403, "STORAGE_KEY"), (404, "STORAGE_BUCKET"), (500, "STORAGE_NO_ANSWER")):
         answer["status"] = status
         assert asyncio.run(ObjectStorage(VALUE).check()) == result
+
+
+def test_downloads_and_backups_have_a_bucket_each(monkeypatch):
+    monkeypatch.setattr(ObjectStorage, "configured", classmethod(lambda cls: cls(WITH_CDN)))
+    assert ObjectStorage.configured().place == "ap-guangzhou/sun-1250000000"  # backup_copy.py
+    assert ObjectStorage.downloads().place == "ap-guangzhou/moon-1250000000" and ObjectStorage.downloads().cdn
+    assert ObjectStorage(VALUE).for_downloads().place == ObjectStorage(VALUE).place  # filled in before there were two
+
+    refused = {}
+
+    async def send(self, method, name, *arguments, **more):
+        if self.place in refused:
+            raise object_storage.StorageError(refused[self.place])
+    monkeypatch.setattr(ObjectStorage, "_send", send)
+    check = lambda: asyncio.run(ObjectStorage(APART).check())
+    assert check() == "OK"
+    refused["ap-guangzhou/moon-1250000000"] = "KEY"
+    assert check() == "STORAGE_DOWNLOAD_KEY"
+    refused["ap-guangzhou/moon-1250000000"] = "BUCKET"
+    assert check() == "STORAGE_DOWNLOAD_BUCKET"
+    refused["ap-guangzhou/sun-1250000000"] = "KEY"
+    assert check() == "STORAGE_KEY"
+
+
+def test_a_cdn_never_stands_in_front_of_the_backups():
+    for value in (VALUE, APART, WITH_CDN):
+        assert clean("storage", value, {}) == value
+    for value in ({**WITH_CDN, "downloadBucket": ""}, {**APART, "downloadBucket": VALUE["bucket"]}):
+        with pytest.raises(ConfigError, match="INPUT:downloadBucket"):
+            clean("storage", value, {})

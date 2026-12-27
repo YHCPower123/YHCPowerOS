@@ -59,7 +59,7 @@ Copy-Item -LiteralPath $logo -Destination (Join-Path $oem 'oem-logo.png')
 import base64, hashlib, importlib.util, json, shutil, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from desktop_package import pack, patches, update_files
+from desktop_package import pack, patches, starter, update_files
 logo = Path(sys.argv[2]).read_bytes()
 site = {"schemaVersion": 1, "origin": sys.argv[5], "environment": sys.argv[6], "name": sys.argv[7], "brandKey": sys.argv[8]}
 site = {".oem/site.json": json.dumps(site, ensure_ascii=False).encode(), ".oem/logo.png": logo}
@@ -88,6 +88,15 @@ compared = importlib.util.module_from_spec(found)
 found.loader.exec_module(compared)
 program = compared.new_file(desktop, "YHCPowerOS.exe")
 form = {**compared.describe(program), "head": compared.header(program)}
+# 小安装程序：正式的一份签名，试装的一份连到这台电脑上的小网站，从那里下载更新包。
+site_text = {"origin": sys.argv[5], "name": sys.argv[7], "environment": "staging"}
+(work / "starter.exe").write_bytes(starter(desktop, site_text)[0])
+(work / "starter-local.exe").write_bytes(starter(desktop, {**site_text, "origin": "http://127.0.0.1:18766"})[0])
+content = (work / "update.zip").read_bytes()
+served = work / "web/api/v2"
+(served / "desktop-update").mkdir(parents=True)
+(served / "desktop-update" / hashlib.sha256(content).hexdigest()).write_bytes(content)
+(served / "desktop-package").write_text(json.dumps({"sha256": hashlib.sha256(content).hexdigest(), "sizeBytes": len(content)}))
 (work / "compared/patches").mkdir(parents=True)
 name = hashlib.sha256(b"x").hexdigest()
 (work / "compared/patches" / name).write_bytes(b"x")
@@ -136,6 +145,45 @@ try {
 }
 finally { $payload.Dispose() }
 '@
+function Save-Screen([string]$File) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = [Drawing.Bitmap]::new($area.Width, $area.Height)
+    $canvas = [Drawing.Graphics]::FromImage($picture)
+    $canvas.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
+    $picture.Save($File)
+    $canvas.Dispose(); $picture.Dispose()
+}
+
+# 小安装程序：先单独试下载、断点续传和各种出错的情况，再从界面走一遍，直到打开安装程序。
+$starter = Join-Path $work 'starter.exe'
+& pwsh.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $work 'sign.ps1') $starter $signing.Thumbprint
+if ($LASTEXITCODE) { throw '小安装程序没有签上名' }
+& $valid $starter
+$parts = 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Web.Extensions.dll' | ForEach-Object { "/reference:$_" }
+& (Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe') /nologo /codepage:65001 /main:TestSiteStarter "/out:$(Join-Path $work 'test-starter.exe')" @parts (Join-Path $PSScriptRoot 'SiteStarter.cs') (Join-Path $PSScriptRoot 'Test-SiteStarter.cs')
+if ($LASTEXITCODE) { throw '小安装程序的检查没有编译成功' }
+& (Join-Path $work 'test-starter.exe') $work $(if ($Environment -eq 'staging' -and $Origin -eq 'https://example.com') { $starter })
+if ($LASTEXITCODE) { throw '小安装程序没有通过检查' }
+$web = Start-Process -FilePath python -ArgumentList '-m', 'http.server', '18766', '--bind', '127.0.0.1', '--directory', "`"$(Join-Path $work 'web')`"" -PassThru -WindowStyle Hidden
+$small = $wizard = $null
+try {
+    Start-Sleep -Seconds 2
+    $small = Start-Process -FilePath (Join-Path $work 'starter-local.exe') -PassThru
+    for ($second = 0; $second -lt 60 -and !$wizard; $second++) {
+        Start-Sleep -Seconds 1
+        if ($small.HasExited) { throw "小安装程序自己关闭了，退出码 $($small.ExitCode)" }
+        $wizard = Get-Process -Name '双击绿色安装' -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Select-Object -First 1
+    }
+    try { Save-Screen (Join-Path $Output 'starter.png') } catch { "没有截到图：$_" }
+    if (!$wizard) { throw '小安装程序下载后没有打开安装程序' }
+    $wizard.CloseMainWindow() | Out-Null
+    if (!$small.WaitForExit(30000)) { throw '安装程序关闭后，小安装程序没有关闭' }
+    if (Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'YHCPowerOS-安装下载') -File -Recurse -ErrorAction SilentlyContinue) { throw '小安装程序没有删除下载的文件' }
+    "小安装程序 $((Get-Item -LiteralPath $starter).Length) 字节，可以下载、打开安装程序，关闭后清理干净。"
+}
+finally { $wizard, $small, $web | Where-Object { $_ -and !$_.HasExited } | ForEach-Object { & taskkill.exe /PID $_.Id /T /F | Out-Null } }
+
 $programs = (New-Item -ItemType Directory -Path (Join-Path $work 'programs')).FullName
 $suffix = if ($Environment -eq 'staging') { ' 测试版' } else { '' }
 # 0.2.24 以前的文件夹是一串编号，新的安装程序要继续在原来的位置升级。
@@ -150,15 +198,6 @@ Get-ChildItem -LiteralPath $installed -Recurse -File | ForEach-Object { "$($_.Le
 & (Join-Path $installed 'resources/load-runtime/python.exe') -B -X utf8 -c "import ctypes, sys, yhc_load.yhc_pv_formal, yhc_load.yhc_coupled_formal; ctypes.CDLL(sys.argv[1]); print('测算运行环境正常')" (Join-Path $installed 'resources/load-runtime/coupled_kernel.dll')
 if ($LASTEXITCODE) { throw '测算运行环境不能使用' }
 
-function Save-Screen([string]$File) {
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = [Drawing.Bitmap]::new($area.Width, $area.Height)
-    $canvas = [Drawing.Graphics]::FromImage($picture)
-    $canvas.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
-    $picture.Save($File)
-    $canvas.Dispose(); $picture.Dispose()
-}
 $waited = 0
 $program = Start-Process -FilePath (Join-Path $installed 'YHCPowerOS.exe') -WorkingDirectory $installed -PassThru
 try {

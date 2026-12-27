@@ -62,6 +62,7 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
     "render": (Field("apiKey", r"[A-Za-z0-9_-]{16,512}", secret=True),),
     "storage": (Field("secretId", r"[A-Za-z0-9]{16,128}"), Field("secretKey", r"[A-Za-z0-9]{16,128}", secret=True),  # read by object_storage.py
                 Field("bucket", r"[a-z0-9][a-z0-9-]{0,48}-[0-9]{8,12}"), Field("region", r"[a-z]{2,12}(-[a-z0-9]{1,20}){1,3}"),
+                Field("downloadBucket", r"[a-z0-9][a-z0-9-]{0,48}-[0-9]{8,12}", optional=True),
                 Field("cdnDomain", r"[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63}){1,5}", optional=True), Field("cdnKey", r"[A-Za-z0-9]{6,64}", secret=True, optional=True)),
     "signing": (Field("email", r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"),  # read by desktop_signing.py
                 # What the QR code says, or the secret in it. Shorter ones are Certum's codes for activating a phone.
@@ -119,6 +120,9 @@ def clean(section: str, values: Mapping[str, str], before: Mapping[str, str]) ->
         raise ConfigError("INPUT:" + ("token" if "token" not in result else "encodingAesKey"))
     if section == "storage" and "cdnDomain" in result and "cdnKey" not in result:
         raise ConfigError("INPUT:cdnKey")
+    # The backups lie in `bucket`: a CDN needs a bucket of its own.
+    if section == "storage" and (result.get("downloadBucket") == result["bucket"] or "cdnDomain" in result and "downloadBucket" not in result):
+        raise ConfigError("INPUT:downloadBucket")
     return result
 
 

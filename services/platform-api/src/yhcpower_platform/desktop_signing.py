@@ -170,6 +170,16 @@ def sign(program: Path, value: Mapping[str, str], base: Path) -> tuple[Path, dic
     return folder, found
 
 
+def sign_file(program: Path, value: Mapping[str, str], file: Path) -> dict[str, str]:
+    """Signs one more file in its place, and says whose name it shows."""
+    with Signer(program, value) as signer:
+        signer.sign(file)
+    found = publisher(file)
+    if found["until"] < _now():
+        raise Problem("SIGN_EXPIRED")
+    return found
+
+
 def check(program: Path | None, value: Mapping[str, str]) -> str:
     """For the button in 系统配置."""
     try:

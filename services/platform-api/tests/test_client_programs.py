@@ -18,6 +18,7 @@ from test_site_pages import CONTENT, ORIGIN, SIGNED_IN, Official, Accounts
 from yhcpower_platform import client_programs, site_identity
 from yhcpower_platform.admin_staff.policy import Person, change, refusal
 from yhcpower_platform.client_programs import DOWNLOAD, PREFIX, DesktopPackages, create_client_download_router, create_client_programs_router
+from yhcpower_platform.desktop_package import STARTER_ROOM
 from yhcpower_platform.download_limits import DownloadLimits
 from yhcpower_platform.identity_oem.product_oem_brand import PackageSigner
 from yhcpower_platform.identity_oem.product_web_login import PREFIX as WEB, WebLogin
@@ -382,6 +383,42 @@ def test_differences_and_the_reader_for_installed_programs(site, monkeypatch):
     site.client.post(PREFIX + "/desktop/keep", json={"count": 2})
     site.client.post(f"{PREFIX}/desktop/packages/{site.generate()['package']['id']}/publish")
     assert ask(sha).status_code == 404 and not (site.packages.parts / sha).exists()
+
+
+def test_the_small_installer_fetches_the_published_program_without_data(site, monkeypatch, tmp_path):
+    ask = lambda address: site.client.get(address)
+    folder = site.updater / "desktop/starter"
+    site.report()
+    site.program("0.2.38")
+    folder.mkdir()
+    (folder / "starter.exe").write_bytes(b"MZ" + STARTER_ROOM + b"end")
+    (folder / "id.txt").write_text("one")
+    (tmp_path / "prices.json").write_text("prices")
+
+    async def exported(work, options):
+        return {"catalog/prices.json": tmp_path / "prices.json"}
+    monkeypatch.setattr(client_programs.DesktopWork, "_data", exported)
+    made = site.generate(data="PROVINCE", countries=["CN"])
+    assert made["starter"] | {"createdAt": ""} == {"fileName": "源和储-安装程序.exe", "sizeBytes": len(STARTER_ROOM) + 5, "signedBy": None, "createdAt": "", "address": client_programs.STARTER, "ready": False}
+    assert ask(client_programs.STARTER).status_code == 404 and "<strong>在线安装" not in ask("/download").text
+    assert ask(client_programs.WHOLE).json() == {"sha256": None, "sizeBytes": 0}
+    site.client.post(f"{PREFIX}/desktop/packages/{made['package']['id']}/publish")
+    content = ask(client_programs.STARTER)
+    assert json.loads(content.content[2:-3]) == {"origin": ORIGIN, "name": "源和储", "environment": "staging"}
+    assert "attachment" in content.headers["content-disposition"] and "<strong>在线安装" in ask("/download").text
+    whole = ask(client_programs.WHOLE).json()
+    package = ask(f"{client_programs.UPDATE}/{whole['sha256']}").content
+    assert (hashlib.sha256(package).hexdigest(), len(package)) == (whole["sha256"], whole["sizeBytes"])
+    inner = ZipFile(BytesIO(ZipFile(BytesIO(package)).read("程序压缩包.zip"))).namelist()
+    assert "YHCPowerOS.exe" in inner and not [name for name in inner if name.startswith("site-data")]
+
+    # The same file stays for as long as nothing in it changes; a new name makes a new one.
+    (folder / "starter.exe").write_bytes(b"MZ" + STARTER_ROOM + b"compiled again")
+    site.program("0.2.39", "b" * 7)
+    assert site.generate()["starter"]["createdAt"] == made["starter"]["createdAt"] and ask(client_programs.STARTER).content == content.content
+    monkeypatch.setattr(BRAND, "name", "晴天:能源")
+    assert site.generate()["starter"]["fileName"] == "晴天能源-安装程序.exe"
+    assert json.loads(ask(client_programs.STARTER).content[2:].partition(b"compiled")[0])["name"] == "晴天:能源"
 
 
 def test_example_projects_and_the_key_for_brands(site, monkeypatch, tmp_path):

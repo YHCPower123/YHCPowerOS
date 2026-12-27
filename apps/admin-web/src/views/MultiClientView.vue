@@ -153,6 +153,8 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
           <dt>最新版本</dt><dd>{{ desktop.available ? desktop.available.version : '还没有查到' }}</dd>
           <dt>最近生成</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
           <dt>下载页</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '没有使用本站生成的安装包' }}</dd>
+          <dt>小安装程序</dt><dd data-starter>{{ !desktop.starter ? '随下一次生成一起做好' : desktop.starter.ready ? `下载页正在提供，${size(desktop.starter.sizeBytes)}，${desktop.starter.signedBy ? '已签名' : '没有签名'}。可以直接发给用户，双击后自动下载下载页的版本` : '已做好，发布新生成的安装包后在下载页提供' }}
+            <template v-if="desktop.starter?.ready">。<a :href="desktop.starter.address" download>下载</a></template></dd>
           <dt>生成设置</dt><dd data-chosen>{{ contents(desktop.options) }}</dd>
           <dt>代码签名</dt><dd data-signing>{{ signature }}。<a href="#/site-config">{{ desktop.signing.ready ? '修改' : '到系统配置填写' }}</a></dd>
         </dl>
@@ -207,13 +209,13 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
       <section v-if="limits" class="card limits" data-limits>
         <h3>备用下载</h3>
         <p>网盘打不开时，用户用微信扫码验证，再从本站下载。下载链接两分钟内有效，次数和流量每天零点重新计算。</p>
-        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。软件内升级用了 {{ size(desktop.limits.updateBytes) }}。</p>
+        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。软件内升级和小安装程序用了 {{ size(desktop.limits.updateBytes) }}。</p>
         <form @submit.prevent="run(() => clientPrograms.limits(limits!), '限制已保存。')">
           <label class="automatic"><input v-model="limits.enabled" type="checkbox" :disabled="busy" /> 提供备用下载</label>
           <label class="automatic">每人每天最多 <input v-model.number="limits.account" type="number" min="1" max="100" required :disabled="busy || !limits.enabled" /> 次</label>
           <label class="automatic">同一网络每天最多 <input v-model.number="limits.address" type="number" min="1" max="1000" required :disabled="busy || !limits.enabled" /> 次</label>
           <label class="automatic">全站每天最多 <input v-model.number="limits.gigabytes" type="number" min="1" max="10000" required :disabled="busy || !limits.enabled" /> GB</label>
-          <label class="automatic">软件内升级每天最多 <input v-model.number="limits.updates" type="number" min="1" max="10000" required :disabled="busy" data-updates /> GB</label>
+          <label class="automatic">软件内升级和小安装程序每天最多 <input v-model.number="limits.updates" type="number" min="1" max="10000" required :disabled="busy" data-updates /> GB</label>
           <div class="actions"><button type="submit" :disabled="busy" data-limits-save>保存限制</button></div>
         </form>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>

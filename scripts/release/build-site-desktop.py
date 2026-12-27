@@ -5,6 +5,7 @@ C# 编译器用 Windows 自带的 csc.exe；在 Linux 上检查代码时可以�
 
 输出：installer.exe 安装程序，readme.txt 安装说明，icon.ico 没有设置 LOGO 时用的图标，manifest.txt 安装程序核对用的文件清单，
 program/ 程序文件原样存放，更新时只传有变化的。components/ 是软件用到时才下载的组件，不在安装包里，程序里只有它的校验值。
+starter/ 是小安装程序，自己不带软件，打开后从网站下载；各网站写入自己的网址和名称后再签名。
 超过 40 MB 的分成 .part00、.part01，因为 Gitee 每个文件最多 50 MB。
 """
 from hashlib import file_digest, sha256
@@ -21,6 +22,7 @@ ICON = REPO / "apps/desktop/src-tauri/icons/icon.ico"
 SOURCES = ("PortableDesktop.cs", "OemDesktopPackage.cs", "StandardPortableDesktop.cs", "StandardPortablePayload.cs", "InstalledCopy.cs")
 REFERENCES = ("System.IO.Compression.dll", "System.Windows.Forms.dll", "System.Drawing.dll", "System.Web.Extensions.dll", "System.Security.dll", "System.Management.dll")
 PART = 40 * 1024 * 1024
+STARTER, STARTER_ROOM = "SiteStarter.cs", 4096
 READER = "bill-reader/bill-reader"  # 电费单识别，bill_reader.rs
 # 基础数据、价格和经验数值只由网站在登录后提供，绝不能进入公开的通用程序。
 PRIVATE = ("first-release", "bundled-projects", "weather", "catalog", "site-data", "energy-sample")
@@ -43,6 +45,21 @@ def installer(compiler: str, version: str, manifest: bytes, output: Path) -> Non
                         f"/resource:{ICON},YHCPowerOS.OfficialIcon", f"/win32icon:{ICON}",
                         *([f"/win32manifest:{HERE / 'StandardPortableDesktop.manifest'}"] if windows else []),
                         f"/out:{output}", *(str(HERE / name) for name in SOURCES), str(work / "AssemblyInfo.cs")], check=True)
+
+
+def starter(compiler: str, output: Path) -> None:
+    """小安装程序不随版本变化。id.txt 由源码算出：没有变时，各网站继续用已经签过名的那一份。"""
+    output.mkdir()
+    with tempfile.TemporaryDirectory() as work:
+        room = Path(work) / "site.txt"
+        room.write_bytes(b"YHC-STARTER".ljust(STARTER_ROOM))
+        windows = Path(compiler).name.lower() == "csc.exe"
+        subprocess.run([compiler, "/nologo", "/codepage:65001", "/target:winexe", "/optimize+", *([] if windows else ["/sdk:4.8-api"]),
+                        *(f"/reference:{name}" for name in ("System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll", "System.Windows.Forms.dll", "System.Drawing.dll", "System.Web.Extensions.dll")),
+                        f"/resource:{room},YHCPowerOS.Starter", f"/win32icon:{ICON}",
+                        *([f"/win32manifest:{HERE / 'StandardPortableDesktop.manifest'}"] if windows else []),
+                        f"/out:{output / 'starter.exe'}", str(HERE / STARTER)], check=True)
+    (output / "id.txt").write_text(sha256((HERE / STARTER).read_bytes() + ICON.read_bytes()).hexdigest(), encoding="utf-8")
 
 
 def place(source: Path, target: Path) -> None:
@@ -78,6 +95,7 @@ def build(program: Path, resources: Path, compiler: str, output: Path) -> None:
     manifest = "".join(lines).encode()
     (output / "manifest.txt").write_bytes(manifest)
     installer(compiler, version, manifest, output / "installer.exe")
+    starter(compiler, output / "starter")
     shutil.copyfile(ICON, output / "icon.ico")
     shutil.copyfile(HERE / "站点安装前阅读.txt", output / "readme.txt")
 

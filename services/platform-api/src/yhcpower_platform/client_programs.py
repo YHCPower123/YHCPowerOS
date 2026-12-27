@@ -37,7 +37,7 @@ from . import desktop_signing, site_identity
 from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
 from .desktop_content import shares
-from .desktop_package import Problem, components, pack, patches, update_files
+from .desktop_package import Problem, components, pack, patches, starter, update_files
 from .download_limits import DownloadLimits, Limits
 from .mini_program import MiniProgram
 from .object_storage import ObjectStorage, StorageError
@@ -50,6 +50,7 @@ from .system_update import Updater
 PREFIX = "/api/v2/admin/clients"
 DOWNLOAD = "/api/v2/desktop-installer/"  # every gateway hands /api/ to the site; other addresses each need a rule there
 UPDATE = "/api/v2/desktop-update"
+STARTER, WHOLE = "/api/v2/desktop-setup", "/api/v2/desktop-package"  # SiteStarter.cs asks for the second
 WITH_DATA = (0, 1, 99)  # Older programs refuse a package with data,
 WITH_BRANDS = (0, 2, 23)  # and older ones example projects and the key for OEM brands.
 # The curves behind the two example sites on the energy page. They are not part of the public program: the owner adds
@@ -117,6 +118,10 @@ def _mark(files: dict[str, bytes]) -> str:
     return hashlib.sha256(b"\0".join(files.values())).hexdigest()
 
 
+def _safe(name: str) -> str:
+    return re.sub(r"[/:*?|]", "", name).strip(". ") or "软件"
+
+
 class Options(BaseModel):
     """What the installer carries."""
     model_config = ConfigDict(extra="forbid")
@@ -135,6 +140,7 @@ class Keep(BaseModel):
 
 class DesktopPackages:
     """The packages of this site and which of them the download page offers. Every process reads the same file."""
+    STARTER = STARTER
 
     def __init__(self, folder: str | os.PathLike | None):
         self.base = Path(folder) if folder else None
@@ -180,7 +186,20 @@ class DesktopPackages:
             value = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return []
-        return [*(row["sha256"] for row in value.get("patches", ())), *value.get("components", {}).values()]
+        whole = value.get("package")
+        return [*(row["sha256"] for row in value.get("patches", ())), *value.get("components", {}).values(), *([whole["sha256"]] if whole else [])]
+
+    def starter(self) -> dict | None:
+        """The small installer, which fetches the published program from this site."""
+        try:
+            return json.loads((self.base / "starter/about.json").read_text(encoding="utf-8")) if self.base else None
+        except (OSError, ValueError):
+            return None
+
+    def started(self) -> dict | None:
+        """The same, when the published package can be fetched by it."""
+        update = self.update()
+        return self.starter() if update and update[1].get("package") else None
 
     def listed(self, identity: str) -> dict | None:
         try:
@@ -309,7 +328,7 @@ class DesktopPackages:
         return hmac.new(key, f"{identity}:{until}:{int(trial)}".encode(), hashlib.sha256).hexdigest()
 
     def link(self, row: dict, trial: bool = False) -> str:
-        storage = None if trial else ObjectStorage.configured()
+        storage = None if trial else ObjectStorage.downloads()
         if storage and self.remote().get(row["id"]) == storage.place:
             return storage.link(STORED.format(row["id"]), row["fileName"], LINK_SECONDS)
         until = int(time()) + (TRIAL_SECONDS if trial else LINK_SECONDS)
@@ -330,7 +349,7 @@ class CloudCopies:
         self.now: dict = {}  # package, percent, message
 
     def view(self, state: dict) -> dict:
-        storage, published = ObjectStorage.configured(), (state["published"] or {}).get("package")
+        storage, published = ObjectStorage.downloads(), (state["published"] or {}).get("package")
         if not storage:
             return {"state": "NONE", "percent": None, "message": None}
         if not published or self.packages.remote().get(published) == storage.place:
@@ -339,7 +358,7 @@ class CloudCopies:
         return {"state": "FAILED" if now.get("message") else "RUNNING", "percent": now.get("percent"), "message": now.get("message")}
 
     async def sync(self) -> None:
-        storage = ObjectStorage.configured()
+        storage = ObjectStorage.downloads()
         if not storage:
             return
         remote, kept, row = self.packages.remote(), {row["id"] for row in self.packages.state()["packages"]}, self.packages.offered()
@@ -484,6 +503,9 @@ class DesktopWork:
             if certificate:
                 self.job.update(step="SIGN", percent=None, received=None)
                 signed = await asyncio.to_thread(desktop_signing.sign, self.program, certificate, self.packages.base)
+                await asyncio.to_thread(self._starter, certificate)
+            else:
+                await asyncio.to_thread(self._starter, None)
             self.job.update(step="PACK", percent=None, received=None)
             await asyncio.to_thread(self._pack, by, options, data, signed)
         except Problem as problem:
@@ -491,6 +513,29 @@ class DesktopWork:
         except (OSError, ValueError, KeyError):
             code = "DESKTOP_PACK_FAILED"
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
+
+    def _starter(self, certificate) -> None:
+        """Made anew only when something in it changes, because Windows trusts a file more the longer it is known."""
+        name, folder = BRAND.name or SHIPPED, self.packages.base / "starter"
+        made = starter(self.program, {"origin": site_identity.ORIGIN, "name": name, "environment": self.environment})
+        if not made:
+            return
+        mark, before = made[1] + (certificate["email"].lower() if certificate else ""), self.packages.starter()
+        if before and before["mark"] == mark:
+            return
+        folder.mkdir(exist_ok=True)
+        new = folder / "starter.new"
+        try:
+            new.write_bytes(made[0])
+            signed = desktop_signing.sign_file(self.program, certificate, new) if certificate else None
+            content = new.read_bytes()
+            about = {"mark": mark, "fileName": f"{_safe(name)}-安装程序.exe", "sizeBytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+                     "signedBy": signed and signed["name"], "createdAt": moment()}
+            os.replace(new, folder / "starter.exe")
+            (folder / "about.new").write_text(json.dumps(about, ensure_ascii=False), encoding="utf-8")
+            os.replace(folder / "about.new", folder / "about.json")
+        finally:
+            new.unlink(missing_ok=True)
 
     async def _data(self, options: Options) -> dict[str, Path]:
         """The published base data of this site and what its pages show, written by a process of its own (desktop_data.py)."""
@@ -543,19 +588,34 @@ class DesktopWork:
                 data = {**data, f"components/{READER}": parts / fetched[READER]}
             size, sha = pack(program, site, new, data, signed and signed[0])
             listed = update_files(new, loaded["version"])
-            self.packages.keep_list(identity, {**listed, "patches": patches(program, listed, signed and signed[0], parts), "components": fetched})
+            whole = self._whole(program, site, new, data, signed and signed[0], size, sha)
+            self.packages.keep_list(identity, {**listed, "package": whole, "patches": patches(program, listed, signed and signed[0], parts), "components": fetched})
             self.packages.issue((signed[0] if signed else program) / "installer.exe")
             os.replace(new, self.packages.base / f"{identity}.zip")
         finally:
             new.unlink(missing_ok=True)
             shutil.rmtree(self.packages.base / "data", ignore_errors=True)
         name = BRAND.name or SHIPPED
-        safe = re.sub(r"[/:*?|]", "", name).strip(". ") or "软件"
         state = self.packages.state()
         self.packages.save({**state, "packages": [{
             "id": identity, "version": loaded["version"], "release": loaded["release"], "name": name, "origin": site_identity.ORIGIN, "mark": _mark(site),
-            "fileName": f"{safe}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
+            "fileName": f"{_safe(name)}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
             "signedBy": signed and signed[1]["name"], **options.model_dump()}, *state["packages"]]})
+
+    def _whole(self, program: Path, site: dict[str, bytes], package: Path, data: dict[str, Path], signed: Path | None, size: int, sha: str) -> dict:
+        """The package without base data, for the small installer. The data comes after the sign-in, as in any copy without it."""
+        folder = self.packages.parts
+        folder.mkdir(exist_ok=True)
+        bare = folder / f"{uuid4().hex}.new"
+        try:
+            if data:
+                size, sha = pack(program, site, bare, signed=signed)
+            else:
+                shutil.copyfile(package, bare)
+            os.replace(bare, folder / sha)
+        finally:
+            bare.unlink(missing_ok=True)
+        return {"sha256": sha, "sizeBytes": size}
 
     def signing(self) -> dict:
         """`ready`: this site has a certificate. `publisher`: the one of the newest signature."""
@@ -564,6 +624,11 @@ class DesktopWork:
         except Problem:
             ready = True
         return {"ready": ready, "publisher": desktop_signing.last(self.packages.base) if ready else None}
+
+    def _shown_starter(self) -> dict | None:
+        """`ready`: the download page offers it; not until a package that it can fetch is published."""
+        value = self.packages.starter()
+        return value and {**{key: value[key] for key in ("fileName", "sizeBytes", "signedBy", "createdAt")}, "address": STARTER, "ready": self.packages.started() is not None}
 
     def view(self) -> dict:
         job = self.job  # Before the packages: a job that has ended must not be shown without its package.
@@ -587,6 +652,7 @@ class DesktopWork:
                     "available": available and {key: available.get(key) for key in ("version", "builtAt", "sizeBytes")}, "outdated": reason,
                     "package": show(package), "published": show(self.packages.find(state, published.get("package"))),
                     "previous": show(self.packages.find(state, published.get("previous"))), "job": job,
+                    "starter": self._shown_starter(),
                     "packages": [show(row) for row in state["packages"] if self.packages.find(state, row["id"])], "keep": state["keep"], "space": self.packages.space(state),
                     "signing": signing, "options": state["options"], "sampleReady": self.packages.sample() is not None, "examplesReady": self.packages.examples() is not None,
                     "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
@@ -819,6 +885,22 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
             raise HTTPException(404, "DOWNLOAD_LINK_EXPIRED")
         return packages.answer(row)
 
+    @router.get(STARTER, include_in_schema=False)
+    def small():
+        """The small installer. It is public, so that people can pass its address on."""
+        found = packages.started()
+        if not found:
+            raise HTTPException(404, "DOWNLOAD_UNAVAILABLE")
+        return FileResponse(packages.base / "starter/starter.exe", media_type="application/vnd.microsoft.portable-executable", filename=found["fileName"],
+                            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+
+    @router.get(WHOLE, include_in_schema=False)
+    def newest(response: Response):
+        """What the small installer fetches, from the address of the updates."""
+        response.headers["Cache-Control"] = "no-store"
+        found = packages.update()
+        return (found and found[1].get("package")) or {"sha256": None, "sizeBytes": 0}
+
     @router.get(UPDATE, include_in_schema=False)
     def update(response: Response, form: int = 1):
         """The version on the download page and its files. Nothing here is secret: the program is public, and the
@@ -842,7 +924,7 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
         refused = limits.update(request_address(request), total - first)
         if refused:
             raise HTTPException(429, refused)
-        storage = ObjectStorage.configured() if form >= 2 and not direct else None
+        storage = ObjectStorage.downloads() if form >= 2 and not direct else None
         if storage and packages.remote().get("files/" + sha256) == storage.place:
             return RedirectResponse(storage.link(STORED_FILE.format(sha256), None, LINK_SECONDS), 302, {"Cache-Control": "no-store"})
 
