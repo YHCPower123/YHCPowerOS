@@ -43,7 +43,7 @@ it('configures gateway, device, point, decodes a payload and reopens via setting
  const w=mount(App);
  try{
   await w.get('.admin-entry').trigger('click');await w.get('[data-category="companies"]').trigger('click');
-   await w.get('[aria-label="企业名称"]').setValue('计量验收企业');
+   await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
    await w.get('[data-create-company]').trigger('submit');
   await w.get('[data-new-gateway]').trigger('click');
   await w.get('[data-gateway-host]').setValue('192.168.1.17');

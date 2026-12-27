@@ -793,6 +793,12 @@ async fn read_calculation_rules(state:tauri::State<'_,std::sync::Arc<loopback_ac
     let state=state.inner().clone();let path=store.0.clone();tauri::async_runtime::spawn_blocking(move||state.calculation_rules_cached(&path,&country_code)).await.map_err(|_|"LOOPBACK_TASK_FAILED")?
 }
 
+#[tauri::command]
+async fn read_device_templates(state:tauri::State<'_,std::sync::Arc<loopback_access::LoopbackAccess>>,country_code:String)->Result<serde_json::Value,String>{
+    let _software_activity = software_update::enter_operation()?;
+    let state=state.inner().clone();tauri::async_runtime::spawn_blocking(move||state.device_templates(&country_code)).await.map_err(|_|"LOOPBACK_TASK_FAILED")?
+}
+
 struct LocalStorePath(PathBuf);
 fn sample_project(window: &tauri::Window, id: Option<&str>) -> bool {
     window.try_state::<bundled_projects::Access>()
@@ -2058,7 +2064,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             scene_library::join_scene_configuration_account,
             scene_library::list_scene_references,scene_library::list_unbound_scene_configurations,
             scene_library::sync_personal_scene_configurations,scene_library::list_scene_conflicts,scene_library::resolve_scene_conflict,
-            product_account::product_account_status, product_account::energy_workspace, product_account::account_models_3d, product_account::product_account_profile, product_account::product_account_payment,
+            product_account::product_account_status, product_account::energy_workspace, product_account::submit_enquiry, product_account::account_models_3d, product_account::product_account_profile, product_account::product_account_payment,
             product_account::open_product_alipay_checkout,
             product_account::product_oem_brand, product_account::generate_product_oem_package, product_account::cancel_product_oem_package,
             product_account::deploy_product_oem_brand, product_account::refresh_product_desktop_brand,
@@ -2113,7 +2119,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             software_update::download_software_update, software_update::install_software_update,
             read_wechat_support, open_wechat_support,
             tariff_original::open_tariff_original,
-            read_proposal_catalog, read_platform_contact, read_desktop_home_info, read_publication_heads, read_models_3d, read_model_3d_file, read_login_announcement, loopback_status, loopback_connect, loopback_logout, read_catalog_update_state, check_catalog_updates, apply_catalog_updates, query_catalog, read_load_policy, read_calculation_rules, read_load_calendar_preset, list_load_configurations,list_personal_load_configurations,save_personal_load_configuration,delete_personal_load_configuration,set_load_configuration_default,read_load_configuration_default,preview_load_configuration,scene_pv_preview,compute_storage_scene_sizing,compute_storage_window_budget,fetch_meter_load_tou, weather_distribution, weather_month, weather_months,
+            read_proposal_catalog, read_platform_contact, read_desktop_home_info, read_publication_heads, read_models_3d, read_model_3d_file, read_login_announcement, loopback_status, loopback_connect, loopback_logout, read_catalog_update_state, check_catalog_updates, apply_catalog_updates, query_catalog, read_load_policy, read_calculation_rules, read_device_templates, read_load_calendar_preset, list_load_configurations,list_personal_load_configurations,save_personal_load_configuration,delete_personal_load_configuration,set_load_configuration_default,read_load_configuration_default,preview_load_configuration,scene_pv_preview,compute_storage_scene_sizing,compute_storage_window_budget,fetch_meter_load_tou, weather_distribution, weather_month, weather_months,
             available_catalog_scopes,
             open_active_unassigned_draft,
             save_unassigned_draft,

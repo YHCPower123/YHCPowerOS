@@ -1,4 +1,5 @@
 import { invokeDesktopCommand, isNativeDesktop } from './desktopBridge';
+import { refreshDeviceTemplates } from '../application/deviceTemplates';
 import { models3d } from './models3dBridge';
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -39,6 +40,7 @@ export async function refreshPublishedCopies(changed: readonly string[], country
     }
   }
   if (changed.includes('knowledge')) reads.push(() => invoke('read_platform_knowledge', { refresh: true }));
+  if (changed.includes('device-templates')) reads.push(() => refreshDeviceTemplates(() => invoke('read_device_templates', { countryCode })));
   if (changed.includes('models-3d')) reads.push(() => models3d.refresh());
   for (const read of reads) await read().catch(() => undefined);
 }

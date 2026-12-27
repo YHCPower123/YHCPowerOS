@@ -1,6 +1,6 @@
 [package]
 name = "yhcpower-desktop-rebuild"
-version = "0.2.28"
+version = "0.2.29"
 edition = "2024"
 rust-version = "1.88"
 build = "build.rs"

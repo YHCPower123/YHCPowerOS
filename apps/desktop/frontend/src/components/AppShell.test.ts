@@ -62,7 +62,7 @@ describe("approved desktop shell", () => {
       await vi.dynamicImportSettled();
       await flushPromises();
       expect(wrapper.find('aside[aria-label="项目列表侧栏"]').exists()).toBe(false);
-      const selector='aside[aria-label="园区与企业侧栏"] [data-park-directory]';
+      const selector='aside[aria-label="园区与项目侧栏"] [data-park-directory]';
       expect(wrapper.get(selector).text()).not.toMatch(/东莞制造项目|工商业光伏|工商业光储/);
       expect(wrapper.get('.approved-sidebar-toggle').attributes('aria-expanded')).toBe('true');
       await wrapper.get('.approved-sidebar-toggle').trigger("click");

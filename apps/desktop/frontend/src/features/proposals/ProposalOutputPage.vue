@@ -675,7 +675,7 @@ defineExpose({assistantH5State,retryAssistantH5,exportFile,exportAssistantFormat
         <img v-for="(page,index) in previewImages" :key="page" :src="page" :alt="`方案预览第 ${index + 1} 页`" loading="lazy">
       </div>
       </template>
-      <PlatformContactDialog ref="contactDialog" :country-code="countryCode" title="请扫码添加客服微信" />
+      <PlatformContactDialog ref="contactDialog" :country-code="countryCode" title="请扫码添加客服微信" wants="CUSTOM" />
     </section></WorkspaceSectionPreview>
   </section>
 </template>

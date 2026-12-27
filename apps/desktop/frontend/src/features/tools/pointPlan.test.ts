@@ -41,7 +41,7 @@ it("keeps new local settings untouched when a saved book is unreadable",async()=
  const w=mount(App);
  try{
    await w.get('.admin-entry').trigger('click');await w.get('[data-category="companies"]').trigger('click');
-   await w.get('[aria-label="企业名称"]').setValue('计量验收企业');
+   await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
    await w.get('[data-create-company]').trigger('submit');
    expect(w.text()).toContain('原资料没有改动');
    expect(w.get('[data-add-link]').attributes('disabled')).toBeDefined();

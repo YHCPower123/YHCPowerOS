@@ -1,12 +1,13 @@
 import type { GridCapacityRule } from '@yhcpower/domain/grid-capacity';
 import { catalogFetch } from '../lib/acceptanceSession';
 import type { AccountAccessRule } from './accountAccess';
+import type { DeviceTemplateRule } from './deviceTemplates';
 import type { ModelLibraryRule, SceneRule, VisualRule } from './models3d';
 
 /** Where a province or city takes data that is kept per county. */
 export interface RegionDataRule { weatherBasis: 'GOVERNMENT_SEAT'; seats: Record<string, string> }
 export interface RuleContents { GRID_CAPACITY: GridCapacityRule; REGION_DATA: RegionDataRule; ACCOUNT_ACCESS: AccountAccessRule;
-  MODELS_3D: ModelLibraryRule; SCENES_3D: SceneRule; VISUAL_3D: VisualRule }
+  MODELS_3D: ModelLibraryRule; SCENES_3D: SceneRule; VISUAL_3D: VisualRule; DEVICE_TEMPLATES: DeviceTemplateRule }
 export type RuleKey = keyof RuleContents;
 export interface CalculationRuleState<T = GridCapacityRule> {
   countryCode: string; ruleKey: RuleKey; revision: number;

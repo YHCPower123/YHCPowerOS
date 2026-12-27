@@ -139,6 +139,7 @@ export function createWebCatalog({ text, bytes }: { text: PublishedReads['text']
     read_storage_revenue_references: ({ countryCode, regionObjectId, businessMonth, projectType }) =>
       catalog('storage-revenue-references', { countryCode, regionObjectId, businessMonth, projectType, scopeType: 'GLOBAL' }),
     read_calculation_rules: ({ countryCode }) => catalog('calculation-rules/current', { countryCode }),
+    read_device_templates: ({ countryCode }) => catalog('device-templates', { countryCode }),
     read_load_policy: ({ country }) => catalog('load-policy/current', { countryCode: country }),
     list_load_configurations: ({ country }) => catalog('load-policy/configurations', { countryCode: country }),
     read_load_configuration_default: defaultLoad,

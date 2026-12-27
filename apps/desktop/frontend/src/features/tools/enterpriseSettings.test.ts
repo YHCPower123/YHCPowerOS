@@ -74,7 +74,7 @@ it('keeps company readings, carbon, interfaces and history isolated across six t
  expect(invoke.mock.calls.every(([cmd,args])=>cmd!=='energy_collector_control'||args.op==='plant_status')).toBe(true)
 })
 it('creates a standalone enterprise, saves and reopens its Modbus point and tests it without uploading',async()=>{
- await w.get('[aria-label="企业名称"]').setValue('独立新厂')
+ await w.get('[aria-label="项目名称"]').setValue('独立新厂')
  await w.get('[data-create-company]').trigger('submit')
  await flushPromises()
  await click('[data-add-link]')
@@ -129,7 +129,7 @@ it('edits names and membership with stable keys, cancels changes, never toggles 
  await save()
  expect(saved.value.parks[0]!.members).toEqual(['feed:site-2'])
  expect(saved.value.companies.filter(c=>!c.hidden)).toHaveLength(2)
- expect(listings(saved.value,sites).find(s=>s.plan===-1)?.park).toBe('独立企业')
+ expect(listings(saved.value,sites).find(s=>s.plan===-1)?.park).toBe('独立项目')
  expect(localStorage.getItem(bookKey)).toBeNull()
 })
 it('leaves legacy equipment unassigned and permits identical private addresses only across companies',async()=>{
@@ -224,7 +224,7 @@ it('adopts an explicit published provincial reference in the enterprise editor a
  await first()
  await click('[data-carrier="carbon"]')
  await click('[data-carbon-catalog]')
- await w.get('[aria-label="企业省份"]').setValue(id)
+ await w.get('[aria-label="项目省份"]').setValue(id)
  await click('[data-carbon-catalog]')
  expect(read).toHaveBeenCalledWith(id)
  expect(w.get('[data-enterprise]').text()).toContain('省级测试资料')

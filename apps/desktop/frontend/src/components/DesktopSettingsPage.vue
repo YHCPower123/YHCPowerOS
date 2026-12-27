@@ -59,13 +59,13 @@ const sections = [
   { id:"plugins", label:"工具插件", icon:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", hint:"按需添加工具快捷入口。隐藏快捷入口不影响工具库中的原功能。" },
   { id:"display", label:"显示设置", icon:"M4 6V4h16v2M12 4v16m-4 0h8", hint:"调整当前设备上的桌面字号，与工作区顶部的字体选择同步。" },
   { id:"devices", label:"设备接入", icon:"M3 4h18v6H3zM3 14h18v6H3zM6 7h2M6 17h2", hint:"查看工厂接入状态、采集周期和各电表最近一次读数。" },
-  { id:"production",label:"生产工艺",icon:"M3 20V9l6 4V9l6 4V4h5v16zM7 17h1m4 0h1m4 0h1",hint:"设置产品的工序、设备、原材料、运输和报废回收。只统计已启用的企业。" },
+  { id:"production",label:"生产工艺",icon:"M3 20V9l6 4V9l6 4V4h5v16zM7 17h1m4 0h1m4 0h1",hint:"设置产品的工序、设备、原材料、运输和报废回收。只统计已启用的项目。" },
   {id:"points",label:"点位管理",icon:"M4 6h16M4 12h16M4 18h16M7 4v4m9 2v4m-6 2v4",hint:"管理设备的采集点、数据类型和工程单位。工厂电表按接入点表自动更新。"},
-  {id:"sync",label:"云端同步",icon:"M7 18H6a5 5 0 1 1 1-10 6 6 0 0 1 11 1 4.5 4.5 0 0 1 0 9h-2M9 15l3-3 3 3m-3-3v9",hint:"选择要同步的设备并试算费用。目前不会开通服务，也不会上传设备和读数。企业和园区会随账号保存。"},
+  {id:"sync",label:"云端同步",icon:"M7 18H6a5 5 0 1 1 1-10 6 6 0 0 1 11 1 4.5 4.5 0 0 1 0 9h-2M9 15l3-3 3 3m-3-3v9",hint:"选择要同步的设备并试算费用。目前不会开通服务，也不会上传设备和读数。项目和园区会随账号保存。"},
   {id:"alarms",label:"告警管理",icon:"M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM9 20q3 4 6 0",hint:"设置每个点位的告警上下限，保存后对新读数生效。"}, 
-  {id:"campus",label:"园区管理",icon:"M3 21V3h10v18M13 9h8v12M1 21h22M6 7h4M6 11h4M6 15h4",hint:"编辑园区和成员企业。"},
-  {id:"companies",label:"企业管理",icon:"M3 21V4h13v17M7 9h5M7 14h5M16 12h5v9H1",hint:"选择企业后，设置各类能源的设备、点位和排放因子。"},
-  {id:"receiver",label:"采集服务",icon:"M2 12h4l4-8 4 16 4-8h4",hint:"管理数据采集。企业设备请在企业管理中设置。"}
+  {id:"campus",label:"园区管理",icon:"M3 21V3h10v18M13 9h8v12M1 21h22M6 7h4M6 11h4M6 15h4",hint:"编辑园区和成员项目。"},
+  {id:"companies",label:"项目管理",icon:"M3 21V4h13v17M7 9h5M7 14h5M16 12h5v9H1",hint:"选择项目后，设置各类能源的设备、点位和排放因子。"},
+  {id:"receiver",label:"采集服务",icon:"M2 12h4l4-8 4 16 4-8h4",hint:"管理数据采集。项目设备请在项目管理中设置。"}
 ] as const;
 const sizes = [{id:"small",label:"小"},{id:"medium",label:"中"},{id:"large",label:"大"}] as const;
 const selectedCompany=ref(props.initialDevices?configureEnterprise.value:'')
@@ -173,13 +173,13 @@ function save() {
     const duplicate=(items:{id:string;name:string}[],old:{id:string;name:string}[])=>items.some(item=>
       !old.some(v=>v.id===item.id&&v.name===item.name)&&items.some(v=>v.id!==item.id&&v.name.trim()===item.name.trim()))
     if(duplicate(orgDraft.value.companies.filter(c=>!c.hidden),directory.value.companies.filter(c=>!c.hidden))||
-       duplicate(orgDraft.value.parks,directory.value.parks)){error.value='企业或园区名称已存在。';return false}
+       duplicate(orgDraft.value.parks,directory.value.parks)){error.value='项目或园区名称已存在。';return false}
     const problem=companyError(orgDraft.value,book.value)
-    if(problem||directoryFault){error.value=problem||'企业信息无法读取，原资料没有改动。';return false}
+    if(problem||directoryFault){error.value=problem||'项目信息无法读取，原资料没有改动。';return false}
   }
   // Persist the owner even if its row came from discovery, so it survives an offline restart.
   if(orgDirty.value||(bookDirty.value&&[...book.value.devices,...book.value.gateways??[]].some(d=>d.enterpriseId))){
-    if(directoryFault||!valid(orgDraft.value)){error.value='企业与园区信息无法保存，已保留原设置。';return false}
+    if(directoryFault||!valid(orgDraft.value)){error.value='项目与园区信息无法保存，已保留原设置。';return false}
     writes.push([accountKey(directoryKey),JSON.stringify(orgDraft.value)])
   }
   if(bookDirty.value){

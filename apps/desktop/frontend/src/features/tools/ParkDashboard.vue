@@ -22,7 +22,8 @@ import EnterpriseResults from './EnterpriseResults.vue'
 import ParkMeters from './ParkMeters.vue'
 import ParkNavigation from './ParkNavigation.vue'
 import {readBook} from './deviceAccess'
-import {configureEnterprise,withSamples, listings, saved, membersOf, combined} from './campusDirectory'
+import OperationsBoard from './OperationsBoard.vue'
+import {changeProject,configureEnterprise,modeNames,modeOf,withSamples,type Mode, listings, saved, membersOf, combined} from './campusDirectory'
 import type {Station} from './plantReceiver'
 import {parkNavigationHost} from './parkNavigation'
 const parkHost=inject(parkNavigationHost,null)
@@ -55,11 +56,21 @@ const targets=computed<{org:import('./campusDirectory').Enterprise;offset:number
   return entry
  })
 })
+/** One project, not a park: parks add up energy and carbon only. */
+const project=computed(()=>site.value&&!site.value.campus?targets.value[0]?.org:undefined)
+const operating=computed(()=>modeOf(project.value)==='operations')
+const setup=ref(false),modeProblem=ref('')
+function setMode(mode:Mode){
+ if(!project.value||modeOf(project.value)===mode)return
+ setup.value=false
+ modeProblem.value=changeProject(project.value,{mode})?'':'没有保存成功，请重试。'
+ if(!modeProblem.value)void select(-1)
+}
 const owners=computed(()=>targets.value.flatMap(x=>x.site.labels.map(()=>x.org)))
 const site=computed<Station|undefined>(()=>{
  if(local.value)return undefined
  if(campus.value)return combined(campus.value,members.value,directory.value.parks.indexOf(campus.value))
- if(campusId.value!==null||(!sites.value.length&&directory.value.companies.length))return {plan:0,park:'能碳管理',name:campusId.value!==null?'暂无园区':'暂无企业',labels:[],state:'unlinked',frames:[]}
+ if(campusId.value!==null||(!sites.value.length&&directory.value.companies.length))return {plan:0,park:'能碳管理',name:campusId.value!==null?'暂无园区':'暂无项目',labels:[],state:'unlinked',frames:[]}
  return sites.value.find(s=>s.plan===siteId.value)??sites.value[0]
 })
 watch(()=>directory.value.parks.map(p=>p.id).join(','),()=>{if(campusId.value!==null&&!campus.value)campusId.value=directory.value.parks[0]?.id??''})
@@ -132,7 +143,7 @@ const map=ref(false),expanded=ref(false);
 const tabs=computed(()=>site.value?plantTabs:[0,2,3,4,5,1,6,7,8])
 const factoryLabels=['配电房','电表','光伏发电','储能','充电桩','','用水','','','','压缩空气','','工艺用碳','碳管理']
 watch(()=>[site.value?.plan,site.value?.streamPlan,site.value?.labels.join('|')].join(':'),()=>{
- meter.value=-1;focus.value=-1;historyVisible.value=false;requested.value={};expanded.value=false
+ meter.value=-1;focus.value=-1;historyVisible.value=false;setup.value=false;modeProblem.value='';requested.value={};expanded.value=false
 })
 const titles=["配电房","车间电表","光伏发电","储能系统","充电桩","风力发电","园区用水","供冷系统","供热系统",...utilityNames];
 
@@ -233,13 +244,15 @@ function toggle(){
   <div class="board" :style="{'--accent':palette[focus]||'#53e0dc'}">
     <header class="mast">
      <div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path d="M18 2L33 10V26L18 34L3 26V10Z" stroke="#56dcfb" fill="#124667" stroke-width="2"/><path d="M20 4L9 21H17L15 32L28 14H19Z" fill="#62f4d5"/></svg>
-       <div><b>{{ productName() }}</b><small>{{site ? "能碳管理" : "园区 01"}}</small></div></div>
-     <h1>{{focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
-     <div class="signal"><span role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
+       <div><b>{{ productName() }}</b><small>{{site ? (operating?"新能源运维":"能碳管理") : "园区 01"}}</small></div></div>
+     <h1>{{operating?'新能源运维中心':focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
+     <div class="signal"><div v-if="project" class="modes" role="group" aria-label="管理方式" title="设备和历史数据两种模式共用，随时可以切换"><button v-for="(name,key) in modeNames" :key="key" type="button" :data-mode="key" :aria-pressed="modeOf(project)===key" @click="setMode(key)">{{name.slice(0,2)}}</button></div>
+       <span role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
        <time>{{last?timeOf(last.at):'--:--:--'}}</time><button type="button" class="expand" @click="toggle">{{full?'退出全屏':'全屏展示'}}</button>
      </div>
     </header>
-    <nav class="systems" aria-label="园区分系统">
+    <p v-if="modeProblem" role="alert">{{modeProblem}}</p>
+    <nav v-if="!operating" class="systems" aria-label="园区分系统">
       <button type="button" data-back-park :aria-pressed="focus<0" @click="select(-1)">{{focus<0?'园区总览':'‹ 园区总览'}}</button>
       <button type="button" v-for="i in tabs" :key="i" :data-metric="i>=9?i:undefined" :data-park-link="i" :aria-pressed="focus===i" @click="select(i)">{{site?factoryLabels[i]:devices[i]![0]}}</button>
       <div class="more">
@@ -252,11 +265,15 @@ function toggle(){
     </nav>
     <AlarmCenter v-if="!site"/>
     <PointHistory :requested="requested" v-if="historyVisible" @close="historyVisible=false"/>
-    <template v-if="site">
+    <template v-if="site&&operating&&project">
+     <div class="scopebar factory" data-project-scope><div><strong>{{site.name}}</strong><span>{{sampled?'示例数据':'仅本机'}}</span><span v-if="last">更新于 {{timeOf(last.at)}}</span></div></div>
+     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="clock" v-model:setup="setup" @configure="configure" @history="history"/>
+    </template>
+    <template v-else-if="site">
      <div class="scopebar factory" data-factory-scope>
       <div><strong v-if="site.campus || sites.length<=1 || (parkHost && !full)">{{site.park}}　/　{{site.name}}</strong>
        <select v-else aria-label="园区与工厂" v-model="siteId"><option v-for="s in sites" :key="s.plan" :value="s.plan">{{s.park}} / {{s.name}}</option></select>
-       <span v-if="site.campus">{{sampled?'示例数据 · ':''}}{{members.length}} 家企业 · </span>
+       <span v-if="site.campus">{{sampled?'示例数据 · ':''}}{{members.length}} 个项目 · </span>
        <span v-else>{{sampled?'示例数据':site.cloudProject?'云端同步':'仅本机'}} · </span>
        <span>{{scope}} · {{site.labels.length}} 个计量点{{sourceLabel?" · "+sourceLabel:""}}</span>
       </div>
@@ -269,7 +286,7 @@ function toggle(){
       </button>
      </div>
      <EnterpriseResults v-if="targets.length" :key="targets.map(t=>t.org.id).join(',')+':'+meter" :targets="targets" :frames="windowFrames" :focus="focus" :meter="meter" :live="live"/>
-     <p v-if="!last?.metering" class="campus-blank">{{site.campus?(members.length?'等待各企业同一时段的读数，暂不汇总。':'请在配置管理中选择园区企业。'):site.state==='unlinked'?'暂无已接入的计量点。':'正在等待读数…'}}</p>
+     <p v-if="!last?.metering" class="campus-blank">{{site.campus?(members.length?'等待各项目同一时段的读数，暂不汇总。':'请在配置管理中选择园区项目。'):site.state==='unlinked'?'暂无已接入的计量点。':'正在等待读数…'}}</p>
      <ParkMeters v-if="last?.metering" :sample="last.metering" :focus="focus" :seconds="windowFrames.length" @pick="meter=$event" @open="select"/>
     </template>
     <template v-else>
@@ -302,7 +319,7 @@ function toggle(){
     </div>
     <ConfiguredFeeds v-else :kind="focus" @configure="full=false;emit('configure')"/>
     </template>
-    <template v-if="!site||last?.metering">
+    <template v-if="!operating&&(!site||last?.metering)">
     <ParkOverview v-if="focus<0" :product-index="productIndex" v-model:map="map" v-model:expanded="expanded" :frames="windowFrames" :enabled="enabled" :live="live" :immersive="full" :alternate="config.assets.map(a=>!site&&a.alternate)" @open="select"/>
     <ParkSystems v-else-if="isSystem(focus)" :class="{immersive:full}" :key="focus" :id="focus" :name="hubName" :channel="channel"
       :enabled="enabled[focus]!" :frames="windowFrames" :alternate="alt" :live="live" @open="select"/>
@@ -318,6 +335,8 @@ function toggle(){
 <style scoped src="./parkBoard.css"></style>
 
 <style scoped>
+.modes{display:flex;border:1px solid #396480;border-radius:6px;overflow:hidden;flex:none}
+.board .modes button{padding:.45em 1em;border-radius:0;color:#c3e8fd}.board .modes button[aria-pressed=true]{background:#1b6fa3;color:#fff;font-weight:600}
 .campus-members{display:flex;flex-wrap:wrap;gap:8px;margin:5px 0}
 .campus-members button{font:inherit;font-size:13px;background:#123249;color:#a5e6fa;border:1px solid #215675;border-radius:6px;padding:6px 10px;cursor:pointer}
 .campus-members button:hover{border-color:#62f4d5}.campus-blank{padding:32px;color:#b3d7e7;text-align:center}

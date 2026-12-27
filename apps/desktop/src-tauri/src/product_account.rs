@@ -423,6 +423,13 @@ impl AccountAccess {
   let result=self.request(&client,method,ENERGY_WORKSPACE,save.as_ref(),&[]);
   self.with_lease(epoch,&owner,||result)
  }
+ /// What the signed-in user leaves so that the platform can call back.
+ fn enquire(&self,epoch:u64,enquiry:&Value)->Result<Value,String>{
+  let(current,owner,client)=self.lease()?;
+  if current!=epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
+  let result=self.request(&client,reqwest::Method::POST,ENQUIRIES,Some(enquiry),&[]);
+  self.with_lease(epoch,&owner,||result)
+ }
  /// The signed-in account's own 3D models, and the inside views for members.
  fn models_3d(&self,epoch:u64,path:&str,save:Option<Value>,remove:bool)->Result<Value,String>{
   let(current,owner,client)=self.lease()?;
@@ -622,6 +629,12 @@ fn energy_workspace_allowed(method:&reqwest::Method,path:&str,body:Option<&Value
    &&object.get("expectedRevision").is_some_and(|r|r.as_i64().is_some_and(|n|n>=0))&&object.get("content").is_some_and(Value::is_object)),
  }
 }
+const ENQUIRIES:&str="/api/v2/account/enquiries";
+fn enquiry_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
+ path==ENQUIRIES&&query.is_empty()&&method==reqwest::Method::POST&&body.and_then(Value::as_object).is_some_and(|object|object.len()==6
+  &&[("key",36),("name",40),("phone",21),("wants",20),("region",40),("detail",500)].iter().all(|(field,longest)|
+   object.get(*field).and_then(Value::as_str).is_some_and(|text|text.chars().count()<=*longest)))
+}
 const MODELS_3D:&str="/api/v2/account/models-3d";
 const MODEL_INTERIOR_3D:&str="/api/v2/models-3d/interior/";
 fn models_3d_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
@@ -745,12 +758,13 @@ fn request_at_origin(origin:&str,client:&reqwest::Client,method:reqwest::Method,
  };
  let oem=product&&query.is_empty()&&oem_endpoint_allowed(&method,path,body.is_some());
  let energy=energy_workspace_allowed(&method,path,body,query);
+ let enquiry=enquiry_allowed(&method,path,body,query);
  let models=models_3d_allowed(&method,path,body,query);
- if !models&&!energy&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
+ if !models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
  let mut url=reqwest::Url::parse(&format!("{origin}{path}")).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;if !query.is_empty(){url.query_pairs_mut().extend_pairs(query.iter().map(|(k,v)|(*k,v.as_str())));}
  let max_bytes=if models{9*1024*1024}else if knowledge_member{5*1024*1024}else if oem||["/api/v2/products/private","/api/v2/product-scenes/private"].contains(&path){8388608}else{1048576};
  let observe_date=product && url.scheme()=="https" && method==reqwest::Method::GET && path=="/api/v2/account/session";
- tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||crate::site::brand_key().is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
+ tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||crate::site::brand_key().is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","ENQUIRY_LIMIT_REACHED"=>"ENQUIRY_LIMIT_REACHED","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
  let date=if observe_date {session_response_date(response.headers())}else{None};
  Ok((value,date))})
 }
@@ -797,6 +811,10 @@ pub async fn product_account_profile(app:tauri::AppHandle,account_epoch:u64,disp
 #[tauri::command]
 pub async fn energy_workspace(app:tauri::AppHandle,account_epoch:u64,save:Option<Value>)->Result<Value,String>{
  command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().energy_workspace(account_epoch,save)).await
+}
+#[tauri::command]
+pub async fn submit_enquiry(app:tauri::AppHandle,account_epoch:u64,enquiry:Value)->Result<Value,String>{
+ command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().enquire(account_epoch,&enquiry)).await
 }
 #[tauri::command]
 pub async fn account_models_3d(app:tauri::AppHandle,account_epoch:u64,path:String,save:Option<Value>,remove:bool)->Result<Value,String>{
@@ -1125,6 +1143,26 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
   for (method,path,body) in [(Method::POST,&*own,Some(&body)),(Method::PUT,&*own,Some(&other)),(Method::GET,&*up,None),(Method::GET,&*deeper,None),(Method::DELETE,MODELS_3D,None)]{
    assert!(!models_3d_allowed(&method,path,body,&[]),"{path}");
   }
+ }
+ #[test]
+ fn enquiry_is_sent_for_the_signed_in_account_only(){
+  let mut db=Connection::open_in_memory().unwrap();
+  crate::working_draft::apply_migrations(&mut db).unwrap();
+  let user=json!({"userId":"00000000-0000-4000-8000-000000004321","loginName":"test-account","displayName":"微信4321"});
+  let enquiry=json!({"key":"00000000-0000-4000-8000-000000000001","name":"王工","phone":"13800001234","wants":"OEM","region":"","detail":""});
+  let fixture=http_fixture(vec![("POST /api/v2/account/enquiries ",json!({"received":true}))]);
+  let account=AccountAccess::test_at(&fixture.origin);
+  assert!(account.enquire(0,&enquiry).is_err());
+  account.accept_login(&db,&json!({"user":user,"token":"a".repeat(43)}),0).unwrap();
+  let auth=reqwest::header::HeaderValue::from_str(&format!("Bearer {}","a".repeat(43))).unwrap();
+  let mut headers=reqwest::header::HeaderMap::new();
+  headers.insert(reqwest::header::AUTHORIZATION,auth);
+  account.state.lock().unwrap().session.as_mut().unwrap().client=
+   reqwest::Client::builder().no_proxy().default_headers(headers).build().unwrap();
+  assert_eq!(account.enquire(0,&enquiry).unwrap_err(),"ACCOUNT_STALE_OPERATION");
+  let mut other=enquiry.clone();other["userId"]=json!("other");
+  assert_eq!(account.enquire(1,&other).unwrap_err(),"ACCOUNT_ENDPOINT_REFUSED");
+  assert_eq!(account.enquire(1,&enquiry).unwrap()["received"],true);
  }
  #[test]
  fn energy_workspace_reads_and_saves_only_the_own_record(){

@@ -201,7 +201,7 @@ it('keeps archived and live versions for the selected enterprise, never a neighb
   plans=[other,old]
   await w.get('[data-history]').trigger('click')
   await flushPromises()
-  expect(body.text()).toContain('该企业还没有可查询的点位历史')
+  expect(body.text()).toContain('该项目还没有可查询的点位历史')
   expect(calls).toEqual([-2,-1])
  }finally{
   w.unmount()

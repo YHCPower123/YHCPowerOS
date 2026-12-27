@@ -42,7 +42,7 @@ async function check(){
   const r=await invoke<Receiver>('energy_collector_control',{op:'plant_status',arg:{dashboard:true,readOnly:true}})
   if(revision!==key)return
   const next=observeReceipt(props.receiver,r,Date.now()/1000),s=siteFor(next)
-  if(!s){notice.value='未找到该企业的接口';return}
+  if(!s){notice.value='未找到该项目的接口';return}
   emit('updated',next)
   const state=statusOf(next,s)
   notice.value=state==='接收中'?'连接正常 · '+time(s.live?.at??s.frames.at(-1)?.at):state
@@ -67,7 +67,7 @@ async function loadCatalog(){
    const list=await api.regions()
    if(key!==turn||owner!==props.company)return
    regions.value=list
-   catalogMessage.value=list.length?'请选择企业所在地，再读取因子。':'暂无可用省份，请检查登录和网络。原设置保留。'
+   catalogMessage.value=list.length?'请选择项目所在地，再读取因子。':'暂无可用省份，请检查登录和网络。原设置保留。'
    return
   }
   const choice=regions.value.find(r=>r.id===region.value)
@@ -129,7 +129,7 @@ function mqttCheck(id:string){
  let saved
  try{saved=readBook().devices.find(dev=>dev.id===id)}catch{/* Protected legacy book */}
  if(!saved||saved.enterpriseId!==props.company.id||JSON.stringify(saved)!==JSON.stringify(d)){
-  mqttNotice.value='请先保存本企业的接口和点位，再检查本机接收状态。';return
+  mqttNotice.value='请先保存本项目的接口和点位，再检查本机接收状态。';return
  }
  const now=Math.floor(Date.now()/1000)
  const active=d.points.filter(p=>p.enabled)
@@ -154,7 +154,7 @@ const preview=computed(()=>{
 <section data-enterprise class="profile">
  <header>
   <div><h2>{{company.name}}</h2><small>{{company.sample?'示例':site?.cloudProject?'云端同步':company.source&&!site?'状态待更新':'仅本机'}} · {{site?.labels.length??0}} 个接入计量点{{company.sample?'':' · '+owned.length+' 台自建设备'}}</small></div>
-  <button v-if="query.plans.length||owned.length" type="button" data-enterprise-history @click="history=true">查询本企业历史</button>
+  <button v-if="query.plans.length||owned.length" type="button" data-enterprise-history @click="history=true">查询本项目历史</button>
  </header>
  <nav aria-label="能源分类"><button v-for="c in carriers" :key="c.id" type="button" :data-carrier="c.id" :aria-pressed="carrier===c.id" @click="carrier=c.id">
   {{c.name}}<small>{{c.id==='carbon'?'核算设置':(owned.filter(d=>hasKind(c.id,d.kind)).length+new Set(readings(site,c.id).map(r=>r.label)).size)+' 组'}}</small>
@@ -173,22 +173,22 @@ const preview=computed(()=>{
   <template v-if="basis==='electricity'">
    <p>电力因子来源 · {{currentFactor.source}}</p>
    <div class="local" v-if="catalog">
-    <select v-if="regions.length" v-model="region" aria-label="企业省份" :disabled="locked||fetching"><option value="">选择企业所在省份</option><option v-for="r in regions" :key="r.id" :value="r.id">{{r.label}}</option></select>
+    <select v-if="regions.length" v-model="region" aria-label="项目省份" :disabled="locked||fetching"><option value="">选择项目所在省份</option><option v-for="r in regions" :key="r.id" :value="r.id">{{r.label}}</option></select>
     <button type="button" data-carbon-catalog :disabled="locked||fetching||!!regions.length&&!region" @click="loadCatalog">{{fetching?'读取中…':regions.length?'读取平台因子':'请先选择省份'}}</button>
-    <button type="button" v-if="fromCatalog" :disabled="locked||fetching" @click="manual">改为企业自定</button>
+    <button type="button" v-if="fromCatalog" :disabled="locked||fetching" @click="manual">改为自己填写</button>
    </div>
    <p role="status" v-if="catalogMessage">{{catalogMessage}}</p>
-   <small>用于计算本企业的购电排放。保存后生效，历史报告不变。</small>
+   <small>用于计算本项目的购电排放。保存后生效，历史报告不变。</small>
    <h3>产品碳足迹 · {{factorMonth(timeOfReading)}}</h3>
    <fieldset :disabled="locked"><label>产品用电生命周期因子（kg CO₂e/kWh）
     <input v-model.number="productFactor" aria-label="产品用电生命周期因子" data-lifecycle-factor type="number" step="any" min="0" placeholder="因子不可用">
    </label></fieldset>
-   <small>由企业填写，只用于本月的产品碳足迹。</small>
+   <small>由您填写，只用于本月的产品碳足迹。</small>
   </template>
   <small v-else>天然气按燃烧用量单独计算。</small>
  </article>
  <article v-if="site&&rows.length">
-  <div class="heading"><div><h3>企业计量接口</h3><small>{{statusOf(receiver,site)}} · {{site.period?duration(site.period):'15 分钟'}} · {{time(site.live?.at??site.frames.at(-1)?.at)}}</small></div>
+  <div class="heading"><div><h3>项目计量接口</h3><small>{{statusOf(receiver,site)}} · {{site.period?duration(site.period):'15 分钟'}} · {{time(site.live?.at??site.frames.at(-1)?.at)}}</small></div>
    <button type="button" data-receiver-check :disabled="busy" @click="check">{{busy?'正在检查…':'测试连接'}}</button>
   </div>
   <p v-if="notice" role="status">{{notice}}</p>

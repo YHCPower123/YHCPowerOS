@@ -68,6 +68,10 @@ export async function accountPaymentOverview(userId: string, signal: AbortSignal
 }
 
 const editionNames: Record<OemEdition, string> = { TEAM: '团队 OEM', PERSONAL: '个人 OEM', PERSONAL_MONTHLY: '个人 OEM（按月）' };
+/** What an order was for, as every list names it. */
+export const orderTitles: Readonly<Record<AccountPaymentOverview['orders'][number]['kind'], string>> = { POINTS: '源力点充值', PERSONAL: '个人 OEM', TEAM: '团队 OEM',
+  PERSONAL_MONTHLY: '个人 OEM（按月）', CASH_TOPUP: '账户充值', PROJECT_PACK: '云端项目加购' };
+export const orderStates: Readonly<Record<AccountPaymentOverview['orders'][number]['state'], string>> = { WAITING: '待支付', FULFILLED: '已支付', CLOSED: '已关闭' };
 export function entitlementLabel(entitlements: AccountSummary['entitlements'] | undefined) {
   if (!entitlements) return '—';
   return entitlements.map(edition => editionNames[edition] ?? edition).join('、') || '免费版';

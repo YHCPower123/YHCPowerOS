@@ -20,7 +20,7 @@ const parks = computed(() => {
   return Array.from(byName, ([key, entries]) => ({ key, name: key.slice(1), entries, sample: !!entries[0]?.sample }))
 })
 const sections = computed(() => [
-  { sample: false, title: '我的企业', parks: parks.value.filter(p => !p.sample), campuses: props.campuses.filter(c => !c.sample) },
+  { sample: false, title: '我的项目', parks: parks.value.filter(p => !p.sample), campuses: props.campuses.filter(c => !c.sample) },
   { sample: true, title: '示例项目', parks: parks.value.filter(p => p.sample), campuses: props.campuses.filter(c => c.sample) },
 ])
 const activePark = computed(() => parks.value.find(p => p.entries.some(s => s.plan === props.current))?.key)
@@ -36,9 +36,9 @@ function openPark(name: string, entries: Entry[]) {
 </script>
 
 <template>
-  <nav class="directory" aria-label="选择园区与企业">
+  <nav class="directory" aria-label="选择园区与项目">
     <div class="mode" v-if="!localName">
-      <button type="button" :aria-pressed="campus===null" @click="emit('switch',null)">单个企业</button>
+      <button type="button" :aria-pressed="campus===null" @click="emit('switch',null)">单个项目</button>
       <button type="button" :aria-pressed="campus!==null" @click="emit('switch',campuses[0]?.id??'')">零碳园区</button>
     </div>
     <template v-if="campus!==null">
@@ -47,7 +47,7 @@ function openPark(name: string, entries: Entry[]) {
       <EnergySignIn v-if="!part.sample&&signedOut()" compact />
       <p v-else-if="!part.sample&&!part.campuses.length" class="empty">暂无园区，请在配置管理中新增。</p>
       <button v-for="p in part.campuses" :key="p.id" type="button" :aria-current="p.id===campus?'true':undefined" @click="emit('switch',p.id)">
-       <span>{{p.name}}<small>{{p.members.length}} 家企业</small></span>
+       <span>{{p.name}}<small>{{p.members.length}} 个项目</small></span>
       </button>
       </template>
     </template>
@@ -56,14 +56,14 @@ function openPark(name: string, entries: Entry[]) {
     <h3 v-if="!part.sample||part.parks.length">{{part.title}}</h3>
     <EnergySignIn v-if="!part.sample&&signedOut()" compact />
     <div v-else-if="!part.sample&&!part.parks.length" class="empty">
-      <p>还没有自己的企业</p>
-      <button type="button" data-create-own @click="emit('create')">新建企业</button>
+      <p>还没有自己的项目</p>
+      <button type="button" data-create-own @click="emit('create')">新建项目</button>
     </div>
     <div v-for="group in part.parks" :key="group.key" class="group">
       <button type="button" data-park-group :aria-expanded="!closed.has(group.key)"
         :class="{ selected: group.key === activePark }" @click="openPark(group.key, group.entries)">
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m5 2 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-        <b>{{group.name}}</b><small>{{group.entries.length}} 家</small>
+        <b>{{group.name}}</b><small>{{group.entries.length}} 个</small>
       </button>
       <div v-show="!closed.has(group.key)" class="enterprises">
         <button v-for="entry in group.entries" :key="entry.plan" type="button"

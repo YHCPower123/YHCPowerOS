@@ -189,7 +189,7 @@ const workspaceLayoutStyle = computed(() => ({
 
 const label = computed(() => screenLabel(props.screen));
 const sidebarTitle = computed(() => {
-  if (energyPage.value) return "园区与企业";
+  if (energyPage.value) return "园区与项目";
   if (onAssets.value) return "3D资产";
   return props.screen === 'project-workspace' || props.screen === 'project-ai' ? (props.activeProjectName || '项目测算') : props.screen === "start" ? "AI智能工作台" : props.screen === "price-library" ? "地区列表" : props.mode === "expert" && expertScreens.has(props.screen) ? "项目对话" : label.value;
 });
@@ -398,7 +398,7 @@ async function selectPriceCountry(event: Event) {
     </main>
     <PlatformContactDialog v-if="(projectLayout || screen === 'library') && selectedPriceCountryCode" ref="parkContact"
       :country-code="selectedPriceCountryCode" :context-key="contactContext" title="客服二维码"
-      description="零碳园区定制系统，请扫码联系客服" />
+      description="零碳园区定制系统，请扫码联系客服" wants="ENERGY" />
     <PlatformContactDialog v-if="screen === 'start'" ref="wechatSupport" title="微信客服" variant="wechat-support" />
   </div>
 </template>

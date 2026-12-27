@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import { enquiryHost } from '../application/enquiry';
 import { desktopDownloadUrl } from '../application/webEdition';
+import EnquiryForm from './EnquiryForm.vue';
 import WorkspacePreviewDialog from './WorkspacePreviewDialog.vue';
 
 const props = defineProps<{ feature: string | null }>();
 const emit = defineEmits<{ close: []; custom: [] }>();
 const title = computed(() => `${props.feature ?? '此功能'}在桌面端使用`);
+const mayAsk = inject(enquiryHost, null) !== null, asking = ref(false);
+watch(() => props.feature, () => { asking.value = false; });
 </script>
 
 <template>
@@ -15,7 +19,9 @@ const title = computed(() => `${props.feature ?? '此功能'}在桌面端使用`
       <div class="web-guide-actions">
         <a data-web-download :href="desktopDownloadUrl" target="_blank" rel="noopener" @click="emit('close')">下载桌面端</a>
         <button type="button" data-web-custom @click="emit('custom')">定制专属版本</button>
+        <button v-if="mayAsk && !asking" type="button" data-web-enquiry @click="asking = true">留言咨询</button>
       </div>
+      <EnquiryForm v-if="asking" wants="CUSTOM" @leave="emit('close')" />
     </div>
   </WorkspacePreviewDialog>
 </template>

@@ -104,7 +104,7 @@ async function init(){
    // Keep the same enterprise’s older electricity archive available. Never
    // replace a missing selection with another enterprise or the local plan.
    plans.value=plans.value.filter(v=>v.id===scope.plan||v.id===scope.sitePlan)
-   if(!plans.value.some(v=>v.id===scope.plan)){error.value='该企业还没有可查询的点位历史。';return}
+   if(!plans.value.some(v=>v.id===scope.plan)){error.value='该项目还没有可查询的点位历史。';return}
   }
   if(!plans.value.length){error.value='还没有点位历史。请在配置管理中保存设备和点位，并启动本机采集。';return}
   const match=plans.value.find(v=>v.id===props.requested?.plan)??plans.value.find(v=>v.devices.some(d=>d.id===props.deviceId&&(!props.pointId||d.points.some(p=>p.id===props.pointId))));

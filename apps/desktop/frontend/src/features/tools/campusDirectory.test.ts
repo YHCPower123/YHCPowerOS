@@ -62,7 +62,7 @@ it('saves enterprise and campus membership, unlinks deleted members and keeps or
    await w.get('input[aria-label="'+label+'"]').setValue(value)
    await w.findAll('.ledger form')[i]!.trigger('submit')
   }
-  await add('企业名称','丙厂',0)
+  await add('项目名称','丙厂',0)
   await w.get('[data-category="campus"]').trigger('click')
   await add('园区名称','二园',0)
   await w.findAll('.region')[1]!.findAll('input[type="checkbox"]')[2]!.setValue(true)
@@ -73,7 +73,7 @@ it('saves enterprise and campus membership, unlinks deleted members and keeps or
   saved.value=stored()
   w=await open()
   await w.get('[data-category="campus"]').trigger('click')
-  expect(w.get('.ledger').text()).toContain('二园 · 1 家')
+  expect(w.get('.ledger').text()).toContain('二园 · 1 个项目')
   await w.get('[data-category="companies"]').trigger('click')
   await w.findAll('.ledger article')[0]!.findAll('button.drop')[2]!.trigger('click')
   await w.get('[data-save-nav]').trigger('click')

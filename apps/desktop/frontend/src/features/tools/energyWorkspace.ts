@@ -55,7 +55,7 @@ export function merge(base:Directory|null,local:Directory,remote:Directory):Dire
   examples:records(base?.examples??[],local.examples??[],remote.examples??[],true)}
 }
 const blank=(d:Directory)=>!d.companies.length&&!d.parks.length&&!d.removed.length&&
- !(d.examples??[]).some(c=>c.accounting||c.electricity||c.gas||c.lifePower)
+ !(d.examples??[]).some(c=>c.accounting||c.electricity||c.gas||c.lifePower||c.mode)
 
 function held():Workspace{
  try{

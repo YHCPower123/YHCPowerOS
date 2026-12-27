@@ -4,7 +4,7 @@ import { fetchAdminProfile, type AdminProfile } from './api/adminStaff';
 import AdminPageLoadState from './components/AdminPageLoadState.vue';
 import PageHelp from './components/PageHelp.vue';
 import { chooseTrialIdentity, tryingIdentity } from './lib/trialIdentity';
-import { adminMenu, adminPages, groupKey, importedPages, mayOpen, movedPages, savesDirectly } from './lib/adminMenu';
+import { adminMenu, adminPages, groupKey, importedPages, mayOpen, movedPages, savesDirectly, worksDirectly } from './lib/adminMenu';
 import GroupView from './views/GroupView.vue';
 import { pagePartShell, type PagePart } from './lib/pageParts';
 import { loadSiteName, siteName } from './lib/siteBrand';
@@ -62,8 +62,13 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   notices: page(settings, { section: 'notices' }),
   'user-messages': page(() => import('./views/UserMessagesView.vue')),
   'work-notices': page(() => import('./views/WorkNoticesView.vue')),
+  'customer-today': page(() => import('./views/CustomerTodayView.vue')),
+  customers: page(() => import('./views/CustomersView.vue')),
+  'customer-deals': page(() => import('./views/CustomerDealsView.vue')),
+  'customer-settings': page(() => import('./views/CustomerSettingsView.vue')),
   energy: page(() => import('./views/EnergyManagement')),
   'energy-users': page(() => import('./views/EnergyUsersView.vue')),
+  'device-templates': page(() => import('./views/DeviceTemplatesView.vue')),
   staff: page(() => import('./views/StaffView.vue')),
   logs: page(() => import('./views/LogsView.vue')),
   brand: page(() => import('./views/SiteBrandSettings.vue')),
@@ -97,6 +102,8 @@ const groupPages = computed(() => menu.value.find(row => row.group.key === group
 const canImport = computed(() => importedPages.has(current.value) && mayOpen(profile.value, adminPages.get('imports')!));
 const openedPart = computed(() => parts.value.find(row => row.key === part.value));
 const title = computed(() => openedPart.value?.title ?? info.value?.title ?? group.value.title);
+/** A colleague who only follows up customers has no drafts to prepare. */
+const onlyCustomers = computed(() => !!profile.value?.roles.length && profile.value.roles.every(role => role === 'CUSTOMERS'));
 /** Where the back button leads: from a part to the page's cards, from a page to its group's cards. */
 const back = computed(() => openedPart.value && info.value ? { title: info.value.title, key: info.value.key }
   : info.value && groupPages.value.length > 1 ? { title: group.value.title, key: groupKey(group.value) } : null);
@@ -151,7 +158,7 @@ onUnmounted(() => {
         <button v-if="canImport" type="button" class="primary" data-open-import :disabled="blocked" @click="open('imports')">表格导入</button>
         <PageHelp v-if="info" :title="info.title" :help="info.help" />
       </header>
-      <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" class="link" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
+      <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ onlyCustomers || worksDirectly.has(current) ? '您看到的是自己负责的和还没有负责人的客户' : savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" class="link" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
       <main :key="current" class="page-body">
         <GroupView v-if="!info" :pages="groupPages" />
         <component v-else :is="pages[current]!.view" v-bind="pages[current]!.props"

@@ -4,7 +4,7 @@ defineProps<{compact?:boolean}>()
 </script>
 <template>
  <section class="sign-in" :class="{compact}" data-energy-sign-in>
-  <p>登录后可以建立自己的企业和园区。</p>
+  <p>登录后可以建立自己的项目和园区。</p>
   <button v-if="signIn" type="button" @click="signIn()">登录</button>
  </section>
 </template>

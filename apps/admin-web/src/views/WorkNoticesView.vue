@@ -7,10 +7,11 @@ import { beijing, workNotices, type NoticeKind, type WorkNotices, type WorkRecor
 
 const emit = defineEmits<{ guard: [value: boolean] }>();
 const kinds: readonly { kind: NoticeKind; title: string; text: string }[] = [
-  { kind: 'DAILY', title: '每日运营情况', text: '昨天和本月的新增用户、收款，待处理的提现和草稿，系统运行情况' },
+  { kind: 'DAILY', title: '每日运营情况', text: '昨天和本月的新增用户、收款，待处理的提现、客户和草稿，系统运行情况' },
   { kind: 'PAYMENT', title: '收款到账', text: '微信、支付宝每次到账的金额' },
   { kind: 'WITHDRAWAL', title: '提现申请', text: '用户提交推广提现时' },
   { kind: 'REGISTRATION', title: '新用户注册', text: '有新用户注册时' },
+  { kind: 'ENQUIRY', title: '客户咨询', text: '有用户在网页端或桌面端留言咨询时，只写条数，不写姓名和电话' },
   { kind: 'SYSTEM', title: '系统提醒', text: '磁盘快满、每日备份没有完成，以及恢复正常时' },
 ];
 const kindTitle = (kind: WorkRecord['kind']) => kinds.find(row => row.kind === kind)?.title ?? '试发';

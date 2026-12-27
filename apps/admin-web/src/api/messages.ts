@@ -1,7 +1,7 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 
 /** Messages to the administrators' WeCom group, and messages to registered users. */
-export type NoticeKind = 'DAILY' | 'PAYMENT' | 'WITHDRAWAL' | 'REGISTRATION' | 'SYSTEM';
+export type NoticeKind = 'DAILY' | 'PAYMENT' | 'WITHDRAWAL' | 'REGISTRATION' | 'SYSTEM' | 'ENQUIRY';
 export type WorkRecord = Readonly<{ id: number; kind: NoticeKind | 'TEST'; content: string; state: string; reason: string | null; at: string }>;
 export type WorkNotices = Readonly<{ revision: number; enabled: boolean; kinds: readonly NoticeKind[]; dailyTime: string; robotConfigured: boolean;
   records: readonly WorkRecord[] }>;

@@ -1,7 +1,7 @@
 import type { ModuleIcon } from '../../../../packages/ui-components/src/moduleIcons';
 
 /** The one list of admin pages. The sidebar, the cards, page titles, help texts and staff roles all read it. */
-export type AdminRole = 'DATA' | 'RULES' | 'PRODUCTS' | 'CONTENT' | 'OPERATIONS';
+export type AdminRole = 'DATA' | 'RULES' | 'PRODUCTS' | 'CONTENT' | 'OPERATIONS' | 'CUSTOMERS';
 /** `role`: who besides the owner may open the page; null is everybody, OWNER nobody else. `tools`: the desktop tools that use it. */
 export type MenuPage = Readonly<{ key: string; title: string; help: readonly string[]; role: AdminRole | 'OWNER' | null; icon: ModuleIcon; text: string;
   section?: string; tools?: readonly ModuleIcon[] }>;
@@ -9,7 +9,7 @@ export type MenuPage = Readonly<{ key: string; title: string; help: readonly str
 export const importedPages: ReadonlySet<string> = new Set(['proxy-tariffs', 'grid-prices', 'carbon', 'weather']);
 export type MenuGroup = Readonly<{ key: string; title: string; icon: ModuleIcon; pages: readonly MenuPage[] }>;
 
-export const roleTitles: Readonly<Record<AdminRole, string>> = { DATA: '基础数据', RULES: '测算规则与参数', PRODUCTS: '产品与场景', CONTENT: '方案与知识', OPERATIONS: '用户与运营' };
+export const roleTitles: Readonly<Record<AdminRole, string>> = { DATA: '基础数据', RULES: '测算规则与参数', PRODUCTS: '产品与场景', CONTENT: '方案与知识', OPERATIONS: '用户与运营', CUSTOMERS: '客户跟进' };
 
 const draftFirst = '修改后先保存草稿，核对无误再发布。发布前，用户看到的还是原来的内容。';
 const oldProjects = '发布后只影响新的测算。已保存的项目保留原来的结果，打开时会提示有新规则可用。';
@@ -117,6 +117,20 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'billing', role: 'OPERATIONS', icon: 'billing', text: '套餐价格、支付方式和按量扣费单价',
       title: '套餐与收费', help: ['套餐价格、支付方式和按量扣费的单价。修改后立即生效，请先核对。'] },
   ] },
+  { key: 'customers', title: '客户管理', icon: 'company', pages: [
+    { key: 'customer-today', role: 'CUSTOMERS', icon: 'clock', text: '新咨询、约好今天联系的客户和系统提醒',
+      title: '今天要跟进', help: ['新咨询排在最前面，然后是约好今天联系的客户，最后是系统提醒：下单没付款、OEM 快到期、云端项目快满、很久没有使用。',
+        '还没有负责人的客户，先点“领取”，再查看电话和写跟进。', '写下跟进内容并选好下次联系的日期，客户就从这里消失，到那天再出现。', '不需要联系时点“这次不用跟进”。'] },
+    { key: 'customers', role: 'CUSTOMERS', icon: 'account', text: '注册用户和手工添加的客户，跟进记录和资料',
+      title: '客户', help: ['所有注册用户都在这里，电话、微信和展会上认识的客户可以手工添加。', '业务人员看到自己负责的和还没有负责人的客户，负责人看到全部。',
+        '电话是客户咨询时留下的，或者由同事录入。用户注册时验证的手机号只用于登录，这里不显示。查看电话会记入操作日志。',
+        '手工添加的客户后来注册了账号，由负责人把两条记录合并，跟进记录都会保留。', '客户不希望再被联系时，在“资料”里勾选“不再联系”，以后不再提醒。'] },
+    { key: 'customer-deals', role: 'CUSTOMERS', icon: 'finance', text: '每个商机谈到哪一步，预计金额是多少',
+      title: '商机', help: ['客户想开通或购买的每一件事是一个商机。点客户名称可以修改进展和预计金额。', '没有成交时要选原因，方便以后总结。'] },
+    { key: 'customer-settings', role: 'OWNER', icon: 'settings', text: '新咨询分给谁，商机步骤、客户标签和自动提醒',
+      title: '分配与标签', help: ['选了新咨询的负责人，用户提交咨询后直接分给这位同事；不选时由同事自己领取，或由您分配。', '添加业务人员：在“系统管理”的“后台人员”里勾选“客户跟进”。',
+        '还有商机停在某个步骤时，这个步骤不能删除。'] },
+  ] },
   { key: 'knowledge', title: '知识库', icon: 'proposal', pages: [
     { key: 'knowledge', role: 'CONTENT', icon: 'proposal', text: '给用户看的文章和 AI 的回答依据',
       title: '知识库', help: ['给用户阅读的知识文章，也是 AI 回答问题的依据。', '可以分别决定一篇文章是否给用户看、是否给 AI 使用。'] },
@@ -134,10 +148,13 @@ export const adminMenu: readonly MenuGroup[] = [
         '在企业微信群的设置里添加机器人，复制它的地址，粘贴到这里保存。地址相当于密码，保存后不再显示，请不要发给别人。', '每日运营情况统计的是前一天，按北京时间。'] },
   ] },
   { key: 'energy', title: '能碳管理', icon: 'iot', pages: [
-    { key: 'energy-users', role: 'OPERATIONS', icon: 'iot', text: '每个用户建立了多少企业和园区', tools: ['iot'],
-      title: '用户的能碳管理', help: ['每个用户都有自己的能碳管理，互相看不到。这里只显示数量和最近修改时间，不显示企业名称和用能数据。', '设备和读数保存在用户自己的电脑上，不会上传。'] },
+    { key: 'energy-users', role: 'OPERATIONS', icon: 'iot', text: '每个用户建立了多少项目和园区', tools: ['iot'],
+      title: '用户的能碳管理', help: ['每个用户都有自己的能碳管理，互相看不到。这里只显示数量和最近修改时间，不显示项目名称和用能数据。', '设备和读数保存在用户自己的电脑上，不会上传。'] },
     { key: 'energy', role: 'OPERATIONS', icon: 'company', text: '桌面端展示的示例项目和数据更新', tools: ['iot'],
-      title: '示例项目', help: ['所有用户在桌面端都能看到的示例项目，以及它们的计量点和数据更新情况。示例和用户自己的企业分开。'] },
+      title: '示例项目', help: ['所有用户在桌面端都能看到的示例项目，以及它们的计量点和数据更新情况。示例和用户自己的项目分开。'] },
+    { key: 'device-templates', role: 'OPERATIONS', icon: 'settings', text: '光伏、储能、充电桩和电表有哪些读数，各品牌型号怎么读', tools: ['iot'],
+      title: '设备类型和模板', help: ['用户新增设备时先选设备类型，再选品牌型号，读数的名称、单位和地址就自动填好。运维模式和能碳模式用的是同一份读数。',
+        '每种设备都有一份通用模板，只带读数名称和单位，地址由用户按说明书填写。', '填写品牌型号前请找到设备厂家的通讯说明书逐项核对。发布后桌面端自动更新，已接入的设备不变。'] },
   ] },
   { key: 'clients', title: '多端生成管理', icon: 'product', pages: [
     { key: 'clients', role: 'OWNER', icon: 'product', text: '生成桌面端安装包，生成和上传小程序',
@@ -173,6 +190,9 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
   'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users']);
+
+/** Daily work that colleagues do themselves; nothing here waits for a publication. */
+export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);
 
 export type AdminPerson = Readonly<{ owner: boolean; roles: readonly AdminRole[] }>;
 /** Before the person is known everything shows; the server decides what they may do in any case. */

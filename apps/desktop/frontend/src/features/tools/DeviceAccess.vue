@@ -18,6 +18,7 @@ import {ref,computed,watch,inject} from 'vue';
 import {devices,energyKey,stamp,formatPoint,type Config} from './energyLab';
 import {invoke} from '@tauri-apps/api/core';
 import {readSimulationPoint,newDevice,newPoint,connectionProblem,formats,orders,width,pointValueFromWords,channelsFor,enabledCount,type Book,type Channel} from './deviceAccess';
+import {applyTemplate,templateChoices} from './templateDevice';
 const book=defineModel<Book>({required:true});
 const chosen=defineModel<string>('chosen',{required:true});
 const config=defineModel<Config>('config',{required:true});
@@ -69,6 +70,9 @@ function assign(g?:Gateway){
  const d=current.value;if(!d)return;
  bindGateway(d,g);
 }
+const template=ref(''),templateNote=ref('');
+const choices=computed(()=>templateChoices(k=>!props.carrier||hasKind(props.carrier,k)));
+watch(chosen,()=>{templateNote.value=''},{flush:'sync'});
 function addDevice(g?:Gateway){
  if(props.locked)return;
  const k=props.carrier?category(props.carrier).kinds[0]:0;
@@ -81,7 +85,10 @@ function addDevice(g?:Gateway){
   }
  d.name='新设备 '+(list.value.length+1);
  bindGateway(d,g);
+ const used=choices.value.some(t=>t.templates.some(x=>x.id===template.value))?applyTemplate(d,template.value):undefined;
+ if(used)d.name=(used.points.length?used.brand+' ':'')+choices.value.find(t=>t.id===used.type)!.name+' '+(list.value.length+1);
  book.value.devices.push(d);chosen.value=d.id;
+ templateNote.value=used?.note??'';template.value='';
 }
 function addTag(){
  if(!current.value)return;
@@ -140,7 +147,11 @@ const rows=computed(()=>current.value?.points.filter((p,i)=>(p.name+p.unit+' '+f
    <div><h2>{{points?'点位设置':'现场设备接入'}} <span>{{points?(enterpriseId?list.length+' 台设备':book.park?'园区数据源':enabledCount(config)+' 个本地点位'):list.length+' 台已建档'}}</span></h2>
     <p>{{points?'设置每个点位的名称、单位和换算方式。停用的点位不再记录。':enterpriseId?'填写设备的连接参数，再到「设置点位」试读。试读不会改动设备。':'保存后自动采集，在能碳管理查看。'}}</p>
    </div>
-   <button v-if="!points" class="cta" type="button" data-add-link @click="addDevice()" :disabled="locked">＋ 新增接入设备</button>
+   <div v-if="!points" class="new">
+    <select v-if="enterpriseId" data-template v-model="template" aria-label="设备品牌和型号" :disabled="locked"><option value="">不选品牌，手动填写</option>
+     <optgroup v-for="t in choices" :key="t.id" :label="t.name"><option v-for="x in t.templates" :key="x.id" :value="x.id">{{x.name}}</option></optgroup></select>
+    <button class="cta" type="button" data-add-link @click="addDevice()" :disabled="locked">＋ 新增接入设备</button>
+   </div>
    <button v-else type="button" @click="$emit('go','devices')">接入设备</button>
   </div>
   <div class="line" v-if="list.length||points">
@@ -152,6 +163,7 @@ const rows=computed(()=>current.value?.points.filter((p,i)=>(p.name+p.unit+' '+f
    <button v-if="current&&!points" data-edit-points type="button" @click="$emit('go','points')">设置点位 →</button>
    <span v-if="current">本机网关 · {{current.kind>=primaryCount&&!outputLine(current.kind)&&!energyLine(current.kind)||current.kind>=9&&!mqtt?'暂无对应本地源':lab.background.value?.desired?'保存后自动采集':'请启动后台采集'}}</span>
   </div>
+  <p v-if="!points&&current&&templateNote" class="hint" role="status">{{templateNote}}<template v-if="current.points.some(p=>!p.enabled)">读数已列好，请到「设置点位」填写地址并启用。</template></p>
   <div v-if="!points&&!current" class="hint">直接添加设备可配置 Modbus TCP 寄存器。使用 MQTT 的设备，请先新增 MQTT 网关，再关联设备。</div>
   <PointCadence v-if="current&&!points" :device="current" :assigned="assigned" :width="config.archiveSeconds??1" :locked="locked" />
   <fieldset v-if="current&&!points" :disabled="locked">
@@ -240,3 +252,4 @@ const rows=computed(()=>current.value?.points.filter((p,i)=>(p.name+p.unit+' '+f
  </section>
 </template>
 <style scoped src="./devicePanels.css"></style>
+<style scoped>.new{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.new select{max-width:260px}</style>

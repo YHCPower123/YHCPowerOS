@@ -1,8 +1,15 @@
 import type {Accounting} from './enterpriseSettings'
 import {shallowRef,watch} from 'vue'
 import type {Station} from './plantReceiver'
-import {owner,readOwn} from './energyOwner'
-export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting}
+import {accountKey,owner,readOwn,signedOut} from './energyOwner'
+/** How a project is shown and managed. The devices and their history are the same in both. */
+export type Mode='operations'|'carbon'
+export const modeNames:Record<Mode,string>={operations:'运维模式',carbon:'能碳模式'}
+/** What the project was built with, and what its calculation expects. */
+export type Plant={pvKw?:number;pvYearKwh?:number;storageKw?:number;storageKwh?:number;chargeKw?:number;guns?:number;from?:{id:string;name:string}}
+/** Yuan per kWh: average purchase price, the prices while storage discharges and charges, and the charging service fee. */
+export type Prices={buy?:number;peak?:number;valley?:number;service?:number}
+export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting;mode?:Mode;plant?:Plant;prices?:Prices}
 export type Campus={id:string;name:string;members:string[];sample?:boolean}
 /** `examples` holds only this account's own calculation settings for the two sample projects. */
 export type Directory={companies:Enterprise[];parks:Campus[];removed:string[];examples?:Enterprise[]}
@@ -15,6 +22,9 @@ const examplesOf=(kept:Enterprise[]=[]):Enterprise[]=>sampleKeys.map(source=>
  ({...kept.find(c=>c.source===source),id:'sample:'+source,name:sampleNames[source]!,source,sample:true}))
 export const isSample=(s:Station)=>sampleKeys.includes(s.siteKey??'')
 export const factoryId=(s:Station)=>s.siteKey||'plan:'+s.plan
+/** Projects from before the modes existed are energy and carbon projects. */
+export const modeOf=(c:Pick<Enterprise,'mode'>|undefined):Mode=>c?.mode==='operations'?'operations':'carbon'
+const figures=(v:object|undefined)=>v===undefined||!!v&&Object.entries(v).every(([k,n])=>k==='from'||typeof n==='number'&&Number.isFinite(n)&&n>=0)
 export const emptyBook=():Directory=>({companies:[],parks:[],removed:[]})
 export const saved=shallowRef<Directory>(emptyBook())
 export let directoryFault=false
@@ -25,7 +35,7 @@ export function valid(d:Directory){
  const ids=d.companies.map(c=>c.id)
  if(d.examples!==undefined&&!Array.isArray(d.examples))return false
  return unique(ids)&&unique(d.parks.map(p=>p.id))&&unique(d.companies.map(c=>c.source).filter(Boolean))&&
-  [...d.companies,...d.examples??[]].every(c=>clean(c.name)&&typeof c.source==='string'&&typeof c.id==='string'&&!!c.id&&
+  [...d.companies,...d.examples??[]].every(c=>figures(c.plant)&&figures(c.prices)&&clean(c.name)&&typeof c.source==='string'&&typeof c.id==='string'&&!!c.id&&
     (c.accounting===undefined||!!c.accounting&&['electricity','gas'].includes(c.accounting.basis)&&
      typeof c.accounting.link==='string'&&Number.isFinite(c.accounting.factor)&&(c.accounting.factor>0||c.accounting.catalog!=null&&c.accounting.factor===0)))&&
   d.parks.every(p=>!!p.id&&clean(p.name)&&Array.isArray(p.members)&&unique(p.members)&&p.members.every(id=>ids.includes(id)))&&
@@ -54,6 +64,19 @@ export function loadDirectory(){
  }catch{directoryFault=true;saved.value=discover(emptyBook(),[])}
 }
 loadDirectory()
+/** Changes one project from its own page. A visitor's choice for a sample lasts until the application closes. */
+export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'mode'|'plant'|'prices'>>){
+ if(directoryFault)return false
+ const next:Directory=JSON.parse(JSON.stringify(saved.value))
+ const list=project.sample?(next.examples??=[]):next.companies
+ const row=list.find(c=>c.id===project.id)
+ if(row)Object.assign(row,change)
+ else list.push({...JSON.parse(JSON.stringify(project)),...change})
+ if(!valid(next))return false
+ if(!signedOut())try{localStorage.setItem(accountKey(directoryKey),JSON.stringify(next))}catch{return false}
+ saved.value=next
+ return true
+}
 watch(owner,loadDirectory,{flush:'sync'})
 /** The samples as enterprises of one example park. */
 export function samplesOf(d:Directory,sites:Station[]):Directory{
@@ -88,9 +111,9 @@ export function listings(d:Directory,sites:Station[]){
  return d.companies.flatMap((c,i)=>{
   if(c.hidden)return []
   const actual=sites.find(s=>factoryId(s)===c.source)
-  const empty:Station={plan:i+1,name:c.name,park:'独立企业',labels:[],frames:[],state:'unlinked'}
+  const empty:Station={plan:i+1,name:c.name,park:'独立项目',labels:[],frames:[],state:'unlinked'}
   const membership=d.parks.filter(p=>p.members.includes(c.id)).map(p=>p.name)
-  return [{...(actual??empty),park:membership.join('、')||(!c.standalone&&actual?.park)||'独立企业',name:c.name,enterprise:c.id,sample:!!c.sample}]
+  return [{...(actual??empty),park:membership.join('、')||(!c.standalone&&actual?.park)||'独立项目',name:c.name,enterprise:c.id,sample:!!c.sample}]
  })
 }
 export function membersOf(campus:Campus,list:ReturnType<typeof listings>){

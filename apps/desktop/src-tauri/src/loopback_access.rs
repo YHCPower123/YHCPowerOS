@@ -604,6 +604,13 @@ impl LoopbackAccess {
   if previous.as_ref()!=Some(&raw){let mut db=crate::working_draft::open_initialized_database(path)?;crate::load_policy::save_platform_cache(&mut db,&context,"rules",country,None,previous.as_ref(),&raw)?;}
   Ok(raw)
  }
+ /// Device types and brand templates for energy management. The page keeps the last copy itself.
+ pub fn device_templates(&self,country:&str)->Result<Value,String>{
+  if !self.profile.extended_catalog()||!matches!(country,"CN"|"VN"){return Err("LOOPBACK_SCOPE_REFUSED".into());}
+  let(ticket,client)=self.lease()?;
+  let answer=tauri::async_runtime::block_on(update_http_json(client.get(format!("{}/api/v2/catalog/device-templates?countryCode={country}",self.profile.origin)),1024*1024));
+  self.result(ticket,answer)
+ }
  pub fn load_configurations(&self,country:&str)->Result<Value,String>{
   if !matches!(country,"CN"|"VN"){return Err("LOOPBACK_SCOPE_REFUSED".into());}
   let(ticket,client)=self.lease()?;

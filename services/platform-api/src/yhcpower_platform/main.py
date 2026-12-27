@@ -775,6 +775,14 @@ def create_app(
     app.include_router(create_account_router(account_service,PrivateProductService(private_product_repository),access_gate,
                        private_scene_service))
     if resolved_settings.database_url is not None:
+        from .customers.last_used import LastUsed
+        from .customers.repository import CustomerRepository
+        from .customers.routes import create_customer_router, create_enquiry_router
+        customers = CustomerRepository(resolved_settings.database_url.get_secret_value())
+        app.include_router(create_enquiry_router(account_service, customers, web))
+        app.include_router(create_customer_router(customers))
+        if isinstance(account_service, AccountService):
+            account_service.on_use = LastUsed(resolved_settings.database_url.get_secret_value())
         from .energy_workspace import PostgresEnergyWorkspaceRepository, create_energy_workspace_router
         app.include_router(create_energy_workspace_router(account_service,
             PostgresEnergyWorkspaceRepository(resolved_settings.database_url.get_secret_value())))

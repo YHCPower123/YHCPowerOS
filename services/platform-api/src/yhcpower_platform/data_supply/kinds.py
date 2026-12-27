@@ -83,7 +83,7 @@ KINDS: tuple[Kind, ...] = (
         Rows("load", (("load_policy_state", "policy_id"),), blank={("load_policy_state", "draft_payload"): None}),
         Rows("defaults", (("simulation_preview_defaults", "model_code"),)),
         Rows("storage-threshold", (("storage_threshold_settings", "singleton"),)),
-    ), published=("ADMIN_REGION", "PRICE_AREA", "REGION_PRICE_AREA_BINDING", "PROXY_TARIFF_RULE", "CALCULATION_RULE", "LOAD_POLICY",
+    ), published=("ADMIN_REGION", "PRICE_AREA", "REGION_PRICE_AREA_BINDING", "PROXY_TARIFF_RULE", "CALCULATION_RULE", "DEVICE_TEMPLATES", "LOAD_POLICY",
                   "SIMULATION_PREVIEW_DEFAULTS", "STORAGE_THRESHOLD", "CABLE_LOSS_PROFILE", "PV_FORMAL_DEFAULTS", "COUPLED_SIMULATION_PROFILE",
                   "FINANCIAL_CALCULATION_PLUGIN", "OPTIMIZATION_ANALYSIS_PLUGIN", "DATA_RECOGNITION_PLUGIN")),
     Kind("prices", "电价", "分时时段、代理购电价、居民电价和实时电价", regional=True, parts=(

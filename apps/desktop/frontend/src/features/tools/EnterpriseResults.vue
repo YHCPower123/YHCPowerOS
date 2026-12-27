@@ -51,13 +51,13 @@ async function save(kind:'pdf'|'docx'){
 </script>
 <template>
  <section v-if="points.length" class="org-box">
-  <strong>企业设备 · 最近读数</strong>
+  <strong>项目设备 · 最近读数</strong>
   <div class="org-line" v-for="p in points" :key="p.org+p.label"><span>{{p.org}} · {{p.label}}</span>
    <b>{{fmt(p.r?.value)}} {{p.unit}}</b><span v-if="p.kg!=null">{{fmt(p.kg)}} kg CO₂/h</span><span>{{p.r?stamp(p.r.at):'等待读数'}}</span>
   </div>
  </section>
  <section v-if="focus===13||focus===12" class="org-box" data-enterprise-results>
-  <div class="org-line"><strong>企业碳足迹</strong><span>{{live?'当前时段':'最近时段'}} · {{frames.length}} 秒 · {{meter<0?'按企业核算':'分表查看，切回合计后可生成产品报告'}}</span></div>
+  <div class="org-line"><strong>项目碳足迹</strong><span>{{live?'当前时段':'最近时段'}} · {{frames.length}} 秒 · {{meter<0?'按项目核算':'分表查看，切回合计后可生成产品报告'}}</span></div>
   <article v-for="a in accounts" :key="a.org.id">
    <div class="org-line"><b>{{a.org.name}}</b><span>{{a.q?.source??factorLabel(a.factor)}}</span>
     <button v-if="a.report" :disabled="busy" type="button" data-carbon-report @click="doc=a.report;notice=''">生成碳报告</button></div>
@@ -70,7 +70,7 @@ async function save(kind:'pdf'|'docx'){
    <span v-else>等待同一时段的完整读数</span>
    <small v-if="a.factor.value==null||a.q&&a.q.kg==null">购电因子不可用，购电排放暂不核算。</small>
   </article>
-  <small v-if="accounts.some(a=>a.report)">生产用电来自企业计量点，产量按演示节拍估算，其余四环节采用演示配置。</small>
+  <small v-if="accounts.some(a=>a.report)">生产用电来自项目计量点，产量按演示节拍估算，其余四环节采用演示配置。</small>
   <article class="org-doc" v-if="doc" data-carbon-snapshot>
    <div class="org-line"><strong>{{doc.company}} · {{doc.product}}全生命周期碳足迹报告</strong>
     <span>{{doc.period}}</span><button :disabled="busy" @click="save('docx')">导出 Word</button><button :disabled="busy" @click="save('pdf')">导出 PDF</button><button :disabled="busy" @click="doc=undefined">收起</button></div>

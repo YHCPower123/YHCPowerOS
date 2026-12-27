@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
+from ..device_templates.models import defaults as template_defaults
 from .models import RULES, CalculationRuleError
 
 
@@ -41,6 +42,14 @@ class CalculationRuleService:
                 "gridCapacity": row["published"],
                 "monthWeights": await self.month_weights(country) if row["published"] else None,
                 "weatherSeats": await self.weather_seats(country)}
+
+    async def device_templates(self):
+        """Device types and brand templates; the same for every country."""
+        row = await self.repository.state("CN", "DEVICE_TEMPLATES")
+        published = row and row["published"]
+        content = published or template_defaults()
+        return {"contractVersion": "1.0.0", "revision": row["publishedRevision"] if published else 0,
+                "types": content["types"], "templates": [item for item in content["templates"] if not item["hidden"]]}
 
     async def weather_seats(self, country):
         """Province or city to the county whose climate it uses."""

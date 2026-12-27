@@ -50,7 +50,7 @@ describe('meter commissioning',()=>{
    try{
      await w.get('.admin-entry').trigger('click');await flushPromises();
      await w.get('[data-category="companies"]').trigger('click');
-   await w.get('[aria-label="企业名称"]').setValue('计量验收企业');
+   await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
    await w.get('[data-create-company]').trigger('submit');
      await w.get('[data-add-link]').trigger('click');
      await w.get('[data-link-name]').setValue('空压车间');

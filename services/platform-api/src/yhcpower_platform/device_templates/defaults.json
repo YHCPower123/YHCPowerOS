@@ -1,0 +1,467 @@
+{
+ "types": [
+  {
+   "id": "PV",
+   "name": "光伏逆变器",
+   "readings": [
+    {
+     "code": "power",
+     "name": "交流功率",
+     "unit": "kW",
+     "mode": "rate"
+    },
+    {
+     "code": "dc_power",
+     "name": "直流功率",
+     "unit": "kW",
+     "mode": "rate"
+    },
+    {
+     "code": "energy_today",
+     "name": "今日发电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "energy_total",
+     "name": "累计发电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "temperature",
+     "name": "机内温度",
+     "unit": "℃",
+     "mode": "gauge"
+    },
+    {
+     "code": "status",
+     "name": "运行状态",
+     "unit": "状态",
+     "mode": "gauge"
+    }
+   ]
+  },
+  {
+   "id": "STORAGE",
+   "name": "储能",
+   "readings": [
+    {
+     "code": "power",
+     "name": "净放电功率",
+     "unit": "kW",
+     "mode": "rate"
+    },
+    {
+     "code": "soc",
+     "name": "剩余电量",
+     "unit": "%",
+     "mode": "gauge"
+    },
+    {
+     "code": "energy_charge",
+     "name": "累计充电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "energy_discharge",
+     "name": "累计放电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "temperature",
+     "name": "电池最高温度",
+     "unit": "℃",
+     "mode": "gauge"
+    },
+    {
+     "code": "status",
+     "name": "运行状态",
+     "unit": "状态",
+     "mode": "gauge"
+    }
+   ]
+  },
+  {
+   "id": "CHARGER",
+   "name": "充电桩",
+   "readings": [
+    {
+     "code": "power",
+     "name": "充电功率",
+     "unit": "kW",
+     "mode": "rate"
+    },
+    {
+     "code": "energy_total",
+     "name": "累计充电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "temperature",
+     "name": "枪头温度",
+     "unit": "℃",
+     "mode": "gauge"
+    },
+    {
+     "code": "status",
+     "name": "运行状态",
+     "unit": "状态",
+     "mode": "gauge"
+    }
+   ]
+  },
+  {
+   "id": "METER",
+   "name": "电表",
+   "readings": [
+    {
+     "code": "power",
+     "name": "有功功率",
+     "unit": "kW",
+     "mode": "rate"
+    },
+    {
+     "code": "energy_import",
+     "name": "正向有功电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "energy_export",
+     "name": "反向有功电量",
+     "unit": "kWh",
+     "mode": "counter"
+    }
+   ]
+  },
+  {
+   "id": "WIND",
+   "name": "风机",
+   "readings": [
+    {
+     "code": "power",
+     "name": "有功功率",
+     "unit": "kW",
+     "mode": "rate"
+    },
+    {
+     "code": "energy_total",
+     "name": "累计发电量",
+     "unit": "kWh",
+     "mode": "counter"
+    },
+    {
+     "code": "wind_speed",
+     "name": "风速",
+     "unit": "m/s",
+     "mode": "gauge"
+    },
+    {
+     "code": "status",
+     "name": "运行状态",
+     "unit": "状态",
+     "mode": "gauge"
+    }
+   ]
+  },
+  {
+   "id": "WATER",
+   "name": "水表",
+   "readings": [
+    {
+     "code": "flow",
+     "name": "瞬时流量",
+     "unit": "m³/h",
+     "mode": "rate"
+    },
+    {
+     "code": "volume_total",
+     "name": "累计水量",
+     "unit": "m³",
+     "mode": "counter"
+    }
+   ]
+  },
+  {
+   "id": "GAS",
+   "name": "燃气表",
+   "readings": [
+    {
+     "code": "flow",
+     "name": "瞬时流量",
+     "unit": "Nm³/h",
+     "mode": "rate"
+    },
+    {
+     "code": "volume_total",
+     "name": "累计气量",
+     "unit": "Nm³",
+     "mode": "counter"
+    }
+   ]
+  },
+  {
+   "id": "HEAT",
+   "name": "冷热量表",
+   "readings": [
+    {
+     "code": "power",
+     "name": "瞬时热量",
+     "unit": "kW热",
+     "mode": "rate"
+    },
+    {
+     "code": "energy_total",
+     "name": "累计热量",
+     "unit": "kWh热",
+     "mode": "counter"
+    }
+   ]
+  }
+ ],
+ "templates": [
+  {
+   "id": "huawei-sun2000",
+   "type": "PV",
+   "brand": "华为",
+   "model": "SUN2000 系列",
+   "protocol": "Modbus TCP",
+   "note": "按华为光伏逆变器接口说明整理，用前请与设备说明书核对。",
+   "hidden": false,
+   "points": [
+    {
+     "code": "power",
+     "address": 32080,
+     "fc": 3,
+     "format": "int32",
+     "order": "ABCD",
+     "scale": 0.001,
+     "offset": 0
+    },
+    {
+     "code": "dc_power",
+     "address": 32064,
+     "fc": 3,
+     "format": "int32",
+     "order": "ABCD",
+     "scale": 0.001,
+     "offset": 0
+    },
+    {
+     "code": "energy_today",
+     "address": 32114,
+     "fc": 3,
+     "format": "uint32",
+     "order": "ABCD",
+     "scale": 0.01,
+     "offset": 0
+    },
+    {
+     "code": "energy_total",
+     "address": 32106,
+     "fc": 3,
+     "format": "uint32",
+     "order": "ABCD",
+     "scale": 0.01,
+     "offset": 0
+    },
+    {
+     "code": "temperature",
+     "address": 32087,
+     "fc": 3,
+     "format": "int16",
+     "order": "ABCD",
+     "scale": 0.1,
+     "offset": 0
+    },
+    {
+     "code": "status",
+     "address": 32089,
+     "fc": 3,
+     "format": "uint16",
+     "order": "ABCD",
+     "scale": 1,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "id": "sungrow-sg",
+   "type": "PV",
+   "brand": "阳光电源",
+   "model": "SG 组串式系列",
+   "protocol": "Modbus TCP",
+   "note": "按阳光电源组串式逆变器通讯协议整理，地址已减 1。用前请与设备说明书核对。",
+   "hidden": false,
+   "points": [
+    {
+     "code": "power",
+     "address": 5030,
+     "fc": 4,
+     "format": "uint32",
+     "order": "CDAB",
+     "scale": 0.001,
+     "offset": 0
+    },
+    {
+     "code": "dc_power",
+     "address": 5016,
+     "fc": 4,
+     "format": "uint32",
+     "order": "CDAB",
+     "scale": 0.001,
+     "offset": 0
+    },
+    {
+     "code": "energy_today",
+     "address": 5002,
+     "fc": 4,
+     "format": "uint16",
+     "order": "ABCD",
+     "scale": 0.1,
+     "offset": 0
+    },
+    {
+     "code": "energy_total",
+     "address": 5003,
+     "fc": 4,
+     "format": "uint32",
+     "order": "CDAB",
+     "scale": 1,
+     "offset": 0
+    },
+    {
+     "code": "temperature",
+     "address": 5007,
+     "fc": 4,
+     "format": "int16",
+     "order": "ABCD",
+     "scale": 0.1,
+     "offset": 0
+    },
+    {
+     "code": "status",
+     "address": 5037,
+     "fc": 4,
+     "format": "uint16",
+     "order": "ABCD",
+     "scale": 1,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "id": "huawei-ess",
+   "type": "STORAGE",
+   "brand": "华为",
+   "model": "经 SUN2000 接入的储能",
+   "protocol": "Modbus TCP",
+   "note": "按华为光伏逆变器接口说明整理，充电为正已换成放电为正。用前请与设备说明书核对。",
+   "hidden": false,
+   "points": [
+    {
+     "code": "power",
+     "address": 37001,
+     "fc": 3,
+     "format": "int32",
+     "order": "ABCD",
+     "scale": -0.001,
+     "offset": 0
+    },
+    {
+     "code": "soc",
+     "address": 37004,
+     "fc": 3,
+     "format": "uint16",
+     "order": "ABCD",
+     "scale": 0.1,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "id": "general-pv",
+   "type": "PV",
+   "brand": "通用",
+   "model": "光伏逆变器",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-storage",
+   "type": "STORAGE",
+   "brand": "通用",
+   "model": "储能",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-charger",
+   "type": "CHARGER",
+   "brand": "通用",
+   "model": "充电桩",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-meter",
+   "type": "METER",
+   "brand": "通用",
+   "model": "电表",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-wind",
+   "type": "WIND",
+   "brand": "通用",
+   "model": "风机",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-water",
+   "type": "WATER",
+   "brand": "通用",
+   "model": "水表",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-gas",
+   "type": "GAS",
+   "brand": "通用",
+   "model": "燃气表",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  },
+  {
+   "id": "general-heat",
+   "type": "HEAT",
+   "brand": "通用",
+   "model": "冷热量表",
+   "protocol": "Modbus TCP",
+   "note": "只带读数名称和单位，寄存器地址按设备说明书填写。",
+   "hidden": false,
+   "points": []
+  }
+ ]
+}

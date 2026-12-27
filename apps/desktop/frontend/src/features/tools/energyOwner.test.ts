@@ -60,7 +60,7 @@ it('lists own enterprises apart from the samples, and asks a visitor to sign in'
  useAccount(null)
  const login=vi.fn();signIn.value=login
  let w=open();await flushPromises()
- expect(w.findAll('.directory h3').map(h=>h.text())).toEqual(['我的企业','示例项目'])
+ expect(w.findAll('.directory h3').map(h=>h.text())).toEqual(['我的项目','示例项目'])
  expect(w.findAll('[data-park-site]')).toHaveLength(2)
  await w.get('.directory [data-energy-sign-in] button').trigger('click')
  expect(login).toHaveBeenCalledOnce()

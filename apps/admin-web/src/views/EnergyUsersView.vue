@@ -28,12 +28,12 @@ onMounted(load);
     <section class="card">
       <div class="toolbar-line"><h3>用户的企业</h3></div>
       <template v-if="found">
-        <p v-if="found.users" class="status-line"><span>{{ found.users }} 个用户</span><span>{{ found.companies }} 家企业</span><span>{{ found.parks }} 个园区</span></p>
+        <p v-if="found.users" class="status-line"><span>{{ found.users }} 个用户</span><span>{{ found.companies }} 个项目</span><span>{{ found.parks }} 个园区</span></p>
         <div v-if="found.items.length" class="table-scroll" tabindex="0"><table>
-          <thead><tr><th>用户</th><th>企业</th><th>园区</th><th>最近修改</th></tr></thead>
+          <thead><tr><th>用户</th><th>项目</th><th>园区</th><th>最近修改</th></tr></thead>
           <tbody><tr v-for="row in found.items" :key="row.userId"><td>{{ row.displayName }}</td><td>{{ row.companies }}</td><td>{{ row.parks }}</td><td>{{ time(row.updatedAt) }}</td></tr></tbody>
         </table></div>
-        <p v-else class="muted">{{ asked ? '没有找到这个用户的能碳管理。' : '还没有用户建立自己的企业。' }}</p>
+        <p v-else class="muted">{{ asked ? '没有找到这个用户的能碳管理。' : '还没有用户建立自己的项目。' }}</p>
         <ListPager v-if="found.users" v-model="page" :total="found.users" unit="个用户" :disabled="busy" />
       </template>
     </section>

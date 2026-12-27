@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from "vue";
+import type { Wants } from "../application/enquiry";
+import EnquiryForm from "./EnquiryForm.vue";
 import { proposalPort, type PlatformContact, type WechatSupport } from "../features/proposals/proposalModels";
 
 const props = defineProps<{
-  countryCode?: string; title: string; description?: string; contextKey?: string | undefined; variant?: "wechat-support";
+  countryCode?: string; title: string; description?: string; contextKey?: string | undefined; variant?: "wechat-support"; wants?: Wants;
 }>();
 const titleId = useId();
 const descriptionId = useId();
+const opened = ref(false);
 const dialog = ref<HTMLDialogElement | null>(null);
 const contact = shallowRef<PlatformContact | null>(null);
 const wechatSupport = shallowRef<WechatSupport | null>(null);
@@ -45,6 +48,7 @@ async function load() {
 }
 
 function open() {
+  opened.value = true;
   dialog.value?.showModal?.();
   void load();
 }
@@ -65,6 +69,7 @@ async function openWechat() {
 }
 
 function close() {
+  opened.value = false;
   request++;
   busy.value = false;
   failed.value = false;
@@ -109,6 +114,7 @@ defineExpose({ open, close });
       <p v-else>平台尚未配置客服微信二维码。</p>
       <p v-if="contact.phone">平台联系电话 {{ contact.phone }}</p>
     </template>
+    <EnquiryForm v-if="opened" :wants="wants" @leave="close" />
   </dialog>
 </template>
 

@@ -13,7 +13,7 @@ export function rateUnit(u:string):[string,number]|null{
  return m?[m[1]!,m[2]==='h'?3600:m[2]==='min'?60:1]:null;
 }
 const totals=new Set(['Wh','kWh','MWh','kWh冷','kWh热','GJ','m³','Nm³','m3','Nm3','kg','t','件','个','台','次','脉冲']);
-const states=new Set(['%','℃','°C','MPa','kPa','Pa','bar','V','A','Hz','pH']);
+const states=new Set(['%','m/s','状态','℃','°C','MPa','kPa','Pa','bar','V','A','Hz','pH']);
 const utilities=[['flow','boiler','pressure'],['flow','power','pressure'],['flow','temp','pressure']];
 export function parkReading(i:number):Reading{
  if(i<18)return i===7?'gauge':i%2===1?'counter':'rate';
@@ -34,7 +34,7 @@ function fixed(d:Sensor,p:Tag):Reading|null{
  return null;
 }
 function byUnit(u:string):Reading|null{
- return rateUnit(u)?'rate':totals.has(u)?'counter':states.has(u)?'gauge':null;
+ return states.has(u)?'gauge':rateUnit(u)?'rate':totals.has(u)?'counter':null;
 }
 export function resolveReading(d:Sensor,p:Tag):Reading{
  return p.reading??fixed(d,p)??byUnit(p.unit)??'gauge';

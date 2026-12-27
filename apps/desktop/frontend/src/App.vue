@@ -104,6 +104,7 @@ import {storageQuantityCommand,type ProjectParameterChange} from './application/
 import {projectProgressDisplay,type ProjectProgress} from './application/projectProgress';
 import {modelLabel} from './application/couplingProjection';
 import ProjectLibrary from "./components/ProjectLibrary.vue";
+import { enquiryHost } from './application/enquiry';
 import WebEditionGuide from "./components/WebEditionGuide.vue";
 import WebPreviewNotice from "./components/WebPreviewNotice.vue";
 import WebSignInDialog from "./components/WebSignInDialog.vue";
@@ -138,6 +139,8 @@ import {meterLabel} from './application/projectMeterTotals';
 import {createOptimizationPort} from './application/couplingOptimizationPort';
 import {createCouplingResidentPort} from './infrastructure/couplingResidentBridge';
 import {createProjectFormalPort,createProjectCouplingPort} from './infrastructure/projectCouplingBridge';
+import { builtFacts, builtProjectsKey } from './features/tools/builtProjects';
+import { restoreProjectInput } from './application/projectCouplingContract';
 import {ProjectCouplingWorkflow} from './application/projectCouplingWorkflow';
 import {adoptSimulationTrial} from './application/trialProjectAdoption';
 import type {ProjectInputPackageExport} from './application/projectInputWorkbook';
@@ -389,6 +392,7 @@ watch(productAccountState,(state,prior)=>{
     void productAccountWorkflow?.port.status().then(applyProductAccount).catch(()=>{});
   },Math.max(0,delay)+1000);
 });
+if (productAccountWorkflow) provide(enquiryHost, { account: productAccountState, signIn: () => { appShell.value?.leaveSettings(); openWechatSignIn(); } });
 function openWechatSignIn(){
   if(webEdition){directoryDialogOpen.value=true;return;}
   if(!localWechat.value)return;
@@ -3521,6 +3525,24 @@ onUnmounted(() => {
 const webGuideFeature = ref<string | null>(null);
 const openWebGuide = (feature: string) => { webGuideFeature.value = feature; };
 provide(webGuideKey, openWebGuide);
+// A new-energy project may take its sizes and prices from a calculation project of the same user.
+provide(builtProjectsKey, {
+  list: computed(() => projects.value.filter(project => project.workspaceKind === 'COUPLED' && !project.bundledSample && !!project.savedAt)
+    .map(project => ({ id: project.projectId, name: project.displayName || '未命名项目' }))),
+  async read(projectId) {
+    const port = createProjectCouplingPort();
+    const opened = await port.openSummary!(projectId);
+    try {
+      const { content } = opened.draft;
+      if (content.schemaVersion !== 4 || !content.couplingWorkspace) throw Error('PROJECT_WITHOUT_CALCULATION');
+      const saved = opened.saved?.matchesInput ? opened.saved.result : null;
+      return builtFacts(restoreProjectInput(content.couplingWorkspace, content.projectName, content.countryCode), saved?.keyMetrics?.values.firstGenerationKwh.value);
+    } finally {
+      if (opened.saved) await port.releaseSaved?.(projectId, opened.saved.readToken);
+      await port.disposeInput?.();
+    }
+  },
+});
 const webExpiring = computed(() => !webEdition || screen.value === "library" ? 0 : expiringSoon(cloudProjectState.value));
 const webLoginNotice = computed(() => webEdition && !productAccountState.value.connected
   && (accessTo(accountAccess.value, screen.value).level === "USE" || asksForSignIn(screen.value))

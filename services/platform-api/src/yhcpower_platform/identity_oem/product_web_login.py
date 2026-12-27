@@ -74,7 +74,7 @@ WEB_ROUTES = {
     ("POST", PREFIX + "/start"), ("POST", PREFIX + "/poll"),
     ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"),
     ("GET", "/api/v2/sync/heads"), ("GET", "/api/v2/knowledge/home"),
-    ("GET", "/api/v2/account/access"),
+    ("GET", "/api/v2/account/access"), ("POST", "/api/v2/account/enquiries"),
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),
     ("GET", "/about"), ("GET", "/download"), ("GET", "/download/verify"), ("GET", PREFIX + "/download"),
     ("GET", PREFIX + "/voice"), ("POST", PREFIX + "/voice"),
