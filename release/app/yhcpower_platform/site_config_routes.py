@@ -110,7 +110,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
     async def check(request: Request, response: Response, section: str):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        if section not in ("official", "mini", "storage"):
+        if section not in ("official", "mini", "storage", "signing"):
             raise HTTPException(404, "SITE_CONFIG_SECTION")
         try:
             _, sections = store().read()
@@ -121,6 +121,10 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
         if section == "storage":
             from .object_storage import ObjectStorage
             return {"result": await ObjectStorage(sections[section]).check()}
+        if section == "signing":
+            from . import desktop_signing
+            updater = environment.get("YHCPOWER_UPDATER_DIR")
+            return {"result": await asyncio.to_thread(desktop_signing.check, Path(updater) / "desktop" if updater else None, sections[section])}
         return {"result": await asyncio.to_thread(ask_wechat, sections[section])}
 
     return router

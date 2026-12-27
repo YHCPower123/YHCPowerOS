@@ -132,7 +132,7 @@ def register_desktop_scopes(artifact_dir: Path) -> None:
 
 async def auto_build_loop(database_url: str, artifact_dir: Path, stop: asyncio.Event,
                           *, interval_seconds: float = 5.0) -> None:
-    """Reconcile committed changes in dev/staging; failures remain visible and retryable."""
+    """Reconcile committed changes; failures remain visible and retryable."""
     while not stop.is_set():
         try:
             await asyncio.to_thread(register_desktop_scopes, artifact_dir)

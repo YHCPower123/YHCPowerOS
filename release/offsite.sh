@@ -13,7 +13,8 @@ status=0
 case $name in database-*) rm -f "$folder/OFFSITE_FAILED" ;; esac
 docker exec -i "${YHC_BACKUP_SITE:-yhc-site}" python -m yhcpower_platform.backup_copy "$name" "$(wc -c < "$file")" < "$file" || status=$?
 case $status in
-    0) [ -f "$folder/OFFSITE_FAILED" ] || date -u +%Y-%m-%dT%H:%M:%SZ > "$folder/OFFSITE_OK" ;;
+    0) case $name in static-*) echo "$name" > "$folder/STATIC_OFFSITE" ;; esac
+       [ -f "$folder/OFFSITE_FAILED" ] || date -u +%Y-%m-%dT%H:%M:%SZ > "$folder/OFFSITE_OK" ;;
     3) ;;
     *) date -u +%Y-%m-%dT%H:%M:%SZ > "$folder/OFFSITE_FAILED" ;;
 esac

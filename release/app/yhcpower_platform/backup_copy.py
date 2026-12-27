@@ -20,19 +20,24 @@ from .object_storage import ObjectStorage, StorageError
 
 FOLDER = "backups/"
 NAME = re.compile(r"(database-(\d{8})-\d{6}\.dump|files-(\d{8})-\d{6}\.tar\.gz)")
+# Large files that seldom change (climate files, pictures, 3D models). Only the newest one is kept, however old.
+STATIC = re.compile(r"static-\d{8}-\d{6}\.tar\.gz")
 BLOCK = 1024 * 1024
 KEEP_DAYS = 30
 
 
 def old(names: list[str], today, keep_days: int) -> list[str]:
-    """Copies made before the kept days. Anything this program did not name is left alone."""
+    """Daily copies made before the kept days, and every large archive but the newest. Anything this program did not name is left alone."""
     limit = (today - timedelta(days=keep_days)).strftime("%Y%m%d")
-    return [name for name in names if (found := NAME.fullmatch(name.removeprefix(FOLDER))) and (found[2] or found[3]) < limit]
+    ours = [name.removeprefix(FOLDER) for name in names if name.startswith(FOLDER)]
+    newest = max((name for name in ours if STATIC.fullmatch(name)), default=None)
+    return [FOLDER + name for name in ours if (found := NAME.fullmatch(name)) and (found[2] or found[3]) < limit
+            or STATIC.fullmatch(name) and name != newest]
 
 
 async def copy(storage: ObjectStorage, name: str, size: int, source, *, keep_days: int = KEEP_DAYS, today=None, client=None) -> list[str]:
     """Send one file, check that all of it arrived, then remove what is too old. Returns the removed names."""
-    if not NAME.fullmatch(name) or size <= 0:
+    if not (NAME.fullmatch(name) or STATIC.fullmatch(name)) or size <= 0:
         raise ValueError("name")
     digest, sent = hashlib.md5(usedforsecurity=False), 0
 
