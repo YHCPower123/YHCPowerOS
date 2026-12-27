@@ -209,15 +209,28 @@ def test_one_project_stops_alone(tmp_path):
     assert 'at' not in view[first] and view[first]['tail']==[]
     assert view[second]['at']==START+239
     assert saved(first)==[(0,60,0),(60,30,1)]
+    # The pages go on showing the last seconds, also after a restart.
+    at,packet=con.execute('select at,packet from plant_last where site=?',(first,)).fetchone()
+    assert at==START+89 and json.loads(packet)['tail'][-1]['at']==START+88
     assert [r[1] for r in saved(second)]==[60]*4
     # Stopped again after a restart of the reader: nothing comes back by itself.
     stream=reader.stream.Windows(con,3)
     assert 'at' not in run(240,300)[first]
+    assert con.execute('select at from plant_last where site=?',(first,)).fetchone()==(START+89,)
     # Started again: new readings only, and the stop is no hole to repair.
     with con:con.execute('update plant_halt set until=? where site=?',(START+300,first))
     assert run(300,420)[first]['at']==START+419
     assert saved(first)==[(0,60,0),(60,30,1),(300,60,0),(360,60,0)]
     assert not [task for task in stream.holes(START+420) if task[0]==first]
+
+def test_the_last_seconds_survive_when_everything_is_stopped(tmp_path):
+    con=database(tmp_path/'demo.sqlite')
+    stream=reader.stream.Windows(con,3);f=frame()
+    for i in range(20):stream.accept(pair(START+i,f),START+i)
+    with con:con.execute("update plant_control set enabled=0,generation=4")
+    assert stream.accept(pair(START+20,f),START+20) is None
+    stream.finish_pending()
+    assert [r[0] for r in con.execute('select at from plant_last')]==[START+19]*2
 
 def test_readings_from_before_the_stop_are_kept(tmp_path):
     con=database(tmp_path/'demo.sqlite')

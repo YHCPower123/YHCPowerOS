@@ -255,11 +255,25 @@ class Windows:
             gaps=(n+excluded.n<width) where excluded.at>at""",self.records(closed))
         for st,i,w in closed:st['saved'][i]=w['end']
 
+    def remember(self,key,st):
+        """Keep the last seconds for the pages, which go on showing them while a project is stopped."""
+        if st['last']:
+            x=st['last']
+            # Seconds from before the stop can arrive in several parts.
+            kept=self.db.execute('select packet from plant_last where site=?',(key,)).fetchone()
+            kept=json.loads(kept[0]) if kept else None
+            earlier=[*kept['tail'],dict(at=kept['at'],rows=kept['rows'])] if kept else []
+            seconds={t['at']:t for t in [*earlier,*st.get('tail',[])] if x['at']-90<t['at']<x['at'] and len(t['rows'])==len(x['rows'])}
+            packet=dict(at=x['at'],ref=x['ref'],rows=x['rows'],tail=[seconds[at] for at in sorted(seconds)])
+            self.db.execute('insert into plant_last values(?,?,?) on conflict(site) do update set at=excluded.at,packet=excluded.packet where excluded.at>=at',
+                (key,x['at'],compact(packet)))
+
     def finish_pending(self):
         closed=[]
         with self.db:
             self.db.execute('begin immediate')
-            for st in self.active.values():self.finish(st,closed)
+            for key,st in self.active.items():
+                self.remember(key,st);self.finish(st,closed)
             self.save(closed)
 
     def accept(self,doc,when):
@@ -301,6 +315,7 @@ class Windows:
                         tail=st.get('tail',[])
                         st['tail']=([item for item in tail if item['at']>st['last']['at']-90]+[item for item in incoming[-limit:] if item['at']>st['last']['at']-90 and (not tail or item['at']>tail[-1]['at'])])[-limit:]
                     if halted or not s['samples'] and s['state']!='running':
+                        self.remember(s['id'],st)
                         self.finish(st,closed);st['last']=None;st['tail']=[]
                     output.append(dict(**(st['last'] or {}),id=s['id'],plan=st['plan'],widths=st['widths'],
                                        period=s.get('period',1),tail=st.get('tail',[])))

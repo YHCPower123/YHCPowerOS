@@ -38,7 +38,7 @@ import {discover,changeProject,parkOwner,modeOf,withSamples,type Mode, listings,
 import type {Station} from './plantReceiver'
 import {parkNavigationHost} from './parkNavigation'
 const parkHost=inject(parkNavigationHost,null)
-import {plantFrames,plantTabs,afterPreview,joinPreview} from './plantPark'
+import {aligned,blankFrame,keepLast,plantFrames,plantTabs,afterPreview,joinPreview} from './plantPark'
 import {duration as cadence} from './plantStream'
 const requested=ref<{deviceIds?:string[];plans?:number[];plan?:number|undefined;sitePlan?:number|undefined;meter?:number|undefined}>({})
 function openFactoryHistory(plan?:number,meter?:number){requested.value={plan,sitePlan:site.value?.plan,meter};historyVisible.value=true}
@@ -59,8 +59,11 @@ const sampled=computed(()=>campus.value?!!campus.value.sample:!!sites.value.find
 const campus=computed(()=>directory.value.parks.find(p=>p.id===campusId.value))
 const everyone=computed(()=>campus.value?membersOf(campus.value,sites.value):[])
 // A stopped project, or one without devices, must not hold up or falsify the sum of the others.
-const members=computed(()=>everyone.value.filter(s=>s.state!=='unlinked'&&collecting(receiver.value,s)))
-const missing=computed(()=>everyone.value.filter(s=>!members.value.includes(s)).map(s=>s.name+(s.state==='unlinked'?'（未接设备）':'（已停止）')).join('、'))
+// Only when all of them are stopped, the sum stays at their last readings.
+const running=computed(()=>everyone.value.filter(s=>s.state!=='unlinked'&&collecting(receiver.value,s)))
+const resting=computed(()=>running.value.length?[]:everyone.value.filter(s=>s.live))
+const members=computed(()=>resting.value.length?aligned(resting.value):running.value)
+const missing=computed(()=>everyone.value.filter(s=>!members.value.some(m=>m.plan===s.plan)).map(s=>s.name+(s.state==='unlinked'?'（未接设备）':running.value.length?'（已停止）':'（还没有读数）')).join('、'))
 const targets=computed<{org:import('./campusDirectory').Enterprise;offset:number;site:Station}[]>(()=>{
  const group=campus.value?members.value:sites.value.filter(s=>s.plan===site.value?.plan)
  let offset=0
@@ -101,7 +104,7 @@ const connection=computed(()=>{
  if(site.value?.state==='unlinked')return '待接入'
  if(!receiver.value)return '等待更新'
  if(!site.value?.campus)return reception(receiver.value,clock.value,site.value)
- if(!members.value.length)return switches.value.length?'已停止接收':'待接入'
+ if(!running.value.length)return switches.value.length?'已停止接收':'待接入'
  return members.value.every(s=>reception(receiver.value!,clock.value,s)==='接收中')&&site.value.live?'接收中':'等待更新'
 })
 let timer:ReturnType<typeof setInterval>,pending=false,disposed=false,turn=0
@@ -113,7 +116,7 @@ async function poll(){
  try{
   const result=await invoke<Receiver>('energy_collector_control',{op:'plant_status',arg:afterPreview(receiver.value)})
   if(!disposed&&!local.value&&key===turn){
-   receiver.value=result?.sites?joinPreview(receiver.value,observeReceipt(receiver.value,result,Date.now()/1000)):undefined
+   receiver.value=result?.sites?keepLast(receiver.value,joinPreview(receiver.value,observeReceipt(receiver.value,result,Date.now()/1000))):undefined
    fault.value=false
    // A project that a reader found becomes one that can be named, put into a park and removed.
    const found=discover(saved.value,raw.value)
@@ -268,6 +271,21 @@ const windowFrames=computed<import('./energyLab').Frame[]>((previous)=>{
   ...f, production:config.value.processEnabled===false?undefined:f.production, process:config.value.processEnabled===false?undefined:f.process, v:f.v.map((v,j)=>enabled.value[j>>1]?v:null)
 }))});
 const last=computed(()=>windowFrames.value.at(-1));
+/** The time of the last reading while nothing here is collected. */
+const frozen=computed(()=>inside.value&&switches.value.length&&!switches.value.some(s=>s.on)?last.value?.at??0:undefined)
+// Without readings the page keeps its layout. The values in it stay empty.
+const pageFrames=computed(()=>site.value&&!last.value?[blankFrame(site.value,meter.value,Math.floor(clock.value))]:windowFrames.value)
+const notice=computed(()=>{
+ if(!site.value)return ''
+ if(frozen.value!==undefined){
+  if(!last.value)return '已停止采集，还没有保存过读数。开始采集后显示数据。'
+  if(resting.value.length>1)return '已全部停止采集，合计用各项目最后一次的读数：'+resting.value.map(s=>s.name+' '+stamp(s.live!.at)).join('、')
+  return '已停止采集，数据停在 '+stamp(resting.value[0]?.live?.at??last.value.at)+' 的最后一次读数。'
+ }
+ if(last.value)return ''
+ if(campus.value)return members.value.length?'等待各项目同一时段的读数，暂不汇总。':everyone.value.length?'成员项目还没有读数，暂无合计。':'园区里还没有项目，请在「园区设置」里加入。'
+ return site.value.state==='unlinked'?'还没有接入设备，接入并开始采集后显示数据。':'正在等待读数…'
+})
 const hubName=computed(()=>site.value?factoryLabels[focus.value]!:config.value.assets[focus.value]?.name??'')
 const alt=computed(()=>site.value?false:!!config.value.assets[focus.value]?.alternate)
 
@@ -351,13 +369,14 @@ function toggle(){
     <PointHistory :requested="requested" v-if="historyVisible" @close="historyVisible=false"/>
     <AllProjects v-if="page==='all'" :sites="sites" :directory="directory" :receiver="receiver" :states="states" @open="(plan,to)=>choose(plan,to??'view')" @park="enter" @create="create" @changed="recheck"/>
     <NewProject v-else-if="page==='new'" @done="created" @cancel="home"/>
-    <ProjectSetup v-else-if="site&&page==='devices'&&(project||campus)" ref="form" :key="'devices'+(project??campus)!.id" part="devices" :org="project" :park="campus" :receiver="receiver" @updated="receiver=$event"/>
+    <ProjectSetup v-else-if="site&&page==='devices'&&(project||campus)" ref="form" :key="'devices'+(project??campus)!.id" part="devices" :org="project" :park="campus" :receiver="receiver" @updated="receiver=keepLast(receiver,$event)"/>
     <ProjectAlarms v-else-if="site&&page==='alarms'" ref="form" :key="'alarms'+site.plan" :members="present" :states="states" :park="!!campus" :owner="campus?parkOwner(campus.id):project?.id??''" @open="choose($event,'alarms')"/>
     <ProjectHistory v-else-if="site&&(page==='history'||page==='report'&&operating)" :key="page+site.plan" :sites="present" :orgs="directory.companies" :revenue="page==='report'" @query="history" @changed="recheck" @prices="open('setup')"/>
     <ProjectSettings v-else-if="site&&page==='setup'" :key="'setup'+(project??campus)?.id" :org="project" :park="campus" :operating="operating" @removed="home">
-     <ProjectSetup v-if="project&&!operating" ref="form" part="accounting" :org="project" :receiver="receiver" @updated="receiver=$event"/></ProjectSettings>
+     <ProjectSetup v-if="project&&!operating" ref="form" part="accounting" :org="project" :receiver="receiver" @updated="receiver=keepLast(receiver,$event)"/></ProjectSettings>
     <template v-else-if="site&&operating&&project">
-     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="clock" @configure="open('devices')" @setup="open('setup')"/>
+     <p v-if="frozen!==undefined" class="campus-blank" role="status" data-frozen>{{notice}}</p>
+     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="frozen||clock" :frozen="frozen||undefined" @configure="open('devices')" @setup="open('setup')"/>
     </template>
     <template v-else-if="site">
      <div class="scopebar factory" data-factory-scope>
@@ -375,8 +394,8 @@ function toggle(){
        <CollectSwitch v-if="states.get(m.plan)!.switchable" compact :targets="[targetOf(m,receiver)]" @changed="recheck"/><span v-else/></div>
      </section>
      <EnterpriseResults v-if="targets.length" :key="targets.map(t=>t.org.id).join(',')+':'+meter" :targets="targets" :frames="windowFrames" :focus="focus" :meter="meter" :live="live"/>
-     <p v-if="!last?.metering" class="campus-blank">{{site.campus?(members.length?'等待各项目同一时段的读数，暂不汇总。':everyone.length?'成员项目都没有在采集，暂无合计。':'园区里还没有项目，请在「园区设置」里加入。'):site.state==='unlinked'?'还没有接入设备。':switches.some(s=>!s.on)?'这个项目已停止采集，历史仍可查询。':'正在等待读数…'}}<button v-if="!site.campus&&site.state==='unlinked'&&project" type="button" data-first-device @click="open('devices')">添加设备</button></p>
-     <ParkMeters v-if="last?.metering" :sample="last.metering" :focus="focus" :seconds="windowFrames.length" @pick="meter=$event" @open="select"/>
+     <p v-if="notice" class="campus-blank" role="status" :data-frozen="frozen!==undefined||undefined">{{notice}}<button v-if="!site.campus&&site.state==='unlinked'&&project" type="button" data-first-device @click="open('devices')">添加设备</button></p>
+     <ParkMeters v-if="pageFrames.at(-1)?.metering" :sample="pageFrames.at(-1)!.metering!" :focus="focus" :seconds="windowFrames.length" @pick="meter=$event" @open="select"/>
     </template>
     <template v-else>
     <div class="scopebar">
@@ -408,13 +427,13 @@ function toggle(){
     </div>
     <ConfiguredFeeds v-else :kind="focus" @configure="full=false;emit('configure')"/>
     </template>
-    <template v-if="!operating&&viewing&&(!site||last?.metering)">
-    <ParkOverview v-if="focus<0" :product-index="productIndex" v-model:map="map" v-model:expanded="expanded" :frames="windowFrames" :enabled="enabled" :live="live" :immersive="full" :alternate="config.assets.map(a=>!site&&a.alternate)" @open="select"/>
+    <template v-if="!operating&&viewing">
+    <ParkOverview v-if="focus<0" :product-index="productIndex" v-model:map="map" v-model:expanded="expanded" :frames="pageFrames" :enabled="enabled" :live="live" :immersive="full" :alternate="config.assets.map(a=>!site&&a.alternate)" @open="select"/>
     <ParkSystems v-else-if="isSystem(focus)" :class="{immersive:full}" :key="focus" :id="focus" :name="hubName" :channel="channel"
-      :enabled="enabled[focus]!" :frames="windowFrames" :alternate="alt" :live="live" @open="select"/>
+      :enabled="enabled[focus]!" :frames="pageFrames" :alternate="alt" :live="live" @open="select"/>
     <MeterBoards v-else-if="isMeter(focus)" :class="{immersive:full}" :key="focus" :id="focus" :name="hubName" :channel="channel"
-      :enabled="enabled[focus]!" :frames="windowFrames" :alternate="alt" :live="live" @open="select"/>
-    <IndustryBoard v-else-if="focus>=9" v-model:product-index="productIndex" @settings="productionSettings" :key="focus" :id="focus" :frames="windowFrames" :target="config.target??defaultTarget"
+      :enabled="enabled[focus]!" :frames="pageFrames" :alternate="alt" :live="live" @open="select"/>
+    <IndustryBoard v-else-if="focus>=9" v-model:product-index="productIndex" @settings="productionSettings" :key="focus" :id="focus" :frames="pageFrames" :target="config.target??defaultTarget"
       :enabled="!!site||config.processEnabled!==false" @open="select"/>
 
     </template>
@@ -438,7 +457,7 @@ function toggle(){
 .leave{padding:1.4em 1.6em;border:1px solid #2f5f82;border-radius:12px;background:#0f2b45;color:#eaf7ff}.leave::backdrop{background:#030b17b0}.leave div{display:flex;gap:.8em;margin-top:1.4em}
 .board .leave button{border:1px solid #4d7694;border-radius:6px;padding:.5em 1.1em}.board .leave .go{background:#14618f}
 @container(max-width:760px){.campus-members>div{grid-template-columns:1fr auto}.campus-members>div>:last-child{justify-self:start}}
-.campus-blank{padding:32px;color:#b3d7e7;text-align:center}
+.board p.campus-blank{margin:0;padding:.7em 1em;font-size:1em;color:#ffdf9f;background:#2b2a24;border:1px solid #6b5a3a;border-radius:8px;overflow-wrap:anywhere}
 .factory>div{min-width:0;max-width:100%}.factory select{max-width:100%}.factory strong{overflow-wrap:anywhere;font-size:1.1em;color:#e3f7ff;margin-right:15px}.factory select{background:#14314a;border:1px solid #32607b;color:#d5efff;padding:5px}.factory>div:first-child span{color:#80e1d2}
 .origin{display:flex;align-items:center;gap:8px 19px;flex-wrap:wrap;padding:8px 14px;font-size:clamp(12px,.85cqw,16px);color:#b6cede;background:#0b223a;border:1px solid #224764;border-radius:8px}
 .origin b{color:#f2faff}.origin .key{color:#6ff0d0;font-weight:600}.origin .rev{margin-left:auto}

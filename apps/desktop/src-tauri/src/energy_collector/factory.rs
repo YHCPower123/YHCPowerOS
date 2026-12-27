@@ -204,6 +204,37 @@ fn live_for(data:&Value,key:&str,n:usize)->Option<Value>{
     Some(json!({"at":at,"rows":rows,"tail":tail,"ref":site["ref"].as_i64()?}))
 }
 
+// The last reading of a stopped project: the seconds kept at the stop, or else
+// the end of its saved history (stopped by an earlier version, or cut off).
+fn last_known(tx:&Connection,key:&str,n:usize)->Result<Option<Value>>{
+    let has:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plant_last')",[],|r|r.get(0))?;
+    let kept=if has{tx.query_row("SELECT packet FROM plant_last WHERE site=?",[key],|r|r.get::<_,String>(0)).optional()?}else{None};
+    let kept=kept.and_then(|text|serde_json::from_str::<Value>(&text).ok())
+        .filter(|v|v["at"].is_i64()&&v["rows"].as_array().is_some_and(|rows|rows.len()==n));
+    let stream:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plant_stream')",[],|r|r.get(0))?;
+    if !stream{return Ok(kept)}
+    let mut plans=tx.prepare_cached("SELECT plan FROM plant_stream WHERE site=? ORDER BY plan")?;
+    let plans=plans.query_map([key],|r|r.get::<_,i64>(0))?.collect::<std::result::Result<Vec<_>,_>>()?;
+    let mut end=tx.prepare_cached("SELECT at,value FROM point_bins WHERE plan=? AND point=? ORDER BY slot DESC LIMIT 1")?;
+    'plans:for plan in plans{
+        let mut at=0;
+        let mut rows=Vec::new();
+        for i in 1..=n{
+            let mut row=Vec::new();
+            for code in ["grid","pv","battery","soc","ev","water","air","compressor","process","carbon"]{
+                let Some((t,v))=end.query_row(params![plan,format!("{key}-{i:02}.{code}")],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,f64>(1)?))).optional()? else{continue 'plans};
+                // A saved window ends one second after its last reading.
+                at=at.max(t-1);row.push(v);
+            }
+            // The common case: what was kept at the stop is the latest.
+            if i==1&&kept.as_ref().is_some_and(|v|v["at"].as_i64()>=Some(at)){return Ok(kept)}
+            rows.push(row);
+        }
+        return Ok(Some(json!({"at":at,"ref":0,"rows":rows,"tail":[]})));
+    }
+    Ok(kept)
+}
+
 pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
     let Some(mut db)=connect(lab,op!="plant_status")? else{
         return Ok(json!({"enabled":false,"status":"off","sites":[],"sample":has_sample()}));
@@ -317,6 +348,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
         entry["stoppedAt"]=json!(halted);
         entry["cloudProject"]=json!(key=="plant-27b528982bae4815b4c9c4fc05f50469");
         entry["live"]=live.unwrap_or(Value::Null);
+        if !collecting{entry["last"]=last_known(&tx,&key,n)?.unwrap_or(Value::Null);}
         entry["frames"]=Value::Array(series);
         entry["widths"]=widths;
     }

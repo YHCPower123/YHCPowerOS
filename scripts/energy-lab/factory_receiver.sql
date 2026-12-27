@@ -25,3 +25,6 @@ CREATE TABLE IF NOT EXISTS plant_halt(
  site TEXT NOT NULL REFERENCES plant_catalog(site), since INTEGER NOT NULL,
  until INTEGER, PRIMARY KEY(site,since));
 CREATE UNIQUE INDEX IF NOT EXISTS plant_halt_open ON plant_halt(site) WHERE until IS NULL;
+-- The last seconds before a stop, so that the pages can still show them.
+CREATE TABLE IF NOT EXISTS plant_last(
+ site TEXT PRIMARY KEY REFERENCES plant_catalog(site), at INTEGER NOT NULL, packet TEXT NOT NULL);

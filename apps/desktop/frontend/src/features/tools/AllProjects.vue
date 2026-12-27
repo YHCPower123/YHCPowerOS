@@ -49,8 +49,8 @@ function link(){
       <td><button type="button" class="name" data-web-allow @click="emit('open',r.s.plan)">{{r.s.name}}</button></td>
       <td><template v-if="r.parks.length"><button v-for="p in r.parks" :key="p.id" type="button" class="name" data-web-allow @click="emit('park',p.id)">{{p.name}}</button></template><template v-else>单独的项目</template></td>
       <td>{{modeNames[modeOf(r.org)]}}</td><td>{{r.state.devices}} 台</td>
-      <td><i class="dot" :class="r.state.health" aria-hidden="true"/>{{r.state.state}}</td>
-      <td><button v-if="r.state.issues.length" type="button" class="name warned" @click="emit('open',r.s.plan,'alarms')">{{r.state.issues.length}} 项需要处理</button><template v-else>{{r.state.on?'无':stoppedText(r.s)||'无'}}</template></td>
+      <td><i class="dot" :class="r.state.health" aria-hidden="true"/>{{r.state.state}}<small v-if="!r.state.on&&stoppedText(r.s)">{{stoppedText(r.s)}}</small></td>
+      <td><button v-if="r.state.issues.length" type="button" class="name warned" @click="emit('open',r.s.plan,'alarms')">{{r.state.issues.length}} 项需要处理</button><template v-else>无</template></td>
       <td><CollectSwitch v-if="r.state.switchable" compact :targets="[targetOf(r.s,receiver)]" @changed="emit('changed')"/><button v-else type="button" class="act" @click="emit('open',r.s.plan)">进入</button></td>
      </tr></tbody></table></div>
     <p v-else>还没有自己的项目。先新建一个项目，再接入设备。</p>
@@ -71,4 +71,5 @@ function link(){
 .tiles span{color:#bfd6e6}.tiles strong{display:block;font-size:1.8em;font-weight:650}.tiles small{font-size:.55em;color:#aec9d9;font-weight:500}
 summary{cursor:pointer}details .row,details p{margin-top:.8em}
 .name+.name{margin-left:.8em}
+td small{display:block;color:#aec9d9}
 </style>

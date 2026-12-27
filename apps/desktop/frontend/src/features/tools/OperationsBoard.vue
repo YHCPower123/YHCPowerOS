@@ -13,7 +13,7 @@ import type {Station} from './plantReceiver'
 import type {Series} from './parkMetrics'
 import {attention,dayStart,expectedToday,ownDevices,plantOf,pricesOf,readDay,revenueOf,sampleDevices,stateNames,typeName,views,type Day,type OpsDevice} from './operations'
 
-const props=defineProps<{org:Enterprise;site:Station;live:boolean;now:number}>()
+const props=defineProps<{org:Enterprise;site:Station;live:boolean;now:number;frozen?:number|undefined}>()
 const emit=defineEmits<{configure:[];setup:[]}>()
 const lab=inject(energyKey)
 const view=ref<DeviceTypeId|null>(null)
@@ -33,16 +33,20 @@ watch(present,list=>{if(view.value&&!list.some(v=>v.id===view.value))view.value=
 
 const day=shallowRef<Day|null>(null),reading=ref(false)
 let timer:ReturnType<typeof setInterval>|undefined,turn=0
+/** A stopped project stays at the day and time of its last reading. */
+const time=()=>props.frozen??Date.now()/1000
+const word=computed(()=>props.frozen&&dayStart(props.frozen)!==dayStart(Date.now()/1000)?'当日':'今日')
 async function refresh(){
  const key=++turn
  reading.value=true
  try{
-  const next=await readDay(props.site,Date.now()/1000,arg=>invoke('energy_collector_control',{op:'point_history',arg}))
+  const next=await readDay(props.site,time(),arg=>invoke('energy_collector_control',{op:'point_history',arg}))
   if(key===turn)day.value=next
- }catch{if(key===turn&&day.value&&day.value.start!==dayStart(Date.now()/1000))day.value=null}
+ }catch{if(key===turn&&day.value&&day.value.start!==dayStart(time()))day.value=null}
  finally{if(key===turn)reading.value=false}
 }
 watch(()=>[props.org.id,props.site.streamPlan].join(),()=>{day.value=null;view.value=null;void refresh()})
+watch(()=>props.frozen,()=>void refresh())
 onMounted(()=>{void refresh();timer=setInterval(()=>void refresh(),300_000)})
 onBeforeUnmount(()=>{turn++;clearInterval(timer)})
 
@@ -59,7 +63,8 @@ const expected=computed(()=>expectedToday(plant.value,props.now))
 const reached=computed(()=>day.value&&expected.value?day.value.total.pv/expected.value*100:null)
 const revenue=computed(()=>day.value?revenueOf(day.value.total,prices.value):null)
 const partial=computed(()=>!!day.value&&day.value.covered<(props.now-day.value.start)*.9)
-const has=(type:DeviceTypeId)=>present.value.some(v=>v.id===type)
+// Without devices the page keeps its usual parts, with empty values.
+const has=(type:DeviceTypeId)=>devices.value.length?present.value.some(v=>v.id===type):['PV','STORAGE','CHARGER'].includes(type)
 const flow=(p:number|null)=>p==null?'':p>.05?'放电':p<-.05?'充电':'待机'
 
 const colors={pv:'#c98500',battery:'#3987e5',ev:'#d55181',grid:'#9db4c6'}
@@ -70,10 +75,10 @@ const main=(d:OpsDevice)=>d.type==='STORAGE'&&d.power!=null?Math.abs(d.power):d.
 function today(d:OpsDevice){
  const m=d.meter!=null?day.value?.meters[d.meter]:undefined,s=d.share??1
  if(!m)return []
- if(d.type==='PV')return [{name:'今日发电',value:m.pv*s,unit:'kWh'},{name:'今日等效小时',value:d.capacity?m.pv*s/d.capacity:null,unit:'小时'}]
- if(d.type==='STORAGE')return [{name:'今日充电',value:m.charge,unit:'kWh'},{name:'今日放电',value:m.discharge,unit:'kWh'}]
- if(d.type==='CHARGER')return [{name:'今日充电量',value:m.ev,unit:'kWh'},{name:'平均每枪',value:d.guns?.length?m.ev/d.guns.length:null,unit:'kWh'}]
- return d.type==='METER'?[{name:'今日购电',value:m.grid,unit:'kWh'}]:[]
+ if(d.type==='PV')return [{name:word.value+'发电',value:m.pv*s,unit:'kWh'},{name:word.value+'等效小时',value:d.capacity?m.pv*s/d.capacity:null,unit:'小时'}]
+ if(d.type==='STORAGE')return [{name:word.value+'充电',value:m.charge,unit:'kWh'},{name:word.value+'放电',value:m.discharge,unit:'kWh'}]
+ if(d.type==='CHARGER')return [{name:word.value+'充电量',value:m.ev,unit:'kWh'},{name:'平均每枪',value:d.guns?.length?m.ev/d.guns.length:null,unit:'kWh'}]
+ return d.type==='METER'?[{name:word.value+'购电',value:m.grid,unit:'kWh'}]:[]
 }
 const unitOf=(type:DeviceTypeId)=>type==='WATER'?'m³/h':type==='GAS'?'Nm³/h':type==='HEAT'?'kW热':'kW'
 </script>
@@ -90,20 +95,20 @@ const unitOf=(type:DeviceTypeId)=>type==='WATER'?'m³/h':type==='GAS'?'Nm³/h':t
    <button type="button" class="main" data-ops-first @click="emit('configure')">接入设备</button>
   </section>
 
-  <template v-else-if="view===null">
+  <template v-if="view===null">
    <div class="tiles">
     <article :class="{bad:issues.length}"><span>需要处理</span><strong data-issues>{{issues.length}} <small>项</small></strong>
      <p>{{devices.length}} 台设备，{{devices.filter(d=>d.state==='run').length}} 台在运行</p></article>
     <article v-if="has('PV')"><span>光伏发电</span><strong>{{readingText(sum('PV'))}} <small>kW</small></strong>
-     <p>今日 {{readingText(day?.total.pv)}} kWh<template v-if="hours!=null"> · 等效 {{readingText(hours)}} 小时</template></p></article>
+     <p>{{word}} {{readingText(day?.total.pv)}} kWh<template v-if="hours!=null"> · 等效 {{readingText(hours)}} 小时</template></p></article>
     <article v-if="has('STORAGE')"><span>储能{{flow(sum('STORAGE'))&&' · '+flow(sum('STORAGE'))}}</span><strong>{{readingText(soc)}} <small>% 剩余电量</small></strong>
-     <p>今日充 {{readingText(day?.total.charge)}} · 放 {{readingText(day?.total.discharge)}} kWh</p></article>
+     <p>{{word}}充 {{readingText(day?.total.charge)}} · 放 {{readingText(day?.total.discharge)}} kWh</p></article>
     <article v-if="has('CHARGER')"><span>充电桩</span><strong>{{guns.length?count('充电中'):readingText(sum('CHARGER'))}} <small>{{guns.length?'把枪在充电，共 '+guns.length+' 把':'kW'}}</small></strong>
-     <p>今日充电 {{readingText(day?.total.ev)}} kWh</p></article>
-    <article><span>今日收益估算 <HelpTip label="怎么算">光伏发电量 × 平均电价（按全部自用估算），加上储能放电收入减去充电电费，再加充电服务费。只用已填写的电价，不含设备折旧和运维费用。</HelpTip></span>
+     <p>{{word}}充电 {{readingText(day?.total.ev)}} kWh</p></article>
+    <article><span>{{word}}收益估算 <HelpTip label="怎么算">光伏发电量 × 平均电价（按全部自用估算），加上储能放电收入减去充电电费，再加充电服务费。只用已填写的电价，不含设备折旧和运维费用。</HelpTip></span>
      <strong>{{revenue?.total==null?'—':readingText(revenue.total)}} <small>元</small></strong>
      <p v-if="revenue?.total!=null">光伏 {{readingText(revenue.pv)}} · 储能 {{readingText(revenue.storage)}} · 充电 {{readingText(revenue.charging)}}<template v-if="org.sample"> · 示例电价</template></p>
-     <p v-else>{{Object.values(prices).some(Boolean)?'等待今天的读数':'填写电价后显示'}}<button v-if="!org.sample&&!Object.values(prices).some(Boolean)" type="button" class="link" data-ops-setup @click="emit('setup')">去填写</button></p></article>
+     <p v-else>{{Object.values(prices).some(Boolean)?'等待读数':'填写电价后显示'}}<button v-if="!org.sample&&!Object.values(prices).some(Boolean)" type="button" class="link" data-ops-setup @click="emit('setup')">去填写</button></p></article>
    </div>
    <div class="split">
     <section class="panel" aria-label="需要处理的设备">
@@ -116,16 +121,16 @@ const unitOf=(type:DeviceTypeId)=>type==='WATER'?'m³/h':type==='GAS'?'Nm³/h':t
      <p v-if="waiting.length" class="calm" data-waiting>{{waiting.length}} 台设备还没有读数。{{waiting.some(d=>d.state==='unset')?'其中有设备还没填地址。':''}}<button type="button" class="link" @click="emit('configure')">去检查</button></p>
     </section>
     <section class="panel" aria-label="今日功率">
-     <h2>今日功率 <small>每 15 分钟平均 · kW{{partial?' · 今天有一段时间没有记录':''}}</small></h2>
+     <h2>{{word}}功率 <small>每 15 分钟平均 · kW{{partial?' · 有一段时间没有记录':''}}</small></h2>
      <div class="legend"><span v-for="l in lines" :key="l.name"><i :style="{background:l.color}" aria-hidden="true"/>{{l.name}} {{readingText(l.values.at(-1))}}</span></div>
      <ParkChart v-if="frames.length>1" class="chart" :frames="frames" :lines="lines" unit="kW"/>
-     <p v-else class="calm">{{reading?'正在读取今天的记录…':'今天还没有记录。'}}</p>
+     <p v-else class="calm">{{reading?'正在读取记录…':word+'还没有记录。'}}</p>
     </section>
    </div>
    <section v-if="has('PV')&&plant.pvYearKwh" class="panel compare" data-compare>
     <h2>和测算比 <small>{{plant.from?.name??(org.sample?'示例测算':'自己填写的年发电量')}}</small>
      <HelpTip label="怎么比">把测算的全年发电量平均到每天，再按日出到日落的时间折算到现在。阴雨天偏低、晴天偏高都正常，要连续多天看。</HelpTip></h2>
-    <div><span>今日实际</span><b>{{readingText(day?.total.pv)}} kWh</b></div>
+    <div><span>{{word}}实际</span><b>{{readingText(day?.total.pv)}} kWh</b></div>
     <div><span>到现在应发</span><b>{{expected==null?'日出后开始比较':readingText(expected)+' kWh'}}</b></div>
     <div><span>达到测算</span><b>{{reached==null?'—':countText(reached)+'%'}}</b></div>
    </section>
@@ -185,6 +190,6 @@ const unitOf=(type:DeviceTypeId)=>type==='WATER'?'m³/h':type==='GAS'?'Nm³/h':t
 .guns{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.45em;margin:.9em 0 0;padding:0;font-size:.9em}
 .guns li{display:flex;justify-content:space-between;padding:.4em .6em;background:#12304a;border-radius:5px;border-left:3px solid #6d8698}
 .guns li[data-state=充电中]{border-color:#3987e5}.guns li[data-state=离线]{border-color:#e66767;background:#351f28}
-.start{padding:7% 10%;text-align:center}.start h2{justify-content:center;margin-bottom:.6em}
+.start{display:flex;align-items:center;flex-wrap:wrap;gap:.4em 1.2em}.start p{flex:1}.ops .start .main{margin:0}
 @container(max-width:900px){.split{grid-template-columns:1fr}}
 </style>

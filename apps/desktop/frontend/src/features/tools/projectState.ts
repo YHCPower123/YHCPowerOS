@@ -18,7 +18,7 @@ export type Summary={health:Health;state:string;issues:ReturnType<typeof attenti
 /** What the menu, the list and a park say about one project. */
 export function summary(org:Enterprise,site:Station,receiver:Receiver|undefined,lab:EnergyLab|undefined,now:number,fault=false):Summary{
  const linked=site.state!=='unlinked',on=linked&&collecting(receiver,site),list=equipment(org,site,lab,now)
- const issues=linked&&!on?[]:attention(list),devices=org.sample?list.length:list.length+(linked?site.labels.length:0)
+ const issues=attention(list),devices=org.sample?list.length:list.length+(linked?site.labels.length:0)
  const said=receiver&&linked?status(receiver,now,site):''
  const reading=said==='接收中'||!linked&&list.some(d=>d.state!=='waiting'&&d.state!=='unset')
  const state=linked?!receiver?'等待更新':!on?'已停止':fault?'连接中断':reading?'正在采集':said:!devices?'未接设备':reading?'正在采集':'等待读数'

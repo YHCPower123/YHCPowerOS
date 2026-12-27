@@ -18,7 +18,7 @@ defineExpose({dirty:computed(()=>!!form.value?.dirty),save:async()=>{await save(
   <section class="panel"><h2>需要处理 <small>{{issues.length}} 项{{members.some(m=>m.sample)&&issues.length?' · 示例告警':''}}</small></h2>
    <ul v-if="issues.length" class="issues"><li v-for="i in issues" :key="i.site.plan+i.id" :class="i.state"><div><b>{{park?i.site.name+' · ':''}}{{i.device}}：{{i.text}}</b><p>{{i.advice}}</p></div><button v-if="park" type="button" class="act" @click="emit('open',i.site.plan)">进入项目</button></li></ul>
    <p v-else>{{members.length?'目前没有需要处理的设备。':'园区里还没有项目。'}}</p>
-   <p v-if="quiet" class="warned">{{quiet}}已停止采集，停止期间不发新告警。</p></section>
+   <p v-if="quiet" class="warned">{{quiet}}已停止采集，停止期间不发新告警，这里是停止前最后一次的状态。</p></section>
   <section v-if="own.length" class="sheet">
    <AlarmSetup ref="form" part="rules" :devices="own"/>
    <p v-if="problem" role="alert">{{problem}}</p><p v-else-if="note" role="status">{{note}}</p>

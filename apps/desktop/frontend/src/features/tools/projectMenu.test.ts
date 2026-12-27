@@ -8,16 +8,16 @@ import type {Station} from './plantReceiver'
 const invoke=vi.hoisted(()=>vi.fn())
 vi.mock('@tauri-apps/api/core',async original=>({...await original<object>(),invoke}))
 const now=Math.floor(Date.now()/1000)
-let halted:Set<string>,w:ReturnType<typeof mount>
+let halted:Set<string>,kept:Partial<Station>,w:ReturnType<typeof mount>
 const sample=(n:0|1):Station=>{
  const labels=n?['进线总表']:['计量点 01','计量点 02','计量点 03','计量点 04'],key=sampleKeys[n]!,stopped=halted.has(key)
  return {name:n?'中山光储项目':'某大型汽车零部件生产厂',park:'制造业示范园区',plan:-n-1,streamPlan:-n-3,siteKey:key,cloudProject:!!n,collecting:!stopped,stoppedAt:stopped?now:null,
-  period:1,labels,state:'running',frames:[],...stopped?{}:{live:{at:now,ref:1,rows:labels.map(()=>[n?25:100,9,0,50,2,8,7,6,11,5])}}}
+  period:1,labels,state:'running',frames:[],...stopped?kept:{live:{at:now,ref:1,rows:labels.map(()=>[n?25:100,9,0,50,2,8,7,6,11,5])}}}
 }
 const click=async(key:string)=>{await w.get(key).trigger('click');await flushPromises()}
 const calls=(op:string)=>invoke.mock.calls.filter(([,a])=>a?.op===op).map(([,a])=>a.arg)
 beforeEach(async()=>{
- localStorage.clear();saved.value=emptyBook();held.value=null;halted=new Set()
+ localStorage.clear();saved.value=emptyBook();held.value=null;halted=new Set();kept={}
  invoke.mockReset().mockImplementation(async(_:string,{op,arg}:any={})=>{
   for(const key of op==='plant_stop'?arg.sites:[])halted.add(key)
   for(const key of op==='plant_start'?arg.sites:[])halted.delete(key)
@@ -38,7 +38,9 @@ it('stops one project after a question that names it, and leaves the others coll
  await click('[data-collect-confirm]')
  expect(calls('plant_stop')).toEqual([{sites:[sampleKeys[1]]}])
  expect(w.get('[data-collect]').text()).toContain('开始采集')
- expect(w.text()).toContain('已停止采集，历史仍可查询')
+ // The page stays as it was, with the last reading and its time.
+ expect(w.get('[data-frozen]').text()).toContain('已停止采集，数据停在')
+ expect(kw()).toBe('25.00')
  await click('[data-park-site="-1"]')
  expect(kw()).toBe('400.00')
  expect(w.get('[data-collect]').text()).toContain('停止采集')
@@ -46,6 +48,36 @@ it('stops one project after a question that names it, and leaves the others coll
  await click('[data-park-group="samples"]')
  expect(kw()).toBe('400.00')
  expect(w.get('[data-missing]').text()).toContain('中山光储项目（已停止）')
+})
+it('shows the last readings of stopped projects after the program was opened again',async()=>{
+ halted=new Set(sampleKeys);w.unmount()
+ const row=(kw:number)=>[kw,9,0,50,2,8,7,6,11,5]
+ invoke.mockImplementation(async(_:string,{op}:any={})=>op==='plant_status'?{enabled:false,healthy:0,pulse:0,expires:0,status:'idle',sites:[
+  {...sample(0),last:{at:now-7200,ref:1,rows:Array.from({length:4},()=>row(100))}},{...sample(1),last:{at:now-90000,ref:1,rows:[row(25)]}}]}:undefined)
+ w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview}})
+ await flushPromises()
+ await click('[data-park-site="-1"]')
+ expect(kw()).toBe('400.00')
+ expect(w.get('[data-frozen]').text()).toContain('数据停在')
+ // Stopped at different times: the sum uses the last reading of each.
+ await click('[data-park-group="samples"]')
+ expect(kw()).toBe('425.00')
+ expect(w.get('[data-frozen]').text()).toContain('已全部停止采集')
+ expect(w.find('[data-missing]').exists()).toBe(false)
+ // The operations view keeps its page too, and nothing in it reads as live.
+ await click('[data-park-site="-1"]');await click('[data-mode-menu]');await click('[data-mode="operations"]')
+ expect(w.get('[data-frozen]').text()).toContain('数据停在')
+ expect(w.find('[data-operations]').text()).toContain('光伏发电')
+})
+it('keeps the page layout without values for a project that never had a reading',async()=>{
+ await click('[data-park-site="-2"]');const parts=w.findAll('[data-quantity]').length
+ w.unmount();halted=new Set(sampleKeys)
+ w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview}})
+ await flushPromises();await click('[data-park-site="-2"]')
+ expect(w.findAll('[data-quantity]')).toHaveLength(parts)
+ expect(kw()).toBe('—')
+ expect(w.get('[data-frozen]').text()).toContain('还没有保存过读数')
+ expect(w.text()).not.toMatch(/NaN|Infinity/)
 })
 it('stops a whole park except the projects that were unticked',async()=>{
  await click('[data-park-group="samples"]')

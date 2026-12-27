@@ -2,7 +2,7 @@ import type {Enterprise} from './campusDirectory'
 import {type Factor,resolveFactor,factorMonth,productionShare} from './enterpriseCarbon'
 import {readingText} from './energyDisplay'
 import type {Frame} from './energyLab'
-import type {Station} from './plantReceiver'
+import {collecting,type Station} from './plantReceiver'
 import {groups} from './plantStream'
 import {gridFactor, type Series} from './parkMetrics'
 
@@ -109,4 +109,29 @@ export function joinPreview(previous:Packet|undefined,next:Packet){
   packet.tail=[...retained,{at:old.at,rows:old.rows},...(packet.tail??[]).filter(x=>x.at>old.at&&x.at<packet.at)]
  }
  return next
+}
+/** A stopped project keeps showing its last reading, from this session or as kept on this computer. */
+export function keepLast(previous:Packet|undefined,next:Packet){
+ for(const s of next.sites){
+  if(s.live||collecting(next,s))continue
+  const old=previous?.sites.find(item=>item.plan===s.plan&&item.labels.join('|')===s.labels.join('|')),shown=old?.live??null,kept=s.last??null
+  if(old)s.labels=old.labels
+  const later=shown&&(!kept||shown.at>kept.at||shown.at===kept.at&&(shown.tail?.length??0)>=(kept.tail?.length??0))
+  s.live=later?shown:kept
+ }
+ return next
+}
+/** Stopped projects end at different times. Their last readings are laid over one another for the sum. */
+export function aligned<T extends Station>(sites:T[]):T[]{
+ const end=Math.max(...sites.map(s=>s.live?.at??0))
+ return sites.map(s=>{
+  const l=s.live,shift=l?end-l.at:0
+  return l&&shift?{...s,live:{...l,at:end,tail:(l.tail??[]).map(x=>({...x,at:x.at+shift}))}}:s
+ })
+}
+/** The layout of a project without a single reading. Every value in it is unknown. */
+export function blankFrame(site:Station,selected:number,at:number):Frame{
+ const row=()=>columns.map(()=>NaN),rows=site.labels.map(row)
+ return {at,session:site.streamPlan??0,v:Array.from({length:18},()=>null),
+  metering:{selected,labels:site.labels,rows,rates:row(),amounts:row(),all:row(),totals:row(),pointAmounts:site.labels.map(row)}}
 }
