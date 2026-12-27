@@ -35,7 +35,7 @@ export type BusinessSummary = Readonly<{
   withdrawals: Readonly<{ waiting: number; waitingFen: number }>;
   days: readonly Readonly<{ day: string; users: number; paidFen: number }>[] }>;
 export type SystemHealth = Readonly<{ startedAt: string; database: Readonly<{ ready: boolean; answerMs: number | null; sizeBytes: number | null }>;
-  disk: Readonly<{ ready: boolean; usedPercent: number; freeBytes: number }>; backup: Readonly<{ ready: boolean; lastAt: string | null }> | null }>;
+  disk: Readonly<{ ready: boolean; usedPercent: number; freeBytes: number }>; backup: Readonly<{ ready: boolean; lastAt: string | null; offsite?: Readonly<{ ready: boolean; lastAt: string | null }> | null }> | null }>;
 export const fetchBusinessSummary = () => request<BusinessSummary>('business-summary');
 export const fetchSystemHealth = () => request<SystemHealth>('system-health');
 

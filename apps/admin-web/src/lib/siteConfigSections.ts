@@ -37,7 +37,7 @@ export const configSections: readonly ConfigSection[] = [
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true }] },
   { group: 'ai', key: 'render', title: 'AI 效果图', icon: 'rooftop-visual', use: '把摆好的 3D 场景变成写实图片。', where: '火山引擎“火山方舟”的 API Key。', fields: [
     { name: 'apiKey', label: 'API Key', secret: true }] },
-  { group: 'files', key: 'storage', title: '对象存储', icon: 'release', use: '桌面端安装包发布后自动放到这里，作为网盘之外的备用下载，不占用服务器带宽。', where: '腾讯云“对象存储 COS”的存储桶列表，和“访问管理”的 API 密钥。存储桶用“私有读写”，最好和服务器在同一个地域。', check: true, fields: [
+  { group: 'files', key: 'storage', title: '对象存储', icon: 'release', use: '桌面端安装包发布后自动放到这里，作为网盘之外的备用下载，不占用服务器带宽。每日备份也会再存一份到这里，保留 30 天。', where: '腾讯云“对象存储 COS”的存储桶列表，和“访问管理”的 API 密钥。存储桶用“私有读写”，最好和服务器在同一个地域。', check: true, fields: [
     { name: 'bucket', label: '存储桶名称', hint: '带后面的数字，例如 download-1250000000' }, { name: 'region', label: '所在地域', hint: '例如 ap-guangzhou' },
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true, hint: '只需要给这个存储桶的读写权限' }] },
 ];

@@ -45,7 +45,7 @@ def test_home_page_totals_follow_the_roles():
 def test_a_backup_counts_as_good_only_while_it_is_fresh(tmp_path):
     now = datetime.now(timezone.utc)
     assert read_backup(None, now) is None
-    assert read_backup(str(tmp_path), now) == {'ready': False, 'lastAt': None}
+    assert read_backup(str(tmp_path), now) == {'ready': False, 'lastAt': None, 'offsite': None}
     (tmp_path / 'LAST_OK').write_text('')
     assert read_backup(str(tmp_path), now)['ready'] is True
     assert read_backup(str(tmp_path), now + timedelta(hours=27))['ready'] is False

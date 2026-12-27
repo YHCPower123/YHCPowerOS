@@ -11,6 +11,7 @@
 #   site.sh recover                更新中途断电或中断后，恢复到能用的版本
 #   site.sh setup-code             显示一次性的安装码，用来在总后台设置或重设管理员密码
 #   site.sh updater                安装或重新启动更新助手（见 在线更新.md）
+#   site.sh daily-backup           装好每日备份，更新时会自动做；填了对象存储时再存一份到那里
 #   site.sh oem-key [create]       显示专属安装包的品牌公钥；没有密钥时测试服自动新建，正式服写明 create 才新建
 #   site.sh oem-apply              放好或换掉专属安装包的文件后，重新启动网站使它生效
 #
@@ -310,6 +311,40 @@ backup() {
   ls -1t "$ROOT"/backups/database-*.dump | tail -n +6 | xargs -r rm -f --
 }
 
+# 每天 3:30 备份数据库、云端项目、配置和密钥，保留 14 天。已经有每日备份的服务器沿用原来的文件夹和时间。
+daily_backup() {
+  local from unit=/etc/systemd/system/yhc-backup name; from=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  [ -f "$from/backup.sh" ] || from=$from/../production  # 在源码文件夹里运行时
+  [ -f "$from/backup.sh" ] && [ -f "$from/offsite.sh" ] && command -v systemctl >/dev/null || return 1
+  if [ -z "${YHC_BACKUP_DIR:-}" ]; then
+    YHC_BACKUP_DIR=$(sed -n 's/^Environment=.*YHC_BACKUP_DIR=\([^ "]*\).*/\1/p' $unit.service 2>/dev/null | head -1) || true
+    YHC_BACKUP_DIR=${YHC_BACKUP_DIR:-/var/backups/yhcpower}
+    [ -z "$(tail -c 1 "$ROOT/site.env")" ] || echo >>"$ROOT/site.env"
+    echo "YHC_BACKUP_DIR=$YHC_BACKUP_DIR" >>"$ROOT/site.env"
+  fi
+  install -d -m 711 "$YHC_BACKUP_DIR" || return 1  # 网站只能看到最近一次备份的时间，读不到备份的内容
+  mkdir -p "$ROOT/backup"
+  for name in backup offsite; do install -m 755 "$from/$name.sh" "$ROOT/backup/$name.sh" || return 1; done
+  cat >$unit.service <<END || return 1
+[Unit]
+Description=YHCPowerOS daily backup
+[Service]
+Type=oneshot
+Nice=10
+Environment=YHC_BACKUP_DIR=$YHC_BACKUP_DIR YHC_BACKUP_DATABASE=yhcpower YHC_BACKUP_KEEP_DAYS=14
+Environment="YHC_BACKUP_PG_DUMP=docker exec $PG pg_dump -U yhcpower_app"
+Environment="YHC_BACKUP_FILES=$ROOT/data/cloud-projects $ROOT/data/site-config $ROOT/data/ai $ROOT/secrets $ROOT/private $ROOT/site.env $ROOT/api.env"
+Environment="YHC_BACKUP_UPLOAD=/bin/sh $ROOT/backup/offsite.sh"
+ExecStart=/bin/sh $ROOT/backup/backup.sh
+END
+  [ -f $unit.timer ] || printf '[Unit]\nDescription=YHCPowerOS daily backup\n[Timer]\nOnCalendar=*-*-* 03:30:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >$unit.timer
+  systemctl daemon-reload && systemctl enable -q --now yhc-backup.timer
+}
+
+first_backup() { # 刚装好时马上备份一次，不用等到夜里
+  [ -f "${YHC_BACKUP_DIR:-}/LAST_OK" ] || systemctl start --no-block yhc-backup.service || true
+}
+
 keep_gateway() { # 早先的版本没有自带网关配置：把正在用的存进去，退回时用得上
   local now; now=$(label yhc-site) || return 0
   local own=$ROOT/releases/$now/gateway-$YHC_ENVIRONMENT.caddy
@@ -523,9 +558,10 @@ update() {
   database; ! exists yhc-site || backup
   # 测试服显示品牌公钥，没有密钥时自动新建。正式服不在更新时新建。
   [ "$YHC_ENVIRONMENT" != staging ] || oem_key || true
+  daily_backup || say "每日备份没有设置好，不影响网站使用"
   keep_gateway; park; say "旧版本已停"
   if migrate "$folder" && seed "$package" && start_release "$release" && check "$release" && gateway "$release"; then
-    rm -f "$ROOT/.switching"; prune; say "更新完成"; sheets "$release"; climate; oem_install "$package" || true; status; first_sign_in || true
+    rm -f "$ROOT/.switching"; prune; say "更新完成"; sheets "$release"; climate; oem_install "$package" || true; first_backup; status; first_sign_in || true
   else
     say "新版本检查没有通过"; docker logs --tail 30 yhc-site 2>&1 | cut -c1-300 || true
     if exists yhc-site-previous; then restore; else docker rm -f yhc-site yhc-admin >/dev/null 2>&1 || true; fi
@@ -546,5 +582,6 @@ case ${1:-} in
   oem-key) oem_key "${2:-}" ;;
   oem-apply) oem_apply ;;
   setup-code) setup_code ;;
-  *) sed -n '2,18p' "$0"; exit 64 ;;
+  daily-backup) daily_backup; first_backup ;;
+  *) sed -n '2,16p' "$0"; exit 64 ;;
 esac

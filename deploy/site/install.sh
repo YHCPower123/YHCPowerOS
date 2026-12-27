@@ -7,7 +7,7 @@
 # 做这几件事：检查服务器，生成数据库密码，下载并核对最新版本，启动网站，装好更新助手、每日备份和网关（HTTPS）。
 # 中途停下可以再运行一次，会接着做，已有的密码、配置和数据都不改动。
 set -euo pipefail
-ROOT=${YHC_ROOT:-/srv/yhcpower} BACKUP=/var/backups/yhcpower
+ROOT=${YHC_ROOT:-/srv/yhcpower}
 here=$(cd "$(dirname "$0")" && pwd)
 domain=${1:-} kind=${2:-}
 say() { printf '== %s\n' "$*"; }
@@ -55,11 +55,11 @@ YHC_ORIGIN=https://$domain
 YHC_UID=10001
 YHC_GID=10001
 YHC_PROCESSES=$processes
-YHC_BACKUP_DIR=$BACKUP
+YHC_BACKUP_DIR=/var/backups/yhcpower
 END
   mv "$ROOT/site.env.new" "$ROOT/site.env"
 fi
-install -d -m 711 "$BACKUP"  # 网站只能看到最近一次备份的时间，读不到备份的内容
+install -d -m 711 /var/backups/yhcpower  # 网站启动时要能看到它
 
 say "下载数据库和网关程序"
 for image in postgres:17-alpine caddy:2-alpine; do
@@ -81,20 +81,7 @@ say "安装更新助手"
 YHC_ROOT=$ROOT bash "$ROOT/current/site.sh" updater || stop "更新助手没有启动"
 
 say "设置每日备份"
-install -D -m 755 "$here/../production/backup.sh" "$ROOT/backup/backup.sh"
-cat >/etc/systemd/system/yhc-backup.service <<END
-[Unit]
-Description=YHCPowerOS daily backup
-[Service]
-Type=oneshot
-Nice=10
-Environment=YHC_BACKUP_DIR=$BACKUP YHC_BACKUP_DATABASE=yhcpower YHC_BACKUP_KEEP_DAYS=14
-Environment="YHC_BACKUP_PG_DUMP=docker exec yhc-postgres pg_dump -U yhcpower_app"
-Environment="YHC_BACKUP_FILES=$ROOT/data/cloud-projects $ROOT/data/site-config $ROOT/data/ai $ROOT/secrets $ROOT/private $ROOT/site.env $ROOT/api.env"
-ExecStart=/bin/sh $ROOT/backup/backup.sh
-END
-printf '[Unit]\nDescription=YHCPowerOS daily backup\n[Timer]\nOnCalendar=*-*-* 03:30:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >/etc/systemd/system/yhc-backup.timer
-systemctl daemon-reload; systemctl enable -q --now yhc-backup.timer; systemctl start yhc-backup.service || say "第一次备份没有成功，不影响网站使用。查看原因：journalctl -u yhc-backup"
+YHC_ROOT=$ROOT bash "$here/site.sh" daily-backup || say "每日备份没有设置好，不影响网站使用"
 
 # 网关：对外提供 HTTPS，证书自动申请和续期。服务器上已经有别的网站时不抢端口。
 gateway=caddy

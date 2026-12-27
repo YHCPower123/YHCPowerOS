@@ -18,7 +18,7 @@ cp "$repo/apps/desktop/load-engine/yhc_load/yhc_pv/solar.py" "$out/release/app/y
 mkdir "$out/release/app/mini_program"
 cp -r "$repo"/apps/mini-program/{src,project.config.json,changes.txt} "$out/release/app/mini_program/"
 find "$out/release/app" -name __pycache__ -prune -exec rm -rf {} +
-cp "$repo/deploy/postgres/bootstrap-runtime-role.sh" "$repo"/deploy/site/{site.sh,updater.py} "$out/release/"
+cp "$repo/deploy/postgres/bootstrap-runtime-role.sh" "$repo"/deploy/site/{site.sh,updater.py} "$repo"/deploy/production/{backup,offsite}.sh "$out/release/"
 cp -r "$repo/database/postgres/migrations" "$out/release/migrations"
 # 000112 这个历史结构没有写登记行，新库需要补上。
 sed -i "/^COMMIT;$/i INSERT INTO public.schema_migration(version) VALUES ('000112_cloud_project_upload') ON CONFLICT DO NOTHING;" "$out/release/migrations/000112_cloud_project_upload.up.sql"

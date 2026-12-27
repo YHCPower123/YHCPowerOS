@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 
-from ..admin_staff.health import read_machine
+from ..admin_staff.health import read_machine, unreachable, watched_addresses
 from ..admin_staff.overview import read_business
 from ..download_limits import DownloadLimits
 from ..site_brand import branded
@@ -29,6 +29,10 @@ def problems(machine: dict) -> list[str]:
         found.append(f"磁盘已用 {machine['disk']['usedPercent']}%")
     if machine["backup"] and not machine["backup"]["ready"]:
         found.append("每日备份没有按时完成")
+    elif machine["backup"] and machine["backup"].get("offsite") and not machine["backup"]["offsite"]["ready"]:
+        found.append("异地备份没有按时完成")
+    for host in machine.get("unreachable", ()):
+        found.append(f"网站 {host} 打不开")
     return found
 
 
@@ -80,6 +84,11 @@ def download_notices(page: dict, limits: DownloadLimits, today) -> list[tuple[st
 async def collect(connection, now: datetime | None = None, machine: dict | None = None) -> None:
     """Turn what happened since the last look into notices. Several processes may call this at once."""
     now = (now or datetime.now(BEIJING)).astimezone(BEIJING)
+    if machine is None:
+        machine = read_machine()
+        addresses = watched_addresses()
+        if addresses:  # Asked before the transaction: a site that is down takes seconds to say nothing.
+            machine["unreachable"] = await asyncio.to_thread(unreachable, addresses)
     async with connection.transaction():
         settings = await connection.fetchrow("SELECT * FROM public.admin_notice_settings FOR UPDATE")
         if not settings["enabled"]:
@@ -98,7 +107,7 @@ async def collect(connection, now: datetime | None = None, machine: dict | None 
             key = f"daily:{now.date()}"
             if not await connection.fetchval("SELECT true FROM public.admin_notice WHERE event_key=$1", key):
                 await add(connection, "DAILY", await daily_content(connection, now), key)
-        state = "；".join(problems(machine or read_machine()))
+        state = "；".join(problems(machine))
         if "SYSTEM" in kinds and state != settings["system_problems"]:
             await add(connection, "SYSTEM", branded(f"【源和储】系统提醒：{state}" if state else "【源和储】系统已恢复正常"))
         if "SYSTEM" in kinds:

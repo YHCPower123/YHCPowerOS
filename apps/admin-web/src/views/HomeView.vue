@@ -36,6 +36,7 @@ const checks = computed(() => {
     { name: '磁盘空间', ready: disk.ready, state: disk.ready ? '正常' : '快满了', text: `已用 ${disk.usedPercent}%，剩余 ${size(disk.freeBytes)}` },
     backup ? { name: '每日备份', ready: backup.ready, state: backup.ready ? '正常' : '没有按时完成', text: backup.lastAt ? `最近一次 ${time(backup.lastAt)}` : '还没有成功的备份' }
       : { name: '每日备份', ready: null, state: '未接入', text: '这台服务器还没有接入备份检查' },
+    ...(backup?.offsite ? [{ name: '异地备份', ready: backup.offsite.ready, state: backup.offsite.ready ? '正常' : '没有按时完成', text: backup.offsite.lastAt ? `最近一次存到对象存储 ${time(backup.offsite.lastAt)}` : '还没有成功存到对象存储' }] : []),
   ];
 });
 async function read<T>(part: 'overview' | 'business' | 'health', work: () => Promise<T>, target: { value: T | null }) {
