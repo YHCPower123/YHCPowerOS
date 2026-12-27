@@ -3,6 +3,8 @@ import type { CheckResult, SectionKey } from '../api/siteConfig';
 
 /** What the owner reads on the page 系统配置. The server knows the same fields (site_config.py) and checks them. */
 export type ConfigField = Readonly<{ name: string; label: string; hint?: string; secret?: boolean; optional?: boolean; long?: boolean;
+  /** Can be read from a picture of a QR code. */
+  qr?: boolean;
   /** Has no meaning on a test site. */
   publicSite?: boolean;
   choices?: readonly (readonly [value: string, label: string])[] }>;
@@ -43,6 +45,9 @@ export const configSections: readonly ConfigSection[] = [
   { group: 'files', key: 'storage', title: '对象存储', icon: 'release', use: '桌面端安装包发布后自动放到这里，作为网盘之外的备用下载，不占用服务器带宽。每日备份也会再存一份到这里，保留 30 天。', where: '腾讯云“对象存储 COS”的存储桶列表，和“访问管理”的 API 密钥。存储桶用“私有读写”，最好和服务器在同一个地域。', check: true, fields: [
     { name: 'bucket', label: '存储桶名称', hint: '带后面的数字，例如 download-1250000000' }, { name: 'region', label: '所在地域', hint: '例如 ap-guangzhou' },
     { name: 'secretId', label: 'SecretId' }, { name: 'secretKey', label: 'SecretKey', secret: true, hint: '只需要给这个存储桶的读写权限' }] },
+  { group: 'files', key: 'signing', title: '代码签名', icon: 'proposal', use: '生成桌面端安装包时自动签名，Windows 会显示证书上的公司名称。不填写时，安装包不签名。', where: 'Certum 的 SimplySign 云端代码签名证书。用激活手机应用时的那张二维码图片，手机里的 6 位数字不能代替。没有保存过图片的，请证书持有人联系 Certum 客服重置，出现二维码时先截图，再用手机扫一次。', check: true, fields: [
+    { name: 'email', label: 'SimplySign 登录邮箱' },
+    { name: 'secret', label: '激活二维码里的密钥', secret: true, qr: true, hint: '选择二维码图片会自动读出，图片不会上传。拿到它就能用这张证书签名，请不要发给别人' }] },
 ];
 
 export const checkWords: Readonly<Record<CheckResult, string>> = {
@@ -54,4 +59,10 @@ export const checkWords: Readonly<Record<CheckResult, string>> = {
   STORAGE_KEY: '腾讯云不接受这个密钥，或者密钥没有这个存储桶的读写权限。',
   STORAGE_BUCKET: '腾讯云找不到这个存储桶，请核对名称和地域。',
   STORAGE_NO_ANSWER: '暂时没有得到腾讯云的明确回答，请稍后再试。',
+  SIGN_OK: '登录成功，找到了可以使用的代码签名证书。以后生成的安装包会自动签名。',
+  SIGN_LOGIN: 'Certum 没有接受登录。请核对邮箱和二维码：重置过激活以后，旧的二维码不能再用。',
+  SIGN_NO_CERTIFICATE: '登录成功，但这个账号里没有代码签名证书。',
+  SIGN_EXPIRED: '登录成功，但证书已经过期，请先续期。',
+  SIGN_NO_ANSWER: '暂时没有得到 Certum 的明确回答，请稍后再试。',
+  SIGN_PROGRAM_MISSING: '已保存。签名工具随桌面程序一起下载，请先到“多端生成管理”生成一次 0.2.34 或更新的安装包。',
 };

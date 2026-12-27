@@ -24,14 +24,36 @@ $brand = '试装品牌'
 $oem = (New-Item -ItemType Directory -Path (Join-Path $work 'oem')).FullName
 $key = [Security.Cryptography.RSA]::Create(2048)
 $sha = { param($file) (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+# 网站填写了代码签名证书时，服务器给软件和安装程序签名。这里用临时的证书按同样的步骤签一份：
+# 第一个安装包没有签名，更新包和专属安装包有，正好是网站后来才填写证书的情况。
+$signing = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=YHC signing test' -CertStoreLocation Cert:\CurrentUser\My
+Export-Certificate -Cert $signing -FilePath (Join-Path $work 'signing.cer') | Out-Null
+Import-Certificate -FilePath (Join-Path $work 'signing.cer') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+Set-Content -LiteralPath (Join-Path $work 'sign.ps1') -Value @'
+param([string]$File, [string]$Thumbprint)
+$result = Set-AuthenticodeSignature -LiteralPath $File -Certificate (Get-Item "Cert:\CurrentUser\My\$Thumbprint") -HashAlgorithm SHA256
+if ($result.Status -ne 'Valid') { $result | Format-List | Out-String; exit 1 }
+'@
+$signed = Join-Path $work 'signed'
+$env:PYTHONUTF8 = '1'
+@"
+import subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from desktop_package import signed_program
+signed_program(Path(sys.argv[2]), Path(sys.argv[3]), lambda file: subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", sys.argv[4], str(file), sys.argv[5]], check=True))
+"@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $Desktop $signed (Join-Path $work 'sign.ps1') $signing.Thumbprint
+if ($LASTEXITCODE) { throw '软件和安装程序没有签上名' }
+$valid = { param($file) $found = Get-AuthenticodeSignature -LiteralPath $file; if ($found.Status -ne 'Valid' -or $found.SignerCertificate.Thumbprint -ne $signing.Thumbprint) { throw "签名无效（$($found.Status)）：$file" } }
+
 $description = [ordered]@{ schemaVersion = 1; organizationId = '6b0f2a52-6f0c-4c36-9f0e-0d5b7f0f3c11'; environment = $Environment; displayName = $brand; logoSha256 = & $sha $logo
-    installerSha256 = & $sha (Join-Path $Desktop 'installer.exe'); installerSignatureSha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } | ConvertTo-Json -Compress
+    installerSha256 = & $sha (Join-Path $signed 'installer.exe'); installerSignatureSha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' } | ConvertTo-Json -Compress
 $description = [Text.UTF8Encoding]::new($false).GetBytes($description)
 [IO.File]::WriteAllBytes((Join-Path $oem 'oem-brand.json'), $description)
 [IO.File]::WriteAllBytes((Join-Path $oem 'oem-brand.sig'), $key.SignData($description, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1))
 Copy-Item -LiteralPath $logo -Destination (Join-Path $oem 'oem-logo.png')
 
-$env:PYTHONUTF8 = '1'
 @"
 import json, sys
 from pathlib import Path
@@ -45,9 +67,9 @@ work = Path(sys.argv[4])
 for name in ("old.txt", "curves.txt", "model.glbz"):
     (work / name).write_text(name, encoding="utf-8")
 print(pack(Path(sys.argv[3]), site, work / "package.zip", {"catalog/old.txt": work / "old.txt", "energy-sample/curves.txt": work / "curves.txt", "content/web/models3d/files/model.glbz": work / "model.glbz"}))
-print(pack(Path(sys.argv[3]), site, work / "update.zip"))
+print(pack(Path(sys.argv[3]), site, work / "update.zip", signed=work / "signed"))
 site |= {".oem/" + file.name: file.read_bytes() for file in (work / "oem").iterdir()}
-print(pack(Path(sys.argv[3]), site, work / "branded.zip", {"catalog/old.txt": work / "old.txt"}))
+print(pack(Path(sys.argv[3]), site, work / "branded.zip", {"catalog/old.txt": work / "old.txt"}, work / "signed"))
 "@ | python - (Join-Path $repo 'services/platform-api/src/yhcpower_platform') $logo $Desktop $work $Origin $Environment $name ([Convert]::ToBase64String($key.ExportRSAPublicKey()))
 if ($LASTEXITCODE) { throw '没有做成安装包' }
 Expand-Archive -LiteralPath (Join-Path $work 'package.zip') -DestinationPath (Join-Path $work 'package')
@@ -145,7 +167,11 @@ try {
         if (!(Test-Path -LiteralPath $file)) { throw "升级后缺少 $file" }
     }
     '软件内升级成功，数据保留。'
-    if ((& $sha (Join-Path $installed 'installation-kit/installer.exe')) -ne (& $sha (Join-Path $Desktop 'installer.exe'))) { throw '装好的软件里没有留下安装程序，用户不能做专属安装包' }
+    if ((& $sha (Join-Path $installed 'installation-kit/installer.exe')) -ne (& $sha (Join-Path $signed 'installer.exe'))) { throw '装好的软件里没有留下安装程序，用户不能做专属安装包' }
+    & $valid (Join-Path $installed 'YHCPowerOS.exe')
+    & $valid (Join-Path $installed 'installation-kit/installer.exe')
+    & $valid (Join-Path $work 'branded/双击绿色安装.exe')
+    '没有签名的旧软件升级后带有签名，用它做的专属安装包也有。'
 
     & taskkill.exe /PID $program.Id /T /F | Out-Null
     $program = $null
@@ -164,6 +190,7 @@ try {
     $program.Refresh()
     if ($program.HasExited) { throw "专属软件打开后自己关闭了，退出码 $($program.ExitCode)" }
     if ($program.MainWindowTitle -notlike "*$brand*") { throw "专属软件没有显示自己的名称，窗口标题是 $($program.MainWindowTitle)" }
+    & $valid (Join-Path $own 'YHCPowerOS.exe')
     '专属安装包可以安装，打开后显示自己的名称。'
 }
 finally {

@@ -1,12 +1,13 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 
-export type SectionKey = 'official' | 'mini' | 'miniUpload' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'storage' | 'verification';
+export type SectionKey = 'official' | 'mini' | 'miniUpload' | 'sms' | 'wechatPay' | 'alipay' | 'virtualPay' | 'voice' | 'render' | 'storage' | 'signing' | 'verification';
 /** `kept` names the secrets that are saved. Their contents never come back from the server. */
 export type SectionState = Readonly<{ source: 'ADMIN' | 'SERVER' | 'NONE'; values: Readonly<Record<string, string>>; kept: readonly string[] }>;
 export type SiteConfig = Readonly<{ revision: number; applied: boolean; origin: string; addresses: Readonly<Partial<Record<SectionKey, string>>>;
   /** True on a test site. */
   alipaySandbox: boolean; sections: Readonly<Record<SectionKey, SectionState>> }>;
-export type CheckResult = 'OK' | 'APP_ID' | 'APP_SECRET' | 'ADDRESS_NOT_ALLOWED' | 'NO_ANSWER' | 'STORAGE_KEY' | 'STORAGE_BUCKET' | 'STORAGE_NO_ANSWER';
+export type CheckResult = 'OK' | 'APP_ID' | 'APP_SECRET' | 'ADDRESS_NOT_ALLOWED' | 'NO_ANSWER' | 'STORAGE_KEY' | 'STORAGE_BUCKET' | 'STORAGE_NO_ANSWER'
+  | 'SIGN_OK' | 'SIGN_LOGIN' | 'SIGN_NO_CERTIFICATE' | 'SIGN_EXPIRED' | 'SIGN_NO_ANSWER' | 'SIGN_PROGRAM_MISSING';
 
 const refusals: Readonly<Record<string, string>> = {
   SITE_CONFIG_REVISION: '配置刚被别人修改过，请刷新页面再改。',

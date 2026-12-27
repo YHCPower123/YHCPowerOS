@@ -83,9 +83,35 @@ jobs:
           path: desktop.tar
           retention-days: 3
 
+  # 总后台「代码签名」用的工具，在各网站自己的服务器上运行。它是别人写的开源程序（MIT），不是 Certum 官方的，
+  # 所以固定到看过的一份源码，自己编译。换版本前先看两个提交之间的改动。
+  signer:
+    if: github.repository == 'YHCPower123/YHCPowerOS' && inputs.channel != 'stable'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Le-Syl21/ssign
+          ref: 8c0fd11946d970771abbdbba8f8485fc49a8346d # 0.1.13
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal --target x86_64-unknown-linux-musl && rustup default 1.97.1
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --locked --release --bin ssign --target x86_64-unknown-linux-musl
+      - run: |
+          mkdir signer
+          cp target/x86_64-unknown-linux-musl/release/ssign LICENSE signer/
+          strip signer/ssign
+          signer/ssign --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signer
+          path: signer
+          retention-days: 3
+
   publish:
-    needs: build
-    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' || inputs.channel == 'stable')
+    needs: [build, signer]
+    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main' && !cancelled() && (needs.build.result == 'success' && needs.signer.result == 'success' || inputs.channel == 'stable')
     runs-on: ubuntu-24.04
     timeout-minutes: 340 # 第一次同步到 Gitee 很慢，可以在 Gitee 仓库页面点同步按钮代替
     permissions:
@@ -101,6 +127,11 @@ jobs:
         if: inputs.channel != 'stable'
         with:
           name: desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.channel != 'stable'
+        with:
+          name: signer
+          path: signer
       - name: 签名并发布
         env:
           SITE_SIGNING_KEY: ${{ secrets.SITE_SIGNING_KEY }}
@@ -110,6 +141,7 @@ jobs:
           if [ -z "$SITE_SIGNING_KEY" ]; then echo "::warning::还没有设置 SITE_SIGNING_KEY，这次没有发布"; exit 0; fi
           if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py desktop-stable ${VERSION:+"$VERSION"}; exit; fi
           tar -xf desktop.tar -C "$RUNNER_TEMP"
+          mv signer "$RUNNER_TEMP/desktop/signer"
           python scripts/release/site-publish.py desktop "$RUNNER_TEMP/desktop" "$(git rev-parse --short=7 HEAD)"
       - name: 同步到 Gitee
         env:

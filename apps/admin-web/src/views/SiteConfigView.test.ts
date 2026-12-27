@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import type { SiteConfig } from '../api/siteConfig';
 import { pagePartShell } from '../lib/pageParts';
+const picture = vi.hoisted(() => ({ text: null as string | null }));
+vi.mock('../lib/qrPicture', () => ({ qrText: async () => picture.text }));
 import SiteConfigView from './SiteConfigView.vue';
 
 const shell = { part: ref(''), parts: shallowRef([]), open: (part: string) => { shell.part.value = part; } };
@@ -11,7 +13,7 @@ afterEach(() => { shell.part.value = ''; vi.unstubAllGlobals(); vi.useRealTimers
 const none = { source: 'NONE', values: {}, kept: [] } as const;
 const config = (change: Partial<SiteConfig> = {}): SiteConfig => ({ revision: 0, applied: true, origin: 'https://www.example.com', alipaySandbox: false,
   addresses: { wechatPay: 'https://www.example.com/api/v2/payments/wechat/notify' },
-  sections: { official: none, mini: none, miniUpload: none, sms: none, wechatPay: { source: 'SERVER', values: {}, kept: [] }, alipay: none, virtualPay: none, voice: none, render: none, storage: none, verification: none }, ...change });
+  sections: { official: none, mini: none, miniUpload: none, sms: none, wechatPay: { source: 'SERVER', values: {}, kept: [] }, alipay: none, virtualPay: none, voice: none, render: none, storage: none, signing: none, verification: none }, ...change });
 
 it('saves one section, never shows its secret again and waits until it is in use', async () => {
   vi.useFakeTimers();
@@ -89,4 +91,38 @@ it('asks for the test site only on the public site', async () => {
     page.unmount();
     shell.part.value = '';
   }
+});
+
+it('reads the signing secret from the picture of the QR code and saves it only on request', async () => {
+  const sent: unknown[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/validate')) return Response.json({ result: 'SIGN_OK' });
+    if (init?.method === 'PUT') { sent.push(JSON.parse(String(init.body)).values); return Response.json(config({ revision: 5, sections: { ...config().sections, signing: { source: 'ADMIN', values: { email: 'a@b.cn' }, kept: ['secret'] } } })); }
+    return Response.json(config());
+  });
+  const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
+  await flushPromises();
+  shell.open('signing');
+  await flushPromises();
+  const part = page.get('[data-section=signing]'), input = part.get<HTMLInputElement>('[data-qr=secret]');
+  Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'qr.png', { type: 'image/png' })] });
+  Object.defineProperty(input.element, 'value', { value: '', writable: true });
+  const choose = async (text: string | null) => { picture.text = text; await input.trigger('change'); await flushPromises(); };
+  await choose(null);
+  expect(part.text()).toContain('没有找到清楚的二维码');
+  await choose('https://example.com');
+  expect(part.text()).toContain('不是 SimplySign 的激活二维码');
+  await choose('otpauth://totp/x?secret=ABC');
+  expect(part.get<HTMLInputElement>('[name=secret]').element.value).toBe('otpauth://totp/x?secret=ABC');
+  expect(sent).toEqual([]);
+  await part.get('[name=email]').setValue('a@b.cn');
+  await part.get('form').trigger('submit');
+  await flushPromises();
+  expect(sent).toEqual([{ email: 'a@b.cn', secret: 'otpauth://totp/x?secret=ABC' }]);
+  expect(part.get<HTMLInputElement>('[name=secret]').element.value).toBe('');
+  await part.get('[data-check]').trigger('click');
+  await flushPromises();
+  expect(part.text()).toContain('自动签名');
+  page.unmount();
+  shell.part.value = '';
 });

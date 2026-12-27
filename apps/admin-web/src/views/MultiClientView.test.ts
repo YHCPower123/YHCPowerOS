@@ -15,14 +15,14 @@ enableAutoUnmount(afterEach);
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人', data: 'NONE', countries: [], language: 'zh-CN', simulator: false, projects: false };
+const made = { id: 'a1', version: '0.1.94', name: '晴天能源', origin: 'https://sun.example', fileName: 'x.zip', sizeBytes: 240 * 1048576, sha256: 'a'.repeat(64), createdAt: '2026-12-26T08:00:00Z', by: '负责人', data: 'NONE', countries: [], language: 'zh-CN', simulator: false, projects: false, signedBy: null };
 const options = { data: 'NONE', countries: [], language: 'zh-CN', simulator: false, projects: false };
 const countries = [{ code: 'CN', name: '中国', supported: true, province: true, all: true }, { code: 'LA', name: '老挝', supported: true, province: true, all: false },
   { code: 'VN', name: '越南', supported: true, province: false, all: false }];
 const languages = [{ code: 'zh-CN', name: '中文', ready: true }, { code: 'en', name: '英文', ready: false }];
 const contents = [{ name: '产品图片、3D 模型和 3D 场景', ready: true, sizeBytes: 17 * 1048576 }, { name: '知识库图片', ready: false, sizeBytes: 0 }];
 const limits = { enabled: true, account: 3, address: 10, gigabytes: 20, times: 4, bytes: 1100 * 1048576 };
-const none = { limits, disks: { any: true, version: '0.1.94', behind: [] }, options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, examplesReady: false, packages: [], keep: 5, space: { used: 0, each: 0, free: 1e10 }, storage: { state: 'NONE', percent: null, message: null }, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
+const none = { signing: { ready: false, publisher: null }, limits, disks: { any: true, version: '0.1.94', behind: [] }, options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, examplesReady: false, packages: [], keep: 5, space: { used: 0, each: 0, free: 1e10 }, storage: { state: 'NONE', percent: null, message: null }, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
 const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, testOrigin: null, trialCodesConflict: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
@@ -271,4 +271,16 @@ it('shows how far a file is and leaves the rest of the page usable', async () =>
   await examples.trigger('change');
   await flushPromises();
   expect(page.get('[data-upload] [role=alert]').text()).toContain('请重新选择');
+});
+
+it('says whose signature the installer carries and when the certificate ends', async () => {
+  const soon = new Date(Date.now() + 10.5 * 86_400_000).toISOString(), signed = { ...made, signedBy: '晴天能源有限公司' };
+  const shown = async (desktop: object) => { server([{ ...idle, desktop: { ...none, ...desktop } }]); const page = show('desktop'); await flushPromises(); return page; };
+  expect((await shown({})).get('[data-signing]').text()).toContain('安装包不签名');
+  const waiting = await shown({ package: made, outdated: 'SIGNATURE', signing: { ready: true, publisher: null } });
+  expect(waiting.text()).toContain('重新生成后安装包才会带签名');
+  const page = await shown({ package: signed, signing: { ready: true, publisher: { name: '晴天能源有限公司', until: soon } } });
+  expect(page.get('[data-signing]').text()).toContain('发布者 晴天能源有限公司');
+  expect(page.get('[data-signing]').text()).toContain('还剩 10 天');
+  expect(page.get('[data-package]').text()).toContain('已签名');
 });

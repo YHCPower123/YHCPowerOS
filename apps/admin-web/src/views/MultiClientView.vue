@@ -18,10 +18,19 @@ const fresh = computed(() => !!desktop.value?.package && desktop.value.package.i
 const choice = ref<Options | null>(null);
 const contents = (row: Options) => [row.data === 'NONE' ? '不带基础数据' : `带${row.countries.map(code => desktop.value?.countries.find(item => item.code === code)?.name ?? code).join('、')}${row.data === 'ALL' ? '全部' : '省级'}基础数据`,
   ...(row.simulator ? ['带仿真机'] : []), ...(row.projects ? ['带示例项目'] : [])].join('，');
-const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${beijing(row.createdAt)} 生成`;
+const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${row.signedBy ? '已签名，' : ''}${beijing(row.createdAt)} 生成`;
 const progress = computed(() => job.value?.step === 'PACK' ? '正在放入本站的网址、名称和 LOGO，大约一分钟'
+  : job.value?.step === 'SIGN' ? '正在用您的证书签名，大约一分钟'
   : job.value?.step === 'DATA' ? `正在整理基础数据${job.value.percent == null ? '' : ` ${job.value.percent}%`}`
   : `正在下载桌面程序${job.value?.version ? ` ${job.value.version}` : ''}${job.value?.percent == null ? '' : ` ${job.value.percent}%`}${job.value?.received ? `，已下载 ${job.value.received}` : ''}`);
+
+const signature = computed(() => {
+  const { ready, publisher } = desktop.value!.signing;
+  if (!ready) return '没有填写证书，安装包不签名';
+  if (!publisher) return '已填写证书，下次生成时自动签名';
+  const left = Math.floor((Date.parse(publisher.until) - Date.now()) / 86_400_000);
+  return `自动签名，发布者 ${publisher.name}，证书到 ${beijing(publisher.until).split(' ')[0]}${left < 0 ? '，已经过期，请续期' : left <= 30 ? `，还剩 ${left} 天，请尽快续期` : ''}`;
+});
 
 /** The website and its desktop program carry the same number; the program is ready about half an hour later. */
 const behind = computed(() => {
@@ -133,6 +142,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
           <dt>最新版本</dt><dd>{{ desktop.available ? desktop.available.version : '还没有查到' }}</dd>
           <dt>最近生成</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
           <dt>下载页</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '没有使用本站生成的安装包' }}</dd>
+          <dt>代码签名</dt><dd data-signing>{{ signature }}。<a href="#/site-config">{{ desktop.signing.ready ? '修改' : '到系统配置填写' }}</a></dd>
         </dl>
         <p v-if="behind" class="muted" data-behind>网站已经是 {{ saved.site.current!.version }}。同一版本的桌面程序通常晚半小时左右做好，可以稍后点“检查新版本”。</p>
         <p v-if="running" role="status" data-running>{{ progress }}。可以离开这个页面，不影响生成。</p>
@@ -140,7 +150,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
         <p v-else-if="job && (followed || job.state === 'FAILED')" class="notice" :class="{ error: job.state === 'FAILED' }" role="status" data-result>
           {{ job.state === 'FAILED' ? reason(job.message ?? '') : '安装包和更新包已生成。请先下载，在电脑上装一次，没有问题再发布。' }}</p>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-        <p v-if="desktop.outdated && !running">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
+        <p v-if="desktop.outdated && !running">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : desktop.outdated === 'SIGNATURE' ? '已填写代码签名的证书，重新生成后安装包才会带签名。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
 
         <div v-if="asking" class="confirm" role="group" :aria-label="asking === 'publish' ? '确认发布' : '确认退回'">
           <p v-if="asking === 'publish'">发布后，下载页的备用下载换成 {{ target!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。用户主要从网盘下载，网盘里的安装包不会自动更换，需要您另外上传。<template v-if="target!.id !== desktop.package?.id">这不是最新的一个：已经装了更新版本的用户不受影响，以后有新版本也先由您发布一次，才会再自动更新。</template></p>

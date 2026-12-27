@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { FieldRefused, siteConfig, type SiteConfig } from '../api/siteConfig';
+import { qrText } from '../lib/qrPicture';
 import { checkWords, type ConfigSection } from '../lib/siteConfigSections';
 
 const props = defineProps<{ section: ConfigSection; config: SiteConfig }>();
@@ -38,6 +39,17 @@ const remove = () => run(async () => {
   asking.value = false; message.value = '已清除。';
 });
 const check = () => run(async () => { message.value = checkWords[(await siteConfig.check(props.section.key)).result]; });
+/** Fills the secret from the picture; saving is a step of its own. */
+const pick = (name: string, event: Event) => run(async () => {
+  const input = event.target as HTMLInputElement, file = input.files?.[0];
+  if (!file) return;
+  const text = await qrText(file).catch(() => null);
+  input.value = '';
+  if (!text?.startsWith('otpauth://')) throw new Error(text ? '这不是 SimplySign 的激活二维码，请重新选择。' : '图片里没有找到清楚的二维码，请换一张完整的截图。');
+  draft[name] = text;
+  message.value = '已读出二维码里的密钥，请点“保存”。';
+});
+const checkLabel = computed(() => ({ storage: '试一次读写', signing: '请 Certum 核对' } as Record<string, string>)[props.section.key] ?? '请微信核对');
 const copy = () => run(async () => { await navigator.clipboard.writeText(address.value!); message.value = '地址已复制。'; });
 </script>
 
@@ -57,6 +69,7 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
             :required="!kept(field.name)" :placeholder="kept(field.name) ? '已设置，留空保留原来的' : ''" />
           <input v-else v-model="draft[field.name]" :name="field.name" :type="field.secret ? 'password' : 'text'" :autocomplete="field.secret ? 'new-password' : 'off'" spellcheck="false" :disabled="busy"
             :required="!field.optional && !kept(field.name)" :placeholder="kept(field.name) ? '已设置，留空保留原来的' : ''" />
+          <input v-if="field.qr" type="file" accept="image/*" aria-label="选择二维码图片" :disabled="busy" :data-qr="field.name" @change="pick(field.name, $event)" />
           <small v-if="field.hint">{{ field.hint }}</small>
         </label>
       </div>
@@ -66,7 +79,7 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
       </div>
       <div v-else class="actions">
         <button type="submit" :disabled="busy">{{ busy ? '请稍候…' : '保存' }}</button>
-        <button v-if="section.check && state.source === 'ADMIN'" type="button" class="quiet" :disabled="busy" data-check @click="check">{{ section.key === 'storage' ? '试一次读写' : '请微信核对' }}</button>
+        <button v-if="section.check && state.source === 'ADMIN'" type="button" class="quiet" :disabled="busy" data-check @click="check">{{ checkLabel }}</button>
         <button v-if="state.source === 'ADMIN'" type="button" class="quiet" :disabled="busy" data-remove @click="asking = true">清除</button>
       </div>
       <p v-if="error" role="alert" class="error">{{ error }}</p><p v-else-if="message" role="status">{{ message }}</p>

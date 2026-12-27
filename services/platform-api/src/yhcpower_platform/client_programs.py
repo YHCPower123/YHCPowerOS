@@ -33,7 +33,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import site_identity
+from . import desktop_signing, site_identity
 from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
 from .desktop_content import shares
@@ -403,8 +403,12 @@ class DesktopWork:
             if options.data != "NONE":
                 self.job.update(step="DATA", percent=None, received=None)
                 data |= await self._data(options)
+            certificate, signed = desktop_signing.settings(), None
+            if certificate:
+                self.job.update(step="SIGN", percent=None, received=None)
+                signed = await asyncio.to_thread(desktop_signing.sign, self.program, certificate, self.packages.base)
             self.job.update(step="PACK", percent=None, received=None)
-            await asyncio.to_thread(self._pack, by, options, data)
+            await asyncio.to_thread(self._pack, by, options, data, signed)
         except Problem as problem:
             code = str(problem)
         except (OSError, ValueError, KeyError):
@@ -445,7 +449,7 @@ class DesktopWork:
             await asyncio.sleep(FOLLOW_SECONDS)
         raise Problem("DESKTOP_PACK_FAILED")
 
-    def _pack(self, by: str, options: Options, data: dict[str, Path]) -> None:
+    def _pack(self, by: str, options: Options, data: dict[str, Path], signed: tuple[Path, dict] | None) -> None:
         program, loaded = self.program, self.loaded()
         for left in (*self.packages.base.glob("*.inner"), *self.packages.base.glob("*.new")):  # from a run that was cut off
             left.unlink(missing_ok=True)
@@ -455,9 +459,9 @@ class DesktopWork:
         site, identity = site_files(self.environment, program, _number(loaded)), uuid4().hex
         new = self.packages.base / f"{identity}.new"
         try:
-            size, sha = pack(program, site, new, data)
+            size, sha = pack(program, site, new, data, signed and signed[0])
             self.packages.keep_list(identity, update_files(new, loaded["version"]))
-            self.packages.issue(program / "installer.exe")
+            self.packages.issue((signed[0] if signed else program) / "installer.exe")
             os.replace(new, self.packages.base / f"{identity}.zip")
         finally:
             new.unlink(missing_ok=True)
@@ -468,7 +472,15 @@ class DesktopWork:
         self.packages.save({**state, "packages": [{
             "id": identity, "version": loaded["version"], "release": loaded["release"], "name": name, "origin": site_identity.ORIGIN, "mark": _mark(site),
             "fileName": f"{safe}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
-            **options.model_dump()}, *state["packages"]]})
+            "signedBy": signed and signed[1]["name"], **options.model_dump()}, *state["packages"]]})
+
+    def signing(self) -> dict:
+        """`ready`: this site has a certificate. `publisher`: the one of the newest signature."""
+        try:
+            ready = bool(desktop_signing.settings())
+        except Problem:
+            ready = True
+        return {"ready": ready, "publisher": desktop_signing.last(self.packages.base) if ready else None}
 
     def view(self) -> dict:
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
@@ -476,13 +488,15 @@ class DesktopWork:
         available = desktop.get("available") or loaded
         package = next(iter(state["packages"]), None)
         package = self.packages.find(state, package and package["id"])
-        reason = None
+        signing, reason = self.signing(), None
         if package and available and available["release"] != package["release"]:
             reason = "VERSION"
         elif package and loaded and package["mark"] != _mark(site_files(self.environment, self.program, _number(loaded))):
             reason = "BRAND"
+        elif package and signing["ready"] and not package.get("signedBy"):
+            reason = "SIGNATURE"
         fields = ("id", "version", "name", "origin", "fileName", "sizeBytes", "sha256", "createdAt", "by")
-        show = lambda row: row and {**{key: row[key] for key in fields}, **{key: row.get(key, value) for key, value in Options().model_dump().items()}}
+        show = lambda row: row and {**{key: row[key] for key in fields}, "signedBy": row.get("signedBy"), **{key: row.get(key, value) for key, value in Options().model_dump().items()}}
         return {"updater": status["state"], "checking": bool(status.get("waiting") or status.get("checking")), "checkedAt": status.get("checkedAt"),
                 "site": {"name": BRAND.name or SHIPPED, "origin": site_identity.ORIGIN, "current": status.get("current"), "available": status.get("available")},
                 "desktop": {
@@ -490,7 +504,7 @@ class DesktopWork:
                     "package": show(package), "published": show(self.packages.find(state, published.get("package"))),
                     "previous": show(self.packages.find(state, published.get("previous"))), "job": self.job,
                     "packages": [show(row) for row in state["packages"] if self.packages.find(state, row["id"])], "keep": state["keep"], "space": self.packages.space(state),
-                    "options": state["options"], "sampleReady": self.packages.sample() is not None, "examplesReady": self.packages.examples() is not None,
+                    "signing": signing, "options": state["options"], "sampleReady": self.packages.sample() is not None, "examplesReady": self.packages.examples() is not None,
                     "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
 
 

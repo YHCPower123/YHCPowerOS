@@ -6,8 +6,10 @@ import type { SiteVersion } from './systemUpdate';
 export type DesktopOptions = Readonly<{ data: 'NONE' | 'PROVINCE' | 'ALL'; countries: readonly string[]; language: string; simulator: boolean; projects: boolean }>;
 /** `province`, `all`: this site has that data. `supported`: the desktop knows this country. */
 export type DesktopCountry = Readonly<{ code: string; name: string; supported: boolean; province: boolean; all: boolean }>;
-export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string }>;
-export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'DATA' | 'PACK' | null; version?: string | null; percent: number | null; received: string | null; message: string | null }>;
+export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string;
+  /** The company whose certificate signed it. */
+  signedBy: string | null }>;
+export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'DATA' | 'SIGN' | 'PACK' | null; version?: string | null; percent: number | null; received: string | null; message: string | null }>;
 export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
 /** `trialOnly`: made by a test site. `changed`: address, name, app id or program differ from what was uploaded. */
 export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null;
@@ -26,7 +28,9 @@ export type ClientPrograms = Readonly<{
 }>;
 export type DesktopPrograms = Readonly<{
     /** The general program without this site's name; `outdated`: why the package should be made again. */
-    available: Readonly<{ version: string; builtAt: string | null; sizeBytes: number | null }> | null; outdated: 'VERSION' | 'BRAND' | null;
+    available: Readonly<{ version: string; builtAt: string | null; sizeBytes: number | null }> | null; outdated: 'VERSION' | 'BRAND' | 'SIGNATURE' | null;
+    /** `ready`: the site has a certificate; `publisher`: the one that signed last. */
+    signing: Readonly<{ ready: boolean; publisher: Readonly<{ name: string; until: string }> | null }>;
     /** All that are kept, the newest first; `each`: bytes of the biggest one. */
     packages: readonly DesktopPackage[]; keep: number; space: Readonly<{ used: number; each: number; free: number }>;
     /** The bucket that hands out the published one. */
@@ -59,6 +63,13 @@ const reasons: Readonly<Record<string, string>> = {
   DESKTOP_SAMPLE_INVALID: '这个文件不是需要的样例仿真数据，请重新选择。',
   DESKTOP_EXAMPLES_MISSING: '服务器上还没有示例项目，请先添加。',
   DESKTOP_DISK_FULL: '服务器硬盘空间不够，没有生成，原来的安装包都还在。请先减少保留的安装包或旧版本。',
+  SIGN_SETTINGS_UNREADABLE: '保存过的签名配置不能读取，没有生成。请联系维护人员检查服务器上的密钥文件。',
+  SIGN_PROGRAM_MISSING: '现在的桌面程序太旧，还不能自动签名。请先点“检查新版本”，再重新生成。',
+  SIGN_LOGIN: '没有签上，所以没有生成：Certum 没有接受登录。请到系统配置的“代码签名”核对邮箱和二维码。',
+  SIGN_NO_CERTIFICATE: '没有签上，所以没有生成：这个账号里没有代码签名证书。',
+  SIGN_EXPIRED: '没有签上，所以没有生成：代码签名证书已经过期。请先续期，或到系统配置清除“代码签名”。',
+  SIGN_NO_ANSWER: '没有签上，所以没有生成：服务器暂时连不上 Certum。请稍后再试，原来的安装包不受影响。',
+  SIGN_FAILED: '签名后的文件没有通过核对，没有生成。请再试一次。',
   STORAGE_KEY: '腾讯云不接受填写的密钥，或者这个密钥没有存储桶的读写权限。',
   STORAGE_BUCKET: '腾讯云找不到这个存储桶，请核对名称和地域。',
   STORAGE_NO_ANSWER: '暂时连不上腾讯云，稍后会自动再试。',

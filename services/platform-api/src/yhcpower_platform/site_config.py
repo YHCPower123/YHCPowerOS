@@ -62,6 +62,9 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
     "render": (Field("apiKey", r"[A-Za-z0-9_-]{16,512}", secret=True),),
     "storage": (Field("secretId", r"[A-Za-z0-9]{16,128}"), Field("secretKey", r"[A-Za-z0-9]{16,128}", secret=True),  # read by object_storage.py
                 Field("bucket", r"[a-z0-9][a-z0-9-]{0,48}-[0-9]{8,12}"), Field("region", r"[a-z]{2,12}(-[a-z0-9]{1,20}){1,3}")),
+    "signing": (Field("email", r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"),  # read by desktop_signing.py
+                # What the QR code says, or the secret in it. Shorter ones are Certum's codes for activating a phone.
+                Field("secret", r"otpauth://totp/[ -~]*[?&]secret=[A-Za-z2-7]{26,256}(=|%3D)*(&[ -~]*)?|[A-Za-z2-7]{26,256}=*", secret=True)),
     "verification": (),  # File names and their contents, which are public anyway.
 }
 
@@ -191,7 +194,7 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
         put(folder, "mini-program.json", dict(value))
         switch = "YHCPOWER_PRODUCTION_MINI_PRODUCT" if production else "YHCPOWER_STAGING_MINI_PRODUCT"
         return {} if switch in environment else {switch: "1"}
-    if section in ("miniUpload", "storage"):
+    if section in ("miniUpload", "storage", "signing"):
         return {}
     if section == "sms":
         put(folder, "aliyun-sms.json", dict(value))
