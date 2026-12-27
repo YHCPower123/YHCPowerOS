@@ -1,4 +1,4 @@
-# 装上真正的旧版本，在里面新建一个项目，再直接升级到新版，中间的版本都跳过。看项目、数据和签名。
+# 装上真正的旧版本，放进一个项目，再直接升级到新版，中间的版本都跳过。看项目、数据和签名。
 # 旧版本怎样下载和拼成安装包，照 0.1.99 到 0.2.36 的 site_software_update.rs 做：只认识更新列表的第一种格式，
 # 没有差异可用，变了的文件整个下载。只在 GitHub 的制作机上运行。
 param(
@@ -68,49 +68,26 @@ finally { $payload.Dispose() }
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $work 'install.ps1') (Join-Path $work 'package/双击绿色安装.exe') $installed
 if ($LASTEXITCODE) { throw '旧版本没有安装成功' }
 
-# 从软件的页面里新建项目，和用户点按钮时用的是同一个命令。
-Set-Content -LiteralPath (Join-Path $work 'project.mjs') -Value @'
-const end = Date.now() + 60000;
-let page;
-while (!page) {
-  page = await fetch('http://127.0.0.1:9333/json').then(answer => answer.json()).then(all => all.find(one => one.type === 'page' && one.url.includes('tauri.localhost'))).catch(() => undefined);
-  if (!page && Date.now() > end) throw Error('没有连上软件的页面');
-  if (!page) await new Promise(done => setTimeout(done, 1000));
-}
-const socket = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed; });
-const answer = new Promise(done => { socket.onmessage = event => done(JSON.parse(event.data)); });
-await new Promise(done => setTimeout(done, 10000));  // 等软件准备好数据库
-socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { awaitPromise: true, returnByValue: true,
-  expression: `window.__TAURI_INTERNALS__.invoke('create_local_project', { projectKind: 'SINGLE_ENTERPRISE' })` } }));
-const { result } = await answer;
-if (!result?.result?.value?.projectId) throw Error('没有建成项目：' + JSON.stringify(result));
-console.log(result.result.value.projectId);
-socket.close();
-'@
-# 用户数据里和这个项目有关的每一行。
-Set-Content -LiteralPath (Join-Path $work 'rows.py') -Value @'
-import hashlib, json, sqlite3, sys
+# 软件里新建项目要先登录网站，这里没有真的网站，所以等旧版本建好自己的数据库后，直接放进一个项目、它的草稿和一个附件。
+# 升级后每一行都要和原来一样。
+$project = [guid]::NewGuid().ToString()
+Set-Content -LiteralPath (Join-Path $work 'project.py') -Value @'
+import sqlite3, sys
 from pathlib import Path
-db = sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
-found = {}
-for table, in db.execute("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").fetchall():
-    cursor = db.execute(f'select * from "{table}"')
-    names = [column[0] for column in cursor.description]
-    rows = [dict(zip(names, row)) for row in cursor if sys.argv[2] in map(str, row)]
-    if rows:
-        found[table] = rows
-if len(sys.argv) > 4:
-    before = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
-    for table, rows in before.items():
-        now = [{key: str(value) for key, value in row.items()} for row in found.get(table, [])]
-        for row in rows:
-            if not any(all(other.get(key) == value for key, value in row.items() if key in other) and other for other in now):
-                raise SystemExit(f"升级后 {table} 里的项目内容变了：{row}")
-if not found:
-    raise SystemExit("数据库里没有这个项目")
-Path(sys.argv[3]).write_text(json.dumps({table: [{key: str(value) for key, value in row.items()} for row in rows] for table, rows in found.items()}, ensure_ascii=False), encoding="utf-8")
-print("、".join(f"{table} {len(rows)} 行" for table, rows in found.items()))
+step, path, project = sys.argv[1:4]
+db = sqlite3.connect(Path(path).as_uri() + "?mode=rw", uri=True, timeout=20)
+moment, attachment = "2026-12-26T08:00:00.000Z", bytes(range(256)) * 400
+rows = {
+    "project": {"project_id": project, "project_kind": "SINGLE_ENTERPRISE", "created_at": moment},
+    "project_working_draft": {"project_id": project, "revision": 3, "draft_json": '{"name":"旧版本里的项目"}', "saved_at": moment},
+    "project_attachment": {"project_id": project, "sha256": __import__("hashlib").sha256(attachment).hexdigest(), "name": "电费单.pdf", "bytes": attachment},
+}
+for table, row in rows.items():
+    if step == "write":
+        db.execute(f"insert into {table} ({', '.join(row)}) values ({', '.join('?' * len(row))})", tuple(row.values()))
+    elif db.execute(f"select {', '.join(row)} from {table} where project_id = ?", (project,)).fetchall() != [tuple(row.values())]:
+        raise SystemExit(f"升级后 {table} 里的内容和原来不同")
+db.commit()
 '@
 
 function Save-Screen([string]$File) {
@@ -123,26 +100,16 @@ function Save-Screen([string]$File) {
     $canvas.Dispose(); $picture.Dispose()
 }
 
-# 制作机用管理员身份运行，页面组件这时不看环境变量，只看电脑的策略。
-$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-New-Item -Path $policy -Force | Out-Null
-Set-ItemProperty -Path $policy -Name 'YHCPowerOS.exe' -Value '--remote-debugging-port=9333'
 $program = Start-Process -FilePath (Join-Path $installed 'YHCPowerOS.exe') -WorkingDirectory $installed -PassThru
 try {
-    $project = node (Join-Path $work 'project.mjs')
-    if ($LASTEXITCODE) {
-        Save-Screen "$Version-old.png"
-        "窗口标题 $((Get-Process -Id $program.Id -ErrorAction SilentlyContinue).MainWindowTitle)"
-        Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object CommandLine -NotMatch '--type=' | ForEach-Object CommandLine
-        throw '旧版本里没有建成项目'
-    }
-    Remove-Item -Path $policy
-    Start-Sleep -Seconds 5
+    Start-Sleep -Seconds 20
     try { Save-Screen "$Version-old.png" } catch { "没有截到图：$_" }
+    $program.Refresh()
+    if ($program.HasExited -or !$program.MainWindowTitle) { throw '旧版本没有出现窗口' }
     $identity = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($origin))).Substring(0, 16).ToLowerInvariant()
     $database = Join-Path $env:LOCALAPPDATA "com.yhcpoweros.product.site.$identity/desktop-local.sqlite3"
-    "旧版本里的项目：$(python (Join-Path $work 'rows.py') $database $project (Join-Path $work 'before.json'))"
-    if ($LASTEXITCODE) { throw '旧版本没有保存项目' }
+    python (Join-Path $work 'project.py') write $database $project
+    if ($LASTEXITCODE) { throw '旧版本的数据库里不能放进项目' }
     Set-Content -LiteralPath (Join-Path $installed '我的文件.txt') -Value '用户自己放的文件'
 
     # 旧版本的下载：自己有的文件不下载，其余从更新列表给的位置取，核对后拼成新的安装包。
@@ -200,7 +167,7 @@ print(f"旧版本要下载 {fetched / 1e6:.1f} MB，程序全部重新下载是 
     foreach ($file in 'site-data/catalog/old.txt', '我的文件.txt', 'resources/bill-reader/bill-reader.zip') {
         if (!(Test-Path -LiteralPath (Join-Path $installed $file))) { throw "升级后缺少 $file" }
     }
-    "升级后的项目：$(python (Join-Path $work 'rows.py') $database $project (Join-Path $work 'after.json') (Join-Path $work 'before.json'))"
+    python (Join-Path $work 'project.py') check $database $project
     if ($LASTEXITCODE) { throw '升级后项目不完整' }
     & (Join-Path $installed 'resources/load-runtime/python.exe') -B -X utf8 -c "import ctypes, sys, yhc_load.yhc_pv_formal, yhc_load.yhc_coupled_formal; ctypes.CDLL(sys.argv[1])" (Join-Path $installed 'resources/load-runtime/coupled_kernel.dll')
     if ($LASTEXITCODE) { throw '升级后测算运行环境不能使用' }
