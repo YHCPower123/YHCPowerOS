@@ -6,6 +6,7 @@ import { checkWords, type ConfigSection } from '../lib/siteConfigSections';
 const props = defineProps<{ section: ConfigSection; config: SiteConfig }>();
 const emit = defineEmits<{ saved: [config: SiteConfig] }>();
 const state = computed(() => props.config.sections[props.section.key]);
+const fields = computed(() => props.section.fields.filter(field => !field.publicSite || !props.config.alipaySandbox));
 const address = computed(() => props.section.address && props.config.addresses[props.section.key]);
 const busy = ref(false), asking = ref(false);
 const message = ref(''), error = ref(''), wrong = ref('');
@@ -13,7 +14,7 @@ const draft = reactive<Record<string, string>>({});
 
 /** Secrets start empty: the server never sends them back. */
 function fill() {
-  for (const field of props.section.fields) draft[field.name] = state.value.values[field.name] ?? field.choices?.[0]?.[0] ?? '';
+  for (const field of fields.value) draft[field.name] = state.value.values[field.name] ?? field.choices?.[0]?.[0] ?? '';
   wrong.value = '';
 }
 watch(state, fill, { immediate: true });
@@ -49,7 +50,7 @@ const copy = () => run(async () => { await navigator.clipboard.writeText(address
       <p v-if="section.key === 'alipay' && config.alipaySandbox" class="hint">这是测试环境，请填支付宝沙箱应用的信息，不会真的收款。</p>
       <p v-if="address" class="address">{{ section.address }}：<code>{{ address }}</code> <button type="button" class="quiet" :disabled="busy" @click="copy">复制</button></p>
       <div class="fields">
-        <label v-for="field in section.fields" :key="field.name" :class="{ wide: field.long, wrong: wrong === field.name }">
+        <label v-for="field in fields" :key="field.name" :class="{ wide: field.long, wrong: wrong === field.name }">
           <span>{{ field.label }}{{ field.optional ? '（选填）' : '' }}</span>
           <select v-if="field.choices" v-model="draft[field.name]" :name="field.name" :disabled="busy"><option v-for="[value, label] in field.choices" :key="value" :value="value">{{ label }}</option></select>
           <textarea v-else-if="field.long" v-model="draft[field.name]" :name="field.name" rows="3" spellcheck="false" autocomplete="off" :disabled="busy"

@@ -11,6 +11,8 @@ export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 
 export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
 /** `trialOnly`: made by a test site. `changed`: address, name, app id or program differ from what was uploaded. */
 export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null;
+  /** The trial version of a public site works with this test site; sign-in codes for the trial version then lead astray. */
+  testOrigin: string | null; trialCodesConflict: boolean;
   /** The note WeChat will show with the next upload. */
   description: string | null; changed: boolean; job: MiniJob | null;
   uploaded: Readonly<{ version: string; appId: string; uploadedAt: string; by: string }> | null }>;

@@ -106,6 +106,7 @@ it('shows the same sample devices in both modes, back and forth',async()=>{
  try{
   await flushPromises()
   const total=()=>w.get('[data-meter-row="-1"] [data-quantity="0"]').text(),before=total()
+  await w.get('[data-mode-menu]').trigger('click')
   await w.get('[data-mode="operations"]').trigger('click');await flushPromises()
   expect(w.find('[data-meter-row]').exists()).toBe(false)
   expect(w.get('[data-issues]').text()).toContain('2')
@@ -118,7 +119,34 @@ it('shows the same sample devices in both modes, back and forth',async()=>{
   expect(w.find('[data-operations]').exists()).toBe(false)
   await w.get('[data-park-site="-1"]').trigger('click');await flushPromises()
   expect(w.find('[data-operations]').exists()).toBe(true)
+  await w.get('[data-mode-menu]').trigger('click')
   await w.get('[data-mode="carbon"]').trigger('click');await flushPromises()
   expect(total()).toBe(before)
+ }finally{w.unmount()}
+})
+
+it('starts and stops collecting only after the question is confirmed',async()=>{
+ let enabled=false
+ invoke.mockImplementation(async(_:string,args:any={})=>{
+  if(args.op==='plant_start')enabled=true
+  if(args.op==='plant_stop')enabled=false
+  return args.op==='point_history'?{raw:false,bins:[]}:{enabled,healthy:now,status:enabled?'connected':'off',pulse:now,expires:now+3600,sites:[factory,solar]}
+ })
+ const w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview}})
+ const sent=()=>invoke.mock.calls.map(([,a])=>a?.op).filter(op=>op==='plant_start'||op==='plant_stop')
+ try{
+  await flushPromises()
+  expect(w.get('[data-collect]').text()).toContain('开始采集')
+  await w.get('[data-collect]').trigger('click');await flushPromises()
+  await w.get('[data-collect-dialog] button').trigger('click')
+  expect([w.find('[data-collect-dialog]').exists(),sent()]).toEqual([false,[]])
+  for(const mode of ['carbon','operations']){
+   await w.get('[data-mode-menu]').trigger('click')
+   await w.get(`[data-mode="${mode}"]`).trigger('click')
+   await w.get('[data-collect]').trigger('click');await flushPromises()
+   await w.get('[data-collect-confirm]').trigger('click');await flushPromises()
+   expect(w.get('[data-collect]').text()).toContain(enabled?'停止采集':'开始采集')
+  }
+  expect(sent()).toEqual(['plant_start','plant_stop'])
  }finally{w.unmount()}
 })

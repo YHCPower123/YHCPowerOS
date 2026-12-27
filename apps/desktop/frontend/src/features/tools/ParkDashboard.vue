@@ -23,7 +23,9 @@ import ParkMeters from './ParkMeters.vue'
 import ParkNavigation from './ParkNavigation.vue'
 import {readBook} from './deviceAccess'
 import OperationsBoard from './OperationsBoard.vue'
-import {changeProject,configureEnterprise,modeNames,modeOf,withSamples,type Mode, listings, saved, membersOf, combined} from './campusDirectory'
+import CollectSwitch from './CollectSwitch.vue'
+import ModeMenu from './ModeMenu.vue'
+import {changeProject,configureEnterprise,modeOf,withSamples,type Mode, listings, saved, membersOf, combined} from './campusDirectory'
 import type {Station} from './plantReceiver'
 import {parkNavigationHost} from './parkNavigation'
 const parkHost=inject(parkNavigationHost,null)
@@ -89,20 +91,25 @@ const connection=computed(()=>{
  if(!members.value.length)return '待接入'
  return members.value.every(s=>reception(receiver.value!,clock.value,s)==='接收中')&&site.value.live?'接收中':'等待更新'
 })
-let timer:ReturnType<typeof setInterval>,pending=false,disposed=false
+let timer:ReturnType<typeof setInterval>,pending=false,disposed=false,turn=0
 async function poll(){
  if(local.value){receiver.value=undefined;return}
  if(pending){clock.value=Date.now()/1000;return}
  pending=true
+ const key=turn
  try{
   const result=await invoke<Receiver>('energy_collector_control',{op:'plant_status',arg:afterPreview(receiver.value)})
-  if(!disposed&&!local.value){
+  if(!disposed&&!local.value&&key===turn){
    receiver.value=result?.sites?joinPreview(receiver.value,observeReceipt(receiver.value,result,Date.now()/1000)):undefined
    fault.value=false
   }
- }catch{fault.value=true}
- finally{clock.value=Date.now()/1000;pending=false}
+ }catch{if(key===turn)fault.value=true}
+ finally{if(key===turn){clock.value=Date.now()/1000;pending=false}}
 }
+// An answer from before the switch was used no longer counts.
+function recheck(){turn++;pending=false;void poll()}
+/** Only projects that this computer receives readings for can be switched. */
+const collectable=computed(()=>!!receiver.value&&(site.value?.campus?members.value:site.value?[site.value]:[]).some(s=>raw.value.some(v=>v.plan===s.plan)))
 onMounted(()=>{void poll();timer=setInterval(()=>void poll(),1000)})
 onBeforeUnmount(()=>{disposed=true;clearInterval(timer)})
 function create(){configureEnterprise.value='';full.value=false;emit('configure')}
@@ -244,10 +251,11 @@ function toggle(){
   <div class="board" :style="{'--accent':palette[focus]||'#53e0dc'}">
     <header class="mast">
      <div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path d="M18 2L33 10V26L18 34L3 26V10Z" stroke="#56dcfb" fill="#124667" stroke-width="2"/><path d="M20 4L9 21H17L15 32L28 14H19Z" fill="#62f4d5"/></svg>
-       <div><b>{{ productName() }}</b><small>{{site ? (operating?"新能源运维":"能碳管理") : "园区 01"}}</small></div></div>
+       <div><b>{{ productName() }}</b><small>{{site ? (operating?"新能源运维":"能碳管理") : "园区 01"}}</small></div>
+       <ModeMenu v-if="project" :key="project.id" :mode="modeOf(project)" @pick="setMode"/></div>
      <h1>{{operating?'新能源运维中心':focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
-     <div class="signal"><div v-if="project" class="modes" role="group" aria-label="管理方式" title="设备和历史数据两种模式共用，随时可以切换"><button v-for="(name,key) in modeNames" :key="key" type="button" :data-mode="key" :aria-pressed="modeOf(project)===key" @click="setMode(key)">{{name.slice(0,2)}}</button></div>
-       <span role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
+     <div class="signal"><CollectSwitch v-if="collectable" :enabled="!!receiver?.enabled" :label="signal.label" :detail="signal.detail" :live="live" :error="signal.error" @changed="recheck"/>
+       <span v-else role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
        <time>{{last?timeOf(last.at):'--:--:--'}}</time><button type="button" class="expand" @click="toggle">{{full?'退出全屏':'全屏展示'}}</button>
      </div>
     </header>
@@ -335,8 +343,8 @@ function toggle(){
 <style scoped src="./parkBoard.css"></style>
 
 <style scoped>
-.modes{display:flex;border:1px solid #396480;border-radius:6px;overflow:hidden;flex:none}
-.board .modes button{padding:.45em 1em;border-radius:0;color:#c3e8fd}.board .modes button[aria-pressed=true]{background:#1b6fa3;color:#fff;font-weight:600}
+@container(max-width:1000px){.signal time{display:none}}
+@container(max-width:590px){.mast .brand{display:flex}.brand>svg{display:none}}
 .campus-members{display:flex;flex-wrap:wrap;gap:8px;margin:5px 0}
 .campus-members button{font:inherit;font-size:13px;background:#123249;color:#a5e6fa;border:1px solid #215675;border-radius:6px;padding:6px 10px;cursor:pointer}
 .campus-members button:hover{border-color:#62f4d5}.campus-blank{padding:32px;color:#b3d7e7;text-align:center}

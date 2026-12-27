@@ -77,3 +77,16 @@ it('marks the field that the server refuses, and clears a section only after a s
   expect(calls).toContain('DELETE /api/v2/admin/system/site-config/official?expectedRevision=4');
   page.unmount();
 });
+
+it('asks for the test site only on the public site', async () => {
+  for (const alipaySandbox of [false, true]) {
+    vi.stubGlobal('fetch', async () => Response.json(config({ alipaySandbox })));
+    const page = mount(SiteConfigView, { global: { provide: { [pagePartShell as symbol]: shell } } });
+    await flushPromises();
+    shell.open('miniUpload');
+    await flushPromises();
+    expect(page.find('[data-section=miniUpload] [name=testOrigin]').exists()).toBe(!alipaySandbox);
+    page.unmount();
+    shell.part.value = '';
+  }
+});

@@ -43,11 +43,11 @@ def site(tmp_path, monkeypatch):
             app.include_router(create_client_programs_router(None, None, environment, Downloads(), mini_folder=str(self.folder)))
             return TestClient(app, base_url=ORIGIN)
 
-        def key(self):
+        def key(self, **more):
             private = rsa.generate_private_key(65537, 2048).private_bytes(
                 serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode()
             store = Store.from_environment()
-            store.change(store.read()[0], "miniUpload", lambda before: clean("miniUpload", {"privateKey": private}, before))
+            store.change(store.read()[0], "miniUpload", lambda before: clean("miniUpload", {"privateKey": private, **more}, before))
             return store.read()[1]["miniUpload"]["privateKey"]
 
         def finished(self, client):
@@ -118,6 +118,23 @@ def test_a_test_site_only_makes_a_trial_version(site):
     assert client.get(PREFIX).json()["mini"]["trialOnly"] is True
 
 
+def test_the_trial_version_of_a_public_site_can_belong_to_its_test_site(site, monkeypatch):
+    client, other = site.client(), "https://test.sun.example"
+    before = client.get(PREFIX).json()["mini"]
+    assert (before["testOrigin"], before["trialCodesConflict"]) == (None, False)
+    site.key(testOrigin=other + "/")
+    files = project(client)
+    assert json.loads(files["src/site.js"].removeprefix("module.exports=").rstrip(";\n")) == {
+        "appId": APP, "officialAppId": "", "origin": ORIGIN, "testOrigin": other}
+    assert f"{ORIGIN}\n{other}" in files["使用说明.txt"]
+    monkeypatch.setenv("YHCPOWER_MINI_TRIAL_CODES", "1")
+    after = client.get(PREFIX).json()["mini"]
+    assert (after["testOrigin"], after["trialCodesConflict"]) == (other, True)
+    # A test site keeps to itself.
+    text = project(site.client("staging"))["src/site.js"]
+    assert '"origin": ""' in text and f'"testOrigin": "{ORIGIN}"' in text and other not in text
+
+
 def test_uploads_with_the_key_of_the_owner(site):
     with site.client() as client:
         assert client.post(PREFIX + "/mini/upload").json() == {"detail": "MINI_UPLOAD_KEY_MISSING"}
@@ -135,6 +152,10 @@ def test_uploads_with_the_key_of_the_owner(site):
         assert sorted(path.name for path in site.folder.rglob("*") if path.is_file())[1:] == ["node", "uploaded.json"]
         assert key not in client.get(PREFIX).text
 
+        store = Store.from_environment()
+        for address, changed in (("https://test.sun.example", True), ("", False)):
+            store.change(store.read()[0], "miniUpload", lambda before: clean("miniUpload", {"testOrigin": address}, before))
+            assert client.get(PREFIX).json()["mini"]["changed"] is changed
         BRAND.name = "别的名称"
         assert client.get(PREFIX).json()["mini"]["changed"] is True
         # The tool stays; WeChat's refusal is said in words.

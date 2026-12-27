@@ -205,15 +205,17 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
         <template v-else>
           <p>小程序使用本站的名称“{{ saved.site.name }}”和网址，AppID 是 {{ mini!.appId }}。</p>
           <p v-if="mini!.trialOnly" class="notice" data-mini-trial>这里是测试网站，上传后只能设为体验版试用，请不要提交审核。给用户用的正式版，要在正式网站的总后台上传。</p>
+          <p v-if="mini!.testOrigin" data-mini-test-origin>正式版连接本站，体验版连接测试网站 {{ mini!.testOrigin }}。从这里上传一次就够了，不用再到测试网站上传。</p>
+          <p v-if="mini!.trialCodesConflict" class="notice error" role="alert" data-mini-conflict>服务器上还开着审核期间用的体验版登录（YHCPOWER_MINI_TRIAL_CODES=1）。现在体验版连接的是测试网站，本站的登录码会扫不开。小程序发布以后，请在服务器上去掉这一项；还没有发布时，先到系统配置清空“测试网站的网址”，再重新上传。</p>
           <dl><dt>当前版本</dt><dd>{{ mini!.version ?? '没有读取到' }}</dd>
             <template v-if="mini!.description"><dt>上传时的描述</dt><dd data-mini-description>{{ mini!.description }}</dd></template>
             <dt>上次上传</dt><dd data-mini-uploaded>{{ mini!.uploaded ? `${mini!.uploaded.version}，${beijing(mini!.uploaded.uploadedAt)}，${mini!.uploaded.by}` : '还没有从这里上传' }}</dd></dl>
           <p v-if="miniRunning" role="status" data-mini-running>{{ miniProgress }}。可以离开这个页面，不影响上传。</p>
           <progress v-if="miniRunning" :value="mini!.job!.percent ?? undefined" max="100" aria-label="上传进度"></progress>
           <p v-else-if="mini!.job?.state === 'FAILED'" class="notice error" role="alert" data-mini-result>{{ reason(mini!.job.message ?? '') }}</p>
-          <p v-else-if="mini!.job" class="notice" role="status" data-mini-result>已上传到微信。请打开<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>的“版本管理”，把 {{ mini!.uploaded?.version }} 设为体验版，用手机试用{{ mini!.trialOnly ? '' : '，没有问题再提交审核' }}。</p>
+          <p v-else-if="mini!.job" class="notice" role="status" data-mini-result>已上传到微信。请打开<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">微信公众平台</a>的“版本管理”，把 {{ mini!.uploaded?.version }} 设为体验版，用手机试用{{ mini!.trialOnly ? '' : mini!.testOrigin ? '（体验版连接测试网站），没有问题再提交审核' : '，没有问题再提交审核' }}。</p>
           <template v-if="mini!.uploaded && mini!.version && !miniRunning">
-            <p v-if="mini!.changed" data-mini-changed>上次上传后，小程序或本站的名称、网址有变化，请重新上传 {{ mini!.version }}。</p>
+            <p v-if="mini!.changed" data-mini-changed>上次上传后，小程序、名称或网址有变化，请重新上传 {{ mini!.version }}。</p>
             <p v-else-if="mini!.uploaded.version !== mini!.version" data-mini-behind>系统已经是 {{ mini!.version }}，上传到微信的是 {{ mini!.uploaded.version }}。小程序的内容没有变化，可以继续用。想让版本号一致，点“上传到微信”。</p>
             <p v-else class="muted" data-mini-same>上传到微信的版本和系统一致。</p>
           </template>
@@ -229,7 +231,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
               <li>生成“上传密钥”并下载密钥文件。密钥只在生成时能下载，丢了就重置一次。</li>
               <li>用记事本打开密钥文件，复制全部内容，填到本站<a href="#/site-config">系统配置</a>的“小程序上传密钥”。<b data-mini-key-state>{{ mini!.uploadKey ? '已完成' : '未完成' }}</b></li>
               <li>回到“小程序代码上传”，在“IP 白名单”里加入这台服务器的公网 IP。不知道 IP 时，先点一次“上传到微信”，提示里会写出来。</li>
-              <li>在“开发管理”的服务器域名里，把 {{ saved.site.origin }} 加入“request 合法域名”，再加入“业务域名”。业务域名的校验文件填到<a href="#/site-config">系统配置</a>。</li>
+              <li>在“开发管理”的服务器域名里，把 {{ saved.site.origin }}{{ mini!.testOrigin ? ` 和 ${mini!.testOrigin}` : '' }} 加入“request 合法域名”，再加入“业务域名”。业务域名的校验文件填到<a href="#/site-config">系统配置</a>。</li>
             </ol>
             <h4>每次上传</h4>
             <ol>

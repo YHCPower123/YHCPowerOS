@@ -23,7 +23,7 @@ const languages = [{ code: 'zh-CN', name: '中文', ready: true }, { code: 'en',
 const contents = [{ name: '产品图片、3D 模型和 3D 场景', ready: true, sizeBytes: 17 * 1048576 }, { name: '知识库图片', ready: false, sizeBytes: 0 }];
 const limits = { enabled: true, account: 3, address: 10, gigabytes: 20, times: 4, bytes: 1100 * 1048576 };
 const none = { limits, disks: { any: true, version: '0.1.94', behind: [] }, options, countries, languages, contents, advanced: [{ code: 'SCENES', name: '高级 3D 场景', ready: false }], sampleReady: false, examplesReady: false, packages: [], keep: 5, space: { used: 0, each: 0, free: 1e10 }, storage: { state: 'NONE', percent: null, message: null }, available: { version: '0.1.94', builtAt: null, sizeBytes: 1 }, outdated: null, package: null, published: null, previous: null, job: null, automatic: 'WAITING' };
-const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
+const small = { ready: true, appId: 'wx00000000000000aa', uploadKey: true, trialOnly: false, testOrigin: null, trialCodesConflict: false, version: '0.1.96', description: '0.1.96 更新：电价更清楚', changed: false, job: null, uploaded: null };
 const idle = { mini: small, updater: 'READY', checking: false, checkedAt: null, desktop: none,
   site: { name: '晴天能源', origin: 'https://sun.example', current: { release: 'aaaaaaa', version: '0.1.94', builtAt: null }, available: null } };
 const running = { state: 'RUNNING', step: 'DOWNLOAD', version: '0.1.94', percent: 40, received: '90 MB', message: null };
@@ -123,6 +123,19 @@ it('names what is missing for the mini program and warns on a test site', async 
   await flushPromises();
   expect(page.find('[data-mini-missing]').exists()).toBe(true);
   expect(page.find('[data-mini-upload]').exists()).toBe(false);
+});
+
+it('says which site the trial version works with, and warns about codes that would open the wrong one', async () => {
+  server([{ ...idle, mini: small }]);
+  let page = show('mini');
+  await flushPromises();
+  expect(page.find('[data-mini-test-origin]').exists() || page.find('[data-mini-conflict]').exists()).toBe(false);
+  server([{ ...idle, mini: { ...small, testOrigin: 'https://test.example', trialCodesConflict: true } }]);
+  page = show('mini');
+  await flushPromises();
+  expect(page.get('[data-mini-test-origin]').text()).toContain('体验版连接测试网站 https://test.example');
+  expect(page.get('[data-mini-conflict]').text()).toContain('YHCPOWER_MINI_TRIAL_CODES=1');
+  expect(page.get('[data-mini-steps]').text()).toContain('和 https://test.example 加入');
 });
 
 it('shows cards first, with what is left to do', async () => {

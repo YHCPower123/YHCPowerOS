@@ -84,6 +84,8 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
 
         def make(before):
             value = clean(section, body.values, before)
+            if value.get("testOrigin") == origin:
+                raise ConfigError("INPUT:testOrigin")
             if value:
                 verify(section, value, environment)
             return value

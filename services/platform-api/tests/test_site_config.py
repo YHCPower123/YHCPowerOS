@@ -81,6 +81,17 @@ def test_an_empty_secret_keeps_the_saved_one_and_removing_goes_back_to_the_serve
     assert "YHCPOWER_PRODUCTION_MINI_PRODUCT" not in names
 
 
+def test_the_address_of_the_test_site(site):
+    private = rsa.generate_private_key(65537, 2048).private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()).decode()
+    client = admin(site)
+    for address in (ORIGIN, ORIGIN + "/", "http://test.example.com", "https://test.example.com/path", "test.example.com"):
+        assert save(client, "miniUpload", {"privateKey": private, "testOrigin": address}, 0).json()["detail"] == "SITE_CONFIG_INPUT:testOrigin"
+    answer = save(client, "miniUpload", {"privateKey": private, "testOrigin": "https://test.example.com/"}, 0).json()
+    assert answer["sections"]["miniUpload"] == {"source": "ADMIN", "values": {"testOrigin": "https://test.example.com"}, "kept": ["privateKey"]}
+    answer = save(client, "miniUpload", {"privateKey": "", "testOrigin": ""}, 1).json()
+    assert answer["sections"]["miniUpload"] == {"source": "ADMIN", "values": {}, "kept": ["privateKey"]}
+
+
 def test_payment_keys_are_taken_with_or_without_a_frame(site, tmp_path):
     ours, theirs = rsa.generate_private_key(65537, 2048), rsa.generate_private_key(65537, 2048)
     private = ours.private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption()).decode()

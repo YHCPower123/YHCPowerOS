@@ -36,6 +36,10 @@ test('without a test site every version belongs to the one site, and without a p
      launch(env,'wx00000000000000aa');
      assert.deepEqual([app.origin,app.released,app.trial,app.energyAlarmEnabled],['https://sun.example',true,false,false]);
    }
+   Object.assign(own,{testOrigin:'https://test.sun.example'});
+   for(const [env,origin] of [['release','https://sun.example'],['trial','https://test.sun.example'],['develop','https://test.sun.example']]){
+     launch(env,'wx00000000000000aa');assert.equal(app.origin,origin);
+   }
    Object.assign(own,{origin:'',testOrigin:'https://test.sun.example'});
    launch('release','wx00000000000000aa');assert.equal(app.miniEntryEnabled,false);
    launch('trial','wx00000000000000aa');assert.deepEqual([app.origin,app.trial],['https://test.sun.example',true]);
