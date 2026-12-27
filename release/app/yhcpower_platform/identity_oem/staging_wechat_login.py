@@ -132,6 +132,8 @@ class StagingWechatLogin:
         self.identity = identity or WechatIdentityClient.from_staging_credentials()
         self.sms = sms or AliyunSms()
         self._follow_checks = {}
+        self._drawn = {}  # One login code each for the site and the admin, drawn ahead. Used once.
+        self._drawing = {}
         self.admin_identity = admin_identity
         self.admin_staff = None  # Set by the application: who else may sign in to the admin site.
         if mini_product and not mini_release and origin != ORIGIN:
@@ -169,21 +171,18 @@ class StagingWechatLogin:
     async def start(self, *, admin=False, separate_mobile=False, web=False):
         if admin and self.admin_identity is None and not (self.admin_mini and self.admin_staff):
             raise DemoError(404, "WECHAT_LOGIN_UNAVAILABLE")
-        challenge_id = secrets.token_hex(16)
-        if admin:
-            challenge_id = ADMIN_CHALLENGE_PREFIX + challenge_id[len(ADMIN_CHALLENGE_PREFIX):]
-        else:
-            challenge_id = self.product_challenge_id(challenge_id)
+        challenge_id, image = self._drawn.pop(admin, None) or (self._new_challenge_id(admin), None)
         proof = secrets.token_urlsafe(32)
         if self.admin_mini if admin else self.mini_product:
             prefix = "mini-admin-" if admin else "mini-"
             body = {"id":challenge_id, "proof":token_hash(proof), "web":web}
             result = await self.repository.call(prefix+"start",body)
             try:
-                image = await asyncio.to_thread(self.identity.mini_login_qr,challenge_id)
+                image = image or await asyncio.to_thread(self.identity.mini_login_qr,challenge_id)
             except WechatIdentityError:
                 await self.repository.call(prefix+"cancel",body)
                 raise DemoError(503,"MINI_LOGIN_UNAVAILABLE") from None
+            self._draw_ahead(admin)
             return {**result, "mode":"mini-program", "challengeId":challenge_id, "proof":proof,
                     "scanPath":"pages/workspace/index", "qrImage":image}
         result = await self.repository.call("start", {"id": challenge_id, "proof": token_hash(proof)})
@@ -191,6 +190,29 @@ class StagingWechatLogin:
         path = f"{prefix}/scan/{challenge_id}"
         return {**result, "mode": "official-account", "challengeId": challenge_id,
                 "proof": proof, "scanPath": path, "qrImage": qr(self.origin + path)}
+
+    def _new_challenge_id(self, admin):
+        challenge_id = secrets.token_hex(16)
+        return ADMIN_CHALLENGE_PREFIX + challenge_id[len(ADMIN_CHALLENGE_PREFIX):] if admin else self.product_challenge_id(challenge_id)
+
+    def _draw_ahead(self, admin):
+        """WeChat takes up to a second to draw a code, so the next visitor's is asked for now.
+
+        It holds only a random number, which means nothing until a sign-in starts with it, and it does not expire.
+        """
+        if admin in self._drawing or admin in self._drawn:
+            return
+
+        async def draw():
+            challenge_id = self._new_challenge_id(admin)
+            try:
+                self._drawn[admin] = challenge_id, await asyncio.to_thread(self.identity.mini_login_qr, challenge_id)
+            except WechatIdentityError:
+                pass  # The next visitor's code is then drawn on request.
+            finally:
+                del self._drawing[admin]
+
+        self._drawing[admin] = asyncio.create_task(draw())
 
     async def web_start(self):
         return await self.start(web=True)

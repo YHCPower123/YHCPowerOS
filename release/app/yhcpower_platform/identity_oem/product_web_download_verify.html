@@ -7,22 +7,27 @@
 <link rel="icon" href="/workspace/brand.png" type="image/png">
 <style nonce="__NONCE__">
   :root{font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#142d46;background:#f4f8fb}
-  body{margin:0;padding:1rem}
-  main{box-sizing:border-box;width:min(100%,35rem);margin:clamp(1rem,6dvh,4rem) auto;padding:clamp(1rem,5vw,2rem);border:1px solid #d3e0ed;border-radius:1rem;background:#fff}
-  h1{font-size:1.45rem;line-height:1.3}
-  a{color:#245b90}
-  iframe{display:block;width:100%;height:30rem;border:0}
-  .download{font:inherit;border:0;cursor:pointer;display:inline-block;padding:.5rem 1rem;border-radius:.45rem;background:#225c9d;color:#fff;text-decoration:none}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:1rem;background-image:linear-gradient(#d7e3ef32 1px,transparent 1px),linear-gradient(90deg,#d7e3ef32 1px,transparent 1px);background-size:32px 32px}
+  main{width:min(100%,24rem);padding:2rem 1.5rem 1.5rem;text-align:center;border:1px solid #d3e0ed;border-radius:1.15rem;background:#fff;box-shadow:0 18px 48px #183c641a}
+  .logo{width:3.25rem;height:3.25rem;object-fit:contain}
+  h1{margin:.5rem 0 .25rem;font-size:1.35rem;line-height:1.3}
+  #status{margin:0 0 1.25rem;color:#526f89}
+  a{color:#155b93;text-underline-offset:.2em} :focus-visible{outline:2px solid #155b93;outline-offset:3px}
+  iframe{display:block;width:100%;height:17rem;border:0}
+  .download{font:inherit;min-height:2.75rem;border:0;cursor:pointer;padding:.5rem 1.5rem;border-radius:.6rem;background:#155b93;color:#fff}
+  .back{margin:1.25rem 0 0;font-size:.9rem}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <a href="/download">返回下载页</a>
+  <img class="logo" src="/workspace/brand.png" alt="">
   <h1>备用下载</h1>
   <p id="status" role="status">正在准备…</p>
   <iframe id="login" title="微信扫码登录" hidden></iframe>
   <button id="download" class="download" type="button" hidden>下载安装包</button>
+  <p class="back"><a href="/download">返回下载页</a></p>
 </main>
 <script nonce="__NONCE__">
   const status = document.querySelector('#status');
@@ -40,7 +45,7 @@
       if (response.status === 401) {
         login.src = '/login?inline=1';
         login.hidden = false;
-        status.textContent = '请用微信扫码验证，验证后就可以下载。';
+        status.textContent = '微信扫码验证后就可以下载。';
         return;
       }
       login.hidden = true;
@@ -52,7 +57,7 @@
       if (!response.ok) throw new Error(String(response.status));
       const value = await response.json();
       download.hidden = !value.open;
-      status.textContent = value.open ? `已通过验证，可以下载了。每人每天最多 ${value.account} 次。` : full;
+      status.textContent = value.open ? `验证通过，每人每天最多下载 ${value.account} 次。` : full;
     } catch {
       status.textContent = '暂时无法下载，请稍后刷新本页，或返回下载页选择其他方式。';
     }
@@ -77,7 +82,9 @@
     }
   });
   window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.source === login.contentWindow && event.data?.type === 'yhcpower-signed-in') prepare();
+    if (event.origin !== location.origin || event.source !== login.contentWindow) return;
+    if (event.data?.type === 'yhcpower-signed-in') prepare();
+    if (event.data?.type === 'yhcpower-login-size') login.style.height = event.data.height + 'px';
   });
   prepare();
 </script>

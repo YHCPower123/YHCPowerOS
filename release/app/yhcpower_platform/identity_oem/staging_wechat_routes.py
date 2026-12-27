@@ -53,7 +53,7 @@ def create_staging_wechat_router(login, *, production: bool = False, admin_only=
         template = Path(__file__).with_name("mini_invite.html").read_text(encoding="utf-8")
         return HTMLResponse(template.replace("__NONCE__", nonce).replace("__IMAGE__", image), headers={
             **HEADERS, "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
-            f"form-action 'none'; img-src data:; style-src 'nonce-{nonce}'",
+            f"form-action 'none'; img-src 'self' data:; style-src 'nonce-{nonce}'",
         })
 
     if promotion_guard is not None and not admin_only:

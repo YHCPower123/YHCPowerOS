@@ -65,6 +65,7 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
     "signing": (Field("email", r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"),  # read by desktop_signing.py
                 # What the QR code says, or the secret in it. Shorter ones are Certum's codes for activating a phone.
                 Field("secret", r"otpauth://totp/[ -~]*[?&]secret=[A-Za-z2-7]{26,256}(=|%3D)*(&[ -~]*)?|[A-Za-z2-7]{26,256}=*", secret=True)),
+    "publish": (Field("token", r"github_pat_[A-Za-z0-9_]{40,300}", secret=True),),  # read by stable_publish.py, only on the author's test site
     "verification": (),  # File names and their contents, which are public anyway.
 }
 
@@ -194,7 +195,7 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
         put(folder, "mini-program.json", dict(value))
         switch = "YHCPOWER_PRODUCTION_MINI_PRODUCT" if production else "YHCPOWER_STAGING_MINI_PRODUCT"
         return {} if switch in environment else {switch: "1"}
-    if section in ("miniUpload", "storage", "signing"):
+    if section in ("miniUpload", "storage", "signing", "publish"):
         return {}
     if section == "sms":
         put(folder, "aliyun-sms.json", dict(value))

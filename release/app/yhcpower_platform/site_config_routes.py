@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .admin_staff.routes import person_of
 from .identity_oem.product_commerce import ALIPAY_NOTIFY_PATH, NOTIFY_PATH
 from .identity_oem.service_account_welcome import CALLBACK
+from . import stable_publish
 from .site_config import APPLIED, MAX_VALUE, ON_SERVER, SECTIONS, VERIFICATION, VERIFICATION_FILE, ConfigError, Store, clean, verify
 
 PREFIX = "/api/v2/admin/system/site-config"
@@ -57,6 +58,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
         return {
             "revision": revision, "applied": environment.get(APPLIED) == str(revision), "origin": origin,
             "addresses": {"official": origin + CALLBACK, "wechatPay": origin + NOTIFY_PATH, "alipay": origin + ALIPAY_NOTIFY_PATH},
+            "publisher": stable_publish.publishes(environment),
             "alipaySandbox": environment.get("YHCPOWER_ENVIRONMENT") != "production",
             "sections": {name: {
                 "source": "ADMIN" if name in sections else "SERVER" if name in by_hand else "NONE",
@@ -67,7 +69,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
         }
 
     def known(section: str) -> str:
-        if section not in SECTIONS:
+        if section not in SECTIONS or section == "publish" and not stable_publish.publishes(environment):
             raise HTTPException(404, "SITE_CONFIG_SECTION")
         return section
 
@@ -110,7 +112,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
     async def check(request: Request, response: Response, section: str):
         person_of(request)
         response.headers["Cache-Control"] = "no-store"
-        if section not in ("official", "mini", "storage", "signing"):
+        if section not in ("official", "mini", "storage", "signing", "publish"):
             raise HTTPException(404, "SITE_CONFIG_SECTION")
         try:
             _, sections = store().read()
@@ -121,6 +123,8 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
         if section == "storage":
             from .object_storage import ObjectStorage
             return {"result": await ObjectStorage(sections[section]).check()}
+        if section == "publish":
+            return {"result": await asyncio.to_thread(stable_publish.check, sections[section]["token"])}
         if section == "signing":
             from . import desktop_signing
             updater = environment.get("YHCPOWER_UPDATER_DIR")
