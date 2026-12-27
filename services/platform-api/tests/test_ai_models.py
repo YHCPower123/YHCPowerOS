@@ -63,8 +63,6 @@ def app_and_transport(tmp_path, monkeypatch, calls, article_state=None):
 
     async def complete(url, key, payload):
         calls.append((url, key, payload))
-        if isinstance(payload["messages"][-1]["content"], list):
-            return '{"month":"2026-03","totalKwh":"1200","bandKwh":["12",null,null,null,null],"bandPrices":[null,null,null,null,null]}'
         return '{"kind":"KNOWLEDGE","text":"功率表示能量转换的速率。","citations":[1,999]}'
 
     return httpx.ASGITransport(app=app), complete
@@ -174,7 +172,7 @@ def test_only_admin_can_write_and_read_settings_never_returns_keys(tmp_path, mon
     asyncio.run(run())
 
 
-def test_knowledge_cites_only_authorized_excerpts_and_bills_follow_mime(tmp_path, monkeypatch):
+def test_knowledge_cites_only_authorized_excerpts(tmp_path, monkeypatch):
     async def run():
         calls = []
         transport, complete = app_and_transport(tmp_path, monkeypatch, calls)
@@ -190,54 +188,6 @@ def test_knowledge_cites_only_authorized_excerpts_and_bills_follow_mime(tmp_path
             assert chat.json()["citations"][0]["version"] == 2
             assert "OEM SECRET MARKER" not in str(calls[0])
             assert "完整正文" not in str(calls[0])
-            parsed = await client.post(ROOT + "/bill", content=b"\x89PNG\r\n\x1a\nsynthetic",
-                                       headers={**member, "content-type": "image/png"})
-            assert parsed.status_code == 200 and parsed.json()["bandKwh"][1] is None
-            pdf = await client.post(ROOT + "/bill", content=b"%PDF-1.4\nsynthetic",
-                                    headers={**member, "content-type": "application/pdf"})
-            assert pdf.status_code == 415 and pdf.json()["detail"] == "AI_BILL_LOCAL_PDF_REQUIRED"
-            assert calls[1][0] == "https://api.deepseek.com/chat/completions"
-            assert calls[1][2]["messages"][-1]["content"][1]["type"] == "image_url"
-            invalid = await client.post(ROOT + "/bill", content=b"fake", headers={**member, "content-type": "image/png"})
-            assert invalid.status_code == 415
-            assert len(calls) == 2
-    asyncio.run(run())
-
-
-def test_deepseek_bill_omits_provider_type_but_rejects_malformed_values(tmp_path, monkeypatch):
-    async def run():
-        transport, _ = app_and_transport(tmp_path, monkeypatch, [])
-        from yhcpower_platform import ai_models
-
-        candidate = {"month": "2026-11", "totalKwh": "2711",
-                     "bandKwh": [None, "1103", "907", "701", None],
-                     "bandPrices": [None, "0.9231", "0.6142", "0.3283", None]}
-        upstream = {"type": "electricity_bill", **candidate,
-                    "bandKwh": ["null", "1103", "907", "701", ""],
-                    "bandPrices": ["", "0.9231", "0.6142", "0.3283", "null"]}
-
-        async def complete(*args):
-            return json.dumps(upstream)
-
-        monkeypatch.setattr(ai_models, "complete", complete)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            assert (await client.put(ADMIN, json=configured(), headers={"x-test-role": "admin"})).status_code == 200
-
-            async def recognize():
-                return await client.post(ROOT + "/bill", content=b"\x89PNG\r\n\x1a\nsynthetic",
-                                         headers={"x-test-role": "member", "content-type": "image/png"})
-
-            parsed = await recognize()
-            assert parsed.status_code == 200
-            assert parsed.json() == {**candidate, "provider": "deepseek", "model": "deepseek-flash", "ruleVersion": 1}
-
-            upstream["bandKwh"][0] = "0"
-            assert (await recognize()).json()["bandKwh"][0] == "0"
-
-            upstream["bandKwh"] = [None, "1103 kWh", "907", "701", None]
-            invalid = await recognize()
-            assert invalid.status_code == 502
-            assert invalid.json()["detail"] == "AI_PROVIDER_RESPONSE_INVALID"
     asyncio.run(run())
 
 

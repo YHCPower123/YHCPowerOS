@@ -765,7 +765,8 @@ def test_wallet_reservations_debit_once_release_failure_and_reclaim_expiry(owned
             assert (await commerce.overview(owner))["balance"] == 263
             overdue = await wallet.begin_chat(TOKEN)
             await admin.execute("UPDATE public.product_wallet_hold SET expires_at=now() WHERE receipt_id=$1", overdue[0])
-            reopened = await wallet.begin_chat(TOKEN)
+            # An electricity bill is charged by the same rule and named in the list of charges.
+            reopened = await wallet.begin_chat(TOKEN, "bill")
             assert (await commerce.overview(owner))["balance"] == 0
             with pytest.raises(HTTPException, match="BILLING_UNAVAILABLE"):
                 await wallet.finish_chat(overdue, usage, delivered=True)
@@ -773,6 +774,8 @@ def test_wallet_reservations_debit_once_release_failure_and_reclaim_expiry(owned
             assert await wallet.finish_chat(reopened, above_old_limit, delivered=True) == 47
             final = await commerce.overview(owner)
             assert final["balance"] == 47
+            listed = await billing.list(owner, delivered_only=True, limit=10, offset=0)
+            assert sorted(row["operation"] for row in listed) == ["bill", "chat"]
             assert sorted(entry["delta"] for entry in final["ledger"]) == [-216, -37, 300]
 
     asyncio.run(run())

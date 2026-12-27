@@ -1183,11 +1183,7 @@ impl LoopbackAccess {
   } else { self.profile.origin };
   let url=format!("{origin}/api/v2/ai/{path}");
   let request=if let Some((mime,bytes))=file {
-   let request=client.post(url).header(reqwest::header::CONTENT_TYPE,mime).body(bytes);
-   match data.as_ref().and_then(|value|value.get("ruleVersion")).and_then(Value::as_u64) {
-    Some(version) if operation=="bill" => request.header("x-yhc-ai-rule-version",version.to_string()),
-    _ => request,
-   }
+   client.post(url).header(reqwest::header::CONTENT_TYPE,mime).body(bytes)
   } else if let Some(body)=data {client.post(url).json(&body)} else {client.get(url)};
   let request = match account_token {
    Some(token) if matches!(operation, "chat" | "knowledge/check" | "bill" | "bill-archive-review" | "load" | "site-recognize" | "site-render") =>
@@ -1197,7 +1193,7 @@ impl LoopbackAccess {
   let response=async {
    let render=operation=="site-render";
    let max_bytes=if render{8*1024*1024+512}else{256*1024};
-   let mut response=request.timeout(Duration::from_secs(if render{55}else{48})).send().await.map_err(|_|"AI_NETWORK_FAILED")?;
+   let mut response=request.timeout(Duration::from_secs(if render{55}else if operation=="bill"{140}else{48})).send().await.map_err(|_|"AI_NETWORK_FAILED")?;
    let status=response.status();
    let source_points_low=operation=="chat"&&response.headers().get("x-yhc-source-points-low").is_some_and(|value|value=="1");
    let mut bytes=Vec::new();

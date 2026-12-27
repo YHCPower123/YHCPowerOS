@@ -140,7 +140,7 @@ def test_live_chat_warns_below_the_recharge_threshold():
     class Wallet:
         balance = 1000
 
-        async def begin_chat(self, token):
+        async def begin_chat(self, token, operation):
             return object()
 
         async def finish_chat(self, hold, calls, *, delivered):

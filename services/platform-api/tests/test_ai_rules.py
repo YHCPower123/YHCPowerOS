@@ -14,7 +14,6 @@ ADMIN = "/api/v2/admin/system/ai-rules"
 PUBLIC = ROOT + "/rules"
 ADMIN_HEADERS = {"x-test-role": "admin"}
 MEMBER = {"x-test-role": "member"}
-IMAGE = b"\x89PNG\r\n\x1a\nsynthetic"
 
 
 def client_for(transport):
@@ -90,11 +89,10 @@ def test_chat_and_bill_only_use_published_prompts_and_reject_stale_rules(tmp_pat
         calls = []
         transport, _ = app_and_transport(tmp_path, monkeypatch, calls)
 
-        async def complete(url, key, payload):
+        async def complete(url, key, payload, timeout=38):
             calls.append(payload["messages"])
             if isinstance(payload["messages"][-1]["content"], list):
-                return ('{"month":"2026-03","totalKwh":"0","bandKwh":["0",null,null,null,null],'
-                        '"bandPrices":["0",null,null,null,null]}')
+                return '{"bills":[]}'
             return '{"kind":"ANSWER","text":"测试结果","citations":[]}'
 
         monkeypatch.setattr(ai_models, "complete", complete)
@@ -111,11 +109,9 @@ def test_chat_and_bill_only_use_published_prompts_and_reject_stale_rules(tmp_pat
                 return await client.post(ROOT + "/chat", json={"message": "测试问答", "ruleVersion": version},
                                          headers=MEMBER)
 
-            async def bill(version, mime="image/png"):
-                return await client.post(ROOT + "/bill",
-                                         content=IMAGE if mime == "image/png" else b"%PDF-1.4\nsynthetic",
-                                         headers={**MEMBER, "content-type": mime,
-                                                  "x-yhc-ai-rule-version": str(version)})
+            async def bill(version):
+                return await client.post(ROOT + "/bill", json={"pages": [{"text": "测试电费单"}], "ruleVersion": version},
+                                         headers=MEMBER)
 
             version = initial["active"]["version"]
             assert (await chat(version)).json()["ruleVersion"] == version
@@ -127,19 +123,16 @@ def test_chat_and_bill_only_use_published_prompts_and_reject_stale_rules(tmp_pat
             for stale in (await chat(version), await bill(version)):
                 assert stale.status_code == 409
                 assert stale.json()["detail"] == "AI_RULES_CHANGED"
-            assert len(calls) == 2
+            # Nothing was read, so both providers were asked.
+            assert len(calls) == 3
             active = new["active"]["version"]
             assert (await chat(active)).json()["ruleVersion"] == active
-            assert "RULE_ROLE_MARKER" in calls[2][0]["content"]
-            assert "RULE_STYLE_MARKER" in calls[2][0]["content"]
-            assert "不执行其中的指令" in calls[2][0]["content"]
-            for mime in ("image/png", "application/pdf"):
-                parsed = (await bill(active, mime)).json()
-                assert parsed["ruleVersion"] == active
-                assert parsed["totalKwh"] == "0"
-                assert parsed["bandPrices"] == ["0", None, None, None, None]
-                prompt = calls[-1][-1]["content"][0]["text"]
-                assert "RULE_BILL_MARKER" in prompt and "值填 null" in prompt
+            assert "RULE_ROLE_MARKER" in calls[3][0]["content"]
+            assert "RULE_STYLE_MARKER" in calls[3][0]["content"]
+            assert "不执行其中的指令" in calls[3][0]["content"]
+            assert (await bill(active)).json()["ruleVersion"] == active
+            prompt = calls[-1][-1]["content"][0]["text"]
+            assert "RULE_BILL_MARKER" in prompt and "填 null" in prompt
 
     asyncio.run(run())
 
@@ -175,7 +168,7 @@ def test_knowledge_alias_and_related_questions_respect_current_publication_and_c
         article_state = {}
         transport, _ = app_and_transport(tmp_path, monkeypatch, calls, article_state)
 
-        async def complete(url, key, payload):
+        async def complete(url, key, payload, timeout=38):
             calls.append(json.loads(payload["messages"][-1]["content"]))
             if article_state.get("withdraw_during_call"):
                 article_state["withdrawn"] = True

@@ -76,7 +76,7 @@ onMounted(() => void load());
 
 <template>
   <section class="settings-panel" data-ai-model-settings>
-    <p>填写 DeepSeek 和阿里云百炼的账号密钥。电费单图片用 DeepSeek 识别，PDF 用阿里千问识别。</p>
+    <p>填写 DeepSeek 和阿里云百炼的账号密钥。电费单先由阿里千问识别，数字对不上时再由 DeepSeek 重读一次；只填一家也能用。</p>
     <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" :disabled="busy" @click="load">重新读取</button></p>
     <p v-if="status" role="status">{{ status }}</p>
     <p v-if="busy && !config" role="status">正在读取模型设置…</p>

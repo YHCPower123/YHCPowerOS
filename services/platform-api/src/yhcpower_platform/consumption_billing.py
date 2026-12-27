@@ -453,8 +453,8 @@ def metered_ai_route(repository):
                 local = getattr(repository, "simulate_local", False) and operation in {
                     "chat", "bill", "bill-archive-review", "load"}
                 wallet = getattr(repository, "live_wallet", None)
-                if wallet is not None and operation == "chat":
-                    hold = await wallet.begin_chat(token)
+                if wallet is not None and operation in ("chat", "bill"):
+                    hold = await wallet.begin_chat(token, operation)
                     if hold is not None:
                         calls = request.state.billing_model_calls = []
                         try:

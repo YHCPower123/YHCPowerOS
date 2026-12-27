@@ -19,6 +19,7 @@ import {retainWorkbookForAdoption} from './application/workbookSourceAdoption';
 import { newProjectBusinessMonth } from './application/projectCreationDefaults';
 import { inspectDesktopMeterLoadBatch, isDesktopMeterLoadArchiveCandidate } from "./infrastructure/desktopLoadArchive";
 import {readerProblem} from './infrastructure/billReader';
+import BillSendDialog from './components/BillSendDialog.vue';
 import {prepareDesktopMaterial,type DesktopMaterialPreview} from './infrastructure/desktopMaterialPreview';
 import {matchCurrentAttachment} from './application/materialAttachmentMatch';
 import { openRecognitionSession } from "./application/dataRecognitionPlugin";
@@ -1709,6 +1710,7 @@ async function stageWorkbook(id:number,candidateId:string,confirmed=false){
 
 function meterBillReview(data:BillZipReviewData, numbers:readonly string[], period:LoadPeriod):MeterBillReview{
   const {matches,issues}=matchMeterBills(data.meters,numbers,period);
+  if(data.interrupted)issues.push(data.interrupted);
   if(data.unreadablePdfs)issues.push(`${data.unreadablePdfs} 份电费单未识别，请核对原件。`);
   for(const page of data.needsReview??[])issues.push(`${page.file} 第 ${page.page} 页需人工复核。`);
   if(!matches.length)issues.push('没有可采用的账单，请核对表计资产编号与账期。');
@@ -4684,6 +4686,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     :methods-unavailable="updateWorkflow?.methodSupport === 'UNSUPPORTED'"
     @close="closeUpdatePanel" @check="runUpdates" @install="installSoftware" />
   </AppShell>
+  <BillSendDialog />
   <AccessGuide :request="accessRequest" @close="accessRequest = null" />
   <MembershipDialog :request="membershipRequest" :account="productAccountState" @close="membershipRequest = null" @login="signInForMembership"
     @opened="membershipOpened" @team-services="membershipRequest = null; openTeamPlan(screen === 'knowledge' ? 'knowledge' : 'library')" />

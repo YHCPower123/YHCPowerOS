@@ -68,7 +68,7 @@ function stageBillZip(meter:BillZipMeter){
   editedEnergyMonths.add(candidate.month);
   candidate.bandPrices.forEach((price,i)=>{if(price!==null)editedPriceCells.add(candidate.month+':'+i);});
  }
- zipNote.value=`已预填尾号 ${meter.suffix}（${meter.number}）的 ${imported.length} 个月账单，请核对后采用。`;
+ zipNote.value=`已预填${meter.number?`尾号 ${meter.suffix}（${meter.number}）的`:''} ${imported.length} 个月账单，请核对后采用。`;
  if(adoption.billingCapacityKva)zipNote.value+=` 计费容量 ${billNumber(adoption.billingCapacityKva)} kVA，可补填项目变压器容量。`;
  const demandMonths=imported.filter(row=>row.maxDemandKw!=null&&row.basicChargeMethod!=='CAPACITY'&&row.basicChargeMethod!==null).length;
  if(demandMonths)zipNote.value+=` 已按账单预填 ${demandMonths} 个月最大需量，对应月份选用需量计费。`;
@@ -78,7 +78,7 @@ function stageBillZip(meter:BillZipMeter){
 function stageRecognizedBill(meter:BillZipMeter){
  if(!props.meteringPoint&&!props.allowFirstMeter)return;
  if(!stageBillZip(meter))return;
- if(!props.meteringPoint)firstMeterNumber.value=meter.number;
+ if(!props.meteringPoint&&meter.number)firstMeterNumber.value=meter.number;
  if(meter.months.some(row=>row.bandPrices.some(price=>price!==null)))priceEdited();
  view.value='ENERGY';
  error.value='';aiOpen.value=false;

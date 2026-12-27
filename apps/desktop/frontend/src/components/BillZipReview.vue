@@ -174,6 +174,7 @@ function confirm(auto=false) {
       <p v-if="archiveIntent==='MEASURED_ONLY' && multiple && !perMeterReady" class="zip-review-warning">
         {{anyMeasured?'仅测算已核实独立实测的计量点，其余保留账单。':'暂未核实各表独立实测。本次可保留账单，不会用模拟替代。'}}
       </p>
+      <p v-if="data.interrupted" class="zip-review-warning" role="status">{{ data.interrupted }}</p>
       <p v-if="data.unreadablePdfs" class="zip-review-warning" role="status">{{ data.unreadablePdfs }} 份文件未识别到账单，请核对原件。</p>
       <ul v-if="data.needsReview?.length" class="zip-review-warning" aria-label="待人工复核的页面">
         <li v-for="(source, index) in data.needsReview" :key="index">{{ source.file }} 第 {{ source.page }} 页需人工复核，未计入汇总。</li>

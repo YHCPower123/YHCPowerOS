@@ -375,7 +375,9 @@ async fn request_desktop_site_visual_ai(
 #[tauri::command]
 async fn inspect_desktop_bill_archives(app: tauri::AppHandle, archives: Vec<String>, document: Option<load_runtime::BillDocument>) -> Result<serde_json::Value, String> {
     let resources = app.path().resource_dir().map_err(|_| "BILL_ZIP_READER_UNAVAILABLE")?;
-    let reader = bill_reader::ready(&app, &resources).await?;
+    // Text that was already taken from the file needs nothing that recognises pictures.
+    let text = document.as_ref().is_some_and(load_runtime::BillDocument::has_text);
+    let reader = if text { None } else { bill_reader::ready(&app, &resources).await? };
     tauri::async_runtime::spawn_blocking(move || load_runtime::inspect_bill_archives(&resources, reader, archives, document))
         .await.map_err(|_| "BILL_ZIP_INVALID")?
 }
@@ -384,27 +386,24 @@ async fn inspect_desktop_bill_archives(app: tauri::AppHandle, archives: Vec<Stri
 async fn recognize_desktop_ai_bill(
     state: tauri::State<'_, std::sync::Arc<loopback_access::LoopbackAccess>>,
     account: tauri::State<'_, std::sync::Arc<product_account::AccountAccess>>,
-    directory_epoch:u64,
-    account_epoch:u64,
-    mime: String,
-    data: String,
+    directory_epoch: u64,
+    account_epoch: u64,
+    pages: serde_json::Value,
     rule_version: Option<u64>,
 ) -> Result<serde_json::Value, String> {
-    use base64::Engine;
-    if !matches!(mime.as_str(), "image/jpeg" | "image/png" | "image/webp" | "application/pdf")
-        || data.len() > 2_796_204 {
+    if !pages.as_array().is_some_and(|pages| (1..=6).contains(&pages.len())) {
         return Err("AI_BILL_FORMAT".into());
     }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| "AI_BILL_FORMAT")?;
-    if bytes.is_empty() || bytes.len() > 2 * 1024 * 1024 {
-        return Err("AI_BILL_TOO_LARGE".into());
+    let body = serde_json::json!({"pages": pages, "ruleVersion": rule_version});
+    let lease = state.ai_lease()?;
+    if lease.0 != directory_epoch || account.epoch()? != account_epoch {
+        return Err("ACCOUNT_STALE_OPERATION".into());
     }
-    let lease=state.ai_lease()?;
-    if lease.0!=directory_epoch||account.epoch()?!=account_epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
-    let rule=rule_version.map(|version|serde_json::json!({"ruleVersion":version}));
-    let token=account.consumption_token(account_epoch)?;
-    let result=state.metered_ai_request(lease,"bill",rule,Some((mime,bytes)),token).await?;
-    if account.epoch()?!=account_epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
+    let token = account.consumption_token(account_epoch)?;
+    let result = state.metered_ai_request(lease, "bill", Some(body), None, token).await?;
+    if account.epoch()? != account_epoch {
+        return Err("ACCOUNT_STALE_OPERATION".into());
+    }
     Ok(result)
 }
 

@@ -76,7 +76,7 @@ export function requestsSiteDesign(message: string): boolean {
     || /(?:平面图|底图|厂房图).{0,24}(?:建模|识别成场地)/u.test(text);
 }
 
-export interface DesktopAiStatus { chat: boolean; image: boolean; pdf: boolean; directoryEpoch: number; accountEpoch: number }
+export interface DesktopAiStatus { chat: boolean; image: boolean; pdf: boolean; bill?: boolean; directoryEpoch: number; accountEpoch: number }
 
 export function aiFailure(reason: unknown): string {
   const code = String(reason);
@@ -90,8 +90,8 @@ export function aiFailure(reason: unknown): string {
   if (code.includes('AI_RULES_CHANGED')) return 'AI 规则有更新，请在工具库的「AI 问答规则」中更新后重试。';
   if (code.includes('STALE_OPERATION')) return '当前账号或连接已变化，请重新操作。';
   if (/AI_PROVIDER_LIMIT|AI_BUSY/.test(code)) return '模型服务繁忙或额度受限，请稍后重试。';
-  if (code.includes('AI_BILL_FORMAT')) return '文件内容与所选图片或 PDF 格式不符。';
-  if (code.includes('AI_BILL_TOO_LARGE')) return '请使用不超过 2 MiB 的单份电费单。';
+  if (code.includes('AI_BILL_FORMAT')) return '电费单文件无法打开，请换一份清晰、完整的文件。';
+  if (code.includes('AI_BILL_TOO_LARGE')) return '电费单图片太大，请分几次识别。';
   if (code.includes('AI_PROVIDER_RESPONSE_INVALID')) return '模型没有返回可用结果，请重试。';
   return 'AI 请求未完成，请检查连接后重试。';
 }

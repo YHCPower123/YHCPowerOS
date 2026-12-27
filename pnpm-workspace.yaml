@@ -3,3 +3,7 @@ packages:
   - "packages/*"
   - "apps/*"
   - "apps/*/frontend"
+
+# 读 PDF 用浏览器自己的画布，不需要它带的几十兆本机程序
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

@@ -23,6 +23,8 @@ onBeforeUnmount(() => { active = false; });
 const maySend = computed(() => !!props.meterNumber || props.allowFirstMeter);
 const matching = computed(() => {
   const meters = result.value?.meters ?? [];
+  // Without a readable number the user decides whether the bill belongs to this meter.
+  if (meters.length === 1 && !meters[0]!.number) return meters;
   return !props.meterNumber && props.allowFirstMeter ? meters : meters.filter(meter => billZipMatchesMeter(meter, props.meterNumber));
 });
 const meter = computed(() => matching.value.length === 1 ? matching.value[0] : undefined);
@@ -32,6 +34,7 @@ const candidate = computed(() => {
   const months = inScope.value.filter(row => !recorded.value.includes(row));
   return meter.value && months.length ? { ...meter.value, months } : undefined;
 });
+const doubts = computed(() => candidate.value?.months.flatMap(row => (row.checks ?? []).filter(check => meter.value?.number || !check.includes('计量点编号')).map(check => `${row.month} ${check}`)) ?? []);
 const bands = ['尖', '峰', '平', '谷', '深谷'];
 
 async function recognize(files: File[], accept: () => void) {
@@ -87,13 +90,15 @@ async function apply() {
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="result" class="approved-conversation-reply bill-ai-candidate" aria-label="识别结果">
       <b>{{ names?.assistant ?? defaultDesktopBrandName }}</b>
+      <p v-if="result.interrupted" role="alert">{{ result.interrupted }}</p>
       <ul v-if="result.needsReview?.length">
         <li v-for="(page, index) in result.needsReview" :key="index">{{ page.file }} 第 {{ page.page }} 页需人工核对。</li>
       </ul>
       <p v-if="!result.meters.length">未识别到账单，请核对原件中的计量点、账期和电量。</p>
       <p v-else-if="!meter">{{ !meterNumber && allowFirstMeter ? '请发送只包含一个计量点的账单。' : matching.length ? '无法唯一匹配当前计量点，请核对表号。' : '未找到与当前计量点匹配的电费单，请核对表号或切换计量点。' }}</p>
       <template v-else>
-        <p v-if="!meterNumber">识别表号 {{ meter.number }}。请核对其属于本项目，采用后将绑定为计量点1。</p>
+        <p v-if="!meter.number">没有读到表号，请核对这份电费单属于当前计量点。</p>
+        <p v-else-if="!meterNumber">识别表号 {{ meter.number }}。请核对其属于本项目，采用后将绑定为计量点1。</p>
         <p v-else>当前计量点尾号 {{ meter.suffix }}</p>
         <p v-if="result.meters.length > 1">其余计量点可切换后分别录入。</p>
         <p v-if="meter.months.length !== inScope.length">当前账单窗口以外的月份请核对业务起点。</p>
@@ -106,6 +111,9 @@ async function apply() {
               <td><div v-for="(band, i) in bands" :key="band">{{ band }} {{ billNumber(row.bandKwh[i]) || '—' }} ／ {{ row.bandPrices[i] ?? '—' }}</div></td>
             </tr></tbody>
           </table>
+          <ul v-if="doubts.length" class="bill-ai-doubts" role="status" aria-label="需要核对">
+            <li v-for="doubt in doubts" :key="doubt">{{ doubt }}，请对照原件，填入后可以修改。</li>
+          </ul>
           <button type="button" data-apply-bill-ai :disabled="busy" @click="apply">填入录入表单</button>
         </div>
       </template>
@@ -124,5 +132,7 @@ async function apply() {
 .bill-ai-candidate table { width: 100%; margin-block: 8px; border-collapse: collapse; }
 th, td { padding: 6px 8px; border: 1px solid #d9e6ee; text-align: start; }
 thead { background: #f6f9fc; }
+
+.bill-ai-doubts { margin: 0 0 8px; padding-inline-start: 1.2rem; color: #8a5a12; }
 [role="alert"] { color: #963422; }
 </style>

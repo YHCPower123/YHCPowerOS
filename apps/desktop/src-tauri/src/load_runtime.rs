@@ -375,15 +375,23 @@ pub(crate) struct BillDocument {
     pages: Option<Vec<String>>,
 }
 
+impl BillDocument {
+    pub(crate) fn has_text(&self) -> bool {
+        self.pages.is_some()
+    }
+}
+
 /// `reader`: where the site edition has it (`bill_reader.rs`).
 pub(crate) fn inspect_bill_archives(resource_dir: &Path, reader: Option<PathBuf>, archives: Vec<String>, document: Option<BillDocument>) -> Result<Value, String> {
+    let text = document.as_ref().is_some_and(BillDocument::has_text);
     let input = match document {
         Some(file) if archives.is_empty() && file.name.len() <= 1024 && file.data.len() <= 6_990_508
             && file.pages.as_ref().is_none_or(|pages| pages.len() <= 20 && pages.iter().map(String::len).sum::<usize>() <= 512 * 1024) => serde_json::to_vec(&file),
         None if (1..=4).contains(&archives.len()) && archives.iter().map(String::len).sum::<usize>() <= 13_981_028 => serde_json::to_vec(&archives),
         _ => return Err("BILL_ZIP_LIMIT".into()),
     }.map_err(|_| "BILL_ZIP_INVALID")?;
-    let reader = bill_reader_bundle(reader)?;
+    // Without a reader only text can be read (`BillDocument::has_text`); the folder is then empty.
+    let reader = if text { tempfile::tempdir().map_err(|_| "BILL_ZIP_READER_UNAVAILABLE")? } else { bill_reader_bundle(reader)? };
     let (exe, dir) = locate_runtime(resource_dir)?;
     let result = run_fixed_input(&exe, &dir, input, Duration::from_secs(120), 512 * 1024, FixedModule::BillZip(reader.path()))
         .map_err(|_| "BILL_ZIP_INVALID")?;

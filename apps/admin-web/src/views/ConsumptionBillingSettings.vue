@@ -55,7 +55,7 @@ onMounted(() => void request());
     <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button></p>
     <p v-if="busy && !rule" role="status">正在读取扣费规则…</p>
     <template v-if="rule">
-      <p>{{ rule.settlementMode === 'LIVE' ? '联网 AI 对话从个人源力点余额扣点。' : rule.settlementMode === 'LOCAL_SIMULATION' ? '试用账号只扣模拟的源力点，不扣现金。' : '当前为试算，实际扣点和扣款均为零。' }}</p>
+      <p>{{ rule.settlementMode === 'LIVE' ? '联网 AI 对话和电费单识别从个人源力点余额扣点。' : rule.settlementMode === 'LOCAL_SIMULATION' ? '试用账号只扣模拟的源力点，不扣现金。' : '当前为试算，实际扣点和扣款均为零。' }}</p>
       <h3>模型调用</h3>
       <p>以 DeepSeek V4 Pro 高峰牌价为基准，每 {{ rule.pointsPerYuan }} 源力点折合 1 元。</p>
       <form class="editor" :aria-busy="busy" @submit.prevent="request(true)">

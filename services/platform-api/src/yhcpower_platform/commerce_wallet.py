@@ -153,7 +153,8 @@ class LiveCommerceWallet:
             raise HTTPException(503, "BILLING_UNAVAILABLE")
         return result
 
-    async def begin_chat(self, token):
+    async def begin_chat(self, token, operation="chat"):
+        """Chat and electricity bills are charged by the same rule."""
         settings = await self.settings.read()
         if not settings.aiDebitEnabled:
             return None
@@ -168,11 +169,11 @@ class LiveCommerceWallet:
                 await self.reserve(connection, owner, identity, reserved, reserved)
         if not reserved:
             raise HTTPException(402, "SOURCE_POINTS_INSUFFICIENT")
-        return (identity, owner, rule)
+        return (identity, owner, rule, operation)
 
     async def finish_chat(self, hold, calls, *, delivered):
-        identity, owner, rule = hold
-        detail = assess(rule, calls, [], delivered=delivered, operation="chat")
+        identity, owner, rule, operation = hold
+        detail = assess(rule, calls, [], delivered=delivered, operation=operation)
         estimated = detail["estimatedPoints"]
         async with self.billing.connect() as connection, connection.transaction():
             # Both reclaim and settlement lock the wallet before changing its holds.
@@ -201,7 +202,7 @@ class LiveCommerceWallet:
                 now = datetime.now(timezone.utc)
                 receipt = {
                     **detail, "id": str(identity), "at": now.isoformat(),
-                    "operation": "chat", "ruleRevision": rule.revision, "delivered": billable,
+                    "operation": operation, "ruleRevision": rule.revision, "delivered": billable,
                     "settlementMode": "LIVE", "settlementStatus": "APPLIED" if billable else "NOT_DELIVERED",
                     "deductedPoints": charged, "deductedAmountCny": format(Decimal(charged) / POINTS_PER_YUAN, ".3f"),
                 }

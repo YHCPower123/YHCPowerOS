@@ -1,0 +1,190 @@
+import asyncio
+import base64
+import json
+from io import BytesIO
+
+import httpx
+import pytest
+from fastapi import FastAPI, HTTPException, Request
+from PIL import Image
+
+from test_ai_models import ADMIN, ROOT, app_and_transport, configured
+from yhcpower_platform import ai_models, bill_reading
+from yhcpower_platform.bill_reading import Bill, better, reviewed, strips
+from yhcpower_platform.consumption_billing import ACCOUNT_TOKEN_HEADER, BillingRule, assess, metered_ai_route
+
+
+def bill(**changes):
+    """Four bands whose rows fit, each price made of the four parts."""
+    kwh = {"尖": "0", "峰": "700", "平": "300", "谷": "200"}
+    rates = {"ENERGY": "0.4", "TRANSMISSION": "0.2", "LINE_LOSS": "0.01", "SYSTEM": "0.03"}
+    charges = [{"kind": kind, "band": band, "kwh": amount, "rate": rate, "amount": str(round(float(amount) * float(rate), 2))}
+               for band, amount in kwh.items() for kind, rate in rates.items()]
+    return {"pages": [1], "meterNumber": "1108023", "assetNumber": None, "start": "2026-03-01", "end": "2026-03-31",
+            "billMonth": "2026-04", "totalKwh": "1200", "bandKwh": [*kwh.values(), None], "charges": charges, **changes}
+
+
+def read(**changes):
+    return reviewed(Bill.model_validate(bill(**changes)))
+
+
+def test_a_bill_whose_sums_fit_needs_no_look():
+    result = read()
+    assert result["checks"] == []
+    assert result["month"] == "2026-03" and result["totalKwh"] == "1200"
+    assert result["bandPrices"] == [None, "0.64", "0.64", "0.64", None]
+
+
+@pytest.mark.parametrize("changes,expected", [
+    ({"totalKwh": "1280"}, "各时段电量相加和总电量不一致"),
+    ({"bandKwh": ["0", "760", "300", "200", None], "totalKwh": "1260"}, "峰段的电量、电价和电费对不上"),
+    ({"meterNumber": None}, "没有读到计量点编号"),
+    ({"start": "2026-03-20", "end": "2026-04-19", "billMonth": None}, "账期跨了两个月，票面没有写电费年月"),
+    ({"start": "2026-02-01", "end": "2026-03-31"}, "账期超过一个月，请分月录入"),
+    ({"start": None, "end": None, "billMonth": None}, "没有读到账期"),
+    ({"totalKwh": None, "charges": []}, bill_reading.UNCONFIRMED),
+    ({"totalKwh": None, "bandKwh": [None] * 5, "charges": []}, "没有读到电量"),
+])
+def test_what_does_not_fit_is_named(changes, expected):
+    assert expected in read(**changes)["checks"]
+
+
+def test_flat_rows_bundled_prices_and_missing_parts():
+    rows = [{"kind": "ENERGY", "band": band, "kwh": kwh, "rate": "0.5", "amount": str(float(kwh) * .5)} for band, kwh in (("峰", "700"), ("平", "300"), ("谷", "200"))]
+    flat = [{"kind": kind, "band": None, "kwh": "1200", "rate": rate, "amount": str(1200 * float(rate))}
+            for kind, rate in (("TRANSMISSION", "0.2"), ("LINE_LOSS", "0.01"), ("SYSTEM", "0.03"))]
+    assert read(charges=rows + flat)["bandPrices"][1] == "0.74"
+    # A price of which a part was not read is no price.
+    assert read(charges=rows + flat[:2])["bandPrices"][1] is None
+    whole = [{"kind": "BUNDLED", "band": "峰", "kwh": "700", "rate": "0.9234", "amount": "646.38"}]
+    assert read(charges=whole)["bandPrices"][1] == "0.9234"
+
+
+def test_single_rate_bills_and_cross_month_periods():
+    row = {"kind": "BUNDLED", "band": None, "kwh": "356", "rate": "0.588", "amount": "209.33"}
+    result = read(bandKwh=[None] * 5, totalKwh="356", charges=[row], start="2026-02-26", end="2026-03-25", billMonth="2026-03")
+    assert result["checks"] == [] and result["month"] == "2026-03" and result["start"] == "2026-02-26"
+
+
+def test_values_as_models_write_them():
+    result = read(totalKwh=1200, bandKwh=["-", "700", "300", "200", "null"], maxDemandKw="1,085.5", unknown="x")
+    assert result["totalKwh"] == "1200" and result["bandKwh"][0] is None and result["maxDemandKw"] == "1085.5"
+
+
+def test_two_readings_confirm_or_replace_each_other():
+    unsure = read(bandKwh=[None] * 5, charges=[])
+    assert unsure["checks"] == [bill_reading.UNCONFIRMED]
+    chosen, changed = better([unsure], [read(bandKwh=[None] * 5, charges=[])])
+    assert chosen[0]["checks"] == [] and not changed
+    chosen, changed = better([read(totalKwh="1280")], [read()])
+    assert changed and chosen[0]["totalKwh"] == "1200"
+    # Nothing found the second time does not undo what was found first.
+    assert better([read(totalKwh="1280")], [])[1] is False
+
+
+def image(width=1600, height=2300):
+    output = BytesIO()
+    Image.new("RGB", (width, height), "white").save(output, "JPEG")
+    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
+
+
+def test_a_page_is_cut_until_its_print_stays_readable():
+    page = bill_reading.picture(image())
+    parts = strips(page)
+    assert len(parts) == 3 and all(part.width * part.height < 1_700_000 for part in parts)
+    assert sum(part.height for part in parts) > page.height
+    assert len(strips(bill_reading.picture(image(800, 1000)))) == 1
+
+
+@pytest.mark.parametrize("data", ["data:application/pdf;base64,JVBERi0=", "data:image/png;base64,ZmFrZQ==", "data:image/png;base64,***"])
+def test_other_files_are_refused(data):
+    with pytest.raises(HTTPException) as refused:
+        bill_reading.picture(data)
+    assert refused.value.detail == "AI_BILL_FORMAT"
+
+
+def test_route_asks_the_second_provider_only_when_numbers_do_not_fit(tmp_path, monkeypatch):
+    async def run():
+        transport, _ = app_and_transport(tmp_path, monkeypatch, [])
+        answers, calls = [], []
+
+        async def complete(url, key, payload, timeout=38):
+            calls.append((url, payload))
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return "```json\n" + json.dumps({"bills": answer}, ensure_ascii=False) + "\n```"
+
+        monkeypatch.setattr(ai_models, "complete", complete)
+        member, body = {"x-test-role": "member"}, {"pages": [{"image": image()}, {"text": "第二页"}]}
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            assert (await client.post(ROOT + "/bill", json=body)).status_code == 403
+            assert (await client.post(ROOT + "/bill", json=body, headers=member)).status_code == 503
+            assert (await client.get(ROOT + "/status", headers=member)).json()["bill"] is False
+            assert (await client.put(ADMIN, json=configured(), headers={"x-test-role": "admin"})).status_code == 200
+            assert (await client.get(ROOT + "/status", headers=member)).json()["bill"] is True
+
+            answers[:] = [[bill()]]
+            good = await client.post(ROOT + "/bill", json=body, headers=member)
+            assert good.status_code == 200 and good.json()["provider"] == "qwen"
+            assert good.json()["bills"][0]["totalKwh"] == "1200"
+            assert "aliyuncs.com" in calls[0][0] and calls[0][1]["vl_high_resolution_images"] is True
+            assert len(calls) == 1
+
+            answers[:] = [[bill(totalKwh="1280")], [bill()]]
+            second = await client.post(ROOT + "/bill", json=body, headers=member)
+            assert second.json()["provider"] == "deepseek" and second.json()["bills"][0]["checks"] == []
+            content = calls[-1][1]["messages"][0]["content"]
+            assert len([part for part in content if part["type"] == "image_url"]) == 3
+            assert calls[-1][1]["model"] == "deepseek-flash" and "vl_high_resolution_images" not in calls[-1][1]
+
+            answers[:] = [HTTPException(504, "AI_PROVIDER_UNAVAILABLE"), [bill()]]
+            assert (await client.post(ROOT + "/bill", json=body, headers=member)).json()["provider"] == "deepseek"
+            answers[:] = [HTTPException(504, "AI_PROVIDER_UNAVAILABLE"), HTTPException(502, "AI_PROVIDER_LIMIT")]
+            failed = await client.post(ROOT + "/bill", json=body, headers=member)
+            assert failed.status_code == 504 and failed.json()["detail"] == "AI_PROVIDER_UNAVAILABLE"
+
+            for wrong in ({"pages": []}, {"pages": [{"text": "x", "image": image()}]}, {"pages": [{"text": "x"}] * 7}):
+                assert (await client.post(ROOT + "/bill", json=wrong, headers=member)).status_code == 422
+    asyncio.run(run())
+
+
+def test_the_user_pays_for_one_reading_and_never_for_nothing(tmp_path, monkeypatch):
+    usage = {"qwen": {"prompt_tokens": 8000, "completion_tokens": 800}, "deepseek": {"prompt_tokens": 6000, "completion_tokens": 700}}
+    settled = []
+
+    class Wallet:
+        async def begin_chat(self, token, operation):
+            return operation
+
+        async def finish_chat(self, hold, calls, *, delivered):
+            settled.append((hold, delivered, assess(BillingRule(), calls, [], delivered=delivered, operation=hold)["estimatedPoints"]))
+
+    class Access:
+        async def require_platform_subject(self, request):
+            return {"subject": {"user": {"userId": "user"}}}
+
+        async def require_platform_administrator(self, request):
+            return None
+
+    async def run():
+        monkeypatch.setenv("YHCPOWER_AI_SETTINGS_FILE", str(tmp_path / "ai.json"))
+        settings = type("Settings", (), {"environment": "dev", "product_web_origin": None, "acceptance_profile": None})()
+        app = FastAPI()
+        app.include_router(ai_models.create_ai_router(settings, Access(), None, type("Billing", (), {"live_wallet": Wallet()})()))
+        answers = []
+
+        async def complete(url, key, payload, timeout=38):
+            provider = "qwen" if "aliyuncs" in url else "deepseek"
+            ai_models.observe_provider_usage({"usage": {**usage[provider], "prompt_cache_hit_tokens": 0}})
+            return json.dumps({"bills": answers.pop(0)})
+
+        monkeypatch.setattr(ai_models, "complete", complete)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test", headers={ACCOUNT_TOKEN_HEADER: "a" * 43}) as client:
+            assert (await client.put(ADMIN, json=configured())).status_code == 200
+            for given in ([[bill()]], [[bill(totalKwh="1280")], [bill(totalKwh="1280")]], [[bill(totalKwh="1280")], [bill()]], [[], []]):
+                answers[:] = given
+                assert (await client.post(ROOT + "/bill", json={"pages": [{"text": "电费单"}]})).status_code == 200
+    asyncio.run(run())
+    # 默认规则：输入 9 元、输出 27 元每百万，乘 2，1 元 1000 点。
+    assert settled == [("bill", True, 188), ("bill", True, 188), ("bill", True, 146), ("bill", True, 0)]

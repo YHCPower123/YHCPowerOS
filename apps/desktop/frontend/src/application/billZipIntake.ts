@@ -32,6 +32,8 @@ export interface BillZipMonth {
   basicChargeMethod?: 'CAPACITY' | 'DEMAND' | null;
   billingCapacityKva?: string | null;
   billingCapacitySources?: BillSource[];
+  /** What the online recognition could not confirm, in plain words. */
+  checks?: string[];
 }
 
 export interface BillZipMeter {
@@ -49,6 +51,8 @@ export interface BillZipReviewData {
   duplicates: number;
   unreadablePdfs: number;
   needsReview?: { file: string; page: number }[];
+  /** Why the rest of the files was not read. */
+  interrupted?: string;
   attachmentMembers?: { workbooks: number; images: number; other: number; workbookArchives: number[] };
   hourlyLoad?: BillArchiveLoadReview;
   hourlyLoadIssue?: string;

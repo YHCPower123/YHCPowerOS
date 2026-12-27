@@ -3,12 +3,16 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { BillZipMeter } from '../../application/billZipIntake';
 import type { EnergyBillInput } from '../../application/couplingTypes';
 import { projectEnergyBill } from '../../application/couplingProjection';
+import { billSendRequest } from '../../application/billSend';
 import AiBillRecognition from './AiBillRecognition.vue';
 import LoadInputDialog from './LoadInputDialog.vue';
 import SpotPriceInputDialog from './SpotPriceInputDialog.vue';
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock('../../infrastructure/desktopBridge', () => ({ invokeDesktopCommand: invoke }));
+const online = vi.hoisted(() => ({ value: false }));
+vi.mock('../../infrastructure/desktopBridge', () => ({ invokeDesktopCommand: (name: string, args?: unknown) =>
+  name === 'read_desktop_ai_status' ? Promise.resolve({ chat: true, bill: online.value }) : invoke(name, args) }));
+vi.mock('../../infrastructure/billPages', () => ({ billPages: async () => ({ pages: [{ image: 'data:' }] }) }));
 beforeEach(() => invoke.mockReset());
 
 const pdf = () => new File(['%PDF-1.4'], 'synthetic.pdf', { type: 'application/pdf' });
@@ -131,4 +135,24 @@ it.each([
   expect(wrapper.find('dialog[open]').exists()).toBe(false);
   expect(wrapper.find(manual).exists()).toBe(true);
   wrapper.unmount();
+});
+
+it('shows what the online recognition could not confirm, and lets the user take the values over', async () => {
+  online.value = true;
+  try {
+    invoke.mockImplementation(async (name: string) => name === 'inspect_desktop_bill_archives' ? { meters: [] } : { bills: [{ meterNumber: null, assetNumber: null,
+      month: '2026-03', start: null, end: null, totalKwh: '1200', bandKwh: [null, '700', '500', null, null], bandPrices: Array(5).fill(null), maxDemandKw: null,
+      basicChargeMethod: null, billingCapacityKva: null, pages: [1], checks: ['没有读到计量点编号', '总电量没有别的数字可以核对'] }] });
+    const wrapper = mount(AiBillRecognition, { props: { bill: bill(empty('2026-03')), meterNumber: meter.number } });
+    try {
+      await wrapper.get('textarea').trigger('paste', { clipboardData: { files: [pdf()] } });
+      await wrapper.get('.send-action').trigger('click');
+      await vi.waitFor(() => expect(billSendRequest.value).not.toBeNull());
+      billSendRequest.value!.answer([{ image: 'data:' }]);
+      await vi.waitFor(() => expect(wrapper.get('[aria-label="需要核对"]').text()).toBe('2026-03 总电量没有别的数字可以核对，请对照原件，填入后可以修改。'));
+      expect(wrapper.text()).toContain('没有读到表号');
+      await wrapper.get('[data-apply-bill-ai]').trigger('click');
+      expect(wrapper.emitted('apply')).toHaveLength(1);
+    } finally { wrapper.unmount(); }
+  } finally { online.value = false; }
 });

@@ -368,7 +368,6 @@ def main():
     try:
         root = Path(sys.argv[1]).resolve(strict=True)
         sys.path.insert(0, str(root / "vendor"))
-        from bill_pdf_reader import read_pdf
 
         def local_only(event, _args):
             if event in {"socket.connect", "socket.getaddrinfo", "socket.sendto", "socket.gethostbyname"}:
@@ -377,6 +376,7 @@ def main():
         sys.addaudithook(local_only)
         inputs = json.load(sys.stdin)
         def extract(content, single=False):
+            from bill_pdf_reader import read_pdf
             return read_pdf(statement_pdf(content), root / "models", BillPage,
                             lambda text: (ENERGY.search(text) and METER.search(text) and DATES.search(text))
                             or is_statement_auxiliary(text),
@@ -384,8 +384,8 @@ def main():
 
         if isinstance(inputs, dict):
             statement = single_statement(inputs["name"], b64decode(inputs["data"], validate=True))
-            if Path(statement[0]).suffix.lower() in (".xls", ".xlsx"):
-                pages = inputs["pages"]
+            pages = inputs.get("pages")
+            if pages is not None or Path(statement[0]).suffix.lower() in (".xls", ".xlsx"):
                 if not isinstance(pages, list) or not 1 <= len(pages) <= 20 or not all(isinstance(page, str) for page in pages):
                     raise ValueError("invalid workbook pages")
                 result = inspect_statements([statement], lambda _: [BillPage(page) for page in pages])
