@@ -1,5 +1,5 @@
 import {expect,it,afterEach,vi} from 'vitest';
-import {mount} from '@vue/test-utils';
+import {flushPromises,mount} from '@vue/test-utils';
 import App from '../../App.vue';
 import {readBook,newDevice,newPoint,bookError,syncProjection,freshBook} from './deviceAccess';
 import {newGateway,bindGateway,changeGateway,decodePublication} from './gatewayMap';
@@ -42,9 +42,10 @@ it('preserves a shared gateway binding, distinguishes meter ids, rejects duplica
 it('configures gateway, device, point, decodes a payload and reopens via settings',async()=>{
  const w=mount(App);
  try{
-  await w.get('.admin-entry').trigger('click');await w.get('[data-category="companies"]').trigger('click');
-   await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
-   await w.get('[data-create-company]').trigger('submit');
+  await w.get('[data-screen="iot-operations"]').trigger('click');await flushPromises();
+  await w.get('[data-create-own]').trigger('click');
+  await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
+  await w.get('[data-create-form]').trigger('submit');await flushPromises();
   await w.get('[data-new-gateway]').trigger('click');
   await w.get('[data-gateway-host]').setValue('192.168.1.17');
   await w.get('[data-gateway-protocol]').setValue('MQTT');
@@ -54,10 +55,9 @@ it('configures gateway, device, point, decodes a payload and reopens via setting
   await w.get('[data-mqtt-key]').setValue('kw');await w.get('[data-code]').setValue('P');
   await w.get('[data-json]').setValue('{"SN":"M01","kw":43.7}');
   expect(w.text()).toContain('43.7 kW');
-  await w.get('[data-save-nav]').trigger('click');expect(readBook().devices[0]!.protocol).toBe('MQTT');
-  await w.get('[data-return-desktop]').trigger('click');await w.get('.admin-entry').trigger('click');
-  await w.get('[data-category="companies"]').trigger('click');
-   await w.get('[data-company]').trigger('click');
+  await w.get('[data-save-setup]').trigger('click');expect(readBook().devices[0]!.protocol).toBe('MQTT');
+  await w.get('[data-all-projects]').trigger('click');await w.get('[data-park-site]').trigger('click');
+  await w.get('[data-page="devices"]').trigger('click');
   expect(w.text()).toContain('GW-01');expect(JSON.stringify(readBook())).not.toContain('43.7');
  }finally{w.unmount()}
 });

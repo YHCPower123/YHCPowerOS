@@ -2,7 +2,8 @@ import {mount,flushPromises} from '@vue/test-utils';
 import {it,expect,afterEach,vi} from 'vitest';
 import {invoke} from '@tauri-apps/api/core';
 import AlarmCenter from './AlarmCenter.vue';
-import DesktopSettingsPage from '../../components/DesktopSettingsPage.vue';
+import ProjectAlarms from './ProjectAlarms.vue';
+import {bookKey,freshBook,newDevice} from './deviceAccess';
 import {createLab,energyKey} from './energyLab';
 vi.mock('@tauri-apps/api/core',async original=>({...await original<object>(),invoke:vi.fn()}));
 const rpc=vi.mocked(invoke);
@@ -11,35 +12,33 @@ const point={id:'p1',name:'购电功率',code:'P01',unit:'kW',mode:'rate',sample
 const device={id:'line',name:'进线',points:[point]};
 const policy={plan:8,revision:4,devices:[device],settings:{offline:3,interrupt:30,points:[]}};
 const setup=async()=>{
- const w=mount(DesktopSettingsPage,{props:{items:[],visible:[],size:'medium'},global:{provide:{[energyKey as symbol]:createLab()}}});
- await w.get('[data-category="alarms"]').trigger('click');
+ const w=mount(ProjectAlarms,{props:{members:[],states:new Map(),owner:'a'},global:{provide:{[energyKey as symbol]:createLab()}}});
  await flushPromises();
  return w;
 };
 it('publishes only the changed point, keeps the plan identity and preserves a failed draft',async()=>{
- rpc.mockResolvedValueOnce(structuredClone(policy));
+ const own=newDevice(0);own.host='192.168.1.9';own.enterpriseId='a';
+ localStorage.setItem(bookKey,JSON.stringify({...freshBook(),devices:[own]}));
+ rpc.mockResolvedValueOnce({...policy,devices:[{...device,id:own.id}]});
  const w=await setup();
  try{
   const high=w.get('input[aria-label="进线购电功率上限"]');
   await high.setValue(190);
   await w.get('input[aria-label="进线购电功率下限"]').setValue(190);
-  const save=w.get('[data-save-nav]');
-  await save.trigger('click');await flushPromises();
+  const save=()=>w.get('[data-save-alarms]');
+  await save().trigger('click');await flushPromises();
   expect(rpc).toHaveBeenCalledTimes(1);expect(w.text()).toContain('上限应高于下限');
   await w.get('input[aria-label="进线购电功率下限"]').setValue('');
   rpc.mockRejectedValueOnce(Error('stale'));
-  await save.trigger('click');await flushPromises();
+  await save().trigger('click');await flushPromises();
   expect(w.text()).toContain('没有保存成功');
   expect((high.element as HTMLInputElement).value).toBe('190');
   rpc.mockResolvedValueOnce({revision:5});
-  await save.trigger('click');await flushPromises();
+  await save().trigger('click');await flushPromises();
   expect(rpc).toHaveBeenLastCalledWith('energy_collector_control',{op:'alarm_save',arg:{plan:8,revision:4,
-   settings:{offline:3,interrupt:30,points:[{point:'p1',device:'line',mode:'rate',unit:'kW',enabled:true,n:2,miss:3,low:null,high:190}]}}});
-  expect(w.text()).toContain('告警规则已保存到本机');
-  expect(save.attributes('disabled')).toBeDefined();
-  await w.get('[data-reset-nav]').trigger('click');
-  expect((high.element as HTMLInputElement).value).toBe('');
-  await w.get('[data-cancel-nav]').trigger('click');
+   settings:{offline:3,interrupt:30,points:[{point:'p1',device:own.id,mode:'rate',unit:'kW',enabled:true,n:2,miss:3,low:null,high:190}]}}});
+  expect(w.text()).toContain('告警设置已保存');
+  expect(w.find('[data-save-alarms]').exists()).toBe(false);
   expect((w.get('input[aria-label="进线购电功率上限"]').element as HTMLInputElement).value).toBe('190');
  }finally{w.unmount()}
 });

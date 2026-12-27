@@ -3,6 +3,8 @@ import {carbonCatalogKey,resolveFactor} from './enterpriseCarbon'
 import {it,expect,vi,beforeEach,afterEach} from 'vitest'
 import {mount,flushPromises} from '@vue/test-utils'
 import AppShell from '../../components/AppShell.vue'
+import EnergyOverview from './EnergyOverview.vue'
+import {held} from './energyDraft'
 import {discover,emptyBook,saved,directoryKey,combined,listings,membersOf} from './campusDirectory'
 import {bookKey,freshBook,newDevice,readBook,bookError} from './deviceAccess'
 import {planOf} from './mappedFeeds'
@@ -19,17 +21,16 @@ const station=(n:number):Station=>{
 let sites:Station[]
 let w:ReturnType<typeof mount>
 const open=async(catalog?:unknown)=>{
- w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},global:{provide:catalog?{[carbonCatalogKey as symbol]:computed(()=>catalog)}:{}}})
- await w.get('.admin-entry').trigger('click')
- await click('[data-category="companies"]')
+ w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview},global:{provide:catalog?{[carbonCatalogKey as symbol]:computed(()=>catalog)}:{}}})
  await flushPromises()
 }
 const click=async(key:string)=>{await w.get(key).trigger('click');await flushPromises()}
-const save=()=>click('[data-save-nav]')
-const first=()=>click('[data-company="feed:site-1"]')
-const second=()=>click('[data-company="feed:site-2"]')
+const save=()=>click('[data-save-setup]')
+const enter=async(plan:number,page:string)=>{await click(`[data-park-site="${plan}"]`);await click(`[data-page="${page}"]`)}
+const first=(page='devices')=>enter(-1,page)
+const second=(page='devices')=>enter(-2,page)
 beforeEach(async()=>{
- localStorage.clear();saved.value=emptyBook();sites=[station(1),station(2)]
+ localStorage.clear();saved.value=emptyBook();held.value=null;sites=[station(1),station(2)]
  invoke.mockReset().mockImplementation(async(cmd:string,{op}:any={})=>{
   if(cmd==='read_energy_lab'){
     const at=Math.floor(Date.now()/1000)
@@ -48,14 +49,13 @@ it('keeps company readings, carbon, interfaces and history isolated across six t
  const panel=()=>w.get('[data-enterprise]').text()
  expect(panel()).toContain('111.00')
  expect(panel()).not.toContain('222.00')
- expect(w.findAll('[data-carrier]')).toHaveLength(6)
  await click('[data-receiver-check]')
  expect(panel()).toContain('连接正常')
  await click('[data-carrier="water"]')
  expect(panel()).toContain('8.00')
  await click('[data-carrier="cold"]')
  expect(panel()).toContain('暂无')
- await click('[data-carrier="carbon"]')
+ await first('setup')
  await w.get('[data-carbon-factor]').setValue('0.32')
  await w.get('[data-lifecycle-factor]').setValue('0.67')
  await w.get('[data-carbon-link]').setValue('meter:0')
@@ -64,18 +64,18 @@ it('keeps company readings, carbon, interfaces and history isolated across six t
  await second()
  expect(panel()).toContain('222.00')
  expect(panel()).not.toContain('111.00')
- await click('[data-carrier="carbon"]')
+ await second('setup')
  expect((w.get('[data-carbon-factor]').element as HTMLInputElement).value).not.toBe('0.32')
  expect((w.get('[data-lifecycle-factor]').element as HTMLInputElement).value).toBe('')
- await first()
- await click('[data-carrier="carbon"]')
+ await first('setup')
  expect((w.get('[data-carbon-factor]').element as HTMLInputElement).value).toBe('0.32')
  expect((w.get('[data-lifecycle-factor]').element as HTMLInputElement).value).toBe('0.67')
- expect(invoke.mock.calls.every(([cmd,args])=>cmd!=='energy_collector_control'||args.op==='plant_status')).toBe(true)
+ expect(new Set(invoke.mock.calls.filter(([cmd])=>cmd==='energy_collector_control').map(([,args])=>args.op))).toEqual(new Set(['alarm_query','plant_status']))
 })
 it('creates a standalone enterprise, saves and reopens its Modbus point and tests it without uploading',async()=>{
+ await click('[data-create-own]')
  await w.get('[aria-label="项目名称"]').setValue('独立新厂')
- await w.get('[data-create-company]').trigger('submit')
+ await w.get('[data-create-form]').trigger('submit')
  await flushPromises()
  await click('[data-add-link]')
  await w.get('[data-link-name]').setValue('独立电表')
@@ -91,7 +91,9 @@ it('creates a standalone enterprise, saves and reopens its Modbus point and test
  expect(planOf(b)[0]?.points[0]?.name).toBe('独立厂进线')
  w.unmount();saved.value=JSON.parse(localStorage.getItem(directoryKey)!)
  await open()
- await click('[data-company="'+c.id+'"]')
+ await w.findAll('[data-park-site]').find(b=>b.text()==='独立新厂')!.trigger('click')
+ expect(w.get('[data-page="view"]').attributes('aria-current')).toBe('page')
+ await click('[data-page="devices"]')
  await click('[data-edit-points]')
  await click('[data-test-point]')
  expect(w.get('[data-enterprise]').text()).toContain('已读取本机网关')
@@ -101,21 +103,16 @@ it('creates a standalone enterprise, saves and reopens its Modbus point and test
  expect(w.get('[data-enterprise]').text()).not.toContain('独立电表')
  expect(readBook()).toEqual(b)
 })
-it('edits names and membership with stable keys, cancels changes, never toggles sync',async()=>{
- await click('[data-edit-company="feed:site-1"]')
- await w.get('[data-rename-company]').setValue('新厂名')
- await click('[data-category="campus"]')
- await click('[data-edit-park="auto"]')
- await w.get('[data-rename-park]').setValue('新园名')
- await save()
- const prior=localStorage.getItem(directoryKey)
- expect(prior).toBeTruthy()
- await w.get('[data-rename-park]').setValue('取消的名字')
- await click('[data-cancel-nav]')
- expect(localStorage.getItem(directoryKey)).toBe(prior)
- w.unmount();saved.value=JSON.parse(prior!)
+it('edits names and membership with stable keys, never toggles sync',async()=>{
+ await first('setup')
+ await w.get('[data-rename]').setValue('新厂名')
+ await w.get('[data-project-settings] form').trigger('submit')
+ await click('[data-park-group="auto"]');await click('[data-page="setup"]')
+ await w.get('[data-rename]').setValue('新园名')
+ await w.get('[data-project-settings] form').trigger('submit')
+ w.unmount();saved.value=JSON.parse(localStorage.getItem(directoryKey)!)
  await open()
- expect(w.get('.ledger').text()).toContain('新厂名')
+ expect(w.get('.directory').text()).toContain('新厂名')
  const d=saved.value,park=d.parks[0]!
  expect(park.name).toBe('新园名')
  expect(park.id).toBe('auto')
@@ -123,10 +120,9 @@ it('edits names and membership with stable keys, cancels changes, never toggles 
  const members=membersOf(park,listings(d,sites))
  expect(members.map(m=>m.cloudProject)).toEqual([false,true])
  expect(combined(park,members,0).live?.rows).toHaveLength(5)
- await click('[data-category="campus"]')
- await click('[data-edit-park="auto"]')
- await w.get('.region input[type="checkbox"]').setValue(false)
- await save()
+ await click('[data-park-group="auto"]');await click('[data-page="setup"]')
+ await w.get('.tick input').setValue(false)
+ await w.get('[data-project-settings] form').trigger('submit')
  expect(saved.value.parks[0]!.members).toEqual(['feed:site-2'])
  expect(saved.value.companies.filter(c=>!c.hidden)).toHaveLength(2)
  expect(listings(saved.value,sites).find(s=>s.plan===-1)?.park).toBe('独立项目')
@@ -204,12 +200,12 @@ it('keeps an auto-discovered enterprise and its user-added devices after local r
  const org=JSON.parse(localStorage.getItem(directoryKey)!)
  expect(org.companies.some((c:{id:string})=>c.id==='feed:site-1')).toBe(true)
  w.unmount();saved.value=org;sites=[]
- await open();await first()
+ await open();await enter(1,'devices')
  expect(w.get('[data-enterprise]').text()).toContain('本厂用电')
  const original=localStorage.getItem(bookKey)
- await click('[data-edit-company="feed:site-1"]')
- await w.get('[data-rename-company]').setValue('企业改名')
- await save()
+ await click('[data-page="setup"]')
+ await w.get('[data-rename]').setValue('企业改名')
+ await w.get('[data-project-settings] form').trigger('submit')
  expect(localStorage.getItem(bookKey)).toBe(original)
  expect(saved.value.companies.find(c=>c.id==='feed:site-1')?.name).toBe('企业改名')
 })
@@ -221,8 +217,7 @@ it('adopts an explicit published provincial reference in the enterprise editor a
  const data={countryCode:'CN',regionObjectId:id,displayName:'广东',effectiveFromMonth:'2022-01',effectiveToMonthExclusive:null,emissionFactorKgCo2PerKwh:'0.4012',factorSource:'省级测试资料',priceCnyPerTonne:null,priceSource:null,factorUnit:'kgCO2/kWh',priceUnit:'CNY/tCO2'}
  const read=vi.fn(async()=>({contractVersion:'1.0.0',formalRevision:31,records:[{release,data}]}))
  await open({country:'CN',regions:async()=>[{id,label:'广东'}],port:{read}})
- await first()
- await click('[data-carrier="carbon"]')
+ await first('setup')
  await click('[data-carbon-catalog]')
  await w.get('[aria-label="项目省份"]').setValue(id)
  await click('[data-carbon-catalog]')
@@ -233,10 +228,8 @@ it('adopts an explicit published provincial reference in the enterprise editor a
  expect(resolveFactor(org,sites[0]!.live!.at)).toMatchObject({value:0.4012,revision:31,release:id})
  w.unmount()
  await open()
- await first()
- await click('[data-carrier="carbon"]')
+ await first('setup')
  expect(w.get('[data-enterprise]').text()).toContain('省级测试资料')
- await second()
- await click('[data-carrier="carbon"]')
+ await second('setup')
  expect(w.get('[data-enterprise]').text()).not.toContain('省级测试资料')
 })

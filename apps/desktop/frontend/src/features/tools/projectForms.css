@@ -1,0 +1,5 @@
+label:not(.tick){display:grid;grid-template-columns:9em minmax(0,22em);align-items:center;gap:.8em;margin-top:.9em;color:#bfd6e6}
+fieldset{border:0;padding:0;margin:1em 0 0}legend{color:#bfd6e6;padding:0;margin-bottom:.4em}
+.tick{display:inline-flex;align-items:center;gap:.6em;margin:.3em .8em .3em 0;padding:.5em .9em;background:#12304a;border-radius:6px}
+.end{margin-top:1.3em}.kinds p{margin-left:.6em}
+@container(max-width:560px){label:not(.tick){grid-template-columns:1fr;gap:.3em}}

@@ -35,7 +35,7 @@ export function candidates(org:Enterprise,book:Book,site:Station|undefined,basis
 }
 export function companyError(orgs:Directory,b:Book){
  const ids=new Set(orgs.companies.map(c=>c.id))
- if([...b.devices,...b.gateways??[]].some(v=>v.enterpriseId!==undefined&&!ids.has(v.enterpriseId)))return '设备所属项目不可用，请保留原档案。'
+ if([...b.devices,...b.gateways??[]].some(v=>v.enterpriseId!==undefined&&!v.enterpriseId.startsWith('park:')&&!ids.has(v.enterpriseId)))return '设备所属项目不可用，请保留原档案。'
  for(const org of [...orgs.companies,...orgs.examples??[]]){
    const life=org.lifePower
    if(life&&(!Number.isFinite(life.value)||life.value<=0||life.company!==org.id||life.unit!=='kgCO2e/kWh'||life.purpose!=='PRODUCT_ELECTRICITY'))return org.name+' · 请核对产品用电生命周期因子。'

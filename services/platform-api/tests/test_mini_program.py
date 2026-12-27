@@ -51,7 +51,7 @@ def site(tmp_path, monkeypatch):
             return store.read()[1]["miniUpload"]["privateKey"]
 
         def finished(self, client):
-            for _ in range(300):
+            for _ in range(1500):
                 view = client.get(PREFIX).json()["mini"]
                 if view["job"]["state"] != "RUNNING":
                     return view

@@ -19,3 +19,9 @@ CREATE TABLE IF NOT EXISTS plant_stream(
  site TEXT NOT NULL REFERENCES plant_catalog(site),plan INTEGER PRIMARY KEY REFERENCES feed_plans(id),
  widths TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS plant_stream_revision ON plant_stream(site,plan);
+-- The times during which the user stopped one project. An open one has no end.
+-- Readings inside are neither shown nor saved, also not by a later repair.
+CREATE TABLE IF NOT EXISTS plant_halt(
+ site TEXT NOT NULL REFERENCES plant_catalog(site), since INTEGER NOT NULL,
+ until INTEGER, PRIMARY KEY(site,since));
+CREATE UNIQUE INDEX IF NOT EXISTS plant_halt_open ON plant_halt(site) WHERE until IS NULL;

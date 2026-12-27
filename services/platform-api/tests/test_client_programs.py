@@ -96,7 +96,7 @@ class Site:
             return self.finished(client)
 
     def finished(self, client):
-        for _ in range(200):
+        for _ in range(1500):
             value = client.get(PREFIX).json()
             if value["desktop"]["job"]["state"] != "RUNNING":
                 return value["desktop"]

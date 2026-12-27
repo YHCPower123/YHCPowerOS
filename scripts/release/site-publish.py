@@ -2,8 +2,8 @@
 
     site-publish.py testing <site-build.sh 的输出> <更新说明.txt> [运行环境镜像 runtime.tar.gz]
     site-publish.py desktop <build-site-desktop.py 的输出> <源码提交号>
-    site-publish.py stable
-    site-publish.py desktop-stable
+    site-publish.py stable [版本号]
+    site-publish.py desktop-stable [版本号]
 
 在公开仓库的文件夹里运行。签名私钥从环境变量 SITE_SIGNING_KEY 读取（PEM，或电脑上的发布工具生成的 XML），
 YHC_REMOTE 是要推送的仓库，默认 origin。需要 git、openssl 和 cryptography。
@@ -185,10 +185,17 @@ def desktop(folder, release):
         "release": release, "builtAt": now, "publishedAt": now, "sizeBytes": size, "files": sha256(folder / "SHA256SUMS")}, key)
 
 
-def promote(names):
-    """测试服验收过的同一份内容，只重新签发布信息。"""
+def promote(names, version=None):
+    """测试服验收过的同一份内容，只重新签发布信息。写明版本号时，从发布分支的记录里取那一版，测试服可以已经是更新的版本。"""
     key, source, branch = signing_key(), Branch(names["testing"]), Branch(names["stable"])
     value = signed(source, key)
+    if version:
+        for source.old in git("rev-list", source.ref).decode().split():
+            value = signed(source, key)
+            if value and value["version"] == version:
+                break
+        else:
+            raise SystemExit(f"测试服的发布记录里没有 {version}")
     if not value:
         raise SystemExit("还没有发布到测试服")
     with tempfile.TemporaryDirectory() as folder:
@@ -206,9 +213,9 @@ if __name__ == "__main__":
         testing(*sys.argv[2:])
     elif sys.argv[1:2] == ["desktop"] and len(sys.argv) == 4:
         desktop(*sys.argv[2:])
-    elif sys.argv[1:] == ["stable"]:
-        promote(BRANCH)
-    elif sys.argv[1:] == ["desktop-stable"]:
-        promote(DESKTOP)
+    elif sys.argv[1:2] == ["stable"] and len(sys.argv) in (2, 3):
+        promote(BRANCH, *sys.argv[2:])
+    elif sys.argv[1:2] == ["desktop-stable"] and len(sys.argv) in (2, 3):
+        promote(DESKTOP, *sys.argv[2:])
     else:
         sys.exit(__doc__)

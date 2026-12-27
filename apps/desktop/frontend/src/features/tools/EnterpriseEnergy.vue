@@ -13,16 +13,21 @@ import {readingText} from './energyDisplay'
 import {carriers,hasKind,candidates,localPoints,readings,type Carrier,type Accounting} from './enterpriseSettings'
 import {activeReading} from './enterpriseSettings'
 import {readBook} from './deviceAccess'
-const props=defineProps<{company:Enterprise;receiver?:Receiver|undefined;locked:boolean}>()
+const props=defineProps<{company:Enterprise;receiver?:Receiver|undefined;locked:boolean;part:'devices'|'accounting'}>()
 const book=defineModel<Book>({required:true})
 const config=defineModel<Config>('config',{required:true})
 const lab=inject(energyKey)!
-const carrier=ref<Carrier>('power'),chosen=ref(''),points=ref(false),history=ref(false)
+const carrier=ref<Carrier|'all'>(props.part==='accounting'?'carbon':'all'),chosen=ref(''),points=ref(false),history=ref(false)
 const siteFor=(r?:Receiver)=>r?.sites?.find(s=>s.state!=='removed'&&factoryId(s)===props.company.source)
 const site=computed(()=>siteFor(props.receiver))
 const owned=computed(()=>localPoints(book.value,props.company.id))
-const list=computed(()=>owned.value.filter(d=>hasKind(carrier.value,d.kind)))
-const rows=computed(()=>readings(site.value,carrier.value))
+const list=computed(()=>owned.value.filter(d=>carrier.value==='all'||hasKind(carrier.value,d.kind)))
+const rows=computed(()=>{const c=carrier.value;return c==='all'?carriers.flatMap(v=>v.id==='carbon'?[]:readings(site.value,v.id)):readings(site.value,c)})
+/** Every interface with the devices behind it; the ones connected directly come last. */
+const interfaces=computed(()=>[...(book.value.gateways??[]).filter(g=>g.enterpriseId===props.company.id).map(g=>({id:g.id,name:g.name,note:g.protocol==='MQTT'?'消息上报':'网线直连',devices:owned.value.filter(d=>d.gatewayId===g.id)})),
+ {id:'',name:'直接接入',note:'设备自己连到网络',devices:owned.value.filter(d=>!d.gatewayId)}].filter(g=>g.id||g.devices.length))
+function lastOf(d:Book['devices'][number]){const on=d.points.filter(p=>p.enabled);if(!on.length)return '还没填读数地址';const at=Math.max(0,...on.map(p=>latestPoint(d.id,p.id)?.at??0));return at?'最近读数 '+time(at):'等待读数'}
+function edit(id:string){carrier.value='all';chosen.value=id;points.value=false}
 const query=computed(()=>({deviceIds:owned.value.map(d=>d.id),plans:[site.value?.streamPlan,site.value?.plan].filter((v):v is number=>v!=null&&v<0)}))
 const notice=ref(''),busy=ref(false)
 let revision=0
@@ -156,8 +161,8 @@ const preview=computed(()=>{
   <div><h2>{{company.name}}</h2><small>{{company.sample?'示例':site?.cloudProject?'云端同步':company.source&&!site?'状态待更新':'仅本机'}} · {{site?.labels.length??0}} 个接入计量点{{company.sample?'':' · '+owned.length+' 台自建设备'}}</small></div>
   <button v-if="query.plans.length||owned.length" type="button" data-enterprise-history @click="history=true">查询本项目历史</button>
  </header>
- <nav aria-label="能源分类"><button v-for="c in carriers" :key="c.id" type="button" :data-carrier="c.id" :aria-pressed="carrier===c.id" @click="carrier=c.id">
-  {{c.name}}<small>{{c.id==='carbon'?'核算设置':(owned.filter(d=>hasKind(c.id,d.kind)).length+new Set(readings(site,c.id).map(r=>r.label)).size)+' 组'}}</small>
+ <nav v-if="part==='devices'" aria-label="能源分类"><button type="button" data-carrier="all" :aria-pressed="carrier==='all'" @click="carrier='all'">全部<small>{{owned.length+(site?.labels.length??0)}} 组</small></button><button v-for="c in carriers.filter(c=>c.id!=='carbon')" :key="c.id" type="button" :data-carrier="c.id" :aria-pressed="carrier===c.id" @click="carrier=c.id">
+  {{c.name}}<small>{{owned.filter(d=>hasKind(c.id,d.kind)).length+new Set(readings(site,c.id).map(r=>r.label)).size}} 组</small>
  </button></nav>
  <article v-if="carrier==='carbon'" class="carbon">
   <h3>碳排放核算</h3>
@@ -200,6 +205,9 @@ const preview=computed(()=>{
   </div>
  </article>
  <p v-else-if="!list.length&&carrier!=='carbon'" class="empty">{{company.sample?'示例没有该类数据。':'暂无该类设备，可添加接口和点位。'}}</p>
+ <article v-if="part==='devices'&&interfaces.length" class="links" data-interfaces><h3>接口和设备</h3>
+  <section v-for="g in interfaces" :key="g.id"><b>{{g.name}}</b> <small>{{g.note}} · {{g.devices.length}} 台设备</small>
+   <button v-for="d in g.devices" :key="d.id" type="button" :aria-pressed="chosen===d.id" @click="edit(d.id)"><span>{{d.name}}</span><small>{{d.points.length}} 个点位</small><small>{{lastOf(d)}}</small></button></section></article>
  <template v-if="carrier!=='carbon'&&!company.sample">
   <div v-if="list.length" class="local">
    <button v-for="d in list" :key="d.id" type="button" :aria-pressed="chosen===d.id" @click="chosen=d.id;points=false">{{d.name}} · {{d.protocol}} · {{d.points.length}} 点</button>
@@ -210,18 +218,18 @@ const preview=computed(()=>{
    <div v-for="p in d.points" :key="p.id" class="sample"><span>{{p.name}}</span><b>{{p.enabled?readingText(latestPoint(d.id,p.id)?.value):'停用'}} {{p.unit}}</b><span>{{time(latestPoint(d.id,p.id)?.at)}}</span></div>
   </template>
   <button v-if="points" type="button" class="back" @click="points=false">← 返回接口和设备</button>
-  <DeviceAccess :key="carrier" v-model="book" v-model:config="config" v-model:chosen="chosen" :points="points" :locked="locked" :enterprise-id="company.id" :carrier="carrier" @go="points=$event==='points'"/>
+  <DeviceAccess :key="carrier" v-model="book" v-model:config="config" v-model:chosen="chosen" :points="points" :locked="locked" :enterprise-id="company.id" :carrier="carrier==='all'?undefined:carrier" @go="points=$event==='points'"/>
  </template>
  <PointHistory v-if="history" :requested="query" @close="history=false"/>
 </section>
 </template>
 <style scoped>
-.profile{color:#183754;min-width:0}.profile header,.heading,.reading,.sample,.local{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.profile{color:#183754;min-width:0}.links section{margin-top:10px}.links section button{display:grid;grid-template-columns:minmax(0,2fr) 1fr 2fr;gap:10px;width:100%;margin-top:6px;text-align:left;align-items:center}.links button[aria-pressed=true] small{color:#dcefff}.profile header,.heading,.reading,.sample,.local{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .profile header{background:#103959;color:white;padding:20px 22px;border-radius:14px 14px 0 0}
 .profile h2,.profile h3{margin:0 0 6px;font-size:18px;overflow-wrap:anywhere}.profile h2{font-size:21px}.profile small{font-size:13px;color:#597087}.profile header small{color:#c8e8fa}
 .profile button,.profile input,.profile select{border:1px solid #caddea;border-radius:8px;min-height:36px;background:white;color:#115c99;font:inherit;padding:7px 13px;max-width:100%}
 .profile button{cursor:pointer}.profile button[aria-pressed=true]{background:#1168aa;color:white}
-.profile nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;background:#e8f2fa;padding:9px;border-radius:0 0 12px 12px}
+.profile nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;background:#e8f2fa;padding:9px;border-radius:0 0 12px 12px}
 .profile nav button{font-weight:650;border:0}.profile nav small{display:block;color:inherit;font-size:12px;font-weight:400}
 .profile article{margin:16px 0;padding:18px;background:white;border:1px solid #d3e4ef;border-radius:14px}
 .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-top:14px}

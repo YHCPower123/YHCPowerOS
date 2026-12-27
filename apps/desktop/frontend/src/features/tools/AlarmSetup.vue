@@ -5,6 +5,8 @@ import {invoke} from '@tauri-apps/api/core';
 import {grades} from './alarmReport';
 import type {HistoryDevice,HistoryPoint} from './pointHistory';
 
+/** One project shows the rules of its own points, 配置管理 how alarms are announced. Both save the whole. */
+const props=defineProps<{part?:'rules'|'notice';devices?:string[]}>();
 type Rule={device:string;point:string;unit:string;mode:string;enabled:boolean;high:number|null;low:number|null;n:number;miss:number};
 type Policy={offline:number;interrupt:number;points:Rule[]};
 type Levels={offline:number;interrupt:number;points:{device:string;point:string;level:number}[]};
@@ -104,7 +106,8 @@ const levels=computed<Levels>(()=>({offline:offlineLevel.value,interrupt:interru
  points:rows.value.filter(r=>r.level!==1).map(r=>({device:r.device.id,point:r.point.id,level:r.level}))}));
 const fingerprint=()=>JSON.stringify([policy.value,levels.value,notices.value,recipients.value]);
 const dirty=computed(()=>!!saved.value&&initial.value!==fingerprint());
-const shown=computed(()=>rows.value.filter(({device:d,point:p})=>(!device.value||d.id===device.value)&&
+const own=computed(()=>props.devices?rows.value.filter(r=>props.devices!.includes(r.device.id)):rows.value);
+const shown=computed(()=>own.value.filter(({device:d,point:p})=>(!device.value||d.id===device.value)&&
  (d.name+p.name+p.code+p.unit).toLowerCase().includes(filter.value.trim().toLowerCase())));
 const count=(v:number)=>Number.isInteger(v)&&v>0&&v<=60;
 function why(r:Rule){
@@ -155,9 +158,9 @@ defineExpose({dirty,saving,save,reset:()=>restore(true),cancel:()=>restore()});
 <template>
  <section class="alarmSetup">
   <p v-if="loading">正在读取告警设置…</p>
-  <p v-else-if="failed" role="alert">没有读取到告警设置。<button @click="load">重新读取</button></p>
+  <p v-else-if="failed" role="alert">{{part?'设备开始采集后，才能设置告警。':'没有读取到告警设置。'}}<button @click="load">重新读取</button></p>
   <fieldset v-else :disabled="saving">
-   <section v-if="saved?.notices" class="noticeSettings" aria-label="告警通知">
+   <section v-if="part!=='rules'&&saved?.notices" class="noticeSettings" aria-label="告警通知">
     <header><h3>告警通知 <HelpTip label="通知说明">按告警等级重复提醒，确认或恢复正常后停止，只关闭弹窗不算确认。退出桌面端后，只要 Windows 保持登录并开启后台采集，仍可收到提醒。声音大小跟随系统设置。</HelpTip></h3>
      <span :class="{live:delivery?.live&&delivery.enabled&&!delivery.fault,problem:delivery?.fault}" role="status">{{hint}}</span>
     </header>
@@ -176,7 +179,7 @@ defineExpose({dirty,saving,save,reset:()=>restore(true),cancel:()=>restore()});
      </article>
     </div>
    </section>
-   <section v-if="mobile" class="wxPanel" aria-label="微信告警通知">
+   <section v-if="part!=='rules'&&mobile" class="wxPanel" aria-label="微信告警通知">
     <div class="wxHead">
      <h3>微信告警通知 <span>{{phone?'试用':'本地采集'}}</span></h3>
      <label><input aria-label="启用微信通知" type="checkbox" :disabled="!mobile.eligible" v-model="cloud">启用微信通知</label>
@@ -212,12 +215,13 @@ defineExpose({dirty,saving,save,reset:()=>restore(true),cancel:()=>restore()});
      <p v-else class="wxHint">选择接收人并保存后，可查看手机预览查看和确认。</p>
     </template>
    </section>
-   <div class="guards">
+   <div v-if="part!=='rules'" class="guards">
     <label><b>设备离线</b><select aria-label="设备离线等级" v-model.number="offlineLevel"><option v-for="n in 3" :key="n" :value="n">{{grades[n]}}</option></select><span>连续通信失败 <input v-model.number="offline" type="number" min="1" max="60" aria-label="设备离线次数"> 次</span></label>
     <label><b>采集中断</b><select aria-label="采集中断等级" v-model.number="interruptLevel"><option v-for="n in 3" :key="n" :value="n">{{grades[n]}}</option></select><span>超过 <input v-model.number="interrupt" type="number" min="15" max="86400" aria-label="采集中断秒数"> 秒没有新读数</span></label>
    </div>
-   <div class="tools"><b>点位规则 · {{shown.length}} / {{rows.length}}</b><HelpTip label="告警规则说明"><p>连续超出上下限达到设定次数才告警，回到范围内自动恢复。上下限留空表示不限。</p><p>连续没有读数达到设定次数，提示数据异常。累计读数变小会单独告警。</p><p>等级只影响新的告警。手动停止采集会结束当前告警，记录仍保留。</p></HelpTip>
-    <select v-model="device" aria-label="筛选设备"><option value="">全部设备</option><option v-for="d in saved?.devices" :key="d.id" :value="d.id">{{d.name}}</option></select>
+   <template v-if="part!=='notice'">
+   <div class="tools"><b>点位规则 · {{shown.length}} / {{own.length}}</b><HelpTip label="告警规则说明"><p>连续超出上下限达到设定次数才告警，回到范围内自动恢复。上下限留空表示不限。</p><p>连续没有读数达到设定次数，提示数据异常。累计读数变小会单独告警。</p><p>等级只影响新的告警。手动停止采集会结束当前告警，记录仍保留。</p></HelpTip>
+    <select v-model="device" aria-label="筛选设备"><option value="">全部设备</option><option v-for="d in saved?.devices.filter(d=>!devices||devices.includes(d.id))" :key="d.id" :value="d.id">{{d.name}}</option></select>
     <input v-model="filter" type="search" placeholder="设备、点位或编号" aria-label="筛选告警点位">
    </div>
    <div class="grid" v-if="shown.length">
@@ -234,7 +238,8 @@ defineExpose({dirty,saving,save,reset:()=>restore(true),cancel:()=>restore()});
      <input type="number" v-model.number="row.rule.miss" min="1" max="60" :disabled="!row.rule.enabled" :aria-label="row.device.name+row.point.name+'缺测次数'">
     </div>
    </div>
-   <p v-else>{{rows.length?'没有符合条件的点位。':'请先在设备接入和点位管理中启用本地点位。'}}</p>
+   <p v-else>{{own.length?'没有符合条件的点位。':'设备开始采集后，这里列出可以设置的点位。'}}</p>
+   </template>
   </fieldset>
  </section>
 </template>

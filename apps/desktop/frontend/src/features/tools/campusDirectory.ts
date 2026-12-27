@@ -13,7 +13,6 @@ export type Enterprise={id:string;name:string;source:string;hidden?:boolean;samp
 export type Campus={id:string;name:string;members:string[];sample?:boolean}
 /** `examples` holds only this account's own calculation settings for the two sample projects. */
 export type Directory={companies:Enterprise[];parks:Campus[];removed:string[];examples?:Enterprise[]}
-export const configureEnterprise=shallowRef('')
 export const directoryKey='yhcpower.energy.directory.v1'
 // The two projects that everyone sees as an example. They are never among an account's own enterprises.
 const sampleNames:Record<string,string>={'plant-90a65aad47324fb9aa150d4938e1b529':'某大型汽车零部件生产厂','plant-27b528982bae4815b4c9c4fc05f50469':'中山光储项目'}
@@ -64,19 +63,43 @@ export function loadDirectory(){
  }catch{directoryFault=true;saved.value=discover(emptyBook(),[])}
 }
 loadDirectory()
-/** Changes one project from its own page. A visitor's choice for a sample lasts until the application closes. */
-export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'mode'|'plant'|'prices'>>){
+/** Changes projects and parks at once. A visitor's choices last until the application closes. Nothing is kept when it cannot be saved. */
+export function changeDirectory(change:(d:Directory)=>void){
  if(directoryFault)return false
  const next:Directory=JSON.parse(JSON.stringify(saved.value))
- const list=project.sample?(next.examples??=[]):next.companies
- const row=list.find(c=>c.id===project.id)
- if(row)Object.assign(row,change)
- else list.push({...JSON.parse(JSON.stringify(project)),...change})
+ change(next)
  if(!valid(next))return false
  if(!signedOut())try{localStorage.setItem(accountKey(directoryKey),JSON.stringify(next))}catch{return false}
  saved.value=next
  return true
 }
+/** Changes one project from its own page. */
+export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'name'|'mode'|'plant'|'prices'>>){
+ return changeDirectory(d=>{
+  const list=project.sample?(d.examples??=[]):d.companies
+  const row=list.find(c=>c.id===project.id)
+  if(row)Object.assign(row,change)
+  else list.push({...JSON.parse(JSON.stringify(project)),...change})
+ })
+}
+/** A project keeps its devices and history when it is removed, so that it can be restored. */
+export function removeProject(id:string){
+ return changeDirectory(d=>{
+  const item=d.companies.find(c=>c.id===id)
+  if(item){item.hidden=true;item.standalone=true}
+  for(const p of d.parks)p.members=p.members.filter(v=>v!==id)
+ })
+}
+export function removePark(id:string){
+ return changeDirectory(d=>{
+  const members=d.parks.find(p=>p.id===id)?.members??[]
+  for(const c of d.companies)if(members.includes(c.id))c.standalone=true
+  d.parks=d.parks.filter(p=>p.id!==id)
+  if(id==='auto')d.removed.push(id)
+ })
+}
+/** Devices that belong to a park itself, such as its main meter. They never count into the sum of its projects. */
+export const parkOwner=(id:string)=>'park:'+id
 watch(owner,loadDirectory,{flush:'sync'})
 /** The samples as enterprises of one example park. */
 export function samplesOf(d:Directory,sites:Station[]):Directory{

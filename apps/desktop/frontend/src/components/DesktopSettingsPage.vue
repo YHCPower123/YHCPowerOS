@@ -1,28 +1,14 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { defaults, validConfig, configKey, energyKey, type Config } from "../features/tools/energyLab";
+import { energyKey } from "../features/tools/energyLab";
 import ProductionSetup from "../features/tools/ProductionSetup.vue";
-import {plantDefaults,productionError} from "../features/tools/production";
-import PlantMeterBoard from "../features/tools/PlantMeterBoard.vue";
-const plantScope=ref(false);
-
-import CampusSettings from '../features/tools/CampusSettings.vue'
-import {companyError} from '../features/tools/enterpriseSettings'
-import {configureEnterprise,directoryKey,saved as directory,directoryFault,valid,discover} from '../features/tools/campusDirectory'
-import type {Station} from '../features/tools/plantReceiver'
-import {accountKey,signedOut} from '../features/tools/energyOwner'
-import {merge} from '../features/tools/energyWorkspace'
+import {plantDefaults} from "../features/tools/production";
+import {useEnergyDraft,writeAll} from '../features/tools/energyDraft'
+import {signedOut} from '../features/tools/energyOwner'
 import EnergySignIn from '../features/tools/EnergySignIn.vue'
-directory.value=discover(directory.value,[])
-const orgDraft=ref(discover(directory.value,[]))
-// Changes that arrive from the account while this page is open keep the edits made here.
-watch(directory,(next,old)=>{orgDraft.value=merge(old,orgDraft.value,next)},{flush:'sync'})
-function found(sites:Station[]){directory.value=discover(directory.value,sites)}
-const orgDirty=computed(()=>JSON.stringify(directory.value)!==JSON.stringify(orgDraft.value))
-
 import EnergySyncSetup from "../features/tools/EnergySyncSetup.vue";
-import {bookKey,bookError,freshBook,readBook,connectionProblem,validChannels} from "../features/tools/deviceAccess";
 import AlarmSetup from "../features/tools/AlarmSetup.vue";
+import PlantMeterBoard from "../features/tools/PlantMeterBoard.vue";
 import EnergySetup from "../features/tools/EnergySetup.vue";
 import type { ScreenId } from "../app/screen";
 import { guardPreview, isWebEdition, webGuideKey } from "../application/webEdition";
@@ -44,48 +30,40 @@ function guardSettings(event: Event) {
   if (webEdition) guardPreview(event, () => openWebGuide("配置管理"));
 }
 const lab = inject(energyKey)!;
-const copyConfig=():Config=>JSON.parse(JSON.stringify(lab.config.value));
-const draft=ref(copyConfig());
-const labDirty=computed(()=>JSON.stringify(draft.value)!==JSON.stringify(lab.config.value));
-const bookFailure=ref(false);
-const savedBook=ref(freshBook());
-try{savedBook.value=readBook()}catch{bookFailure.value=true}
-const cloneBook=()=>JSON.parse(JSON.stringify(savedBook.value)) as typeof savedBook.value;
-const book=ref(cloneBook());
-const bookDirty=computed(()=>JSON.stringify(book.value)!==JSON.stringify(savedBook.value));
+const energy=useEnergyDraft(lab);
+const {book,config:draft,unreadable:bookFailure,bookDirty,configDirty:labDirty}=energy;
 const sections = [
   { id:"order", label:"导航排序", icon:"M4 5h16M4 12h16M4 19h16", hint:"使用箭头调整快捷入口在左栏中的显示顺序。" },
   { id:"regular", label:"常驻入口", icon:"M3 4h18v16H3zM9 4v16", hint:"选择保留在桌面左栏的常用入口。隐藏后仍可从这里打开。" },
   { id:"plugins", label:"工具插件", icon:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", hint:"按需添加工具快捷入口。隐藏快捷入口不影响工具库中的原功能。" },
   { id:"display", label:"显示设置", icon:"M4 6V4h16v2M12 4v16m-4 0h8", hint:"调整当前设备上的桌面字号，与工作区顶部的字体选择同步。" },
-  { id:"devices", label:"设备接入", icon:"M3 4h18v6H3zM3 14h18v6H3zM6 7h2M6 17h2", hint:"查看工厂接入状态、采集周期和各电表最近一次读数。" },
+  { id:"gateway",label:"本地网关",icon:"M2 12h4l4-8 4 16 4-8h4",hint:"管理本地网关的后台采集。项目的设备请在能碳管理的「设备与接口」中设置。"},
   { id:"production",label:"生产工艺",icon:"M3 20V9l6 4V9l6 4V4h5v16zM7 17h1m4 0h1m4 0h1",hint:"设置产品的工序、设备、原材料、运输和报废回收。只统计已启用的项目。" },
-  {id:"points",label:"点位管理",icon:"M4 6h16M4 12h16M4 18h16M7 4v4m9 2v4m-6 2v4",hint:"管理设备的采集点、数据类型和工程单位。工厂电表按接入点表自动更新。"},
   {id:"sync",label:"云端同步",icon:"M7 18H6a5 5 0 1 1 1-10 6 6 0 0 1 11 1 4.5 4.5 0 0 1 0 9h-2M9 15l3-3 3 3m-3-3v9",hint:"选择要同步的设备并试算费用。目前不会开通服务，也不会上传设备和读数。项目和园区会随账号保存。"},
-  {id:"alarms",label:"告警管理",icon:"M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM9 20q3 4 6 0",hint:"设置每个点位的告警上下限，保存后对新读数生效。"}, 
-  {id:"campus",label:"园区管理",icon:"M3 21V3h10v18M13 9h8v12M1 21h22M6 7h4M6 11h4M6 15h4",hint:"编辑园区和成员项目。"},
-  {id:"companies",label:"项目管理",icon:"M3 21V4h13v17M7 9h5M7 14h5M16 12h5v9H1",hint:"选择项目后，设置各类能源的设备、点位和排放因子。"},
-  {id:"receiver",label:"采集服务",icon:"M2 12h4l4-8 4 16 4-8h4",hint:"管理数据采集。项目设备请在项目管理中设置。"}
+  {id:"alarms",label:"告警提醒",icon:"M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM9 20q3 4 6 0",hint:"选择提醒方式，对所有项目有效。告警上下限在每个项目的「告警」中设置。"}
 ] as const;
 const sizes = [{id:"small",label:"小"},{id:"medium",label:"中"},{id:"large",label:"大"}] as const;
-const selectedCompany=ref(props.initialDevices?configureEnterprise.value:'')
-const revision=ref(0)
-const section = ref<(typeof sections)[number]>(props.initialDevices ? (lab.configureProduction.value ? sections[5] : sections[10]) : sections[0]);
+type Section=(typeof sections)[number];
+const find=(id:Section["id"])=>sections.find(s=>s.id===id)!;
+/** Earlier entries. They now open energy management, where every project has these pages. */
+const moved=[{id:"companies",label:"项目管理"},{id:"campus",label:"园区管理"},{id:"receiver",label:"采集服务"},{id:"process",label:"生产工艺"}] as const;
+const section = ref<Section>(props.initialDevices ? find(lab.configureProduction.value ? "production" : "gateway") : sections[0]);
 const initialProduct=props.initialDevices&&lab.configureProduction.value?lab.configureProduct.value:0;
-const points=computed(()=>section.value.id==="points");
+const gateway=computed(()=>section.value.id==="gateway");
 const sync=computed(()=>section.value.id==="sync");
-const energyCategory=computed(()=>["devices","points","production","sync","alarms","campus","companies","receiver"].includes(section.value.id));
-const directoryMode=computed(()=>section.value.id==='companies'||section.value.id==='campus')
+const energyCategory=computed(()=>["gateway","production","sync","alarms"].includes(section.value.id));
 // The settings of energy management follow the same rule as its page.
 const access=inject(accountAccessKey,computed(()=>null));
 const energyMissing=computed(()=>webEdition?null:missingAccess(access.value,"iot-operations"));
 const energyNotice=computed(()=>energyMissing.value&&accessNotice("能碳管理",energyMissing.value.need));
-const menuOrder=computed(()=>[...sections.slice(0,4),...accessTo(access.value,"iot-operations").level==="HIDE"?[]:[sections[10],sections[9],sections[11],sections[8],sections[5],sections[7]]]);
+const energyHidden=computed(()=>accessTo(access.value,"iot-operations").level==="HIDE");
+const menuOrder=computed(()=>[...sections.slice(0,4),...energyHidden.value?[]:[find("alarms"),find("sync"),
+  // Only the development edition has a gateway of its own on this computer.
+  ...props.initialDevices||lab.background.value||lab.active.value||book.value.park?[find("gateway")]:[]]]);
 const alarms=computed(()=>section.value.id==="alarms");
 const alarmForm=ref<InstanceType<typeof AlarmSetup>>();
 const busy=computed(()=>!!alarmForm.value?.saving);
 const production=computed(()=>section.value.id==="production");
-const devices = computed(()=>section.value.id==="devices");
 const itemsById = computed(() => new Map(props.items.map(item => [item.id, item])));
 const order = ref([...props.visible]);
 const size = ref(props.size);
@@ -97,21 +75,21 @@ const filter = ref("");
 const ordered = computed(() => section.value.id === "order");
 const appearance = computed(() => section.value.id === "display");
 const navDirty = computed(() => order.value.join() !== props.visible.join());
-const dirty = computed(() => orgDirty.value || !!alarmForm.value?.dirty || bookDirty.value || labDirty.value || navDirty.value || size.value !== props.size);
+const dirty = computed(() => energy.dirty.value || !!alarmForm.value?.dirty || navDirty.value || size.value !== props.size);
 const rowList = computed(() => {
   if (ordered.value) return order.value.flatMap(id => itemsById.value.get(id) ?? []);
   if (section.value.id === "regular") return defaultOrder.flatMap(id => itemsById.value.get(id) ?? []);
   const q = filter.value.trim().toLowerCase();
   return props.items.filter(item => item.tool && (item.label + item.short).toLowerCase().includes(q));
 });
-watch([order, size, draft, book, orgDraft], () => { message.value = ""; error.value = ""; }, {deep:true, flush:"sync"});
+watch([order, size, draft, book], () => { message.value = ""; error.value = ""; }, {deep:true, flush:"sync"});
 function select(item: typeof section.value) {
   if (busy.value) return;
   if ((item.id==="alarms")!==alarms.value && dirty.value) {
     error.value="请先保存或取消当前修改，再切换告警设置。";return;
   }
   if(item.id==="alarms"||alarms.value){error.value="";message.value=""}
-  section.value = (item.id==='devices'||item.id==='points')?sections[10]:item;
+  section.value = item;
   filter.value = "";
   if (body.value) body.value.scrollTop = 0;
 }
@@ -129,8 +107,7 @@ function toggle(id: ScreenId) {
 function cancel() {
   if (busy.value) return;
   if (alarms.value){alarmForm.value?.cancel();error.value="";message.value="已取消本次修改";return}
-  orgDraft.value=discover(directory.value,[]);revision.value++;
-  draft.value=copyConfig();book.value=cloneBook();
+  energy.cancel();
   order.value = [...props.visible];
   size.value = props.size;
   message.value = "已取消本次修改";
@@ -139,9 +116,7 @@ function reset() {
   if (busy.value) return;
   if(alarms.value){alarmForm.value?.reset();error.value=""}
   else if(sync.value){delete book.value.plannedPacks;book.value.mode="local";book.value.selected=[];book.value.includeHost=false;book.value.includeSeries=false}
-  else if(points.value)delete draft.value.channels;
   else if(production.value) draft.value.production=plantDefaults(draft.value.target);
-  else if(devices.value) draft.value={...defaults(),production:draft.value.production??plantDefaults()};
   else if (appearance.value) size.value = "medium";
   else order.value = normalizeOrder(null, props.items);
   message.value = dirty.value ? "默认值已载入，请保存更改" : "当前已是默认设置";
@@ -158,7 +133,7 @@ function saveChanges(leaveAfter=false,target?:ScreenId) {
   void form.save().then(why=>{
     error.value=why;
     if(!why){
-      message.value="告警规则已保存到本机";
+      message.value="提醒方式已保存到本机";
       if(leaveAfter)emit("leave",target);
     }
   });
@@ -166,66 +141,18 @@ function saveChanges(leaveAfter=false,target?:ScreenId) {
 watch(()=>alarmForm.value?.dirty,()=>{if(alarms.value){error.value="";message.value=""}});
 function save() {
   const next = normalizeOrder(order.value, props.items);
-  if(signedOut()&&(orgDirty.value||bookDirty.value||labDirty.value)){error.value='请先登录，再保存能碳管理的设置。';return false}
-  const writes: [string,string][] = [];
-  if(orgDirty.value||bookDirty.value){
-    // Source directories may contain namesakes. Block only newly introduced conflicts.
-    const duplicate=(items:{id:string;name:string}[],old:{id:string;name:string}[])=>items.some(item=>
-      !old.some(v=>v.id===item.id&&v.name===item.name)&&items.some(v=>v.id!==item.id&&v.name.trim()===item.name.trim()))
-    if(duplicate(orgDraft.value.companies.filter(c=>!c.hidden),directory.value.companies.filter(c=>!c.hidden))||
-       duplicate(orgDraft.value.parks,directory.value.parks)){error.value='项目或园区名称已存在。';return false}
-    const problem=companyError(orgDraft.value,book.value)
-    if(problem||directoryFault){error.value=problem||'项目信息无法读取，原资料没有改动。';return false}
+  const checked=energy.check();
+  if('problem' in checked){
+    if(checked.place==="production")select(find("production"));
+    else if(checked.place==="gateway")select(find("gateway"));
+    error.value=checked.problem;return false;
   }
-  // Persist the owner even if its row came from discovery, so it survives an offline restart.
-  if(orgDirty.value||(bookDirty.value&&[...book.value.devices,...book.value.gateways??[]].some(d=>d.enterpriseId))){
-    if(directoryFault||!valid(orgDraft.value)){error.value='项目与园区信息无法保存，已保留原设置。';return false}
-    writes.push([accountKey(directoryKey),JSON.stringify(orgDraft.value)])
-  }
-  if(bookDirty.value){
-    const reason=bookFailure.value?"原有设备资料读取失败，为避免丢失，暂不能保存。":bookError(book.value);
-    if(reason){
-      select(connectionProblem(book.value.devices,book.value.gateways)?sections[4]:sections[7]);error.value=reason;return false;
-    }
-    writes.push([accountKey(bookKey),JSON.stringify(book.value)]);
-  }
-  if(labDirty.value){
-    if(!validChannels(draft.value)){select(sections[11]);error.value="请填写有效的点位别名和大于 0 且不超过 1000 的倍率，SOC 固定为 1。";return false}
-    if(lab.background.value?.desired||lab.checking.value){
-      error.value="请先在采集服务中停止后台采集，再保存。当前修改已保留。";
-      return false;
-    }
-    const why=draft.value.production?productionError(draft.value.production):"";
-    if(why){select(sections[5]); error.value=why; return false}
-    if(lab.warning.value || !validConfig(draft.value)){
-      select(sections[11]);
-      error.value=lab.warning.value || "请核对设备名称（最多 24 字）及燃气因子（大于 0 且不超过 10）";
-      return false;
-    }
-    writes.push([accountKey(configKey), JSON.stringify(draft.value)]);
-  }
+  const writes=checked.writes;
   if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, visible:next })]);
   if (size.value !== props.size) writes.push([fontPreferenceKey,size.value]);
-  const previous: [string,string|null][] = [];
-  try {
-    for (const [key,value] of writes) {
-      const old = localStorage.getItem(key);
-      localStorage.setItem(key,value);
-      previous.push([key,old]);
-    }
-  } catch {
-    try {
-      for (const [key,old] of previous.reverse()) {
-        if (old === null) localStorage.removeItem(key);
-        else localStorage.setItem(key,old);
-      }
-      error.value = "没有保存成功，原设置不变。请检查电脑空间后重试。";
-    } catch { error.value = "可能只保存了部分设置，请检查后重新保存。"; }
-    return false;
-  }
-  if(orgDirty.value)directory.value=discover(orgDraft.value,[]);
-  if(bookDirty.value){savedBook.value=JSON.parse(JSON.stringify(book.value));lab.refreshPoints?.()}
-  if(labDirty.value) lab.apply(draft.value);
+  const problem=writeAll(writes);
+  if(problem){error.value=problem;return false}
+  energy.commit();
   emit("save",next,size.value);
   error.value = "";
   message.value = "已保存到本机";
@@ -252,7 +179,7 @@ function beforeExit(event: BeforeUnloadEvent) {
   if (dirty.value) { event.preventDefault(); event.returnValue = true; }
 }
 onMounted(() => {
-  configureEnterprise.value='';lab.configureProduction.value=false;
+  lab.configureProduction.value=false;
   heading.value?.focus();
   window.addEventListener("beforeunload",beforeExit);
 });
@@ -268,11 +195,15 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
       </div>
       <nav aria-label="配置分类">
         <template v-for="item in menuOrder" :key="item.id">
-          <span v-if="item.id==='companies'" class="group">能碳管理</span>
+          <span v-if="item.id==='alarms'" class="group">能碳管理</span>
           <span v-if="item.id==='order' || item.id==='display'" class="group">{{ item.id==='order' ? '桌面导航' : '外观' }}</span>
           <button type="button" :data-category="item.id" :aria-current="section.id===item.id?'page':undefined" @click="select(item)">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="item.icon"/></svg>{{ item.label }}
           </button>
+        </template>
+        <template v-if="!energyHidden">
+          <span class="group">已移到能碳管理</span>
+          <button v-for="item in moved" :key="item.id" type="button" class="moved" :data-moved="item.id" :title="item.label+'已移到能碳管理的每个项目中'" @click="leave('iot-operations')">{{item.label}}<span aria-hidden="true">›</span></button>
         </template>
       </nav>
       <div v-if="!webEdition" class="local-note">设置保存在本机<br>离线也可使用</div>
@@ -292,13 +223,12 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
           <p v-if="energyCategory && bookFailure" role="alert">设备资料读取失败，原资料没有改动。其他设备不受影响。</p>
           <EnergySignIn v-if="energyCategory && signedOut()" />
           <WebPreviewNotice v-else-if="energyCategory && energyNotice" data-access-notice :text="energyNotice.text" :action="energyNotice.action" @open="emit('access-needed', 'iot-operations')" />
-          <CampusSettings v-else-if="directoryMode" :key="revision" :park="section.id==='campus'" :locked="bookFailure||directoryFault" v-model="orgDraft" v-model:devices="book" v-model:config="draft" v-model:selected="selectedCompany" @discovered="found"/>
-          <template v-else-if="section.id==='receiver'">
-           <PlantMeterBoard setup-mode :locked="bookFailure" @profile="plantScope=$event" />
-           <EnergySetup v-if="!plantScope||lab.background.value||lab.active.value||book.park" v-model="draft" :routed="!!book.park" :dirty="labDirty||bookDirty" />
+          <template v-else-if="gateway">
+           <PlantMeterBoard setup-mode :locked="bookFailure" />
+           <EnergySetup v-model="draft" :routed="!!book.park" :dirty="labDirty||bookDirty" />
           </template>
-          <AlarmSetup v-else-if="alarms" ref="alarmForm"/>
-          <EnergySyncSetup v-else-if="sync" v-model="book" :locked="bookFailure" @go="select(sections[4])"/>
+          <AlarmSetup v-else-if="alarms" ref="alarmForm" part="notice"/>
+          <EnergySyncSetup v-else-if="sync" v-model="book" :locked="bookFailure" @go="leave('iot-operations')"/>
           <ProductionSetup v-else-if="production" :book="book" :locked="bookFailure" :running="!!lab.background.value?.desired" v-model="draft" :initial-product="initialProduct"/>
           <div v-else-if="appearance" class="panel appearance">
             <h2>桌面字号</h2>
@@ -333,7 +263,7 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
         </section>
       </div>
       <footer class="actions">
-        <button type="button" v-if="!directoryMode&&section.id!=='receiver'" class="reset" data-reset-nav @click="reset">{{alarms?'恢复默认告警':sync?'恢复仅本机':points?'恢复默认点位':production?'恢复示例工艺':devices?'恢复默认设备':appearance?'恢复默认字号':'恢复默认导航'}}</button>
+        <button type="button" v-if="!gateway" class="reset" data-reset-nav @click="reset">{{alarms?'恢复默认提醒':sync?'恢复仅本机':production?'恢复示例工艺':appearance?'恢复默认字号':'恢复默认导航'}}</button>
         <span v-if="error" role="alert">{{ error }}</span>
         <span v-else role="status">{{ message || (dirty ? '更改尚未保存' : '') }}</span>
         <button type="button" data-cancel-nav :disabled="!dirty" @click="cancel">取消更改</button>
@@ -367,6 +297,7 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
 .categories nav button { justify-content:flex-start; width:100%; padding:0 13px; border:0; min-height:43px; gap:12px; background:none; color:#d7e6f4; margin-bottom:4px; }
 .categories nav button:enabled:hover { background:#ffffff15; color:white; }
 .categories nav button[aria-current=page] { color:white; background:#1069bd; font-weight:600; }
+.categories nav .moved { color:#b9cee1; justify-content:space-between; min-height:36px; }
 .local-note { margin-top:auto; padding:19px 13px 0; color:#abc3dc; font-size:var(--desktop-font-caption); line-height:1.8; }
 .settings-workspace { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
 .utility,.actions { display:flex; align-items:center; padding:12px clamp(14px,3vw,44px); gap:10px; background:white; }

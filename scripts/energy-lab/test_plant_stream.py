@@ -184,3 +184,49 @@ def test_aligned_batches_all_intervals_and_archive(tmp_path):
                 for k,f in enumerate(fs):
                     assert sum(x[2] for x in rows if (x[0]-t0)//900==k)==pytest.approx(f['kw'][j]*900)
         db.close()
+
+def pair(ts,f,through=None):
+    """Two projects in one answer, as the example data sends them."""
+    doc=message(ts,f)
+    other=json.loads(json.dumps(doc['sites'][0]))
+    other.update(id='plant-'+'d'*32,factory='二厂')
+    doc['sites'].append(other)
+    return doc
+
+def test_one_project_stops_alone(tmp_path):
+    con=database(tmp_path/'demo.sqlite')
+    stream=reader.stream.Windows(con,3)
+    first,second='plant-'+'c'*32,'plant-'+'d'*32
+    f=frame()
+    def run(begin,end):
+        for i in range(begin,end):view=stream.accept(pair(START+i,f),START+i)
+        return {s['id']:s for s in view['sites']}
+    def saved(site):
+        return con.execute("select slot-?,n,gaps from point_bins where point=? order by slot",(START,site+'-01.grid')).fetchall()
+    run(0,60)
+    with con:con.execute('insert into plant_halt(site,since) values(?,?)',(first,START+90))
+    view=run(60,240)
+    assert 'at' not in view[first] and view[first]['tail']==[]
+    assert view[second]['at']==START+239
+    assert saved(first)==[(0,60,0),(60,30,1)]
+    assert [r[1] for r in saved(second)]==[60]*4
+    # Stopped again after a restart of the reader: nothing comes back by itself.
+    stream=reader.stream.Windows(con,3)
+    assert 'at' not in run(240,300)[first]
+    # Started again: new readings only, and the stop is no hole to repair.
+    with con:con.execute('update plant_halt set until=? where site=?',(START+300,first))
+    assert run(300,420)[first]['at']==START+419
+    assert saved(first)==[(0,60,0),(60,30,1),(300,60,0),(360,60,0)]
+    assert not [task for task in stream.holes(START+420) if task[0]==first]
+
+def test_readings_from_before_the_stop_are_kept(tmp_path):
+    con=database(tmp_path/'demo.sqlite')
+    stream=reader.stream.Windows(con,3)
+    first='plant-'+'c'*32;f=frame()
+    stream.accept(message(START,f),START)
+    with con:con.execute('insert into plant_halt(site,since) values(?,?)',(first,START+30))
+    doc=message(START+60,f);site=doc['sites'][0]
+    site.update(period=60,through=START+59,samples=[source.second(f,START+i) for i in range(60)])
+    view=stream.accept(doc,START+60)
+    assert 'at' not in view['sites'][0]
+    assert con.execute("select n,at from point_bins where point=?",(first+'-01.grid',)).fetchall()==[(30,START+30)]

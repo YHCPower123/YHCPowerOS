@@ -84,6 +84,13 @@ class Windows:
         self.signature=None
 
 
+    def halts(self):
+        """Per site, the times during which its user stopped it: [since, until)."""
+        found={}
+        for key,since,until in self.db.execute('select site,since,until from plant_halt order by since'):
+            found.setdefault(key,[]).append((since,math.inf if until is None else until))
+        return found
+
     def streams(self):
         return self.db.execute("""select s.site,s.plan,s.widths,c.labels,p.created
           from plant_stream s join plant_catalog c on s.site=c.site join feed_plans p on s.plan=p.id
@@ -100,6 +107,7 @@ class Windows:
         return positions
 
     def holes(self,now):
+        halts=self.halts()
         for key,plan,widths,labels,created in self.streams():
             # Restrict repairs to closed slots of this immutable plan. No
             # accounting across an archive-period change or before enrolment.
@@ -118,6 +126,8 @@ class Windows:
                         if slot>prev:missing.update(range(prev,slot,width))
                         if gaps or n<width or coverage<width:missing.add(slot)
                         prev=slot+width
+                # A deliberate stop is not a hole.
+                missing={t for t in missing if not any(a<t+width and t<b for a,b in halts.get(key,()))}
                 # Group adjacent holes to avoid a round trip per dropped second.
                 start=end=None
                 for t in sorted(missing):
@@ -278,15 +288,19 @@ class Windows:
                 if signature!=self.signature:
                     self.db.execute("update plant_catalog set state='removed' where state<>'removed'")
                     for s in refs:agent.ingest(self.db,s,when,reference_only=True)
+                halts=self.halts()
                 for s in sites:
                     st=self.binding(s,when,closed)
-                    incoming=s['samples']
+                    stops=halts.get(s['id'],())
+                    halted=any(b==math.inf for a,b in stops)
+                    # Readings from before the stop still count when they arrive later.
+                    incoming=[x for x in s['samples'] if not any(a<=x['at']<b for a,b in stops)]
                     for sample in incoming:self.add(st,sample,closed)
                     if incoming:
                         limit=tail_limit
                         tail=st.get('tail',[])
                         st['tail']=([item for item in tail if item['at']>st['last']['at']-90]+[item for item in incoming[-limit:] if item['at']>st['last']['at']-90 and (not tail or item['at']>tail[-1]['at'])])[-limit:]
-                    if not s['samples'] and s['state']!='running':
+                    if halted or not s['samples'] and s['state']!='running':
                         self.finish(st,closed);st['last']=None;st['tail']=[]
                     output.append(dict(**(st['last'] or {}),id=s['id'],plan=st['plan'],widths=st['widths'],
                                        period=s.get('period',1),tail=st.get('tail',[])))

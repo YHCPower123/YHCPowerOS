@@ -38,8 +38,9 @@ it('never imports files or addresses, sends only typed local operations',async()
  expect(w.find('input').exists()).toBe(false)
  expect(w.text()).not.toMatch(/入库|原始样本|补值|一次侧|进程未响应/)
  expect(w.text()).not.toMatch(/负荷包|仿真机|测试服|仿真读数/)
- await w.get('button').trigger('click')
- expect(invoke).toHaveBeenCalledWith('energy_collector_control',{op:'plant_stop',arg:{}})
+ // Collecting is switched inside each project, never for the whole computer.
+ expect(w.find('button').exists()).toBe(false)
+ expect(invoke.mock.calls.every(([,args])=>args.op==='plant_status')).toBe(true)
  }finally{w.unmount()}
 })
 it('does not project old quarter-only references as current plant data',async()=>{

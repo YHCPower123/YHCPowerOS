@@ -16,6 +16,9 @@ on:
         type: choice
         options: [testing, stable]
         default: testing
+      version:
+        description: 只用于 stable，可以不填。填版本号（例如 0.2.30）时发布那一版，不填时发布测试服现在的版本
+        type: string
 concurrency:
   group: publish-site
 permissions:
@@ -79,9 +82,10 @@ jobs:
         env:
           SITE_SIGNING_KEY: ${{ secrets.SITE_SIGNING_KEY }}
           CHANNEL: ${{ inputs.channel || 'testing' }}
+          VERSION: ${{ inputs.version }}
         run: |
           if [ -z "$SITE_SIGNING_KEY" ]; then echo "::warning::还没有设置 SITE_SIGNING_KEY，这次没有发布"; exit 0; fi
-          if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py stable; exit; fi
+          if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py stable ${VERSION:+"$VERSION"}; exit; fi
           mkdir "$RUNNER_TEMP/out"; tar -xf site.tar -C "$RUNNER_TEMP/out"
           image="$RUNNER_TEMP/out/runtime.tar.gz"; [ -f "$image" ] || image=
           python scripts/release/site-publish.py testing "$RUNNER_TEMP/out/site" deploy/site/更新说明.txt ${image:+"$image"}

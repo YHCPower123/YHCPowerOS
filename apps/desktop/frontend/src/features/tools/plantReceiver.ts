@@ -1,6 +1,6 @@
 import type {Live} from './plantStream'
 export type Reading={seq:number,kw:number[],quality:string,at:number,received:number,broadcastAt:string,interval:string}
-export type Station={siteKey?:string;cloudProject?:boolean;campus?:boolean;capacities?:number[];plan:number;period?:number|null;live?:Live|null;streamPlan?:number|null;widths?:number[];park:string,name:string,labels:string[],state:string,frames:Reading[]}
+export type Station={collecting?:boolean;stoppedAt?:number|null;siteKey?:string;cloudProject?:boolean;campus?:boolean;capacities?:number[];plan:number;period?:number|null;live?:Live|null;streamPlan?:number|null;widths?:number[];park:string,name:string,labels:string[],state:string,frames:Reading[]}
 export type Receiver={sample?:boolean;revision?:number;sourceAt?:number|null;receivedAt?:number|null|undefined;enabled:boolean,status:string,pulse:number,healthy:number,expires:number,receiver:string,sites:Station[]}
 const state:Record<string,string>={pending:"等待关联工厂",connecting:"正在连接",offline:"网络中断，正在重连",expired:"等待已超时",storage:"暂时无法保存",invalid:"读数异常",off:"已停止接收"}
 export const quality:Record<string,string>={S:"同期读数",I:"估算值",R:"估算值",M:"估算值"}
@@ -17,8 +17,11 @@ export function observeReceipt(prev:Receiver|undefined,r:Receiver,now:number):Re
  }
  return r
 }
+/** Every project has its own switch. Without one, the reader's own state counts. */
+export const collecting=(r:Receiver|undefined,s:Station)=>!!r?.enabled&&s.collecting!==false
 export function status(r:Receiver,now:number,s?:Station){
  // The reader rests while no park page is open. Opening one starts it again.
+ if(r.enabled&&s?.collecting===false)return state.off!
  if(r.enabled&&r.status==='idle')return '打开园区后更新'
  if(r.enabled&&now-r.pulse>75)return '连接中断'
  if(!r.enabled||r.status!=="connected")return state[r.status]||"未连接"

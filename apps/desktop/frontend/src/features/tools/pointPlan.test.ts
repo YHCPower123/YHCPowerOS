@@ -40,9 +40,10 @@ it("keeps new local settings untouched when a saved book is unreadable",async()=
  localStorage.setItem(bookKey,'{broken');
  const w=mount(App);
  try{
-   await w.get('.admin-entry').trigger('click');await w.get('[data-category="companies"]').trigger('click');
-   await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
-   await w.get('[data-create-company]').trigger('submit');
+  await w.get('[data-screen="iot-operations"]').trigger('click');await flushPromises();
+  await w.get('[data-create-own]').trigger('click');
+  await w.get('[aria-label="项目名称"]').setValue('计量验收企业');
+  await w.get('[data-create-form]').trigger('submit');await flushPromises();
    expect(w.text()).toContain('原资料没有改动');
    expect(w.get('[data-add-link]').attributes('disabled')).toBeDefined();
    expect(localStorage.getItem(bookKey)).toBe('{broken');

@@ -2,7 +2,7 @@
 import {computed,inject,reactive,ref} from 'vue'
 import {changeProject,type Enterprise,type Plant,type Prices} from './campusDirectory'
 import {builtProjectsKey} from './builtProjects'
-const props=defineProps<{org:Enterprise}>()
+const props=defineProps<{org:Enterprise;stay?:boolean}>()
 const emit=defineEmits<{close:[]}>()
 type Key=keyof Omit<Plant,'from'>|keyof Prices
 const fields:{key:Key;group:'plant'|'prices';name:string;unit:string}[]=[
@@ -29,7 +29,7 @@ function save(){
  const pick=(group:'plant'|'prices')=>Object.fromEntries(fields.filter(f=>f.group===group&&typeof form[f.key]==='number').map(f=>[f.key,form[f.key]]))
  const plant:Plant={...props.org.plant,...pick('plant'),...(from.value?{from:from.value}:{})}
  for(const f of fields)if(f.group==='plant'&&typeof form[f.key]!=='number')delete plant[f.key as keyof Plant]
- if(changeProject(props.org,{plant,prices:pick('prices')}))emit('close')
+ if(changeProject(props.org,{plant,prices:pick('prices')})){if(props.stay)message.value='已保存';else emit('close')}
  else message.value='没有保存成功，请检查数字后重试。'
 }
 </script>
@@ -40,7 +40,7 @@ function save(){
    <button type="button" :disabled="!chosen||busy" @click="load">{{busy?'正在读取…':'带入'}}</button></p>
   <div class="fields"><label v-for="f in fields" :key="f.key">{{f.name}}<span><input v-model.number="form[f.key]" type="number" min="0" step="any" :name="f.key"> {{f.unit}}</span></label></div>
   <p v-if="message" role="status">{{message}}</p>
-  <div class="end"><button type="submit" class="main">保存</button><button type="button" @click="emit('close')">取消</button></div>
+  <div class="end"><button type="submit" class="main">保存</button><button v-if="!stay" type="button" @click="emit('close')">取消</button></div>
  </form>
 </template>
 <style scoped>

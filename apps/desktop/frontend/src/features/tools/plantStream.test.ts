@@ -48,7 +48,7 @@ it('opens the current total in the existing park and follows the point into ever
   expect(table(-1,10)).toBe('0.09');expect(table(-1,11)).toBe('0.00')
   await w.get('[data-instant]').trigger('click')
   for(const id of [0,1,2,3,4,6,10,12,13]){
-   await w.get('[data-park-link="'+id+'"]').trigger('click')
+   await w.get(id===13?'[data-page="report"]':'[data-park-link="'+id+'"]').trigger('click');await flushPromises()
    const view=w.get(id<9?'[data-system-board="'+id+'"]':'[data-industry="'+id+'"]')
    expect(view.findAll('[data-series]').length).toBeGreaterThanOrEqual(1)
    expect(w.text()).not.toMatch(/NaN|Infinity|辅助估算|仿真|模拟器|负荷包|工厂计量|原始样本|本机按采样/)
@@ -60,7 +60,7 @@ it('opens the current total in the existing park and follows the point into ever
    if(id===12)expect(table(3,9)).toBe(readingText(process[3]))
    await w.get('[data-pick="-1"]').trigger('click')
   }
-  await w.get('[data-back-park]').trigger('click')
+  await w.get('[data-page="view"]').trigger('click');await flushPromises()
   await w.get('[data-pick="0"]').trigger('click')
   expect(w.get('[data-park-overview]').text()).toContain('622')
   expect(w.get('[data-flow="2"]').text()).toContain('0')
@@ -144,7 +144,8 @@ it('switches by enterprise identity, not label, across authorized parks and rese
  try{
   await flushPromises()
   const side=()=>w.get('[data-park-directory]')
-  expect(side().findAll('[data-park-group]')).toHaveLength(2)
+  // Nobody has put them into a park yet.
+  expect(side().findAll('[data-park-group]')).toHaveLength(0)
   expect(side().findAll('[data-park-site]')).toHaveLength(3)
   expect(side().text()).not.toContain('旧厂')
   const kw=()=>w.get('[data-meter-row="-1"] [data-quantity="0"]').text()
@@ -155,7 +156,7 @@ it('switches by enterprise identity, not label, across authorized parks and rese
   expect(kw()).toBe('2,040.00')
   expect(w.get('[data-pick="-1"]').attributes('aria-pressed')).toBe('true')
   expect(w.get('[data-back-park]').attributes('aria-pressed')).toBe('true')
-  await side().findAll('[data-park-group]')[1]!.trigger('click')
+  await side().get('[data-park-site="-4"]').trigger('click')
   expect(kw()).toBe('2,820.00')
   expect(side().get('[data-park-site="-4"]').attributes('aria-current')).toBe('true')
   await w.get('.approved-sidebar-toggle').trigger('click')
@@ -188,6 +189,8 @@ it('keeps archived and live versions for the selected enterprise, never a neighb
  const w=mount(EnergyOverview,{global:{provide:{[energyKey as symbol]:createLab()}}})
  try{
   await flushPromises()
+  await w.get('[data-page="history"]').trigger('click');await flushPromises()
+  calls.length=0
   await w.get('[data-history]').trigger('click')
   await flushPromises()
   const body=new DOMWrapper(document.body)

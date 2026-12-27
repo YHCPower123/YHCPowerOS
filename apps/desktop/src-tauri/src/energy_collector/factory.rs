@@ -157,6 +157,39 @@ fn set_periods(db:&mut Connection,arg:&Value)->Result<()> {
     Ok(())
 }
 
+// Start or stop some projects, or all when none is named. The reader stays on
+// while at least one project is collected; its own switch is never per project.
+fn switch(tx:&Connection,arg:&Value,on:bool)->Result<bool>{
+    let mut all=tx.prepare("SELECT site FROM plant_catalog WHERE state<>'removed'")?;
+    let known=all.query_map([],|r|r.get::<_,String>(0))?.collect::<std::result::Result<Vec<_>,_>>()?;
+    let chosen=match &arg["sites"]{
+        Value::Null=>known.clone(),
+        Value::Array(list) if !list.is_empty()&&list.len()<=64=>list.iter().map(|v|{
+            v.as_str().filter(|key|known.iter().any(|k|k==key)).map(String::from).ok_or_else(||"unknown project".into())
+        }).collect::<Result<Vec<_>>>()?,
+        _=>return Err("projects".into()),
+    };
+    // While the reader was off as a whole nothing was collected. Keep the other
+    // projects stopped, from its last sign of life, when one is started again.
+    tx.execute("INSERT OR IGNORE INTO plant_halt(site,since)
+        SELECT site,(SELECT CASE WHEN pulse>0 THEN MIN(pulse,unixepoch()) ELSE unixepoch() END FROM plant_control)
+        FROM plant_catalog WHERE state<>'removed' AND (SELECT enabled FROM plant_control)=0",[])?;
+    for key in &chosen{
+        if on{
+            tx.execute("UPDATE plant_halt SET until=MAX(since,unixepoch()) WHERE site=? AND until IS NULL",[key])?;
+        }else{
+            tx.execute("INSERT INTO plant_halt(site,since) SELECT ?1,unixepoch()
+                WHERE NOT EXISTS(SELECT 1 FROM plant_halt WHERE site=?1 AND until IS NULL)
+                ON CONFLICT(site,since) DO UPDATE SET until=NULL",[key])?;
+        }
+    }
+    // Repairs look back one day only.
+    tx.execute("DELETE FROM plant_halt WHERE until<unixepoch()-172800",[])?;
+    let left:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM plant_catalog c WHERE state<>'removed'
+        AND NOT EXISTS(SELECT 1 FROM plant_halt h WHERE h.site=c.site AND h.until IS NULL))",[],|r|r.get(0))?;
+    Ok(on||left)
+}
+
 fn live_for(data:&Value,key:&str,n:usize)->Option<Value>{
     let site=data["sites"].as_array()?.iter().find(|s|s["id"]==key)?;
     let period=site["period"].as_i64().filter(|p|matches!(p,1|2|3|5|15|30|60|120|180|300|900|1800))?;
@@ -194,6 +227,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
         }
         if fs::read(&script)?.as_slice()!=AGENT{return Err("unexpected receiver".into())}
         let tx=db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        if !resume{switch(&tx,arg,true)?;}
         let n=tx.execute("UPDATE plant_control SET generation=generation+1,enabled=1,status='connecting',pulse=unixepoch()
             WHERE (enabled=0 AND ?=0) OR (enabled=1 AND (pulse<unixepoch()-75 OR ?))",params![resume as i64,outdated])?;
         if n==1 {
@@ -212,7 +246,11 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
         }
         tx.commit()?;
     }else if op=="plant_stop" {
-        db.execute("UPDATE plant_control SET generation=generation+1,enabled=0,status='off'",[])?;
+        let tx=db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        if !switch(&tx,arg,false)?{
+            tx.execute("UPDATE plant_control SET generation=generation+1,enabled=0,status='off'",[])?;
+        }
+        tx.commit()?;
     }else if op!="plant_status"{return Err("unknown receiver operation".into())}
     let dashboard=op=="plant_status" && arg["dashboard"]==true;
     let tx=db.transaction()?;
@@ -224,6 +262,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
     let generation:i64=tx.query_row("SELECT generation FROM plant_control",[],|r|r.get(0))?;
     let stream=if state["enabled"]==true{preview(&lab.scope,generation).unwrap_or(Value::Null)}else{Value::Null};
     let has_policy:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plant_policy')",[],|r|r.get(0))?;
+    let has_halts:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plant_halt')",[],|r|r.get(0))?;
     state["revision"]=json!(generation);
     state["sample"]=json!(has_sample());
     state["sourceAt"]=stream["now"].clone();
@@ -244,7 +283,9 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
         series.reverse();
         let key:String=r.get(5)?;
         let n=labels.as_array().ok_or("meter labels")?.len();
-        let mut live=if r.get::<_,String>(4)?=="running"{live_for(&stream,&key,n)}else{None};
+        let halted=if has_halts{tx.query_row("SELECT since FROM plant_halt WHERE site=? AND until IS NULL",[&key],|r|r.get::<_,i64>(0)).optional()?}else{None};
+        let collecting=state["enabled"]==true&&halted.is_none();
+        let mut live=if collecting&&r.get::<_,String>(4)?=="running"{live_for(&stream,&key,n)}else{None};
         let mut widths=json!(vec![60;n]);
         let mut current=None::<i64>;
         if has_policy {
@@ -272,6 +313,8 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
             "labels":labels,"state":r.get::<_,String>(4)?}));
         let entry=sites.last_mut().ok_or("catalog")?;
         entry["siteKey"]=json!(key);
+        entry["collecting"]=json!(collecting);
+        entry["stoppedAt"]=json!(halted);
         entry["cloudProject"]=json!(key=="plant-27b528982bae4815b4c9c4fc05f50469");
         entry["live"]=live.unwrap_or(Value::Null);
         entry["frames"]=Value::Array(series);

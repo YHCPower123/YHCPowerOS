@@ -71,15 +71,15 @@ it('holds the settings of energy management to the same rule', async () => {
     return page;
   };
   const looking = await open('VIEW');
-  await looking.get('[data-category=companies]').trigger('click');
+  await looking.get('[data-category=sync]').trigger('click');
   expect(looking.get('[data-access-notice]').text()).toContain('能碳管理需要开通 OEM 后使用');
   await looking.get('[data-access-notice] button').trigger('click');
   expect(looking.emitted('access-needed')).toEqual([[{ feature: '能碳管理', need: 'OEM' }]]);
   const hidden = await open('HIDE');
-  expect(hidden.find('[data-category=companies]').exists()).toBe(false);
+  expect(hidden.find('[data-category=sync]').exists()).toBe(false);
   expect(hidden.find('[data-category=display]').exists()).toBe(true);
   const free = await open('USE');
-  await free.get('[data-category=companies]').trigger('click');
+  await free.get('[data-category=sync]').trigger('click');
   expect(free.find('[data-access-notice]').exists()).toBe(false);
 });
 

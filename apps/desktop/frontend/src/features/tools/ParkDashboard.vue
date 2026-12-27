@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {invoke} from "@tauri-apps/api/core";
 import { productName } from '../../application/desktopBrand';
-import {observeReceipt,status as reception,type Receiver} from "./plantReceiver";
+import {collecting,observeReceipt,status as reception,type Receiver} from "./plantReceiver";
 import { shallowRef,onBeforeUnmount,onMounted,computed, inject, nextTick, ref, watch } from "vue";
 import { devices, energyKey, formatPoint, stamp } from "./energyLab";
 import { continuous, palette, timeOf } from "./parkMetrics";
@@ -23,9 +23,18 @@ import ParkMeters from './ParkMeters.vue'
 import ParkNavigation from './ParkNavigation.vue'
 import {readBook} from './deviceAccess'
 import OperationsBoard from './OperationsBoard.vue'
+import AllProjects from './AllProjects.vue'
+import NewProject from './NewProject.vue'
+import ProjectAlarms from './ProjectAlarms.vue'
+import ProjectHistory from './ProjectHistory.vue'
+import ProjectSettings from './ProjectSettings.vue'
+import ProjectSetup from './ProjectSetup.vue'
+import {held} from './energyDraft'
+import {owner} from './energyOwner'
+import {devicesOf,summary,targetOf,type Summary} from './projectState'
 import CollectSwitch from './CollectSwitch.vue'
 import ModeMenu from './ModeMenu.vue'
-import {changeProject,configureEnterprise,modeOf,withSamples,type Mode, listings, saved, membersOf, combined} from './campusDirectory'
+import {discover,changeProject,parkOwner,modeOf,withSamples,type Mode, listings, saved, membersOf, combined} from './campusDirectory'
 import type {Station} from './plantReceiver'
 import {parkNavigationHost} from './parkNavigation'
 const parkHost=inject(parkNavigationHost,null)
@@ -35,7 +44,8 @@ const requested=ref<{deviceIds?:string[];plans?:number[];plan?:number|undefined;
 function openFactoryHistory(plan?:number,meter?:number){requested.value={plan,sitePlan:site.value?.plan,meter};historyVisible.value=true}
 const historyVisible=ref(false);
 const emit=defineEmits<{monitor:[];demo:[];configure:[]}>();
-const {routed,pointFeed,sourceFor,boardConfig:config,latest,current,active,boardFrames:frames,issue,warning,configureProduct,configureProduction}=inject(energyKey)!;
+const lab=inject(energyKey)!
+const {routed,pointFeed,sourceFor,boardConfig:config,latest,current,active,boardFrames:frames,issue,warning,configureProduct,configureProduction}=lab;
 // Keep existing, locally configured projects isolated from associated remote meters.
 const receiver=shallowRef<Receiver>(), siteId=ref<number>(), meter=ref(-1)
 const fault=ref(false), seconds=ref(30)
@@ -47,7 +57,10 @@ const sites=computed(()=>local.value?[]:listings(directory.value,raw.value))
 const campusId=ref<string|null>(null)
 const sampled=computed(()=>campus.value?!!campus.value.sample:!!sites.value.find(s=>s.plan===site.value?.plan)?.sample)
 const campus=computed(()=>directory.value.parks.find(p=>p.id===campusId.value))
-const members=computed(()=>campus.value?membersOf(campus.value,sites.value):[])
+const everyone=computed(()=>campus.value?membersOf(campus.value,sites.value):[])
+// A stopped project, or one without devices, must not hold up or falsify the sum of the others.
+const members=computed(()=>everyone.value.filter(s=>s.state!=='unlinked'&&collecting(receiver.value,s)))
+const missing=computed(()=>everyone.value.filter(s=>!members.value.includes(s)).map(s=>s.name+(s.state==='unlinked'?'（未接设备）':'（已停止）')).join('、'))
 const targets=computed<{org:import('./campusDirectory').Enterprise;offset:number;site:Station}[]>(()=>{
  const group=campus.value?members.value:sites.value.filter(s=>s.plan===site.value?.plan)
  let offset=0
@@ -61,17 +74,17 @@ const targets=computed<{org:import('./campusDirectory').Enterprise;offset:number
 /** One project, not a park: parks add up energy and carbon only. */
 const project=computed(()=>site.value&&!site.value.campus?targets.value[0]?.org:undefined)
 const operating=computed(()=>modeOf(project.value)==='operations')
-const setup=ref(false),modeProblem=ref('')
+const modeProblem=ref('')
 function setMode(mode:Mode){
  if(!project.value||modeOf(project.value)===mode)return
- setup.value=false
  modeProblem.value=changeProject(project.value,{mode})?'':'没有保存成功，请重试。'
- if(!modeProblem.value)void select(-1)
+ if(!modeProblem.value&&(page.value==='report'||page.value==='view'))void select(-1)
 }
+const alarmCount=computed(()=>present.value.reduce((n,s)=>n+states.value.get(s.plan)!.issues.length,0))
 const owners=computed(()=>targets.value.flatMap(x=>x.site.labels.map(()=>x.org)))
 const site=computed<Station|undefined>(()=>{
  if(local.value)return undefined
- if(campus.value)return combined(campus.value,members.value,directory.value.parks.indexOf(campus.value))
+ if(campus.value)return combined({...campus.value,members:members.value.map(m=>m.enterprise)},members.value,directory.value.parks.indexOf(campus.value))
  if(campusId.value!==null||(!sites.value.length&&directory.value.companies.length))return {plan:0,park:'能碳管理',name:campusId.value!==null?'暂无园区':'暂无项目',labels:[],state:'unlinked',frames:[]}
  return sites.value.find(s=>s.plan===siteId.value)??sites.value[0]
 })
@@ -88,7 +101,7 @@ const connection=computed(()=>{
  if(site.value?.state==='unlinked')return '待接入'
  if(!receiver.value)return '等待更新'
  if(!site.value?.campus)return reception(receiver.value,clock.value,site.value)
- if(!members.value.length)return '待接入'
+ if(!members.value.length)return switches.value.length?'已停止接收':'待接入'
  return members.value.every(s=>reception(receiver.value!,clock.value,s)==='接收中')&&site.value.live?'接收中':'等待更新'
 })
 let timer:ReturnType<typeof setInterval>,pending=false,disposed=false,turn=0
@@ -102,6 +115,9 @@ async function poll(){
   if(!disposed&&!local.value&&key===turn){
    receiver.value=result?.sites?joinPreview(receiver.value,observeReceipt(receiver.value,result,Date.now()/1000)):undefined
    fault.value=false
+   // A project that a reader found becomes one that can be named, put into a park and removed.
+   const found=discover(saved.value,raw.value)
+   if(found.companies.length>saved.value.companies.length)saved.value=found
   }
  }catch{if(key===turn)fault.value=true}
  finally{if(key===turn){clock.value=Date.now()/1000;pending=false}}
@@ -109,20 +125,73 @@ async function poll(){
 // An answer from before the switch was used no longer counts.
 function recheck(){turn++;pending=false;void poll()}
 /** Only projects that this computer receives readings for can be switched. */
-const collectable=computed(()=>!!receiver.value&&(site.value?.campus?members.value:site.value?[site.value]:[]).some(s=>raw.value.some(v=>v.plan===s.plan)))
+const switches=computed(()=>receiver.value?(campus.value?everyone.value:sites.value.filter(s=>s.plan===site.value?.plan)).filter(s=>raw.value.some(v=>v.plan===s.plan)).map(s=>targetOf(s,receiver.value)):[])
+const states=computed(()=>new Map<number,Summary>(sites.value.map(s=>[s.plan,summary(directory.value.companies.find(c=>c.id===s.enterprise)!,s,receiver.value,lab,clock.value,fault.value)])))
+const menu=computed(()=>sites.value.map(s=>({...s,health:states.value.get(s.plan)!.health})))
+
+// The pages of the chosen project or park. Everything about it stays inside it.
+type Page='view'|'devices'|'alarms'|'history'|'report'|'setup'|'all'|'new'
+const page=ref<Page>('view')
+const pages=computed<[Page,string][]>(()=>[['view','总览'],['devices','设备与接口'],['alarms','告警'],['history','历史'],['report',operating.value?'收益':'碳核算与报告'],['setup',campus.value?'园区设置':'项目设置']])
+const outside=computed(()=>page.value==='all'||page.value==='new')
+const viewing=computed(()=>!outside.value&&(!site.value||page.value==='view'||page.value==='report'&&!operating.value))
+const inside=computed(()=>!!site.value&&!outside.value)
+// Without samples and projects there is nothing to look at but the list, where the first project is made.
+watch(()=>!local.value&&receiver.value?.sample===false&&!sites.value.length,empty=>{if(empty&&page.value==='view')page.value='all'})
+/** Projects on the present page: the members of the park, or the one project. */
+const present=computed(()=>campus.value?everyone.value:sites.value.filter(s=>s.plan===site.value?.plan))
+const form=ref<InstanceType<typeof ProjectSetup>|InstanceType<typeof ProjectAlarms>|null>(null)
+const next=shallowRef<()=>void>(),leaving=ref<HTMLDialogElement|null>(null)
+/** Leaves a page with unsaved changes only after the question. */
+async function go(action:()=>void){
+ if(!form.value?.dirty){action();return}
+ next.value=action
+ await nextTick();leaving.value?.showModal?.()
+}
+async function decide(what:'stay'|'drop'|'save'){
+ const action=next.value
+ leaving.value?.close?.();next.value=undefined
+ if(what==='stay'||!action||!form.value)return
+ if(what==='drop')form.value.cancel()
+ else if(!await form.value.save())return
+ action()
+}
+const open=(to:Page)=>go(()=>{if(to==='view'||to==='report')void select(to==='report'&&!operating.value?13:-1);page.value=to;top()})
+const choose=(plan:number,to:Page='view')=>go(()=>{campusId.value=null;siteId.value=plan;focus.value=-1;page.value=to;top()})
+const enter=(id:string)=>go(()=>{campusId.value=id;focus.value=-1;page.value='view';top()})
+const home=()=>go(()=>{full.value=false;page.value='all';top()})
+function top(){if(root.value)root.value.scrollTop=0}
+async function created(kind:'project'|'park',id:string){
+ if(kind==='park'){campusId.value=id;page.value='view';return}
+ campusId.value=null
+ await nextTick()
+ const plan=sites.value.find(s=>s.enterprise===id)?.plan
+ if(plan!=null){siteId.value=plan;await nextTick();page.value='devices'}
+}
 onMounted(()=>{void poll();timer=setInterval(()=>void poll(),1000)})
 onBeforeUnmount(()=>{disposed=true;clearInterval(timer)})
-function create(){configureEnterprise.value='';full.value=false;emit('configure')}
+const create=()=>go(()=>{page.value='new';full.value=false;top()})
 function configure(){
- const org=sites.value.find(v=>v.plan===site.value?.plan)
- configureEnterprise.value=org?.enterprise??''
  full.value=false
- emit('configure')
+ if(site.value)void open('devices')
+ else emit('configure')
 }
+onMounted(()=>{
+ // Unsaved devices or accounting from before the page was left.
+ const kept=held.value
+ if(!kept||kept.owner!==owner.value)return
+ const park=directory.value.parks.find(p=>parkOwner(p.id)===kept.id),stop=watch(sites,list=>{
+  const plan=list.find(s=>s.enterprise===kept.id)?.plan
+  if(park)campusId.value=park.id
+  else if(plan!=null)siteId.value=plan
+  else return
+  void nextTick(()=>{stop();page.value=kept.part==='devices'?'devices':'setup'})
+ },{immediate:true})
+})
 function history(){
  if(site.value?.campus){
-  const plans=members.value.flatMap(s=>s.streamPlan!=null?[s.streamPlan,s.plan]:[])
-  if(plans.length){requested.value={plans};historyVisible.value=true}
+  const plans=everyone.value.flatMap(s=>s.streamPlan!=null?[s.streamPlan,s.plan]:[])
+  if(plans.length){requested.value={plans,deviceIds:devicesOf(parkOwner(campusId.value!)).map(d=>d.id)};historyVisible.value=true}
   return
  }
  if(site.value?.streamPlan!=null){
@@ -144,13 +213,14 @@ watch(()=>config.value.production,(next,prev)=>{
 function productionSettings(){full.value=false;
  const saved=latest.value?.production?.plant,r=config.value.production;
  configureProduct.value=saved&&r&&JSON.stringify(saved)===JSON.stringify(r.plants[r.active])?productIndex.value:0;
- configureProduction.value=true;emit("configure")}
+ configureProduction.value=true
+ if(site.value)void open('setup');else emit("configure")}
 const full=ref(false), focus=ref(-1), limit=ref(30),root=ref<HTMLElement>();
 const map=ref(false),expanded=ref(false);
 const tabs=computed(()=>site.value?plantTabs:[0,2,3,4,5,1,6,7,8])
 const factoryLabels=['配电房','电表','光伏发电','储能','充电桩','','用水','','','','压缩空气','','工艺用碳','碳管理']
 watch(()=>[site.value?.plan,site.value?.streamPlan,site.value?.labels.join('|')].join(':'),()=>{
- meter.value=-1;focus.value=-1;historyVisible.value=false;setup.value=false;modeProblem.value='';requested.value={};expanded.value=false
+ meter.value=-1;focus.value=-1;historyVisible.value=false;modeProblem.value='';requested.value={};expanded.value=false
 })
 const titles=["配电房","车间电表","光伏发电","储能系统","充电桩","风力发电","园区用水","供冷系统","供热系统",...utilityNames];
 
@@ -234,67 +304,78 @@ const duration=computed(()=>last.value?last.value.at-windowFrames.value[0]!.at:0
 async function select(i:number){
  if(site.value&&i>=0&&!plantTabs.includes(i))return
  focus.value=i;
+ if(site.value)page.value=i===13?'report':'view'
  await nextTick();
  if(root.value){root.value.scrollTop=0;root.value.focus({preventScroll:true});}
 }
 function toggle(){
  full.value=!full.value;
- void select(focus.value);
+ if(viewing.value)void select(focus.value);
 }
 </script>
 
 <template>
  <section data-park data-energy-overview ref="root" tabindex="-1" aria-label="园区能碳管理" class="park" :class="{wide:full}" @keydown.esc="full=false">
   <Teleport v-if="parkHost" :to="parkHost">
-    <ParkNavigation :sites="sites" :campuses="directory.parks" :campus="campusId" @switch="campusId=$event" :current="site?.plan" :local-name="localName" @select="siteId=$event" @configure="configure" @create="create"/>
+    <ParkNavigation :sites="menu" :campuses="directory.parks" :campus="campusId" :all="page==='all'||page==='new'" :current="site?.plan" :local-name="localName" @all="home" @switch="enter" @select="choose($event)" @create="create"/>
   </Teleport>
   <div class="board" :style="{'--accent':palette[focus]||'#53e0dc'}">
     <header class="mast">
      <div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path d="M18 2L33 10V26L18 34L3 26V10Z" stroke="#56dcfb" fill="#124667" stroke-width="2"/><path d="M20 4L9 21H17L15 32L28 14H19Z" fill="#62f4d5"/></svg>
-       <div><b>{{ productName() }}</b><small>{{site ? (operating?"新能源运维":"能碳管理") : "园区 01"}}</small></div>
-       <ModeMenu v-if="project" :key="project.id" :mode="modeOf(project)" @pick="setMode"/></div>
-     <h1>{{operating?'新能源运维中心':focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
-     <div class="signal"><CollectSwitch v-if="collectable" :enabled="!!receiver?.enabled" :label="signal.label" :detail="signal.detail" :live="live" :error="signal.error" @changed="recheck"/>
-       <span v-else role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
-       <time>{{last?timeOf(last.at):'--:--:--'}}</time><button type="button" class="expand" @click="toggle">{{full?'退出全屏':'全屏展示'}}</button>
+       <div v-if="!site&&!outside"><b>{{ productName() }}</b><small>园区 01</small></div>
+       <h1 v-else class="own" data-project-name>{{page==='all'?'全部项目':page==='new'?'新建':site!.name}}<small v-if="inside">{{sampled?'示例':campus?everyone.length+' 个项目':site!.cloudProject?'云端同步':'仅本机'}}</small></h1>
+       <ModeMenu v-if="project&&inside" :key="project.id" :mode="modeOf(project)" @pick="setMode"/></div>
+     <h1 v-if="viewing&&(!site||full)">{{operating?'新能源运维中心':focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
+     <div class="signal"><CollectSwitch v-if="inside&&switches.length" :key="site!.plan" :targets="switches" :park="campus?.name" :label="campus?`${everyone.length} 个项目，${switches.filter(s=>s.on).length} 个在采集`:signal.label" :detail="signal.detail" :live="live" :error="signal.error" @changed="recheck"/>
+       <span v-else-if="!outside" role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
+       <time v-if="viewing">{{last?timeOf(last.at):'--:--:--'}}</time><button v-if="viewing" type="button" class="expand" @click="toggle">{{full?'退出全屏':'全屏展示'}}</button>
      </div>
     </header>
     <p v-if="modeProblem" role="alert">{{modeProblem}}</p>
-    <nav v-if="!operating" class="systems" aria-label="园区分系统">
+    <nav v-if="inside" class="pages" :aria-label="campus?'园区页面':'项目页面'">
+     <button v-for="[id,name] in pages" :key="id" type="button" :data-page="id" :aria-current="page===id?'page':undefined" @click="open(id)">{{name}}<b v-if="id==='alarms'&&alarmCount">{{alarmCount}}</b></button>
+    </nav>
+    <dialog v-if="next" ref="leaving" class="leave" role="alertdialog" aria-labelledby="leave-title" @cancel.prevent="decide('stay')" @keydown.esc.stop>
+     <h2 id="leave-title">有修改还没有保存</h2><div><button type="button" data-stay @click="decide('stay')">继续编辑</button><button type="button" data-drop @click="decide('drop')">放弃修改</button><button type="button" class="go" data-keep @click="decide('save')">保存并离开</button></div></dialog>
+    <nav v-if="!operating&&viewing&&(!site||page==='view')" class="systems" aria-label="园区分系统">
       <button type="button" data-back-park :aria-pressed="focus<0" @click="select(-1)">{{focus<0?'园区总览':'‹ 园区总览'}}</button>
-      <button type="button" v-for="i in tabs" :key="i" :data-metric="i>=9?i:undefined" :data-park-link="i" :aria-pressed="focus===i" @click="select(i)">{{site?factoryLabels[i]:devices[i]![0]}}</button>
-      <div class="more">
-       <button type="button" v-if="site" data-reports @click="select(13)">碳足迹与报告</button>
-       <button type="button" data-history :disabled="!!site&&(site.campus?!members.some(m=>m.streamPlan!=null):!site.plan)" @click="history">历史查询</button>
-       <button type="button" v-if="!site" data-monitor @click="emit('monitor')">设备监测</button>
-       <button type="button" v-if="!site" data-sample @click="emit('demo')">示例分析</button>
+      <button type="button" v-for="i in tabs.filter(i=>!site||i!==13)" :key="i" :data-metric="i>=9?i:undefined" :data-park-link="i" :aria-pressed="focus===i" @click="select(i)">{{site?factoryLabels[i]:devices[i]![0]}}</button>
+      <div v-if="!site" class="more">
+       <button type="button" data-history @click="history">历史查询</button>
+       <button type="button" data-monitor @click="emit('monitor')">设备监测</button>
+       <button type="button" data-sample @click="emit('demo')">示例分析</button>
        <button type="button" data-configure-devices @click="configure">配置设备</button>
       </div>
     </nav>
-    <AlarmCenter v-if="!site"/>
+    <AlarmCenter v-if="!site&&!outside"/>
     <PointHistory :requested="requested" v-if="historyVisible" @close="historyVisible=false"/>
-    <template v-if="site&&operating&&project">
-     <div class="scopebar factory" data-project-scope><div><strong>{{site.name}}</strong><span>{{sampled?'示例数据':'仅本机'}}</span><span v-if="last">更新于 {{timeOf(last.at)}}</span></div></div>
-     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="clock" v-model:setup="setup" @configure="configure" @history="history"/>
+    <AllProjects v-if="page==='all'" :sites="sites" :directory="directory" :receiver="receiver" :states="states" @open="(plan,to)=>choose(plan,to??'view')" @park="enter" @create="create" @changed="recheck"/>
+    <NewProject v-else-if="page==='new'" @done="created" @cancel="home"/>
+    <ProjectSetup v-else-if="site&&page==='devices'&&(project||campus)" ref="form" :key="'devices'+(project??campus)!.id" part="devices" :org="project" :park="campus" :receiver="receiver" @updated="receiver=$event"/>
+    <ProjectAlarms v-else-if="site&&page==='alarms'" ref="form" :key="'alarms'+site.plan" :members="present" :states="states" :park="!!campus" :owner="campus?parkOwner(campus.id):project?.id??''" @open="choose($event,'alarms')"/>
+    <ProjectHistory v-else-if="site&&(page==='history'||page==='report'&&operating)" :key="page+site.plan" :sites="present" :orgs="directory.companies" :revenue="page==='report'" @query="history" @changed="recheck" @prices="open('setup')"/>
+    <ProjectSettings v-else-if="site&&page==='setup'" :key="'setup'+(project??campus)?.id" :org="project" :park="campus" :operating="operating" @removed="home">
+     <ProjectSetup v-if="project&&!operating" ref="form" part="accounting" :org="project" :receiver="receiver" @updated="receiver=$event"/></ProjectSettings>
+    <template v-else-if="site&&operating&&project">
+     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="clock" @configure="open('devices')" @setup="open('setup')"/>
     </template>
     <template v-else-if="site">
      <div class="scopebar factory" data-factory-scope>
-      <div><strong v-if="site.campus || sites.length<=1 || (parkHost && !full)">{{site.park}}　/　{{site.name}}</strong>
-       <select v-else aria-label="园区与工厂" v-model="siteId"><option v-for="s in sites" :key="s.plan" :value="s.plan">{{s.park}} / {{s.name}}</option></select>
-       <span v-if="site.campus">{{sampled?'示例数据 · ':''}}{{members.length}} 个项目 · </span>
-       <span v-else>{{sampled?'示例数据':site.cloudProject?'云端同步':'仅本机'}} · </span>
+      <div><select v-if="!site.campus&&sites.length>1&&(!parkHost||full)" aria-label="园区与工厂" v-model="siteId"><option v-for="s in sites" :key="s.plan" :value="s.plan">{{s.park}} / {{s.name}}</option></select>
+       <span v-if="missing" class="missing" data-missing>合计不含：{{missing}}</span>
        <span>{{scope}} · {{site.labels.length}} 个计量点{{sourceLabel?" · "+sourceLabel:""}}</span>
       </div>
       <div><span v-if="last">{{stamp(last.at)}}　·　{{windowFrames.length}} 秒</span>
        <button type="button" v-for="n in [30,60,90]" :key="n" :data-time="n" :aria-pressed="seconds===n" @click="seconds=n">最近 {{cadence(n)}}</button></div>
      </div>
-     <div class="campus-members" v-if="site.campus">
-      <button type="button" v-for="(m,i) in members" :key="m.plan" @click="siteId=m.plan;campusId=null">
-       {{i+1}} · {{m.name}}　{{m.labels.length}} 个计量点　›
-      </button>
-     </div>
+     <section v-if="campus&&focus<0" class="campus-members" aria-label="成员项目" data-members>
+      <div v-for="m in everyone" :key="m.plan"><button type="button" class="name" data-web-allow @click="choose(m.plan)">{{m.name}}　›</button><span>{{m.labels.length}} 个计量点</span>
+       <span><i :class="states.get(m.plan)!.health" aria-hidden="true"/>{{states.get(m.plan)!.state}}</span>
+       <button v-if="states.get(m.plan)!.issues.length" type="button" class="name" @click="choose(m.plan,'alarms')">{{states.get(m.plan)!.issues.length}} 项需要处理</button><span v-else/>
+       <CollectSwitch v-if="states.get(m.plan)!.switchable" compact :targets="[targetOf(m,receiver)]" @changed="recheck"/><span v-else/></div>
+     </section>
      <EnterpriseResults v-if="targets.length" :key="targets.map(t=>t.org.id).join(',')+':'+meter" :targets="targets" :frames="windowFrames" :focus="focus" :meter="meter" :live="live"/>
-     <p v-if="!last?.metering" class="campus-blank">{{site.campus?(members.length?'等待各项目同一时段的读数，暂不汇总。':'请在配置管理中选择园区项目。'):site.state==='unlinked'?'暂无已接入的计量点。':'正在等待读数…'}}</p>
+     <p v-if="!last?.metering" class="campus-blank">{{site.campus?(members.length?'等待各项目同一时段的读数，暂不汇总。':everyone.length?'成员项目都没有在采集，暂无合计。':'园区里还没有项目，请在「园区设置」里加入。'):site.state==='unlinked'?'还没有接入设备。':switches.some(s=>!s.on)?'这个项目已停止采集，历史仍可查询。':'正在等待读数…'}}<button v-if="!site.campus&&site.state==='unlinked'&&project" type="button" data-first-device @click="open('devices')">添加设备</button></p>
      <ParkMeters v-if="last?.metering" :sample="last.metering" :focus="focus" :seconds="windowFrames.length" @pick="meter=$event" @open="select"/>
     </template>
     <template v-else>
@@ -327,7 +408,7 @@ function toggle(){
     </div>
     <ConfiguredFeeds v-else :kind="focus" @configure="full=false;emit('configure')"/>
     </template>
-    <template v-if="!operating&&(!site||last?.metering)">
+    <template v-if="!operating&&viewing&&(!site||last?.metering)">
     <ParkOverview v-if="focus<0" :product-index="productIndex" v-model:map="map" v-model:expanded="expanded" :frames="windowFrames" :enabled="enabled" :live="live" :immersive="full" :alternate="config.assets.map(a=>!site&&a.alternate)" @open="select"/>
     <ParkSystems v-else-if="isSystem(focus)" :class="{immersive:full}" :key="focus" :id="focus" :name="hubName" :channel="channel"
       :enabled="enabled[focus]!" :frames="windowFrames" :alternate="alt" :live="live" @open="select"/>
@@ -345,9 +426,19 @@ function toggle(){
 <style scoped>
 @container(max-width:1000px){.signal time{display:none}}
 @container(max-width:590px){.mast .brand{display:flex}.brand>svg{display:none}}
-.campus-members{display:flex;flex-wrap:wrap;gap:8px;margin:5px 0}
-.campus-members button{font:inherit;font-size:13px;background:#123249;color:#a5e6fa;border:1px solid #215675;border-radius:6px;padding:6px 10px;cursor:pointer}
-.campus-members button:hover{border-color:#62f4d5}.campus-blank{padding:32px;color:#b3d7e7;text-align:center}
+.campus-members{background:#0b223a;border:1px solid #224764;border-radius:9px;padding:4px 16px}
+.campus-members>div{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1.2fr 1.2fr auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #1d3b57}.campus-members>div:first-child{border-top:0}
+.board .campus-members .name{color:#eaf7ff;font-weight:600;justify-self:start}.campus-members i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.6em;background:#6d8698}
+.campus-members i.on{background:#2fbf7f}.campus-members i.warn{background:#fab219}
+.brand .own{position:static;transform:none;font-size:clamp(18px,1.6cqw,32px);letter-spacing:.03em;display:flex;align-items:baseline;gap:.6em}.brand .own:before,.brand .own:after{display:none}.brand .own small{font-size:.6em;font-weight:400;letter-spacing:0;text-shadow:none}
+.pages{display:flex;flex-wrap:wrap;gap:.2em 1.4em;border-bottom:1px solid #213954}
+.board .pages button{padding:.6em .2em;color:#a9c3d6;border-radius:0;border-bottom:2px solid transparent;font-size:1.06em}.board .pages button:hover{background:none;color:#fff}
+.board .pages [aria-current]{color:#fff;font-weight:600;border-color:#51d0ee}.pages b{margin-left:.5em;padding:.05em .55em;border-radius:1em;background:#8d4a1e;font-size:.8em}
+.missing.missing{color:#ffdf9f!important}.board .campus-blank button{margin-left:1em;padding:.45em 1em;border:1px solid #4d7694;background:#14618f}
+.leave{padding:1.4em 1.6em;border:1px solid #2f5f82;border-radius:12px;background:#0f2b45;color:#eaf7ff}.leave::backdrop{background:#030b17b0}.leave div{display:flex;gap:.8em;margin-top:1.4em}
+.board .leave button{border:1px solid #4d7694;border-radius:6px;padding:.5em 1.1em}.board .leave .go{background:#14618f}
+@container(max-width:760px){.campus-members>div{grid-template-columns:1fr auto}.campus-members>div>:last-child{justify-self:start}}
+.campus-blank{padding:32px;color:#b3d7e7;text-align:center}
 .factory>div{min-width:0;max-width:100%}.factory select{max-width:100%}.factory strong{overflow-wrap:anywhere;font-size:1.1em;color:#e3f7ff;margin-right:15px}.factory select{background:#14314a;border:1px solid #32607b;color:#d5efff;padding:5px}.factory>div:first-child span{color:#80e1d2}
 .origin{display:flex;align-items:center;gap:8px 19px;flex-wrap:wrap;padding:8px 14px;font-size:clamp(12px,.85cqw,16px);color:#b6cede;background:#0b223a;border:1px solid #224764;border-radius:8px}
 .origin b{color:#f2faff}.origin .key{color:#6ff0d0;font-weight:600}.origin .rev{margin-left:auto}

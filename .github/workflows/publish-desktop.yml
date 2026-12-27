@@ -14,6 +14,9 @@ on:
         type: choice
         options: [testing, stable]
         default: testing
+      version:
+        description: 只用于 stable，可以不填。填版本号（例如 0.2.30）时发布那一版，不填时发布测试服现在的版本
+        type: string
 concurrency:
   group: publish-desktop
 permissions:
@@ -102,9 +105,10 @@ jobs:
         env:
           SITE_SIGNING_KEY: ${{ secrets.SITE_SIGNING_KEY }}
           CHANNEL: ${{ inputs.channel || 'testing' }}
+          VERSION: ${{ inputs.version }}
         run: |
           if [ -z "$SITE_SIGNING_KEY" ]; then echo "::warning::还没有设置 SITE_SIGNING_KEY，这次没有发布"; exit 0; fi
-          if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py desktop-stable; exit; fi
+          if [ "$CHANNEL" = stable ]; then python scripts/release/site-publish.py desktop-stable ${VERSION:+"$VERSION"}; exit; fi
           tar -xf desktop.tar -C "$RUNNER_TEMP"
           python scripts/release/site-publish.py desktop "$RUNNER_TEMP/desktop" "$(git rev-parse --short=7 HEAD)"
       - name: 同步到 Gitee

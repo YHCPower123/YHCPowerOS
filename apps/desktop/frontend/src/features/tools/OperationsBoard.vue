@@ -4,7 +4,6 @@ import {invoke} from '@tauri-apps/api/core'
 import HelpTip from '../../components/HelpTip.vue'
 import type {DeviceTypeId} from '../../application/deviceTemplates'
 import ParkChart from './ParkChart.vue'
-import OperationsSetup from './OperationsSetup.vue'
 import {readBook} from './deviceAccess'
 import {energyKey,type Frame} from './energyLab'
 import {readingText,countText} from './energyDisplay'
@@ -14,8 +13,8 @@ import type {Station} from './plantReceiver'
 import type {Series} from './parkMetrics'
 import {attention,dayStart,expectedToday,ownDevices,plantOf,pricesOf,readDay,revenueOf,sampleDevices,stateNames,typeName,views,type Day,type OpsDevice} from './operations'
 
-const props=defineProps<{org:Enterprise;site:Station;live:boolean;now:number;setup:boolean}>()
-const emit=defineEmits<{configure:[];history:[];'update:setup':[open:boolean]}>()
+const props=defineProps<{org:Enterprise;site:Station;live:boolean;now:number}>()
+const emit=defineEmits<{configure:[];setup:[]}>()
 const lab=inject(energyKey)
 const view=ref<DeviceTypeId|null>(null)
 const own=computed(()=>{
@@ -83,13 +82,7 @@ const unitOf=(type:DeviceTypeId)=>type==='WATER'?'m³/h':type==='GAS'?'Nm³/h':t
   <nav class="systems" aria-label="设备分类">
    <button type="button" data-ops-view="all" :aria-pressed="view===null" @click="view=null">运维总览</button>
    <button v-for="v in present" :key="v.id" type="button" :data-ops-view="v.id" :aria-pressed="view===v.id" @click="view=v.id">{{v.name}}</button>
-   <div class="more">
-    <button type="button" data-ops-setup v-if="!org.sample" @click="emit('update:setup',true)">装机和电价</button>
-    <button type="button" data-history @click="emit('history')">历史查询</button>
-    <button type="button" data-configure-devices @click="emit('configure')">{{org.sample?'查看设备':'接入设备'}}</button>
-   </div>
   </nav>
-  <OperationsSetup v-if="setup&&!org.sample" :org="org" @close="emit('update:setup',false)"/>
 
   <section v-if="!devices.length" class="panel start">
    <h2>先接入设备</h2>
@@ -110,7 +103,7 @@ const unitOf=(type:DeviceTypeId)=>type==='WATER'?'m³/h':type==='GAS'?'Nm³/h':t
     <article><span>今日收益估算 <HelpTip label="怎么算">光伏发电量 × 平均电价（按全部自用估算），加上储能放电收入减去充电电费，再加充电服务费。只用已填写的电价，不含设备折旧和运维费用。</HelpTip></span>
      <strong>{{revenue?.total==null?'—':readingText(revenue.total)}} <small>元</small></strong>
      <p v-if="revenue?.total!=null">光伏 {{readingText(revenue.pv)}} · 储能 {{readingText(revenue.storage)}} · 充电 {{readingText(revenue.charging)}}<template v-if="org.sample"> · 示例电价</template></p>
-     <p v-else>{{Object.values(prices).some(Boolean)?'等待今天的读数':'填写电价后显示'}}</p></article>
+     <p v-else>{{Object.values(prices).some(Boolean)?'等待今天的读数':'填写电价后显示'}}<button v-if="!org.sample&&!Object.values(prices).some(Boolean)" type="button" class="link" data-ops-setup @click="emit('setup')">去填写</button></p></article>
    </div>
    <div class="split">
     <section class="panel" aria-label="需要处理的设备">

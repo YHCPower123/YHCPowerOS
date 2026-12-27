@@ -295,4 +295,5 @@ export function createLab(read=gateway,store=read===gateway||typeof indexedDB!==
   if(useNative&&!damaged)void control("inspect");
   return {routed,boardConfig,boardFrames,sourceFor,pointFeed:feed.state,refreshPoints:()=>{if(useNative&&!damaged&&background.value)void schedule("status")},clock,ensureHistory,configureProduct:ref(0),configureProduction:ref(false),config,frames,latest,current,active,busy,issue,probeText,warning,apply,probe,start:startWorker,stop:stopWorker,dispose,switchAccount,background,checking,actionError,loginRestore};
 }
+export type EnergyLab=ReturnType<typeof createLab>;
 export const energyKey:InjectionKey<ReturnType<typeof createLab>>=Symbol("local simulation");

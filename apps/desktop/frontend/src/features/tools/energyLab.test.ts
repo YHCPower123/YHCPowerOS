@@ -10,10 +10,9 @@ it("routes the park overview to local device intake without losing the existing 
     expect(w.findAll('[data-asset]')).toHaveLength(9);
     expect(w.get('[data-monitor-board]').text()).toContain("缺测");
     await w.get('[data-configure-devices]').trigger("click");
-    expect(w.get('[data-category="companies"]').attributes("aria-current")).toBe("page");
+    expect(w.get('[data-category="gateway"]').attributes("aria-current")).toBe("page");
     expect(w.find('.approved-global-rail').exists()).toBe(false);
     expect(w.get('[data-settings-page]').text()).not.toMatch(/工作台|账户/);
-    await w.get('[data-category="receiver"]').trigger('click');
     await w.get('[data-asset-name]').setValue("合成进线甲");
     await w.get('[data-save-nav]').trigger('click');
     await w.get('[data-return-desktop]').trigger("click");
