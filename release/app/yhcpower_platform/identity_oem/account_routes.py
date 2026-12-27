@@ -39,6 +39,7 @@ def is_account_consumer_request(request, *, local_checkout=False):
              ('/api/v2/account/access','GET'),('/api/v2/account/session','GET'),('/api/v2/account/session','PATCH'),('/api/v2/account/logout','POST'),
              ('/api/v2/account/payment','GET'),
              ('/api/v2/account/energy-workspace','GET'),('/api/v2/account/energy-workspace','PUT'),
+             ('/api/v2/account/enquiries','POST'),
              ('/api/v2/products/private','GET'),('/api/v2/product-scenes/private','GET')}
     if method == 'POST' and re.fullmatch(
         r'/api/v2/account/payment/project-input-export/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:reserve|settle|cancel)',

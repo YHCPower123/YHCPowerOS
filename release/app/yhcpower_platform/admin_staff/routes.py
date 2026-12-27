@@ -10,13 +10,13 @@ from .policy import SAFE_METHODS, Person, admin_path, change, refusal
 from .repository import StaffError
 
 PREFIX = "/api/v2/admin"
-Role = Literal["DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS"]
+Role = Literal["DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS", "CUSTOMERS"]
 
 
 class SaveStaff(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     displayName: Annotated[str, Field(min_length=1, max_length=40)]
-    roles: Annotated[list[Role], Field(min_length=1, max_length=5)]
+    roles: Annotated[list[Role], Field(min_length=1, max_length=6)]
     active: StrictBool = True
 
 

@@ -45,8 +45,8 @@ GUIDE = """小程序项目使用说明
 3. 点“上传”，填写版本号。
 4. 打开微信公众平台的“版本管理”，把刚上传的版本设为体验版，用手机试用，没有问题再提交审核。
 
-微信公众平台的“开发管理”里，这个网址要同时加入“request 合法域名”和“业务域名”：
-{origin}
+微信公众平台的“开发管理”里，下面的网址都要同时加入“request 合法域名”和“业务域名”：
+{origins}
 """
 
 
@@ -67,12 +67,17 @@ def app_ids() -> tuple[str, str]:
             site_identity._app_id("YHCPOWER_OFFICIAL_APP_ID", "official-account.json", ""))
 
 
-def upload_key() -> str | None:
+def upload_settings() -> dict[str, str]:
     store = Store.from_environment()
     try:
-        return store.read()[1].get("miniUpload", {}).get("privateKey") if store else None
+        return store.read()[1].get("miniUpload", {}) if store else {}
     except ConfigError:
-        return None
+        return {}
+
+
+def trial_site(environment: str) -> str:
+    """The test site of a public site. WeChat keeps one trial version, so the one uploaded here has to serve it."""
+    return upload_settings().get("testOrigin", "") if environment == "production" else ""
 
 
 def site_project(folder: Path, environment: str) -> dict[str, bytes]:
@@ -82,7 +87,7 @@ def site_project(folder: Path, environment: str) -> dict[str, bytes]:
     # A mini program from a test site must never reach the public: only its trial version finds a site.
     production = environment == "production"
     site = {"appId": mini, "officialAppId": official, "origin": site_identity.ORIGIN if production else "",
-            "testOrigin": "" if production else site_identity.ORIGIN}
+            "testOrigin": trial_site(environment) if production else site_identity.ORIGIN}
     files = {}
     for path in sorted((folder / "src").rglob("*")):
         if path.is_file():
@@ -178,7 +183,10 @@ class MiniProgram:
     def view(self) -> dict:
         ready, (app_id, _), row = self.source is not None and self.base is not None, app_ids(), self.uploaded()
         changed = bool(ready and app_id and row and row["mark"] != _mark(site_project(self.source, self.environment)))
-        return {"ready": ready, "appId": app_id or None, "uploadKey": bool(upload_key()), "trialOnly": self.environment != "production",
+        return {"ready": ready, "appId": app_id or None, "uploadKey": bool(upload_settings().get("privateKey")), "trialOnly": self.environment != "production",
+                "testOrigin": (other := trial_site(self.environment)) or None,
+                # The sign-in codes of this site would open the trial version, which now belongs to the test site.
+                "trialCodesConflict": bool(other) and os.environ.get("YHCPOWER_MINI_TRIAL_CODES") == "1",
                 "version": self.version(), "description": self.description() if ready and self.version() else None, "changed": changed, "job": self.job,
                 "uploaded": row and {key: row[key] for key in ("version", "appId", "uploadedAt", "by")}}
 
@@ -195,15 +203,16 @@ class MiniProgram:
     def package(self) -> bytes:
         """The project for WeChat's developer tools."""
         output, files = BytesIO(), self._project()
+        origins = "\n".join(filter(None, (site_identity.ORIGIN, trial_site(self.environment))))
         with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-            for name, data in {**files, "使用说明.txt": GUIDE.format(origin=site_identity.ORIGIN).encode("utf-8-sig")}.items():
+            for name, data in {**files, "使用说明.txt": GUIDE.format(origins=origins).encode("utf-8-sig")}.items():
                 archive.writestr(name, data)
         return output.getvalue()
 
     def start(self, person) -> None:
         if self.task and not self.task.done():
             raise HTTPException(409, "MINI_JOB_RUNNING")
-        files, key, version = self._project(), upload_key(), self.version()
+        files, key, version = self._project(), upload_settings().get("privateKey"), self.version()
         if not key:
             raise HTTPException(409, "MINI_UPLOAD_KEY_MISSING")
         if not VERSION.fullmatch(version or ""):

@@ -5,6 +5,7 @@ import asyncio
 import logging
 import secrets
 
+from ..customers.repository import collect as collect_customers
 from ..database import connect
 from . import user_messages, work_notices
 
@@ -28,7 +29,7 @@ async def deliver_user(connection, sender) -> None:
 async def round_once(database_url: str, sender) -> None:
     connection = await connect(database_url, timeout=5, command_timeout=30)
     try:
-        for step in (lambda: collect_work(connection), lambda: work_notices.deliver(connection),
+        for step in (lambda: collect_customers(connection), lambda: collect_work(connection), lambda: work_notices.deliver(connection),
                      lambda: user_messages.collect(connection), lambda: deliver_user(connection, sender)):
             try:
                 await step()

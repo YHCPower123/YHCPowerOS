@@ -47,7 +47,8 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
                  Field("encodingAesKey", r"[A-Za-z0-9]{43}", secret=True, optional=True),
                  Field("profileUrl", r"https://mp\.weixin\.qq\.com/[!-~]{1,400}", optional=True)),
     "mini": (WECHAT_APP, WECHAT_SECRET),
-    "miniUpload": (Field("privateKey", "", secret=True, pem="private"),),  # read by mini_program.py, never written to a file
+    "miniUpload": (Field("privateKey", "", secret=True, pem="private"),  # read by mini_program.py, never written to a file
+                   Field("testOrigin", r"https://[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{2,5})?/?", optional=True)),
     "sms": (Field("accessKeyId", r"[A-Za-z0-9]{12,128}"), Field("accessKeySecret", r"[A-Za-z0-9]{16,128}", secret=True),
             Field("signName", r"[^\s\"\\]{2,20}"), Field("templateCode", r"[A-Za-z0-9_]{3,32}")),
     "wechatPay": (Field("mchid", r"[0-9]{1,32}"), Field("appid", r"wx[0-9a-f]{16}"), Field("merchantSerial", r"[A-Fa-f0-9]{1,64}"),
@@ -107,6 +108,8 @@ def clean(section: str, values: Mapping[str, str], before: Mapping[str, str]) ->
             result[name] = text
         else:
             raise ConfigError("INPUT:" + name)
+    if "testOrigin" in result:
+        result["testOrigin"] = result["testOrigin"].rstrip("/")
     if section == "official" and ("token" in result) != ("encodingAesKey" in result):
         raise ConfigError("INPUT:" + ("token" if "token" not in result else "encodingAesKey"))
     return result

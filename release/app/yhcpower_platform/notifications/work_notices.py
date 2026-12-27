@@ -6,8 +6,9 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 
-from ..admin_staff.health import read_machine
+from ..admin_staff.health import read_machine, unreachable, watched_addresses
 from ..admin_staff.overview import read_business
+from ..customers.repository import waiting as waiting_customers
 from ..download_limits import DownloadLimits
 from ..site_brand import branded
 from ..system_settings.downloads import CHANNELS, behind
@@ -29,10 +30,14 @@ def problems(machine: dict) -> list[str]:
         found.append(f"磁盘已用 {machine['disk']['usedPercent']}%")
     if machine["backup"] and not machine["backup"]["ready"]:
         found.append("每日备份没有按时完成")
+    elif machine["backup"] and machine["backup"].get("offsite") and not machine["backup"]["offsite"]["ready"]:
+        found.append("异地备份没有按时完成")
+    for host in machine.get("unreachable", ()):
+        found.append(f"网站 {host} 打不开")
     return found
 
 
-def daily_text(business: dict, machine: dict, drafts: int, today) -> str:
+def daily_text(business: dict, machine: dict, drafts: int, today, customers: int = 0) -> str:
     """Yesterday in numbers, then what is waiting for someone."""
     yesterday = str(today - timedelta(days=1))
     day = next((row for row in business["days"] if row["day"] == yesterday), {"users": 0, "paidFen": 0})
@@ -44,6 +49,8 @@ def daily_text(business: dict, machine: dict, drafts: int, today) -> str:
     waiting = []
     if withdrawals["waiting"]:
         waiting.append(f"提现申请 {withdrawals['waiting']} 笔，共 {yuan(withdrawals['waitingFen'])}")
+    if customers:
+        waiting.append(f"要跟进的客户 {customers} 位")
     if drafts:
         waiting.append(f"未发布的草稿 {drafts} 份")
     lines.append("待处理：" + ("；".join(waiting) or "无"))
@@ -60,7 +67,8 @@ def event_text(kind: str, amounts: list[int]) -> str:
 
 async def daily_content(connection, now: datetime | None = None) -> str:
     drafts = await connection.fetchval("SELECT coalesce(sum(waiting),0) FROM public.admin_waiting_drafts()")
-    return daily_text(await read_business(connection), read_machine(), int(drafts), (now or datetime.now(BEIJING)).astimezone(BEIJING).date())
+    return daily_text(await read_business(connection), read_machine(), int(drafts), (now or datetime.now(BEIJING)).astimezone(BEIJING).date(),
+                      await waiting_customers(connection))
 
 
 def download_notices(page: dict, limits: DownloadLimits, today) -> list[tuple[str, str]]:
@@ -80,6 +88,11 @@ def download_notices(page: dict, limits: DownloadLimits, today) -> list[tuple[st
 async def collect(connection, now: datetime | None = None, machine: dict | None = None) -> None:
     """Turn what happened since the last look into notices. Several processes may call this at once."""
     now = (now or datetime.now(BEIJING)).astimezone(BEIJING)
+    if machine is None:
+        machine = read_machine()
+        addresses = watched_addresses()
+        if addresses:  # Asked before the transaction: a site that is down takes seconds to say nothing.
+            machine["unreachable"] = await asyncio.to_thread(unreachable, addresses)
     async with connection.transaction():
         settings = await connection.fetchrow("SELECT * FROM public.admin_notice_settings FOR UPDATE")
         if not settings["enabled"]:
@@ -94,11 +107,19 @@ async def collect(connection, now: datetime | None = None, machine: dict | None 
         for kind, values in amounts.items():
             if kind in kinds:
                 await add(connection, kind, event_text(kind, values))
+        if settings["enquiries"]:
+            # No name and no phone: a group is not the place for them.
+            asked = 0
+            for row in await connection.fetch("SELECT enquiry_id FROM public.customer_enquiry WHERE created_at>$1", since):
+                asked += bool(await connection.fetchval("INSERT INTO public.admin_notice_event(event_key) VALUES($1) ON CONFLICT DO NOTHING RETURNING true",
+                                                        f"enquiry:{row['enquiry_id']}"))
+            if asked:
+                await add(connection, "ENQUIRY", branded(f"【源和储】有新咨询 {asked} 条，请到总后台“客户管理”查看"))
         if "DAILY" in kinds and now.time() >= settings["daily_time"]:
             key = f"daily:{now.date()}"
             if not await connection.fetchval("SELECT true FROM public.admin_notice WHERE event_key=$1", key):
                 await add(connection, "DAILY", await daily_content(connection, now), key)
-        state = "；".join(problems(machine or read_machine()))
+        state = "；".join(problems(machine))
         if "SYSTEM" in kinds and state != settings["system_problems"]:
             await add(connection, "SYSTEM", branded(f"【源和储】系统提醒：{state}" if state else "【源和储】系统已恢复正常"))
         if "SYSTEM" in kinds:

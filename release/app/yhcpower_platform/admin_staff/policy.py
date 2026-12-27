@@ -4,7 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-ROLES = ("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS")
+ROLES = ("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS", "CUSTOMERS")
+# Names of other modules may be read on every page, but not accounts, payments and customers.
+CLOSED = ("OPERATIONS", "CUSTOMERS")
 OWNER = "OWNER"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 ID = r"[^/]+"
@@ -40,6 +42,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"(calculation-rules/MODELS_3D|models-3d)(/|$)", "PRODUCTS", "3D 模型库"),
     (r"calculation-rules/SCENES_3D(/|$)", "PRODUCTS", "3D 场景"),
     (r"calculation-rules/VISUAL_3D(/|$)", "PRODUCTS", "AI 效果图"),
+    (r"calculation-rules/DEVICE_TEMPLATES(/|$)", "OPERATIONS", "设备类型和模板"),
     (r"calculation-rules(/|$)", "RULES", "测算规则"),
     (r"(load-policy|load-configurations)(/|$)", "RULES", "排班与负荷"),
     (r"system/(simulation-presets|coupled-parameter-suites|simulation-preview-defaults|storage-threshold-settings)(/|$)", "RULES", "测算参数"),
@@ -56,6 +59,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"(product-accounts|account-management)(/|$)", "OPERATIONS", "用户账号"),
     (r"system/(payment|consumption-billing)(/|$)", "OPERATIONS", "套餐与收费"),
     (r"system/(platform-contact|desktop-home-info|login-announcement|update-notice|download-channels|service-account-replies)(/|$)", "OPERATIONS", "首页与公告"),
+    (r"customers(/|$)", "CUSTOMERS", "客户管理"),
     (r"work-notices(/|$)", OWNER, "企业微信通知"),
     (r"user-messages(/|$)", "OPERATIONS", "用户消息"),
     (r"messages(/|$)", "OPERATIONS", "到期提醒"),
@@ -85,6 +89,18 @@ DRAFTS = [re.compile("(" + "|".join(methods) + ") " + path + "$") for methods, p
     (("PUT",), rf"catalog-import/candidates/{ID}/review-draft"),
     (("POST",), rf"data-imports/batches/{ID}/submit"),
     (("DELETE",), rf"data-imports/batches/{ID}"),
+)]
+# Following up customers is daily work: nothing is published, so colleagues do it themselves. Assigning, merging,
+# exporting and the settings stay with the owner. The names are what the log shows.
+CUSTOMER = r"customers/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+CUSTOMER_WORK = [(re.compile(path + "$"), action) for path, action in (
+    (r"POST customers", "添加客户"), (rf"PUT {CUSTOMER}", "修改客户资料"), (rf"POST {CUSTOMER}/claim", "领取客户"),
+    (rf"POST {CUSTOMER}/notes", "写跟进"), (rf"POST {CUSTOMER}/dismiss", "这次不用跟进"), (rf"POST {CUSTOMER}/deals", "新增商机"),
+    (rf"PUT {CUSTOMER}/deals/{ID}", "修改商机"), (rf"POST {CUSTOMER}/phone", "查看电话"), (rf"POST {CUSTOMER}/message", "发送消息"),
+)]
+CUSTOMER_OWNER = [(re.compile(path + "$"), action) for path, action in (
+    (rf"PUT {CUSTOMER}/assign", "分配客户"), (rf"POST {CUSTOMER}/merge", "合并客户"), (r"POST customers/export", "导出客户"),
+    (r"PUT customers/settings", "修改分配与标签"),
 )]
 ACTIONS = {"publish": "发布", "stop": "停用", "inactivate": "停用", "remove": "移除", "restore": "恢复", "withdraw": "撤回",
            "discard": "撤回草稿", "copy": "复制为草稿", "rollback": "回退", "archive": "归档", "maintenance": "维护", "broadcast": "发送消息", "test": "试发",
@@ -124,9 +140,9 @@ def refusal(person: Person, method: str, path: str) -> str | None:
         return "ADMIN_OWNER_REQUIRED"
     trial = method == "POST" and TRIAL.search(below) is not None
     if role is not None and role not in person.roles:
-        # Pages show names from other modules, but accounts and payments stay closed.
-        return None if method in SAFE_METHODS and role != "OPERATIONS" else "ADMIN_ROLE_REQUIRED"
-    if method in SAFE_METHODS or trial or any(p.match(f"{method} {below}") for p in DRAFTS):
+        return None if method in SAFE_METHODS and role not in CLOSED else "ADMIN_ROLE_REQUIRED"
+    if method in SAFE_METHODS or trial or any(p.match(f"{method} {below}") for p in DRAFTS) \
+            or any(p.match(f"{method} {below}") for p, _ in CUSTOMER_WORK):
         return None
     return "ADMIN_OWNER_REQUIRED"
 
@@ -136,7 +152,8 @@ def change(method: str, path: str) -> tuple[str, str, str] | None:
     below = admin_path(path)
     if below is None or method in SAFE_METHODS or (method == "POST" and TRIAL.search(below)):
         return None
-    action = ACTIONS.get(below.rsplit("/", 1)[-1])
+    action = next((name for pattern, name in CUSTOMER_WORK + CUSTOMER_OWNER if pattern.match(f"{method} {below}")), None) \
+        or ACTIONS.get(below.rsplit("/", 1)[-1])
     if action is None:
         action = "撤回导入" if method == "DELETE" and below.startswith("data-imports/") else "撤回草稿" if method == "DELETE" and "/drafts/" in below else "删除" if method == "DELETE" else (
             "保存草稿" if any(p.match(f"{method} {below}") for p in DRAFTS) else "修改")

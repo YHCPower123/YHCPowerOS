@@ -41,6 +41,8 @@ class AccountService:
         self.repository = repository
         self.dummy_hash = hash_password("dummy-not-a-user-password")
         self.attempts = OrderedDict()
+        # Called with the user after each successful sign-in check; must not fail.
+        self.on_use = None
 
     def throttle(self, key, limit=20):
         now = time.monotonic()
@@ -94,6 +96,8 @@ class AccountService:
         result = await self.repository.session(token_hash(token))
         if not result:
             raise AccountError("ACCOUNT_SESSION_REQUIRED")
+        if self.on_use is not None:
+            await self.on_use(result["userId"])
         return result
 
     @staticmethod

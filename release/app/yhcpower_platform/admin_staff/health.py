@@ -30,7 +30,43 @@ def read_backup(directory: str | None, now: datetime):
     except OSError:
         last = None
     ready = last is not None and now - last <= BACKUP_LIMIT and not (folder / "FAILED").exists()
-    return {"ready": ready, "lastAt": last.isoformat() if last else None}
+    # Written by deploy/production/offsite.sh. Neither file exists while a copy away from this server was never tried.
+    try:
+        away = datetime.fromtimestamp((folder / "OFFSITE_OK").stat().st_mtime, timezone.utc)
+    except OSError:
+        away = None
+    failed = (folder / "OFFSITE_FAILED").exists()
+    offsite = {"ready": away is not None and now - away <= BACKUP_LIMIT and not failed,
+               "lastAt": away.isoformat() if away else None} if away or failed else None
+    return {"ready": ready, "lastAt": last.isoformat() if last else None, "offsite": offsite}
+
+
+WATCH_SECONDS = 10
+
+
+def watched_addresses(environment=os.environ) -> list[str]:
+    """Other sites this one looks after (YHCPOWER_WATCH_ADDRESSES, separated by commas), https only."""
+    return [item for item in (part.strip() for part in environment.get("YHCPOWER_WATCH_ADDRESSES", "").split(",")) if item.startswith("https://")]
+
+
+def unreachable(addresses: list[str], fetch=None) -> list[str]:
+    """Host names that did not answer twice in a row, so a restart of a few seconds is not reported."""
+    from urllib.parse import urlsplit
+    from urllib.request import Request, urlopen
+
+    def answers(address):
+        try:
+            with urlopen(Request(address, headers={"User-Agent": "YHCPowerOS-watch"}), timeout=WATCH_SECONDS) as reply:
+                return 200 <= reply.status < 400
+        except (OSError, ValueError):
+            return False
+    fetch, down = fetch or answers, []
+    for address in addresses:
+        if not fetch(address):
+            time.sleep(3 if fetch is answers else 0)
+            if not fetch(address):
+                down.append(urlsplit(address).hostname or address)
+    return down
 
 
 def read_machine():

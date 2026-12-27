@@ -17,7 +17,7 @@ from ..database import connect
 from . import user_messages, wecom, work_notices
 
 PREFIX = "/api/v2/admin"
-Kind = Literal["DAILY", "PAYMENT", "WITHDRAWAL", "REGISTRATION", "SYSTEM"]
+Kind = Literal["DAILY", "PAYMENT", "WITHDRAWAL", "REGISTRATION", "SYSTEM", "ENQUIRY"]
 Topic = Literal["account", "project", "article", "alarm"]
 Channel = Literal["mini", "service"]
 
@@ -29,7 +29,7 @@ class Input(BaseModel):
 class WorkSettings(Input):
     expectedRevision: Annotated[int, Field(strict=True, ge=1)]
     enabled: StrictBool
-    kinds: Annotated[list[Kind], Field(max_length=5)]
+    kinds: Annotated[list[Kind], Field(max_length=6)]
     dailyTime: Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
     # Left out or empty keeps the saved address. Checked in the route: the framework's own refusal would repeat the value.
     webhook: str | None = Field(None, repr=False)
@@ -75,7 +75,7 @@ def create_message_router(database_url: str | None, access, sender=None, post=we
     async def work_view(connection):
         row = await connection.fetchrow("SELECT * FROM public.admin_notice_settings")
         records = await connection.fetch("SELECT * FROM public.admin_notice ORDER BY notice_id DESC LIMIT 50")
-        return {"revision": row["revision"], "enabled": row["enabled"], "kinds": row["kinds"], "dailyTime": row["daily_time"].strftime("%H:%M"),
+        return {"revision": row["revision"], "enabled": row["enabled"], "kinds": [*row["kinds"], *(["ENQUIRY"] if row["enquiries"] else [])], "dailyTime": row["daily_time"].strftime("%H:%M"),
                 "robotConfigured": bool(row["webhook"]),
                 "records": [{"id": item["notice_id"], "kind": item["kind"], "content": item["content"], "state": item["state"],
                              "reason": item["reason"], "at": item["created_at"].isoformat()} for item in records]}
@@ -99,9 +99,9 @@ def create_message_router(database_url: str | None, access, sender=None, post=we
                     raise HTTPException(422, "WECOM_ADDRESS_REQUIRED")
                 # Switching on starts from now; earlier payments are not announced.
                 await connection.execute(
-                    "UPDATE public.admin_notice_settings SET revision=revision+1,enabled=$1,kinds=$2,daily_time=$3,webhook=$4,updated_by=$5,updated_at=now(),"
-                    "started_at=CASE WHEN $1 AND NOT enabled THEN now() ELSE started_at END", body.enabled, sorted(set(body.kinds)),
-                    time.fromisoformat(body.dailyTime), webhook, person)
+                    "UPDATE public.admin_notice_settings SET revision=revision+1,enabled=$1,kinds=$2,enquiries=$6,daily_time=$3,webhook=$4,updated_by=$5,updated_at=now(),"
+                    "started_at=CASE WHEN $1 AND NOT enabled THEN now() ELSE started_at END", body.enabled, sorted(set(body.kinds) - {"ENQUIRY"}),
+                    time.fromisoformat(body.dailyTime), webhook, person, "ENQUIRY" in body.kinds)
             return await work_view(connection)
 
     @router.get("/work-notices/daily")

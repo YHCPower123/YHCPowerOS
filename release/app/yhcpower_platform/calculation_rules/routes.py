@@ -26,6 +26,11 @@ def create_calculation_rule_router(service, access_gate):
         await access_gate.require(request, "LOAD_POLICY", "READ", country)
         return await call(service.current, country)
 
+    @router.get("/api/v2/catalog/device-templates")
+    async def device_templates(request: Request, country: str = country_query):
+        await access_gate.require(request, "LOAD_POLICY", "READ", country)
+        return await call(service.device_templates)
+
     @router.get("/api/v2/admin/calculation-rules/REGION_DATA/tou-areas")
     async def tou_areas(request: Request):
         await actor(request)
