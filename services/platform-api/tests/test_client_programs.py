@@ -385,7 +385,7 @@ def test_differences_and_the_reader_for_installed_programs(site, monkeypatch):
     assert ask(sha).status_code == 404 and not (site.packages.parts / sha).exists()
 
 
-def test_the_small_installer_fetches_the_published_program_without_data(site, monkeypatch, tmp_path):
+def test_the_small_installer_fetches_the_published_package_with_its_data(site, monkeypatch, tmp_path):
     ask = lambda address: site.client.get(address)
     folder = site.updater / "desktop/starter"
     site.report()
@@ -410,7 +410,10 @@ def test_the_small_installer_fetches_the_published_program_without_data(site, mo
     package = ask(f"{client_programs.UPDATE}/{whole['sha256']}").content
     assert (hashlib.sha256(package).hexdigest(), len(package)) == (whole["sha256"], whole["sizeBytes"])
     inner = ZipFile(BytesIO(ZipFile(BytesIO(package)).read("程序压缩包.zip"))).namelist()
-    assert "YHCPowerOS.exe" in inner and not [name for name in inner if name.startswith("site-data")]
+    assert "YHCPowerOS.exe" in inner and "site-data/catalog/prices.json" in inner
+    assert (whole["sha256"], whole["sizeBytes"]) == (made["package"]["sha256"], made["package"]["sizeBytes"])
+    view = site.view()["desktop"]["limits"]
+    assert view["installBytes"] == whole["sizeBytes"] and view["updateBytes"] == 0
 
     # The same file stays for as long as nothing in it changes; a new name makes a new one.
     (folder / "starter.exe").write_bytes(b"MZ" + STARTER_ROOM + b"compiled again")
@@ -467,7 +470,7 @@ def test_the_net_disks_are_named_until_they_hold_the_new_installer(site):
     with site.client as client:
         limits = {"enabled": True, "account": 1, "address": 5, "gigabytes": 7}
         assert client.post(PREFIX + "/desktop/limits", json={**limits, "gigabytes": 0}).status_code == 422
-        assert client.post(PREFIX + "/desktop/limits", json=limits).json()["desktop"]["limits"] == {**limits, "updates": 50, "times": 0, "bytes": 0, "updateBytes": 0}
+        assert client.post(PREFIX + "/desktop/limits", json=limits).json()["desktop"]["limits"] == {**limits, "updates": 50, "installs": 50, "times": 0, "bytes": 0, "updateBytes": 0, "installBytes": 0}
     package = site.generate()["package"]
     # The number that stood for all belongs to the net disks from now on.
     desktop = site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish").json()["desktop"]

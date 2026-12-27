@@ -53,7 +53,7 @@ const cloud = computed(() => {
 const { part, parts, openPart } = usePageParts(() => {
   const made = desktop.value, site = saved.value?.site, small = mini.value;
   return [
-    { key: 'desktop', title: '桌面端程序', icon: 'product', text: '选择带哪些数据，生成 Windows 安装包和更新包，试装后发布。',
+    { key: 'desktop', title: '桌面端程序', icon: 'product', text: '选择带哪些数据，生成主程序，试装后发布。用户用小安装程序下载和安装。',
       ...(running.value ? { state: '正在生成', todo: true } : fresh.value ? { state: `${made!.package!.version} 等您试装和发布`, todo: true }
         : made?.published ? { state: made.outdated ? '可以重新生成' : `下载页提供 ${made.published.version}`, todo: !!made.outdated } : made ? { state: '还没有发布', todo: true } : {}) },
     { key: 'download', title: '桌面端下载页', icon: 'release', text: '用户下载桌面端的页面：网盘链接、版本号，和备用下载的限制。',
@@ -70,7 +70,7 @@ let timer: ReturnType<typeof setTimeout> | undefined, open = true;
 function take(value: ClientPrograms) {
   saved.value = value; clearTimeout(timer);
   count.value ??= value.desktop.keep;
-  if (!limits.value) { const { enabled, account, address, gigabytes, updates } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes, updates }; }
+  if (!limits.value) { const { enabled, account, address, gigabytes, updates, installs } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes, updates, installs }; }
   if (running.value) followed.value = true;
   if (open && (running.value || miniRunning.value || value.checking || value.desktop.storage.state === 'RUNNING')) timer = setTimeout(follow, 2000);
 }
@@ -147,14 +147,15 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
     <template v-if="saved && desktop">
       <PagePart :active="part === 'desktop'">
       <section class="card" data-desktop>
-        <p>安装包使用本站的名称“{{ saved.site.name }}”和 LOGO，装好后连接 {{ saved.site.origin }}。</p>
+        <p data-way>发给用户的是小安装程序：双击后自动下载“正在提供”的主程序，再开始安装。主程序带哪些内容，按“生成设置”。</p>
+        <p>软件使用本站的名称“{{ saved.site.name }}”和 LOGO，装好后连接 {{ saved.site.origin }}。</p>
         <p v-if="saved.updater !== 'READY'" class="notice error" role="alert">{{ saved.updater === 'MISSING' ? '服务器还没有安装更新助手，不能下载新的桌面程序。' : reason('UPDATER_NOT_RUNNING') }}</p>
         <dl>
+          <dt>小安装程序</dt><dd data-starter>{{ !desktop.starter ? '随下一次生成一起做好' : desktop.starter.ready ? `${size(desktop.starter.sizeBytes)}，${desktop.starter.signedBy ? '已签名' : '没有签名'}，可以直接发给用户，以后有新版本也不用换` : '已做好，发布主程序后就能使用' }}
+            <template v-if="desktop.starter?.ready">。<a :href="desktop.starter.address" download>下载小安装程序</a></template></dd>
           <dt>最新版本</dt><dd>{{ desktop.available ? desktop.available.version : '还没有查到' }}</dd>
-          <dt>最近生成</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
-          <dt>下载页</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '没有使用本站生成的安装包' }}</dd>
-          <dt>小安装程序</dt><dd data-starter>{{ !desktop.starter ? '随下一次生成一起做好' : desktop.starter.ready ? `下载页正在提供，${size(desktop.starter.sizeBytes)}，${desktop.starter.signedBy ? '已签名' : '没有签名'}。可以直接发给用户，双击后自动下载下载页的版本` : '已做好，发布新生成的安装包后在下载页提供' }}
-            <template v-if="desktop.starter?.ready">。<a :href="desktop.starter.address" download>下载</a></template></dd>
+          <dt>最近生成的主程序</dt><dd data-package>{{ desktop.package ? describe(desktop.package) : '还没有生成' }}</dd>
+          <dt>正在提供的主程序</dt><dd data-published>{{ desktop.published ? describe(desktop.published) : '还没有发布' }}</dd>
           <dt>生成设置</dt><dd data-chosen>{{ contents(desktop.options) }}</dd>
           <dt>代码签名</dt><dd data-signing>{{ signature }}。<a href="#/site-config">{{ desktop.signing.ready ? '修改' : '到系统配置填写' }}</a></dd>
         </dl>
@@ -162,12 +163,12 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
         <p v-if="running" role="status" data-running>{{ progress }}。可以离开这个页面，不影响生成。</p>
         <progress v-if="running" :value="job!.percent ?? undefined" max="100" aria-label="生成进度"></progress>
         <p v-else-if="job && (followed || job.state === 'FAILED')" class="notice" :class="{ error: job.state === 'FAILED' }" role="status" data-result>
-          {{ job.state === 'FAILED' ? reason(job.message ?? '') : '安装包和更新包已生成。请先下载，在电脑上装一次，没有问题再发布。' }}</p>
+          {{ job.state === 'FAILED' ? reason(job.message ?? '') : '主程序已生成。请先下载完整安装包，在电脑上装一次，没有问题再发布。发布后，小安装程序下载的就是这一份。' }}</p>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
         <p v-if="desktop.outdated && !running">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : desktop.outdated === 'SIGNATURE' ? '已填写代码签名的证书，重新生成后安装包才会带签名。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
 
         <div v-if="asking" class="confirm" role="group" :aria-label="asking === 'publish' ? '确认发布' : '确认退回'">
-          <p v-if="asking === 'publish'">发布后，下载页的备用下载换成 {{ target!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。用户主要从网盘下载，网盘里的安装包不会自动更换，需要您另外上传。<template v-if="target!.id !== desktop.package?.id">这不是最新的一个：已经装了更新版本的用户不受影响，以后有新版本也先由您发布一次，才会再自动更新。</template></p>
+          <p v-if="asking === 'publish'">发布后，小安装程序和备用下载都换成 {{ target!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。网盘里的完整安装包不会自动更换，需要您另外上传。<template v-if="target!.id !== desktop.package?.id">这不是最新的一个：已经装了更新版本的用户不受影响，以后有新版本也先由您发布一次，才会再自动更新。</template></p>
           <p v-else>{{ desktop.previous ? `下载页换回 ${describe(desktop.previous)}。` : '下载页不再提供本站生成的安装包，版本号恢复为原来填写的。' }}已经装好的软件不受影响。</p>
           <div class="actions"><button type="button" :disabled="busy" data-confirm @click="confirm">{{ asking === 'publish' ? '发布' : '退回' }}</button>
             <button type="button" class="quiet" :disabled="busy" @click="asking = null">取消</button></div>
@@ -175,18 +176,18 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
         <div v-else class="actions">
           <button type="button" :class="{ quiet: fresh && !desktop.outdated }" :disabled="busy || running || !desktop.available" data-generate @click="run(() => clientPrograms.generate(desktop!.options))">生成桌面端</button>
           <button type="button" class="quiet" :disabled="busy" data-settings @click="choose">生成设置</button>
-          <button v-if="desktop.package" type="button" class="quiet" :disabled="busy || running" data-download @click="download(desktop.package)">下载试装</button>
+          <button v-if="desktop.package" type="button" class="quiet" :disabled="busy || running" data-download @click="download(desktop.package)">下载完整安装包试装</button>
           <button v-if="fresh" type="button" :disabled="busy || running" data-publish @click="offer(desktop.package!)">发布到下载页</button>
           <button v-if="desktop.published" type="button" class="quiet" :disabled="busy || running" data-withdraw @click="asking = 'withdraw'">{{ desktop.previous ? '退回上一版' : '不再提供' }}</button>
           <button type="button" class="quiet" :disabled="busy || running || saved.checking || saved.updater !== 'READY'" data-check @click="run(clientPrograms.check)">{{ saved.checking ? '正在检查…' : '检查新版本' }}</button>
         </div>
         <label class="automatic"><input type="checkbox" :checked="desktop.automatic !== 'OFF'" :disabled="busy" data-automatic @change="run(() => clientPrograms.automatic(($event.target as HTMLInputElement).checked))">有新版本时，按生成设置自动生成，并更新下载页</label>
         <p v-if="desktop.automatic === 'WAITING'" class="muted" data-automatic-waiting>先由您试装并发布一次，之后的新版本才会自动更新。</p>
-        <p v-if="desktop.published" class="muted">用户主要从网盘下载：把安装包传到网盘，再到<button type="button" class="link" @click="openPart('download')">桌面端下载页</button>更新版本号。{{ cloud }}</p>
+        <p v-if="desktop.published" class="muted">完整安装包用于网盘，和不能上网的电脑。传到网盘后，到<button type="button" class="link" @click="openPart('download')">桌面端下载页</button>更新版本号。{{ cloud }}</p>
       </section>
       <section v-if="desktop.packages.length" class="card" data-packages>
-        <h3>保留的安装包</h3>
-        <ul class="packages"><li v-for="row in desktop.packages" :key="row.id" :data-kept="row.id"><span>{{ describe(row) }}<b v-if="row.id === desktop.published?.id">（下载页正在提供）</b></span>
+        <h3>保留的完整安装包</h3>
+        <ul class="packages"><li v-for="row in desktop.packages" :key="row.id" :data-kept="row.id"><span>{{ describe(row) }}<b v-if="row.id === desktop.published?.id">（正在提供）</b></span>
           <span class="actions"><button type="button" class="quiet" :disabled="busy" @click="download(row)">下载</button>
             <button v-if="row.id !== desktop.published?.id && row.id !== desktop.package?.id" type="button" class="quiet" :disabled="busy || running || !!asking" data-again @click="offer(row)">发布这一个</button></span></li></ul>
         <form class="automatic" @submit.prevent="run(() => clientPrograms.keep(count!), '已保存。')">
@@ -207,19 +208,20 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
       </PagePart>
       <PagePart :active="part === 'download'"><section class="catalog-view settings-view"><DownloadPageSettings :key="settings" @saved="run(clientPrograms.load)" /></section>
       <section v-if="limits" class="card limits" data-limits>
-        <h3>备用下载</h3>
-        <p>网盘打不开时，用户用微信扫码验证，再从本站下载。下载链接两分钟内有效，次数和流量每天零点重新计算。</p>
-        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。软件内升级和小安装程序用了 {{ size(desktop.limits.updateBytes) }}。</p>
+        <h3>每天的下载上限</h3>
+        <p>小安装程序和软件内升级不用登录。备用下载提供完整安装包：网盘打不开时，用户用微信扫码验证，再从本站下载。下载链接两分钟内有效，次数和流量每天零点重新计算。</p>
+        <p data-limits-today>今天已下载 {{ desktop.limits.times }} 次，共 {{ size(desktop.limits.bytes) }}。小安装程序用了 {{ size(desktop.limits.installBytes) }}，软件内升级用了 {{ size(desktop.limits.updateBytes) }}。</p>
         <form @submit.prevent="run(() => clientPrograms.limits(limits!), '限制已保存。')">
           <label class="automatic"><input v-model="limits.enabled" type="checkbox" :disabled="busy" /> 提供备用下载</label>
           <label class="automatic">每人每天最多 <input v-model.number="limits.account" type="number" min="1" max="100" required :disabled="busy || !limits.enabled" /> 次</label>
           <label class="automatic">同一网络每天最多 <input v-model.number="limits.address" type="number" min="1" max="1000" required :disabled="busy || !limits.enabled" /> 次</label>
-          <label class="automatic">全站每天最多 <input v-model.number="limits.gigabytes" type="number" min="1" max="10000" required :disabled="busy || !limits.enabled" /> GB</label>
-          <label class="automatic">软件内升级和小安装程序每天最多 <input v-model.number="limits.updates" type="number" min="1" max="10000" required :disabled="busy" data-updates /> GB</label>
+          <label class="automatic">备用下载每天最多 <input v-model.number="limits.gigabytes" type="number" min="1" max="10000" required :disabled="busy || !limits.enabled" /> GB</label>
+          <label class="automatic">小安装程序每天最多 <input v-model.number="limits.installs" type="number" min="1" max="10000" required :disabled="busy" data-installs /> GB<span v-if="desktop.published && limits.installs" data-installs-about>，约够安装 {{ Math.floor(limits.installs * 2 ** 30 / desktop.published.sizeBytes) }} 次</span></label>
+          <label class="automatic">软件内升级每天最多 <input v-model.number="limits.updates" type="number" min="1" max="10000" required :disabled="busy" data-updates /> GB</label>
           <div class="actions"><button type="submit" :disabled="busy" data-limits-save>保存限制</button></div>
         </form>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-        <p class="muted">两种上限分开计算，防止有人反复下载。到了上限，当天自动停用，并通知管理员的企业微信群。网盘下载不受影响。</p>
+        <p class="muted">三种上限分开计算，防止有人反复下载。到了上限，这一种当天自动停用，并通知管理员的企业微信群。网盘下载不受影响。</p>
       </section></PagePart>
 
       <PagePart :active="part === 'web'"><section class="card" data-web>

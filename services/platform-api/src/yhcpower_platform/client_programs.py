@@ -4,8 +4,9 @@ The updater on the host brings one signed program that serves every site and car
 the address, name and logo of this site, on request also its base data and the example curves of the simulator, and
 packs the installer: no compiling here. A finished package waits for the owner, who publishes it to the site's own
 download page. The same package updates the programs that are already installed. The owner says how many packages stay on
-the server. Visitors download from the net disks; the site's own copy, in its bucket (object_storage.py) or on the server,
-is the spare way with daily limits (download_limits.py).
+the server. Visitors take the small installer, which fetches that package from this site, or the whole package from the net
+disks; the site's own copy, in its bucket (object_storage.py) or on the server, is the spare way. Both of the site's own
+ways have daily limits (download_limits.py).
 """
 from __future__ import annotations
 
@@ -186,20 +187,18 @@ class DesktopPackages:
             value = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return []
-        whole = value.get("package")
-        return [*(row["sha256"] for row in value.get("patches", ())), *value.get("components", {}).values(), *([whole["sha256"]] if whole else [])]
+        return [*(row["sha256"] for row in value.get("patches", ())), *value.get("components", {}).values()]
 
     def starter(self) -> dict | None:
-        """The small installer, which fetches the published program from this site."""
+        """The small installer, which fetches the published package from this site."""
         try:
             return json.loads((self.base / "starter/about.json").read_text(encoding="utf-8")) if self.base else None
         except (OSError, ValueError):
             return None
 
     def started(self) -> dict | None:
-        """The same, when the published package can be fetched by it."""
-        update = self.update()
-        return self.starter() if update and update[1].get("package") else None
+        """The same, when there is a published package for it."""
+        return self.starter() if self.offered() else None
 
     def listed(self, identity: str) -> dict | None:
         try:
@@ -219,6 +218,12 @@ class DesktopPackages:
             if sha256 in self._parts(self._list(row["id"])) and (self.parts / sha256).is_file():
                 return self.parts / sha256, 0, (self.parts / sha256).stat().st_size
         return None
+
+    def whole(self, sha256: str) -> dict | None:
+        """The published package itself, or the one before: a small installer that began then may finish."""
+        state = self.state() if self.base else {"packages": [], "published": None}
+        rows = (self.find(state, (state["published"] or {}).get(key)) for key in ("package", "previous"))
+        return next((row for row in rows if row and row["sha256"] == sha256), None)
 
     def copied(self, identity: str) -> list[str]:
         """What the bucket holds beside the package itself, so that installed programs need not ask the server."""
@@ -588,8 +593,7 @@ class DesktopWork:
                 data = {**data, f"components/{READER}": parts / fetched[READER]}
             size, sha = pack(program, site, new, data, signed and signed[0])
             listed = update_files(new, loaded["version"])
-            whole = self._whole(program, site, new, data, signed and signed[0], size, sha)
-            self.packages.keep_list(identity, {**listed, "package": whole, "patches": patches(program, listed, signed and signed[0], parts), "components": fetched})
+            self.packages.keep_list(identity, {**listed, "patches": patches(program, listed, signed and signed[0], parts), "components": fetched})
             self.packages.issue((signed[0] if signed else program) / "installer.exe")
             os.replace(new, self.packages.base / f"{identity}.zip")
         finally:
@@ -601,21 +605,6 @@ class DesktopWork:
             "id": identity, "version": loaded["version"], "release": loaded["release"], "name": name, "origin": site_identity.ORIGIN, "mark": _mark(site),
             "fileName": f"{_safe(name)}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
             "signedBy": signed and signed[1]["name"], **options.model_dump()}, *state["packages"]]})
-
-    def _whole(self, program: Path, site: dict[str, bytes], package: Path, data: dict[str, Path], signed: Path | None, size: int, sha: str) -> dict:
-        """The package without base data, for the small installer. The data comes after the sign-in, as in any copy without it."""
-        folder = self.packages.parts
-        folder.mkdir(exist_ok=True)
-        bare = folder / f"{uuid4().hex}.new"
-        try:
-            if data:
-                size, sha = pack(program, site, bare, signed=signed)
-            else:
-                shutil.copyfile(package, bare)
-            os.replace(bare, folder / sha)
-        finally:
-            bare.unlink(missing_ok=True)
-        return {"sha256": sha, "sizeBytes": size}
 
     def signing(self) -> dict:
         """`ready`: this site has a certificate. `publisher`: the one of the newest signature."""
@@ -896,15 +885,16 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
 
     @router.get(WHOLE, include_in_schema=False)
     def newest(response: Response):
-        """What the small installer fetches, from the address of the updates."""
+        """What the small installer fetches, from the address of the updates: the published package with all that was
+        chosen for it, the same file as on the net disks."""
         response.headers["Cache-Control"] = "no-store"
-        found = packages.update()
-        return (found and found[1].get("package")) or {"sha256": None, "sizeBytes": 0}
+        row = packages.offered()
+        return {"sha256": row["sha256"], "sizeBytes": row["sizeBytes"]} if row else {"sha256": None, "sizeBytes": 0}
 
     @router.get(UPDATE, include_in_schema=False)
     def update(response: Response, form: int = 1):
         """The version on the download page and its files. Nothing here is secret: the program is public, and the
-        package without its data is all that can be reached. Programs up to 0.2.36 know only the first form."""
+        data of the site is not among the files. Programs up to 0.2.36 know only the first form."""
         response.headers["Cache-Control"] = "no-store"
         found = packages.update()
         if not found:
@@ -915,18 +905,19 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
     @router.get(UPDATE + "/{sha256}", include_in_schema=False)
     def update_file(request: Request, sha256: str, form: int = 1, direct: bool = False):
         """`form` 2 may be sent on to the bucket or its CDN; `direct` is for a program that could not reach that."""
-        found = packages.fetched(sha256)
+        row = packages.whole(sha256)
+        found = (packages.path(row), 0, row["sizeBytes"]) if row else packages.fetched(sha256)
         if not found:
             raise HTTPException(404, "DESKTOP_UPDATE_CHANGED")
         package, start, total = found
         wanted = re.fullmatch(r"bytes=(\d{1,12})-", request.headers.get("range", ""))
         first = int(wanted[1]) if wanted and int(wanted[1]) < total else 0
-        refused = limits.update(request_address(request), total - first)
+        refused = (limits.install if row else limits.update)(request_address(request), total - first)
         if refused:
             raise HTTPException(429, refused)
         storage = ObjectStorage.downloads() if form >= 2 and not direct else None
-        if storage and packages.remote().get("files/" + sha256) == storage.place:
-            return RedirectResponse(storage.link(STORED_FILE.format(sha256), None, LINK_SECONDS), 302, {"Cache-Control": "no-store"})
+        if storage and packages.remote().get(row["id"] if row else "files/" + sha256) == storage.place:
+            return RedirectResponse(storage.link(STORED.format(row["id"]) if row else STORED_FILE.format(sha256), None, LINK_SECONDS), 302, {"Cache-Control": "no-store"})
 
         def content():
             with open(package, "rb") as file:

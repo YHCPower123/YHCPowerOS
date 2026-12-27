@@ -86,6 +86,10 @@ def download_notices(page: dict, limits: DownloadLimits, today) -> list[tuple[st
     if updates:
         found.append((f"update-limit:{today}", f"【源和储】桌面端升级今天已经用了 {updates['bytes'] / (1 << 30):.1f} GB，到了每天 {updates['gigabytes']} GB 的上限，"
                       "今天不能再下载升级文件。需要时可以到总后台“多端生成管理”的“桌面端下载页”调整。"))
+    installs = limits.installs_full()
+    if installs:
+        found.append((f"install-limit:{today}", f"【源和储】小安装程序今天已经用了 {installs['bytes'] / (1 << 30):.1f} GB，到了每天 {installs['gigabytes']} GB 的上限，"
+                      "今天新用户要从网盘下载。需要时可以到总后台“多端生成管理”的“桌面端下载页”调整。"))
     return found
 
 

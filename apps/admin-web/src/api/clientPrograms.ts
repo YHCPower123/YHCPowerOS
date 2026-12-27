@@ -20,8 +20,8 @@ export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploa
   /** The note WeChat will show with the next upload. */
   description: string | null; changed: boolean; job: MiniJob | null;
   uploaded: Readonly<{ version: string; appId: string; uploadedAt: string; by: string }> | null }>;
-/** For a day: downloads of one account, of one address, and the amount of the whole site. `updates`: the amount for programs that are installed. */
-export type DownloadLimits = Readonly<{ enabled: boolean; account: number; address: number; gigabytes: number; updates: number }>;
+/** For a day: downloads of one account, of one address, and the amount of the whole site. `updates`, `installs`: the amounts for programs that are installed and for the small installer. */
+export type DownloadLimits = Readonly<{ enabled: boolean; account: number; address: number; gigabytes: number; updates: number; installs: number }>;
 export type ClientPrograms = Readonly<{
   updater: 'MISSING' | 'SILENT' | 'READY'; checking: boolean; checkedAt: string | null;
   site: Readonly<{ name: string; origin: string; current: SiteVersion | null; available: SiteVersion | null }>;
@@ -40,7 +40,7 @@ export type DesktopPrograms = Readonly<{
     /** `behind`: the net disks on the download page that still hold an older installer. */
     disks: Readonly<{ any: boolean; version: string; behind: readonly Readonly<{ name: string; version: string }>[] }>;
     /** The spare download after a WeChat scan, with what was used today. */
-    limits: DownloadLimits & Readonly<{ times: number; bytes: number; updateBytes: number }>;
+    limits: DownloadLimits & Readonly<{ times: number; bytes: number; updateBytes: number; installBytes: number }>;
     /** The small installer for the download page; `ready`: a package that it can fetch is published. */
     starter?: Readonly<{ fileName: string; sizeBytes: number; signedBy: string | null; createdAt: string; address: string; ready: boolean }> | null;
     package: DesktopPackage | null; published: DesktopPackage | null; previous: DesktopPackage | null; job: DesktopJob | null;

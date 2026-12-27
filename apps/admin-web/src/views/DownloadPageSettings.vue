@@ -88,13 +88,13 @@ async function save() {
 
 <template>
   <section class="settings-panel" data-download-page>
-    <p>用户主要从网盘下载。先把新安装包传到网盘，再在这里更新版本号。分享整个文件夹时，以后只要把新安装包放进去，链接不用改。</p>
+    <p>小安装程序会自动下载新版本，不用在这里填写。网盘放完整安装包：先把新的传到网盘，再在这里更新版本号。分享整个文件夹时，以后只要把新安装包放进去，链接不用改。</p>
     <p v-if="busy && !draft" role="status">正在读取…</p>
     <p v-if="error" class="notice error" role="alert">{{ error }}
       <button type="button" class="quiet" :disabled="busy" @click="request()">重新读取</button>
     </p>
     <div v-if="draft && behind.length" class="notice" role="status" data-behind>
-      <p>最新版本是 {{ draft.version }}，还需要传到：{{ behind.map(channel => `${names[channel.id]}（${channel.version ? `现在是 ${channel.version}` : '没有填写版本'}）`).join('、') }}。先在“桌面端程序”下载安装包，传到网盘，核对链接，再点下面的按钮。</p>
+      <p>最新版本是 {{ draft.version }}，还需要传到：{{ behind.map(channel => `${names[channel.id]}（${channel.version ? `现在是 ${channel.version}` : '没有填写版本'}）`).join('、') }}。先在“桌面端程序”下载完整安装包，传到网盘，核对链接，再点下面的按钮。</p>
       <button type="button" class="quiet" :disabled="busy || !!missing" data-uploaded @click="uploaded">网盘里都已换成 {{ draft.version }}</button>
     </div>
     <form v-if="draft" class="editor" :aria-busy="busy" @submit.prevent="save">

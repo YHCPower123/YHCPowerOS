@@ -1,6 +1,7 @@
 """How much the site's own copy of the installer may cost. The net disks are the main way to download; the copy in the
 bucket, or on the server, is the spare one: only for people who signed in with WeChat, a few times a day for each account
-and address, and for the whole site up to a daily amount. All processes count in one file.
+and address, and for the whole site up to a daily amount. The small installer and the updates of installed programs need no sign-in and
+have an amount each, so that many installations never stop the updates. All processes count in one file.
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 BEIJING = timezone(timedelta(hours=8))
 GB = 1 << 30
-# The small files that installed programs fetch: an office of a hundred computers behind one address stays far below.
+# For one address a day, updates and small installers each: an office of dozens of computers behind it stays below.
 UPDATE_BYTES = 10 * GB
 
 
@@ -25,6 +26,7 @@ class Limits(BaseModel):
     address: int = Field(10, strict=True, ge=1, le=1000)
     gigabytes: int = Field(20, strict=True, ge=1, le=10_000)
     updates: int = Field(50, strict=True, ge=1, le=10_000)  # GB a day for installed programs, all together
+    installs: int = Field(50, strict=True, ge=1, le=10_000)  # GB a day for what the small installer fetches
 
 
 def today() -> str:
@@ -66,8 +68,8 @@ class DownloadLimits:
 
     def view(self) -> dict:
         times, size = self._count(lambda row, add: row("ALL")) if self.base and (self.base / "downloads.sqlite3").is_file() else (0, 0)
-        updates = self._count(lambda row, add: row("UPDATES")[1]) if self.base and (self.base / "downloads.sqlite3").is_file() else 0
-        return {**self.limits().model_dump(), "times": times, "bytes": size, "updateBytes": updates}
+        updates, installs = self._count(lambda row, add: (row("UPDATES")[1], row("INSTALLS")[1])) if self.base and (self.base / "downloads.sqlite3").is_file() else (0, 0)
+        return {**self.limits().model_dump(), "times": times, "bytes": size, "updateBytes": updates, "installBytes": installs}
 
     def open(self, size: int) -> bool:
         """The download page still offers the spare way today."""
@@ -93,25 +95,36 @@ class DownloadLimits:
 
     def update(self, address: str, size: int) -> str | None:
         """Counts a file for an installed program, which needs no sign-in, or says why not."""
-        most = self.limits().updates * GB
+        return self._open(address, size, "UPDATE", self.limits().updates)
 
+    def install(self, address: str, size: int) -> str | None:
+        """The same for a small installer."""
+        return self._open(address, size, "INSTALL", self.limits().installs)
+
+    def _open(self, address: str, size: int, kind: str, gigabytes: int) -> str | None:
         def work(row, add):
-            if row("UPDATE", address)[1] + size > UPDATE_BYTES:
+            if row(kind, address)[1] + size > UPDATE_BYTES:
                 return "DOWNLOAD_LIMIT_ADDRESS"
-            if row("UPDATES")[1] + size > most:
-                add("UPDATES-FULL", "", 0)
+            if row(kind + "S")[1] + size > gigabytes * GB:
+                add(kind + "S-FULL", "", 0)
                 return "DOWNLOAD_LIMIT_DAY"
-            add("UPDATE", address, size)
-            add("UPDATES", "", size)
+            add(kind, address, size)
+            add(kind + "S", "", size)
             return None
         return self._count(work)
 
     def updates_full(self) -> dict | None:
         """Somebody was refused an update today because the site's amount is used up."""
+        return self._full("UPDATES", self.limits().updates)
+
+    def installs_full(self) -> dict | None:
+        return self._full("INSTALLS", self.limits().installs)
+
+    def _full(self, kind: str, gigabytes: int) -> dict | None:
         if self.base is None or not (self.base / "downloads.sqlite3").is_file():
             return None
-        refused, used = self._count(lambda row, add: (row("UPDATES-FULL")[0], row("UPDATES")[1]))
-        return {"bytes": used, "gigabytes": self.limits().updates} if refused else None
+        refused, used = self._count(lambda row, add: (row(kind + "-FULL")[0], row(kind)[1]))
+        return {"bytes": used, "gigabytes": gigabytes} if refused else None
 
     def full(self) -> dict | None:
         """The daily amount is used up: less than one more installer fits."""

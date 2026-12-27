@@ -164,14 +164,15 @@ def test_the_net_disks_say_which_version_they_hold():
     noted = download_content({**value, 'note': '内有<新能源>学习资料', 'channels': [*channels[:2], {**channels[2], 'enabled': True, 'url': 'https://drive.weixin.qq.com/s'}, channels[3]]}, None)
     assert noted.count('<br>内有&lt;新能源&gt;学习资料') == 2 and noted.count('class="channel"') == 3
     small = download_content(value, None, {'sizeBytes': 90 * 1024, 'address': '/api/v2/desktop-setup'})
-    assert small.index('只有 90 KB') < small.index('百度网盘') and small.count('class="channel"') == 3
+    assert small.index('只有 90 KB，推荐使用') < small.index('百度网盘') < small.index('可以从网盘下载完整安装包') and small.count('class="channel"') == 3
     assert [row['id'] for row in downloads.behind(value)] == ['baidu'] and downloads.behind(CONTENT) == []
     class Quiet:
         full = staticmethod(lambda: {'bytes': 20 * GB, 'gigabytes': 20})
         updates_full = staticmethod(lambda: {'bytes': 50 * GB, 'gigabytes': 50})
-    (disk, text), (full, limit), (updates, renewed) = download_notices(value, Quiet, '2026-12-27')
+        installs_full = staticmethod(lambda: {'bytes': 60 * GB, 'gigabytes': 60})
+    (disk, text), (full, limit), (updates, renewed), (installs, small) = download_notices(value, Quiet, '2026-12-27')
     assert disk == 'disk:0.2.23' and '百度网盘（0.1.99）' in text and '夸克' not in text
-    assert updates != full and '50' in renewed
+    assert len({full, updates, installs}) == 3 and '50' in renewed and '60' in small and '网盘' in small
     assert full == 'download-limit:2026-12-27' and '20.0 GB' in limit
 
 

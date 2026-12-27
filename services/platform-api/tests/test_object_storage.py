@@ -100,8 +100,11 @@ def test_the_published_installer_comes_from_the_bucket_and_old_ones_leave_it(sit
         site.program(f"1.3.{index}", str(index) * 7)
         publish(site.generate()["package"])
         asyncio.run(copies.sync())
-    # Two packages, and each once more without its data for the small installer.
-    assert len(files) == 4 and path not in files and sum('/files/' in name for name in files) == 2
+    assert len(files) == 2 and path not in files
+    whole = site.client.get(client_programs.WHOLE).json()  # the small installer gets the same copy
+    sent = site.client.get(f"{UPDATE}/{whole['sha256']}?form=2", follow_redirects=False)
+    identity = site.view()["desktop"]["published"]["id"]
+    assert sent.status_code == 302 and f"/yhcpoweros/desktop/{identity}.zip" in sent.headers["location"]
 
 
 def test_installed_programs_are_sent_to_the_cdn(site, bucket, monkeypatch):  # noqa: F811
@@ -122,7 +125,7 @@ def test_installed_programs_are_sent_to_the_cdn(site, bucket, monkeypatch):  # n
     ask = lambda name, query="?form=2": site.client.get(f"{UPDATE}/{rows[name]['sha256']}{query}", follow_redirects=False)
     assert ask("resources/model.bin").status_code == 200  # not copied yet
     asyncio.run(CloudCopies(site.packages).sync())
-    assert len(files) == 3 and answer["named"][f"/yhcpoweros/desktop/{package['id']}.zip"].startswith("attachment; filename*=UTF-8''")
+    assert len(files) == 2 and answer["named"][f"/yhcpoweros/desktop/{package['id']}.zip"].startswith("attachment; filename*=UTF-8''")
     sent = ask("resources/model.bin")
     assert sent.status_code == 302
     assert zlib.decompress(httpx.get(sent.headers["location"]).content, -15) == content
@@ -138,6 +141,9 @@ def test_the_daily_amount_for_updates(tmp_path, monkeypatch):
     assert [limits.update("a", 2 * GB), limits.update("a", 2 * GB), limits.updates_full()] == [None, "DOWNLOAD_LIMIT_ADDRESS", None]
     assert [limits.update("b", 2 * GB), limits.update("c", 1)] == [None, "DOWNLOAD_LIMIT_DAY"]
     assert limits.updates_full() == {"bytes": 4 * GB, "gigabytes": 4} and limits.view()["updateBytes"] == 4 * GB
+    assert [limits.install("a", 2 * GB), limits.installs_full()] == [None, None]  # an amount of its own
+    limits.save(Limits(installs=3))
+    assert limits.install("b", 2 * GB) == "DOWNLOAD_LIMIT_DAY" and limits.installs_full() == {"bytes": 2 * GB, "gigabytes": 3}
 
 
 def test_the_cdn_is_tried_with_the_bucket(bucket, monkeypatch):

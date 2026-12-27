@@ -37,7 +37,7 @@ def signed_download(server_url, key_file):
 
 
 def download_content(settings, spare, starter=None):
-    """The net disks come first. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None.
+    """The small installer comes first, then the net disks with the whole package. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None.
     `starter`: the small installer of this site, where it can be used."""
     cards = []
     for channel in settings['channels']:
@@ -61,13 +61,15 @@ def download_content(settings, spare, starter=None):
     if starter:
         size = f'{max(1, round(starter["sizeBytes"] / 1024))} KB' if starter['sizeBytes'] < 2**20 else f'{starter["sizeBytes"] / 2**20:.1f} MB'
         cards.insert(0, f'<a class="channel" href="{escape(starter["address"], quote=True)}" download><strong>在线安装</strong>'
-                        f'<span>小安装程序，只有 {size}<br>双击后自动下载最新版本</span></a>')
+                        f'<span>小安装程序，只有 {size}，推荐使用<br>双击后自动下载主程序并安装</span></a>')
+        if len(cards) > 1:
+            other = '<p class="spare">网速慢，或者电脑不能上网时，可以从网盘下载完整安装包。</p>' + other
     channels = (f'<div class="channels">{"".join(cards)}</div>' if cards else '') + other
     release = []
     if settings['version']:
         release.append(('最新版本', settings['version']))
     if settings['sizeBytes']:
-        release.append(('大小', f'{settings["sizeBytes"] / 1024 / 1024:.0f} MB'))
+        release.append(('完整安装包', f'{settings["sizeBytes"] / 1024 / 1024:.0f} MB'))
     if settings['sha256']:
         release.append(('文件校验码（SHA-256）', settings['sha256']))
     rows = ''.join(f'<div><dt>{name}</dt><dd>{escape(value)}</dd></div>' for name, value in release)
