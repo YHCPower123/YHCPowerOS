@@ -1148,8 +1148,16 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             messages = await asyncio.to_thread(bill_reading.messages, pages, release.config.bill.guidance, provider)
             try:
                 raw = await observed_call(request, config, provider, model,
-                                          lambda _: invoke(config, provider, model, messages, 6000, bill=True))
-                return [bill_reading.reviewed(row) for row in validated(raw, bill_reading.Bills).bills]
+                                          lambda _: invoke(config, provider, model, messages, 8000, bill=True))
+                try:
+                    raw = bill_reading.answered(raw)
+                except ValueError:
+                    raise HTTPException(502, "AI_PROVIDER_RESPONSE_INVALID") from None
+                found = [bill_reading.reviewed(row) for row in validated(raw, bill_reading.Bills).bills]
+                # What has to be looked at, never a figure or a name.
+                logging.getLogger("uvicorn.error").info("bill_reading provider=%s bills=%d doubts=%s", provider, len(found),
+                                                        sorted({text for row in found for text in (*row["checks"], *row["notes"])}))
+                return found
             finally:
                 for call in (calls or ())[before:]:
                     call["billable"] = False

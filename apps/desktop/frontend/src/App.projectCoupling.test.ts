@@ -1650,9 +1650,13 @@ it('moves a sent home attachment into chat once and clears only the submitted te
    Object.defineProperty(picker.element,'files',{configurable:true,value:[file]});
    await picker.trigger('change');
    await w.get('.send-action').trigger('click');await flushPromises();
-   expect(w.get('.send-action').text()).toContain('处理中');
+   // The conversation opens while the file is still being read.
+   expect(w.get('[data-arriving-material]').text()).toContain('合成资料.pdf');
    expect((w.get('.send-action').element as HTMLButtonElement).disabled).toBe(true);
-   await w.get('textarea[aria-label="项目目标"]').trigger('keydown',{key:'Enter'});releaseScan();await vi.waitFor(()=>expect(w.find('textarea[aria-label="对话输入"]').exists()).toBe(true));
+   await w.get('textarea[aria-label="对话输入"]').trigger('keydown',{key:'Enter'});releaseScan();
+   await vi.waitFor(()=>expect(w.find('[data-arriving-material]').exists()).toBe(false));
+   await vi.waitFor(()=>expect(w.findComponent({name:'AiConversationWorkspace'}).props('billZipItems')).toHaveLength(1));
+   await flushPromises();
    const area=w.get<HTMLTextAreaElement>('textarea[aria-label="对话输入"]');
    expect(area.element.value).toBe('');
    expect((w.get('.send-action').element as HTMLButtonElement).disabled).toBe(true);

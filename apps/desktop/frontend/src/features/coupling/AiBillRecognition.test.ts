@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { BillZipMeter } from '../../application/billZipIntake';
 import type { EnergyBillInput } from '../../application/couplingTypes';
 import { projectEnergyBill } from '../../application/couplingProjection';
-import { billSendRequest } from '../../application/billSend';
 import AiBillRecognition from './AiBillRecognition.vue';
 import LoadInputDialog from './LoadInputDialog.vue';
 import SpotPriceInputDialog from './SpotPriceInputDialog.vue';
@@ -147,8 +146,6 @@ it('shows what the online recognition could not confirm, and lets the user take 
     try {
       await wrapper.get('textarea').trigger('paste', { clipboardData: { files: [pdf()] } });
       await wrapper.get('.send-action').trigger('click');
-      await vi.waitFor(() => expect(billSendRequest.value).not.toBeNull());
-      billSendRequest.value!.answer([{ image: 'data:' }]);
       await vi.waitFor(() => expect(wrapper.get('[aria-label="需要核对"]').text()).toBe('2026-03 总电量没有别的数字可以核对，请对照原件，填入后可以修改。'));
       expect(wrapper.text()).toContain('没有读到表号');
       await wrapper.get('[data-apply-bill-ai]').trigger('click');

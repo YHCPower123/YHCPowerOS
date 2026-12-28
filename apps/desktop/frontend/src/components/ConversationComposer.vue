@@ -224,7 +224,7 @@ function handleKey(event: KeyboardEvent) {
           </svg>
         </button>
         <button type="button" class="send-action" :disabled="!canSend"
-          :title="siteImage ? '打开场地设计并载入底图' : billFiles.length ? '在本机读取电费单' : attachments.length ? '可发送单张图片、PDF、Excel 电费单，也可发送 ZIP 电费单' : 'Enter 发送，Shift+Enter 换行。'"
+          :title="siteImage ? '打开场地设计并载入底图' : billFiles.length ? '发送并识别电费单' : attachments.length ? '可发送单张图片、PDF、Excel 电费单，也可发送 ZIP 电费单' : 'Enter 发送，Shift+Enter 换行。'"
           @click="send">{{ submittedBusy ? '处理中…' : billOnly ? '发送并识别' : '发送' }}</button>
       </div>
     </div>

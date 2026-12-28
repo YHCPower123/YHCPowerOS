@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hideCustomer, joinBillReviews, onlineBillReview, withoutDoubtfulBills, billRequests, type OnlineBill } from './billOnline';
+import { hideCustomer, joinBillReviews, onlineBillReview, withDoubtsNamed, reviewText, billRequests, type OnlineBill } from './billOnline';
 
 const read = (change: Partial<OnlineBill> = {}): OnlineBill => ({ meterNumber: '11238023', assetNumber: null, month: '2026-04',
   start: '2026-04-01', end: '2026-04-30', totalKwh: '27', bandKwh: [null, '12', '10', '5', null], bandPrices: [null, '1.1', '0.7', '0.3', null],
@@ -23,13 +23,23 @@ it('counts the same bill once and adds two parts of a month', () => {
   expect(conflict.meters[0]!.months[0]!.checks).toEqual(['同一账期有两份账单，电量不一样']);
 });
 
-it('leaves doubtful bills to a person when nobody looks at the single numbers', () => {
-  const data = joinBillReviews([review([read(), read({ month: '2026-05', start: '2026-05-01', end: '2026-05-31', pages: [2], checks: ['没有读到电量'] }), read({ month: null, pages: [2] })])]);
-  expect(data.needsReview).toEqual([{ file: 'a.pdf', page: 2 }]);
-  const sure = withoutDoubtfulBills(data);
-  expect(sure.meters[0]!.months.map(row => row.month)).toEqual(['2026-04']);
-  expect(sure.needsReview).toHaveLength(2);
-  expect(withoutDoubtfulBills(sure)).toBe(sure);
+it('goes on with a doubtful bill and says what to compare', () => {
+  const data = joinBillReviews([review([read(), read({ month: '2026-05', start: '2026-05-01', end: '2026-05-31', pages: [2], checks: ['峰段的电量、电价和电费对不上'] }),
+    read({ month: null, pages: [2], checks: ['没有读到账期'] }), read({ meterNumber: null, checks: ['没有读到计量点编号'] })])]);
+  const named = withDoubtsNamed(data);
+  expect(named.meters.map(meter => meter.months.map(row => row.month))).toEqual([['2026-04', '2026-05']]);
+  expect(named.needsReview!.map(reviewText)).toEqual(['a.pdf 第 2 页：没有读到账期。没有计入，请核对原件。',
+    'a.pdf 第 2 页：峰段的电量、电价和电费对不上。请对照原件核对后再确认。', 'a.pdf 第 1 页：没有读到计量点编号。没有计入，请核对原件。']);
+  const sure = joinBillReviews([review([read()])]);
+  expect(withDoubtsNamed(sure)).toBe(sure);
+});
+
+it('keeps the district of the place of use, which prices need, and no street', () => {
+  const kept = (address: string) => hideCustomer(`用电地址：${address}`);
+  expect(kept('广东省广州市番禺区示例街示例路 8 号')).toBe('用电地址：广东省广州市番禺区（已隐去）');
+  expect(kept('广东省东莞市示例镇金示例工业区示例路')).toBe('用电地址：广东省东莞市（已隐去）');
+  expect(kept('示例路 8 号')).toBe('用电地址：（已隐去）');
+  expect(review([read({ region: '广东省东莞市' })]).meters[0]!.locationText).toBe('广东省东莞市');
 });
 
 it('adds settlements that share a day, and a band that only one of them has', () => {

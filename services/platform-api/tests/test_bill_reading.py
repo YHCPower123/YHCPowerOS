@@ -10,7 +10,7 @@ from PIL import Image
 
 from test_ai_models import ADMIN, ROOT, app_and_transport, configured
 from yhcpower_platform import ai_models, bill_reading
-from yhcpower_platform.bill_reading import Bill, better, reviewed, strips
+from yhcpower_platform.bill_reading import Bill, Bills, answered, better, reviewed, strips
 from yhcpower_platform.consumption_billing import ACCOUNT_TOKEN_HEADER, BillingRule, assess, metered_ai_route
 
 
@@ -209,3 +209,32 @@ def test_what_differs_between_the_provinces():
     # The demand that is charged stands in a column named capacity.
     result = read(maxDemandKw="2400", basicChargeMethod="CAPACITY", billingCapacityKva="2400.0")
     assert result["basicChargeMethod"] == "DEMAND" and result["billingCapacityKva"] is None
+
+
+def test_one_odd_value_does_not_cost_the_whole_reading():
+    raw = """好的，结果如下：
+```json
+{"bills":[{"pages":["1",9],"meterNumber":"2100 0000 0000 0001","assetNumber":"0350SG0000 0025","start":"20260401","end":"2026年4月30日","billMonth":"2026/04",
+"totalKwh":"约900","bandKwh":{"尖":"0","峰":"400.5","平":"300","谷":"200"},"maxDemandKw":"-","basicChargeMethod":"需量",
+"region":"广东省东莞市示例镇金示例工业区示例路 8 号","listedRates":["0.40","0.13","0.02","0.05"],
+"charges":[{"kind":"单价","band":"平段","rate":"0.6"},{"kind":"ENERGY","band":"峰段","kwh":"400.50","rate":"1.0200","amount":"408.51"},
+{"kind":"ENERGY","band":"平","kwh":"300.00","rate":"0.6000","amount":"180"},{"kind":"ENERGY","band":"低谷","kwh":"200.00","rate":"0.2300","amount":"46"}]}]}
+```"""
+    bill, = Bills.model_validate_json(answered(raw)).bills
+    result = reviewed(bill)
+    assert result["checks"] == [] and result["pages"] == [1]
+    assert (result["meterNumber"], result["assetNumber"]) == ("2100000000000001", "0350SG00000025")
+    assert (result["month"], result["start"], result["end"], result["totalKwh"]) == ("2026-04", "2026-04-01", "2026-04-30", "900.50")
+    # The price per band is the sum of the listed parts: it is the whole price, also where the AI called it energy.
+    assert result["bandPrices"] == [None, "1.0200", "0.6000", "0.2300", None]
+    assert result["region"] == "广东省东莞市"
+    assert Bills.model_validate_json(answered('[{"meterNumber":"1001"}]')).bills[0].meterNumber == "1001"
+
+
+def test_energy_from_another_column_gives_way_to_the_charged_one():
+    charged = [{"kind": "BUNDLED", "band": band, "kwh": kwh, "rate": rate, "amount": amount} for band, kwh, rate, amount in (
+        ("峰", "480", "1", "480"), ("平", "440", "0.5", "220"))]
+    result = read(totalKwh=None, bandKwh=["270", "290", "530", None, None], charges=charged)
+    assert "各时段电量按电费明细采用" not in result["notes"], "the peak row is missing, so nothing is replaced"
+    result = read(totalKwh=None, bandKwh=["0", "290", "530", None, None], charges=charged)
+    assert (result["totalKwh"], result["checks"], result["notes"]) == ("920", [], ["各时段电量按电费明细采用"])

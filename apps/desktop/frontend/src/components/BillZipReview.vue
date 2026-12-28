@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import type { ArchivePlanIntent } from '../application/assistantArchivePlan';
 import { assistantArchiveCanStart, assistantExplicitLocation, assistantProjectGoal, nonActionableProposal, parentAssistantModel } from '../application/assistantProjectFlow';
 import { billArchiveHighestDemand, billZipBilling, billZipSelection, billZipTotal, billZipYears, rankBillZipMeters, type BillZipConfirmation, type BillZipBatchConfirmation, type BillZipReviewData } from '../application/billZipIntake';
+import { reviewText } from '../application/billOnline';
 import { billNumber } from '../application/couplingBill';
 import { billTouMonths } from '../application/couplingBillPeriods';
 import { projectAiSeed } from '../application/projectAi';
@@ -130,7 +131,7 @@ const canAutoRun=computed(()=>!props.project&&!props.confirmedSettings&&!props.e
 watch([canAutoRun,()=>props.busy,()=>props.automatic],([ready,busy])=>{
  if(!props.automatic||autoSent.value||busy||props.error||props.project)return;
  if(ready){autoSent.value=true;confirm(true);}
- else if(goal==='EXPORT'&&validBusinessMonth.value&&!outsideBillWindow.value&&batchMeters.value.length&&year.value&&years.value.length===1){
+ else if(goal==='EXPORT'&&!props.data.needsReview?.length&&validBusinessMonth.value&&!outsideBillWindow.value&&batchMeters.value.length&&year.value&&years.value.length===1){
    autoSent.value=true;exportBase();
  }
 },{flush:'post',immediate:true});
@@ -166,7 +167,7 @@ function confirm(auto=false) {
 <template>
   <section class="zip-review" aria-label="电费单识别汇总">
       <h2>{{data.meters.length?'电费单识别汇总':'资料识别汇总'}}</h2>
-      <dl aria-label="本机识别结果">
+      <dl aria-label="识别结果">
         <div><dt>账单文件</dt><dd>{{ data.pdfFiles }} 份</dd></div>
         <div><dt>计量点</dt><dd>{{ data.meters.length }} 个</dd></div>
 
@@ -177,7 +178,7 @@ function confirm(auto=false) {
       <p v-if="data.interrupted" class="zip-review-warning" role="status">{{ data.interrupted }}</p>
       <p v-if="data.unreadablePdfs" class="zip-review-warning" role="status">{{ data.unreadablePdfs }} 份文件未识别到账单，请核对原件。</p>
       <ul v-if="data.needsReview?.length" class="zip-review-warning" aria-label="待人工复核的页面">
-        <li v-for="(source, index) in data.needsReview" :key="index">{{ source.file }} 第 {{ source.page }} 页需人工复核，未计入汇总。</li>
+        <li v-for="(source, index) in data.needsReview" :key="index">{{ reviewText(source) }}</li>
       </ul>
       <section v-if="data.hourlyLoad" aria-label="逐时负荷核对">
         <dl>
@@ -264,7 +265,7 @@ function confirm(auto=false) {
               <td>{{ row.basicChargeMethod === 'CAPACITY' ? '容量计费' : row.basicChargeMethod === 'DEMAND' ? '需量计费' : '—' }}</td>
               <td :title="row.billingCapacitySources?.map(source => (source.file || 'PDF')+' 第 '+source.page+' 页').join('、')">{{ billNumber(row.billingCapacityKva ?? null) || '—' }}</td>
               <td>{{ billNumber(row.maxDemandKw ?? null) || '—' }}</td>
-              <td><div v-for="(source, index) in row.sources" :key="index">{{ source.file || 'PDF' }} 第 {{ source.page }} 页<span v-if="source.method === 'OCR'"> · 本地 AI</span></div></td>
+              <td><div v-for="(source, index) in row.sources" :key="index">{{ source.file || 'PDF' }} 第 {{ source.page }} 页<span v-if="source.method === 'OCR'"> · AI 识别</span></div></td>
             </tr>
           </tbody>
         </table>

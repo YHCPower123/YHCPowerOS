@@ -110,17 +110,3 @@ export async function billPages(name: string, data: Uint8Array<ArrayBuffer>): Pr
     throw String(reason).includes('BILL_ZIP_LIMIT') ? reason : Error('BILL_ZIP_INVALID');
   }
 }
-
-export interface MaskArea { x: number; y: number; width: number; height: number }
-
-/** Paints over the chosen areas for good: what is below is not in the picture that is sent. */
-export async function maskPicture(image: string, areas: readonly MaskArea[]): Promise<string> {
-  if (!areas.length) return image;
-  const picture = await createImageBitmap(await (await fetch(image)).blob());
-  const { canvas, context } = canvasOf(picture.width, picture.height);
-  context.drawImage(picture, 0, 0);
-  picture.close();
-  context.fillStyle = '#000';
-  for (const area of areas) context.fillRect(area.x * canvas.width, area.y * canvas.height, area.width * canvas.width, area.height * canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.85);
-}

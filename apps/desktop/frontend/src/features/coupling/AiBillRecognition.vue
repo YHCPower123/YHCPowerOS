@@ -5,6 +5,7 @@ import { billFileProblem, billZipMatchesMeter, readBillFiles, recordedBillMonth,
 import { billNumber } from '../../application/couplingBill';
 import type { EnergyBillInput } from '../../application/couplingTypes';
 import { defaultDesktopBrandName, useConversationNames } from '../../application/desktopBrand';
+import { reviewText } from '../../application/billOnline';
 import { inspectBills, readerProblem } from '../../infrastructure/billReader';
 import AiRecognitionDialog from './AiRecognitionDialog.vue';
 
@@ -80,7 +81,7 @@ async function apply() {
 
 <template>
   <AiRecognitionDialog title="电费单" back-label="返回手动输入"
-    guidance="粘贴电费单，或点击「添加资料」。支持图片、PDF、Excel 和 ZIP，单件最大 5 MiB。然后点击「发送并识别」。"
+    guidance="粘贴电费单，或点击「添加资料」。支持图片、PDF、Excel 和 ZIP，单件最大 5 MiB。点击「发送并识别」后，图片会发给 AI 识别；不想发送的内容请先遮住。"
     @back="emit('back')">
     <p v-if="!maySend">请先选择具体计量点。</p>
     <div v-if="documents.length" class="bill-ai-attachment">
@@ -93,7 +94,7 @@ async function apply() {
       <b>{{ names?.assistant ?? defaultDesktopBrandName }}</b>
       <p v-if="result.interrupted" role="alert">{{ result.interrupted }}</p>
       <ul v-if="result.needsReview?.length">
-        <li v-for="(page, index) in result.needsReview" :key="index">{{ page.file }} 第 {{ page.page }} 页需人工核对。</li>
+        <li v-for="(page, index) in result.needsReview" :key="index">{{ reviewText(page) }}</li>
       </ul>
       <p v-if="!result.meters.length">未识别到账单，请核对原件中的计量点、账期和电量。</p>
       <p v-else-if="!meter">{{ !meterNumber && allowFirstMeter ? '请发送只包含一个计量点的账单。' : matching.length ? '无法唯一匹配当前计量点，请核对表号。' : '未找到与当前计量点匹配的电费单，请核对表号或切换计量点。' }}</p>

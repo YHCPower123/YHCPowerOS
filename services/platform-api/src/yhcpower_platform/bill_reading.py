@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
+import re
 from calendar import monthrange
 from datetime import date
 from decimal import Decimal
@@ -15,7 +17,7 @@ from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from PIL import Image, ImageOps
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError, field_validator, model_validator
 
 MAX_PAGES = 6
 MAX_BODY = 12 * 1024 * 1024
@@ -46,12 +48,14 @@ INSTRUCTIONS = """
 - billMonth：票面写明的电费年月或账单月份，YYYY-MM。只有起止日期时填 null。
 - totalKwh：该计量点本期总用电量（有功，已乘倍率，含线损和变损时取结算电量），kWh。有“有功总”“有功电量”这类合计时用它。票面没有合计时填 null，不要自己相加。
 - bandKwh：五个值，依次是尖、峰、平、谷、深谷的结算电量。“尖峰”“尖时”是尖，“高峰”“峰时”是峰，“平段”“平时”是平，“低谷”“谷时”是谷，“深谷”“低谷深谷”是深谷。票面印着 0 就填 "0"，没有这一档填 null。取正向有功，不取无功、反向或上网电量，不取表计起止读数或示数差。一行有几个电量列时，取最后用来计费的那一列（“合计电量”“计费电量”“结算电量”“实用电量”），不取“抄见电量”。换表或分次结算时会有减去上次的负数行，这些行计费电量是 0，不抄。同一档分成几类用电（如大工业加定比照明）各有一行时，这里填 null，每一行写进 charges。
-- charges：电量电费明细，票面一行一项，字段是 kind、band、kwh、rate、amount。电量为 0 的行不抄。单价小数位很多时全部照抄。
-  kind：BUNDLED 是已包含各项的到户电价或目录电价；ENERGY 是电能电费（代理购电、零售、市场化购电的电价）；TRANSMISSION 是输配电费；LINE_LOSS 是上网环节线损；SYSTEM 是系统运行费用；FUND 是政府性基金及附加；OTHER 是其余。
+- charges：电量电费明细，票面一行一项，字段是 kind、band、kwh、rate、amount。电量为 0 的行不抄。单价小数位很多时全部照抄。只列单价、没有电量和金额的价目表（如“代理购电价格”“平段电价”一览）不是明细，把其中的代理购电、输配、线损、系统运行单价写进 listedRates。
+  kind：BUNDLED 是已包含各项的到户电价或目录电价，明细里尖、峰、平、谷各只有一行时通常就是它；ENERGY 是电能电费（代理购电、零售、市场化购电的电价）；TRANSMISSION 是输配电费；LINE_LOSS 是上网环节线损；SYSTEM 是系统运行费用；FUND 是政府性基金及附加；OTHER 是其余。
   band 填 尖、峰、平、谷、深谷，不分时的行填 null。rate 是元/kWh，amount 是元，可以是负数。容量电费、需量电费、力调电费不抄。
 - maxDemandKw：本期实际最大需量（已乘倍率），kW。票面有“最大需量”或“实际需量”行时用它，换表时取较大的。不用需量示数、合同需量、核定需量、分次结算的计费需量或变压器容量代替。
 - basicChargeMethod：按容量计收基本电费填 CAPACITY，按需量（包括“实际最大需量”）填 DEMAND，没有基本电费或看不出填 null。
 - billingCapacityKva：按容量计收时的计费容量，kVA。
+- listedRates：价目表里不分时段的各项单价，元/kWh，按代理购电、输配、线损、系统运行的顺序写成四个值；没有价目表填 null。
+- region：用电地址开头的省、市、区县，例如“广东省东莞市”。只写到区县，不写街道、园区和门牌。
 
 数值一律写成字符串，不带单位、千分位逗号或指数，小数位照抄。票面用万千瓦时或兆瓦时的，换成 kWh 只移动小数点。
 """.strip()
@@ -76,13 +80,31 @@ def plain(value):
     if isinstance(value, (int, float)):
         return format(Decimal(str(value)), "f")
     if isinstance(value, str):
-        value = value.strip().replace(",", "").replace("，", "")
+        value = re.sub(r"\s+", "", value).replace(",", "").replace("，", "")
         return None if value.casefold() in {"", "null", "-", "--", "—"} else value
     return value
 
 
+def known(value, kind: TypeAdapter):
+    """One unusable value is a gap the checks name; it must not cost the user the whole reading."""
+    try:
+        return kind.validate_python(plain(value))
+    except ValidationError:
+        return None
+
+
+QUANTITY, SIGNED, NUMBER = TypeAdapter(Quantity | None), TypeAdapter(Signed | None), TypeAdapter(Number | None)
+DAY, MONTH = TypeAdapter(Day | None), TypeAdapter(Month | None)
+WRITTEN_DAY = re.compile(r"(\d{4})[-/.年]?(\d{1,2})[-/.月]?(\d{1,2})(?:日|[T\d:.]*)")
+WRITTEN_MONTH = re.compile(r"(\d{4})[-/.年]?(\d{1,2})月?")
+WRITTEN_BANDS = {"尖峰": "尖", "尖时": "尖", "尖段": "尖", "高峰": "峰", "峰时": "峰", "峰段": "峰", "平段": "平", "平时": "平",
+                 "低谷": "谷", "谷时": "谷", "谷段": "谷", "深谷段": "深谷", "低谷深谷": "深谷"}
+REGION = re.compile(r"((?:[\u4e00-\u9fff]{2,8}?(?:省|自治区))?[\u4e00-\u9fff]{2,10}?(?:市|自治州|地区|盟)"
+                    r"(?:[\u4e00-\u9fff](?:(?![镇乡村街路])[\u4e00-\u9fff]){0,4}?(?:区|县|旗|市))?)")
+
+
 class Bill(Answer):
-    pages: list[Annotated[int, Field(ge=1, le=MAX_PAGES)]] = Field(default_factory=list, max_length=MAX_PAGES)
+    pages: list[int] = Field(default_factory=list)
     meterNumber: Number | None = None
     assetNumber: Number | None = None
     start: Day | None = None
@@ -91,30 +113,105 @@ class Bill(Answer):
     totalKwh: Quantity | None = None
     bandKwh: list[Quantity | None] = Field(default_factory=lambda: [None] * 5, min_length=5, max_length=5)
     charges: list[Charge] = Field(default_factory=list, max_length=80)
+    listedRates: list[Signed | None] = Field(default_factory=list)
     maxDemandKw: Quantity | None = None
     basicChargeMethod: Literal["CAPACITY", "DEMAND"] | None = None
     billingCapacityKva: Quantity | None = None
+    region: str | None = None
 
-    @field_validator("meterNumber", "assetNumber", "start", "end", "billMonth", "totalKwh", "maxDemandKw",
-                     "basicChargeMethod", "billingCapacityKva", mode="before")
+    @field_validator("pages", mode="before")
     @classmethod
-    def single(cls, value):
-        return plain(value)
+    def page_numbers(cls, value):
+        found = [int(item) for item in value if str(item).isdecimal()] if isinstance(value, list) else []
+        return [item for item in found if 1 <= item <= MAX_PAGES]
+
+    @field_validator("meterNumber", "assetNumber", mode="before")
+    @classmethod
+    def number(cls, value):
+        value = plain(value)
+        return known(value.upper() if isinstance(value, str) else value, NUMBER)
+
+    @field_validator("start", "end", mode="before")
+    @classmethod
+    def day(cls, value):
+        written = WRITTEN_DAY.fullmatch(str(plain(value)))
+        return f"{written[1]}-{int(written[2]):02}-{int(written[3]):02}" if written else known(value, DAY)
+
+    @field_validator("billMonth", mode="before")
+    @classmethod
+    def month(cls, value):
+        written = WRITTEN_MONTH.fullmatch(str(plain(value)))
+        return known(f"{written[1]}-{int(written[2]):02}" if written else value, MONTH)
+
+    @field_validator("totalKwh", "maxDemandKw", "billingCapacityKva", mode="before")
+    @classmethod
+    def quantity(cls, value):
+        return known(value, QUANTITY)
+
+    @field_validator("basicChargeMethod", mode="before")
+    @classmethod
+    def method(cls, value):
+        return value if value in ("CAPACITY", "DEMAND") else None
+
+    @field_validator("region", mode="before")
+    @classmethod
+    def administrative(cls, value):
+        """Never more of an address than its district."""
+        found = REGION.match(plain(value)) if isinstance(value, str) and plain(value) else None
+        return found[1] if found else None
+
+    @field_validator("listedRates", mode="before")
+    @classmethod
+    def rates(cls, value):
+        return [known(item, SIGNED) for item in value] if isinstance(value, list) and len(value) == 4 else []
 
     @field_validator("bandKwh", mode="before")
     @classmethod
     def bands(cls, value):
-        return [plain(item) for item in value] if isinstance(value, list) else value
+        if isinstance(value, dict):
+            value = [value.get(band) for band in BANDS]
+        return [known(item, QUANTITY) for item in value] if isinstance(value, list) and len(value) == 5 else [None] * 5
 
     @field_validator("charges", mode="before")
     @classmethod
     def rows(cls, value):
-        return [{key: plain(item) for key, item in row.items()} if isinstance(row, dict) else row
-                for row in value] if isinstance(value, list) else value
+        rows = []
+        for row in value if isinstance(value, list) else []:
+            if not isinstance(row, dict):
+                continue
+            numbers = {key: known(row.get(key), SIGNED) for key in ("kwh", "rate", "amount")}
+            if numbers["kwh"] is None and numbers["amount"] is None:
+                continue  # a price list, not something that was charged
+            band = plain(row.get("band"))
+            band = WRITTEN_BANDS.get(band, band) if isinstance(band, str) else None
+            kind = row.get("kind") if row.get("kind") in (*PRICE_PARTS, "BUNDLED", "FUND") else "OTHER"
+            rows.append({**numbers, "kind": kind if band is None or band in BANDS else "OTHER", "band": band if band in BANDS else None})
+        return rows
+
+    @model_validator(mode="after")
+    def whole_price(self):
+        """A price per band that is the listed parts together already contains them, whatever the AI called it."""
+        parts = [row for row in self.charges if row.kind == "ENERGY" and row.band]
+        others = any(row.kind in PRICE_PARTS[1:] or row.kind == "BUNDLED" for row in self.charges)
+        if parts and not others and self.listedRates and None not in self.listedRates:
+            whole = sum(map(Decimal, self.listedRates))
+            if any(row.band == "平" and row.rate is not None and abs(Decimal(row.rate) - whole) <= Decimal("0.0002") for row in parts):
+                for row in parts:
+                    row.kind = "BUNDLED"
+        return self
 
 
 class Bills(Answer):
     bills: list[Bill] = Field(max_length=24)
+
+
+def answered(raw: str) -> str:
+    """The JSON of an answer, also when the model wrote something around it."""
+    first, last = raw.find("{"), raw.rfind("}")
+    listed = raw.find("[")
+    if 0 <= listed < first:
+        return json.dumps({"bills": json.loads(raw[listed:raw.rfind("]") + 1])})
+    return raw[first:last + 1] if 0 <= first < last else raw
 
 
 class Page(BaseModel):
@@ -196,12 +293,16 @@ def settled(bill: Bill) -> list[str | None]:
     rows = [sum(own) if (own := [Decimal(row.kwh) for row in bill.charges
                                  if row.kind == kind and row.band == band and row.kwh is not None]) else None
             for band in BANDS]
-    known = [Decimal(value) for value in bill.bandKwh if value is not None]
+    printed = [Decimal(value) for value in bill.bandKwh if value is not None]
     summed = [value for value in rows if value is not None]
     if not summed or min(summed) < 0:
         return bill.bandKwh
     total = Decimal(bill.totalKwh) if bill.totalKwh is not None else None
-    if not known or total is not None and abs(sum(known) - total) > 1 >= abs(sum(summed) - total):
+    if not printed or total is not None and abs(sum(printed) - total) > 1 >= abs(sum(summed) - total):
+        return [None if value is None else format(value, "f") for value in rows]
+    if total is None and all(fits(row) for row in bill.charges if row.kind == kind and row.band) and all(
+            row is not None for value, row in zip(bill.bandKwh, rows) if value is not None and Decimal(value)):
+        # Energy times price giving the printed amount is proof; a figure from another column of the meter table is not.
         return [None if value is None else format(value, "f") for value in rows]
     return bill.bandKwh
 
@@ -269,16 +370,16 @@ def reviewed(bill: Bill) -> dict:
     if bill.meterNumber is None:
         checks.append("没有读到计量点编号")
     bands = settled(bill)
-    known = [Decimal(value) for value in bands if value is not None]
+    read_bands = [Decimal(value) for value in bands if value is not None]
     total = Decimal(bill.totalKwh) if bill.totalKwh is not None else None
     # The energy is confirmed by a total that was read separately; then an odd price is no reason to doubt the bill.
-    confirmed = total is not None and bool(known) and abs(sum(known) - total) <= 1
-    if total is not None and known:
-        if abs(sum(known) - total) > 1:
+    confirmed = total is not None and bool(read_bands) and abs(sum(read_bands) - total) <= 1
+    if total is not None and read_bands:
+        if abs(sum(read_bands) - total) > 1:
             checks.append("各时段电量相加和总电量不一致")
-    elif known:
+    elif read_bands:
         # Without a printed total the rows of the charges have to confirm the bands.
-        total = sum(known)
+        total = sum(read_bands)
         if any(value is not None and Decimal(value) and not any(
                 row.band == band and row.kwh is not None and Decimal(row.kwh) == Decimal(value) and fits(row)
                 for row in bill.charges) for band, value in zip(BANDS, bands)):
@@ -289,6 +390,8 @@ def reviewed(bill: Bill) -> dict:
     else:
         checks.append("没有读到电量")
     prices, notes = [], []
+    if bill.totalKwh is None and any(one is not None and Decimal(one) != Decimal(two or 0) for one, two in zip(bill.bandKwh, bands)):
+        notes.append("各时段电量按电费明细采用")
     for index, band in enumerate(BANDS):
         price, trouble = unit_price(bill, index, bands[index])
         prices.append(price)
@@ -306,7 +409,7 @@ def reviewed(bill: Bill) -> dict:
         "totalKwh": format(total, "f") if total is not None else None, "bandKwh": bands, "bandPrices": prices,
         "maxDemandKw": bill.maxDemandKw, "basicChargeMethod": method,
         "billingCapacityKva": capacity if method == "CAPACITY" else None,
-        "pages": sorted(set(bill.pages)) or [1], "checks": checks, "notes": notes,
+        "region": bill.region, "pages": sorted(set(bill.pages)) or [1], "checks": checks, "notes": notes,
     }
 
 

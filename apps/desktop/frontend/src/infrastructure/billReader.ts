@@ -1,5 +1,4 @@
 import { listen } from '@tauri-apps/api/event';
-import { askToSendBills } from '../application/billSend';
 import { billRequests, emptyBillReview, hideCustomer, joinBillReviews, onlineBillReview,
   type BillFile, type BillPage, type OnlineBill } from '../application/billOnline';
 import type { readBillFiles, BillZipReviewData } from '../application/billZipIntake';
@@ -127,12 +126,8 @@ async function inspectOnline(input: Input, status: DesktopAiStatus, progress?: T
     else documents.push({ file: statement.name, sha256, pages });
   }
   if (documents.length) {
-    progress?.('请核对要发送的内容…');
-    const allowed = await askToSendBills(documents.flatMap(document => document.pages.map((page, i) =>
-      ({ label: `${document.file} 第 ${i + 1} 页`, page }))));
-    if (!allowed) throw Error('BILL_SEND_DECLINED');
-    let at = 0, done = 0, failure: unknown;
-    const waiting = documents.map(document => ({ ...document, pages: allowed.slice(at, at += document.pages.length) }));
+    let done = 0, failure: unknown;
+    const waiting = [...documents];
     const tell = () => progress?.(documents.length > 1 ? `AI 正在识别，已完成 ${done} 份，共 ${documents.length} 份…` : 'AI 正在识别电费单，通常需要十几秒…');
     tell();
     const online: BillZipReviewData[] = [];
@@ -163,8 +158,7 @@ async function inspectOnline(input: Input, status: DesktopAiStatus, progress?: T
 /** Why the bills could not be read, when that has nothing to do with the files. */
 export function readerProblem(reason: unknown): string {
   const text = String(reason);
-  return text.includes('BILL_SEND_DECLINED') ? '已取消，没有发送任何内容。'
-    : text.includes('BILL_ZIP_LIMIT') ? '电费单页数或文件太多，请分几次添加。'
+  return text.includes('BILL_ZIP_LIMIT') ? '电费单页数或文件太多，请分几次添加。'
     : text.includes('BILL_ZIP_READER_DOWNLOAD') ? '电费单识别组件没有下载完，请检查网络后重试，会接着下载。'
     : text.includes('BILL_ZIP_READER_LIMIT') ? '今天的下载量已经用完，请明天再试。'
     : text.includes('BILL_ZIP_READER_SPACE') ? '电脑硬盘空间不够，请清理后重试。'

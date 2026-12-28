@@ -798,6 +798,33 @@ it('uses the explicit new-project draft for attached material without asking own
  }finally{w.unmount();preview.mockRestore();api.wechat.mockReset();}
 });
 
+it('opens the conversation as soon as a bill is sent, keeps it when the reading fails, and goes on after a retry',async()=>{
+ vi.stubEnv('VITE_LOOPBACK_ACCEPTANCE','1');
+ api.status.mockResolvedValue({environment:'local',origin:'http://127.0.0.1:18205',connected:true});api.scopes.mockResolvedValue([]);api.wechat.mockResolvedValue(null);
+ let fail=(_:unknown)=>{};
+ const data={pdfFiles:1,duplicates:0,unreadablePdfs:0,meters:[{key:'1001',number:'1001',suffix:'1001',locationText:'广东省东莞市',months:[{month:'2026-10',totalKwh:'900',bandKwh:[null,null,null,null,null],bandPrices:[null,null,null,null,null],sources:[],checks:['峰段的电量、电价和电费对不上']}]}],
+  needsReview:[{file:'合成.pdf',page:1,reason:'峰段的电量、电价和电费对不上',kept:true as const}],usage:{modelRequests:0,inputTokens:0,outputTokens:0,providerCostCny:'0',wallSeconds:0,parserCpuSeconds:0}};
+ const preview=vi.spyOn(desktopMaterialPreview,'prepareDesktopMaterial').mockImplementationOnce(()=>new Promise((_,reject)=>{fail=reject;})).mockResolvedValue({billFiles:[],billProblem:'',data});
+ const w=mount(App);
+ try{
+  await flushPromises();await w.get('textarea').setValue('根据电费单，做个光伏、储能项目');
+  const picker=w.get('input[type=file]');Object.defineProperty(picker.element,'files',{configurable:true,value:[new File(['synthetic'],'合成.pdf',{type:'application/pdf'})]});
+  await picker.trigger('change');await w.get('.send-action').trigger('click');await flushPromises();
+  const chat=()=>w.getComponent({name:'AiConversationWorkspace'});
+  expect(chat().get('[data-arriving-material]').text()).toContain('合成.pdf');
+  expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('');
+  fail('AI_PROVIDER_RESPONSE_INVALID');await flushPromises();
+  expect(chat().text()).toContain('模型没有返回可用结果，请重试。');
+  chat().vm.$emit('retryArriving');await flushPromises();
+  expect(preview).toHaveBeenCalledTimes(2);
+  expect(w.find('[aria-label="资料归属确认"]').exists()).toBe(false);
+  expect(w.find('[data-arriving-material]').exists()).toBe(false);
+  expect(chat().props('billZipItems')[0].phase).toBe('ready');
+  expect(w.text()).toContain('合成.pdf 第 1 页：峰段的电量、电价和电费对不上。请对照原件核对后再确认。');
+  expect(api.saveProject).not.toHaveBeenCalled();
+ }finally{w.unmount();preview.mockRestore();api.wechat.mockReset();}
+});
+
 it('retains the frozen new-project objective when routing attachments out of project A',async()=>{
  vi.stubEnv('VITE_LOOPBACK_ACCEPTANCE','1');
  api.status.mockResolvedValue({environment:'local',origin:'http://127.0.0.1:18205',connected:true});api.scopes.mockResolvedValue([]);api.wechat.mockResolvedValue(null);

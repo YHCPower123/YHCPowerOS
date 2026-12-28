@@ -53,6 +53,7 @@ const props = defineProps<{modificationBusy?:boolean|undefined;
   conversation: readonly HomeConversationTurn[]; conversationBusy: boolean; sending: boolean;
   attachmentOwner?:string|null; attachmentReset?:number; accessPrompt?:ConversationAccessPrompt|null; conversationMessage: string; aiAvailable: boolean; projectSuggestion: number | null; retryTurn: number | null;
   materialOwnership?:{id:string;source:AiMaterialProject|null;text:string;preferred?:'CURRENT'|'NEW';files?:File[];message?:string}|null;materialProjects?:readonly AiMaterialProject[];materialRouting?:boolean;materialHintsLoading?:boolean;materialHintsMessage?:string;queuedMaterial?:{id:string;text:string;error:string;processing:boolean;archiveId?:number|null}|null;independentSource?:string|null;independentIntake?:boolean;
+  arrivingMaterial?:{id:string;text:string;files:readonly string[];error:string}|null;
   pvAreaConfirmed?:boolean;
   pvIntake?:PvProjectIntake|null;pvResolved?:boolean;pvDirectoryUnavailable?:boolean;pvPhase?:'CHOICE'|'CAPACITY';pvState?:PvIntakeState|null;pvBusy?:boolean;pvMessage?:string;pvAuto?:'PROPOSAL'|'EXPORT'|null;pvLimit?:boolean;
   parameterChange?:ProjectParameterChange|null;parameterQuestion?:ProjectParameterQuestion|null;parameterApplying?:boolean;
@@ -81,7 +82,7 @@ const emit = defineEmits<{
   viewModification:[turnId:number];
   saveDetail: []; acceptDetail: []; clearDetail: []; toggleDetail: [];
   "update:objective": [value: string]; send: []; accessAction: []; retry: []; createProject: [];
-  materialDestination:[destination:{kind:'CURRENT'|'EXISTING'|'NEW';projectId?:string}];materialCancel:[];cancelIndependent:[];retryMaterial:[id:string];cancelMaterial:[id:string];
+  materialDestination:[destination:{kind:'CURRENT'|'EXISTING'|'NEW';projectId?:string}];materialCancel:[];cancelIndependent:[];retryMaterial:[id:string];cancelMaterial:[id:string];retryArriving:[];cancelArriving:[];
    pvCancel:[];pvAnswer:[text:string];pvBranch:[kind:'EXPORT'|'CREATE'];pvConfirm:[choices:Partial<Record<ModelCode,string>>,manual:Partial<Record<ModelCode,string>>];pvPrerequisite:[pvTiltDeg:string];pvArea:[areaM2:string,applied:(ok:boolean)=>void,tier?:string];pvRetry:[];pvReview:[];pvBack:[];
   confirmParameter:[change:ProjectParameterChange];parameterAnswer:[answer:{key:string;inputText:string}];cancelParameter:[];
   confirmWindMechanism:[answer:{contextKey:string|undefined;question:WindMechanismQuestion;values:Record<string,string>;revision:number;meterNumber:string|null|undefined}];
@@ -363,7 +364,7 @@ const timeline=computed<Item[]>(()=>{
   }
   return items;
 });
-const hasPendingConfirmation=computed(()=>recording.value||!!props.materialOwnership||!!props.queuedMaterial||
+const hasPendingConfirmation=computed(()=>recording.value||!!props.materialOwnership||!!props.queuedMaterial||!!props.arrivingMaterial?.error||
   !!(props.tariffQuestion?.fields?.length&&visibleConfirmation('tariff'))||
   !!(props.pvIntake&&!props.materialOwnership&&!props.pvDirectoryUnavailable&&!props.pvLimit&&visibleConfirmation('pv')&&
     (!props.pvResolved||!props.pvAuto||!!props.pvState?.requiredPvTilt||!props.pvAreaConfirmed&&!!pvRecommendedAreaConflict(props.pvState?.capacityGroups??[],{})))||!!(props.parameterChange&&!props.materialOwnership&&visibleConfirmation('parameter'))||!!(props.parameterQuestion&&!props.materialOwnership&&visibleConfirmation('parameter-question'))||
@@ -715,6 +716,8 @@ watch([() => props.conversation.at(-1)?.assistant, () => timeline.value.at(-1)?.
     <div v-if="progress?.length" class="ai-project-progress" role="status" aria-label="当前项目进度" data-project-progress>
       <span v-for="step in progress" :key="step.text"><i aria-hidden="true"></i>{{projectConversationMessage(step.text)}}</span>
     </div>
+    <div v-if="arrivingMaterial" class="chat-user" data-arriving-material><b>{{ names?.user ?? '访客' }}</b>
+      <p v-if="arrivingMaterial.text">{{ arrivingMaterial.text }}</p><ul><li v-for="(file,index) in arrivingMaterial.files" :key="index">{{ file }}</li></ul></div>
     <p v-if="sending && !progress?.length && !meterProgress" role="status" class="approved-start-notice">正在处理…</p>
     <p v-else-if="conversationMessage" role="status" class="approved-start-notice">{{ projectConversationMessage(conversationMessage) }}</p>
     <p v-if="projectState?.failure && !billFlow && !meterProgress" role="alert" class="approved-start-notice">{{projectConversationMessage(projectState.failure)}}</p>
@@ -735,6 +738,8 @@ watch([() => props.conversation.at(-1)?.assistant, () => timeline.value.at(-1)?.
     <div v-if="materialOwnership" v-show="visibleConfirmation('ownership')" data-confirmation-key="ownership">
     <AiMaterialOwnershipCard :card-id="materialOwnership.id" :source="materialOwnership.source" :projects="materialProjects??[]" :text="materialOwnership.text" :files="materialOwnership.files?.map(file=>file.name)??[]" :preferred="materialOwnership.preferred" :busy="materialRouting===true||recording" :hints-loading="materialHintsLoading===true" :hints-message="materialHintsMessage??''" :message="materialOwnership.message??''" @confirm="confirmOwnershipCard" @cancel="emit('materialCancel')" />
     </div>
+    <AiWorkflowQuestionCard v-if="arrivingMaterial?.error" :card-id="arrivingMaterial.id" title="资料还没有读完" mode="actions" :options="[{value:'RETRY',label:'重新识别'},{value:'CANCEL',label:'取消'}]"
+      :description="arrivingMaterial.error" @submit="answer=>answer.choice==='RETRY'?emit('retryArriving'):emit('cancelArriving')" />
     <AiWorkflowQuestionCard v-if="queuedMaterial&&!archiveOwnsQueue" :card-id="queuedMaterial.id" title="已确认归属的资料" mode="actions" :busy="queuedMaterial.processing" :options="[{value:'RETRY',label:'重新确认归属'},{value:'CANCEL',label:'取消本批资料'}]" :description="queuedMaterial.error||'等待目标项目与计量点就绪；原件和文字仍保留。'" @submit="answer=>answer.choice==='RETRY'?emit('retryMaterial',queuedMaterial!.id):emit('cancelMaterial',queuedMaterial!.id)"><template #body><p>{{queuedMaterial.text}}</p></template></AiWorkflowQuestionCard>
     <div v-if="pvIntake&&!materialOwnership" v-show="visibleConfirmation('pv')" data-confirmation-key="pv">
     <AiPvIntakeCard :intake="pvIntake" :resolved="pvResolved===true" :directory-unavailable="pvDirectoryUnavailable===true" :phase="pvPhase??'CHOICE'" :state="pvState??null" :auto="pvAuto??null" :area-confirmed="pvAreaConfirmed===true" :limit="pvLimit===true" :busy="pvBusy||sending||draftBusy||recording" :message="pvMessage"

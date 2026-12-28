@@ -52,7 +52,8 @@ export interface BillZipReviewData {
   pdfFiles: number;
   duplicates: number;
   unreadablePdfs: number;
-  needsReview?: { file: string; page: number }[];
+  /** `reason` says what does not fit; `kept` that the figures are among the meters all the same. */
+  needsReview?: { file: string; page: number; reason?: string; kept?: true }[];
   /** Why the rest of the files was not read. */
   interrupted?: string;
   attachmentMembers?: { workbooks: number; images: number; other: number; workbookArchives: number[] };

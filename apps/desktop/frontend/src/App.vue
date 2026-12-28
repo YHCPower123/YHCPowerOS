@@ -19,7 +19,7 @@ import {retainWorkbookForAdoption} from './application/workbookSourceAdoption';
 import { newProjectBusinessMonth } from './application/projectCreationDefaults';
 import { inspectDesktopMeterLoadBatch, isDesktopMeterLoadArchiveCandidate } from "./infrastructure/desktopLoadArchive";
 import {readerProblem} from './infrastructure/billReader';
-import BillSendDialog from './components/BillSendDialog.vue';
+import {reviewText} from './application/billOnline';
 import {prepareDesktopMaterial,type DesktopMaterialPreview} from './infrastructure/desktopMaterialPreview';
 import {matchCurrentAttachment} from './application/materialAttachmentMatch';
 import { openRecognitionSession } from "./application/dataRecognitionPlugin";
@@ -968,6 +968,23 @@ const pendingMaterial=shallowRef<PendingMaterial|null>(null);
 let newMaterialConfirmation:{epoch:number;materialId:string;turnId:number}|null=null;
 type QueuedMaterial={material:PendingMaterial;target:string|null;context:string;generation:number;error?:string};
 const materialQueue=shallowRef<QueuedMaterial|null>(null);
+/** Sent from the start page and still being read: the conversation shows it, and keeps it when the reading fails. */
+const arrivingMaterial=shallowRef<{id:string;epoch:number;text:string;files:File[];error:string}|null>(null);
+const visibleArrivingMaterial=computed(()=>{
+ const arriving=arrivingMaterial.value;
+ return arriving&&arriving.epoch===productAccountState.value.epoch&&!conversationProjectId.value
+  ?{id:arriving.id,text:arriving.text,files:arriving.files.map(file=>file.name||'粘贴的附件'),error:arriving.error}:null;
+});
+function retryArrivingMaterial(){
+ const arriving=arrivingMaterial.value;
+ if(arriving?.error&&!zipReading.value)void inspectBillArchives(arriving.files,()=>{},false,undefined,arriving.text);
+}
+function cancelArrivingMaterial(){
+ const arriving=arrivingMaterial.value;
+ if(!arriving?.error)return;
+ arrivingMaterial.value=null;homeConversationMessage.value='';
+ if(!homeObjective.value)updateHomeComposerDraft(arriving.text);
+}
 const visibleMaterialQueue=computed(()=>{
  const queued=materialQueue.value;
  return queued&&queued.material.epoch===productAccountState.value.epoch&&queued.generation===materialGeneration&&queued.context===materialContext()&&queued.target===conversationProjectId.value?queued:null;
@@ -994,7 +1011,7 @@ const materialProjects=computed<AiMaterialProject[]>(()=>projectAccessReady.valu
  return {id:p.projectId,name:p.displayName||'未命名项目',region:p.summary?.region??'',createdAt:p.createdAt,...(hints?.address?{address:hints.address}:{}),...(hints?.meterNumber?{meterNumber:hints.meterNumber}:{})};
 }):[]);
 function prepareMaterialRequest(text:string,preferred?:'CURRENT'|'NEW',files?:File[],accept?:()=>void,siteImage?:File,prepared?:DesktopMaterialPreview,archiveIntent?:ArchivePlanIntent){
- newMaterialConfirmation=null;
+ newMaterialConfirmation=null;arrivingMaterial.value=null;
  materialGeneration++;
   materialQueue.value=null;
  const source=materialProjects.value.find(p=>p.id===conversationProjectId.value)??null;
@@ -1053,7 +1070,9 @@ async function confirmMaterialDestination(destination:{kind:'CURRENT'|'EXISTING'
 }
 function retryQueuedMaterial(id:string){
  const queued=visibleMaterialQueue.value;if(!queued||queued.material.id!==id||queued.generation!==materialGeneration||materialHandling.value)return;
-  materialQueue.value=null;askMaterialOwnership(queued.material.text,undefined,queued.material.files,queued.material.accept,queued.material.siteImage,queued.material.prepared);
+  materialQueue.value=null;askMaterialOwnership(queued.material.text,undefined,queued.material.files,queued.material.accept,queued.material.siteImage,
+   // Nothing was read of it: read it again instead of repeating the same answer.
+   queued.material.prepared?.data.meters.length||queued.material.prepared?.excelContent?queued.material.prepared:undefined);
 }
 function cancelQueuedMaterial(id:string){if(visibleMaterialQueue.value?.material.id===id&&!materialHandling.value){materialGeneration++;materialQueue.value=null;}}
 function conversationTurns(turns:HomeConversationTurn[]){
@@ -1712,7 +1731,7 @@ function meterBillReview(data:BillZipReviewData, numbers:readonly string[], peri
   const {matches,issues}=matchMeterBills(data.meters,numbers,period);
   if(data.interrupted)issues.push(data.interrupted);
   if(data.unreadablePdfs)issues.push(`${data.unreadablePdfs} 份电费单未识别，请核对原件。`);
-  for(const page of data.needsReview??[])issues.push(`${page.file} 第 ${page.page} 页需人工复核。`);
+  for(const page of data.needsReview??[])issues.push(reviewText(page));
   if(!matches.length)issues.push('没有可采用的账单，请核对表计资产编号与账期。');
   return {fileCount:data.pdfFiles,matches,issues};
 }
@@ -1731,23 +1750,33 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
     return;
   }
   if(!materialConfirmed&&!independentIntake.value){
+    // Sending opens the conversation at once; the reading goes on there.
+    if(nativeDraft&&!prepared&&(screen.value==='start'||arrivingMaterial.value)){
+      arrivingMaterial.value={id:crypto.randomUUID(),epoch:productAccountState.value.epoch,text:objective,files:[...files],error:''};
+      if(screen.value==='start'){mode.value='ai';screen.value='ai-chat';}
+      accept();
+    }
     const token=workbookContext(),context=materialContext(),generation=materialGeneration,composerRevision=homeComposerRevision,entryScreen=screen.value;
     const current=()=>token===workbookContext()&&context===materialContext()&&generation===materialGeneration;
+    const hold=(message:string)=>{
+      homeConversationMessage.value=message;
+      if(arrivingMaterial.value){arrivingMaterial.value={...arrivingMaterial.value,error:message};homeConversationMessage.value='';}
+    };
     if(nativeDraft){
       zipReading.value=true;homeConversationMessage.value='正在整理资料…';
-      try{prepared??=await prepareDesktopMaterial(files,text=>{if(current())homeConversationMessage.value=text||'正在整理资料…';});}catch(error){if(current())homeConversationMessage.value=readerProblem(error)||'资料暂时未读完，请检查文件后重试。';return;}finally{zipReading.value=false;}
+      try{prepared??=await prepareDesktopMaterial(files,text=>{if(current())homeConversationMessage.value=text||'正在整理资料…';});}catch(error){if(current())hold(readerProblem(error)||'资料暂时未读完，请检查文件后重试。');return;}finally{zipReading.value=false;}
       if(!current())return;
       homeConversationMessage.value='';
       // Isolated build flag only. An unavailable/malformed model answer cannot
       // lead to an implicit project write through the legacy route.
       if(!exportOnly&&prepared.data.meters.length>1&&Object.keys(readCapacityInputs(objective)).length){
-        homeConversationMessage.value='有多个计量点，请分别指定各表的装机容量，或在对应计量点单独提供资料。本次未采用全厂容量。';return;
+        hold('有多个计量点，请分别指定各表的装机容量，或在对应计量点单独提供资料。本次未采用全厂容量。');return;
       }
       if(!exportOnly&&import.meta.env.VITE_YHC_ARCHIVE_PLAN_PILOT==='1'&&(!conversationProjectId.value||boundary.target==='NEW')&&boundary.target!=='CURRENT'&&
           assistantProjectGoal(objective)==='PROPOSAL'&&files.some(isBillArchive)&&prepared.data.meters.length>1){
         // A model enum selects a supported route; it cannot override the shared no-action guard.
         if(nonActionableProposal(objective)){
-          homeConversationMessage.value='这条消息只作咨询，不创建项目或测算，附件仍保留。需要测算时可直接说明。';
+          hold('这条消息只作咨询，不创建项目或测算，附件仍保留。需要测算时可直接说明。');
           return;
         }
         zipReading.value=true;homeConversationMessage.value='正在理解这次光储测算需求…';
@@ -1758,9 +1787,9 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
         }catch{/* Keep attachments and allow retry without committing any adopted material. */}
         finally{zipReading.value=false;}
         if(!current()||composerRevision!==homeComposerRevision||entryScreen!==screen.value)return;
-        if(intent==='READ_ONLY'){homeConversationMessage.value='本次不会创建项目或采用附件。如需问答，可直接发送问题。';return;}
-        if(intent==='OUTSIDE_PILOT'){homeConversationMessage.value='本批资料还未采用。目前只能用新资料做工商业光储；其他需求请进对应项目处理。';return;}
-        if(!intent){homeConversationMessage.value='暂时未能确认测算意图，附件仍保留，可直接重试。';return;}
+        if(intent==='READ_ONLY'){hold('本次不会创建项目或采用附件。如需问答，可直接发送问题。');return;}
+        if(intent==='OUTSIDE_PILOT'){hold('本批资料还未采用。目前只能用新资料做工商业光储；其他需求请进对应项目处理。');return;}
+        if(!intent){hold('暂时未能确认测算意图，附件仍保留，可直接重试。');return;}
         homeConversationMessage.value='';
         await queueExplicitNewMaterial(objective,files,accept,prepared,
           requiresMeasuredLoad(objective)?'MEASURED_ONLY':intent);
@@ -1768,7 +1797,7 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
       }
       if(exportOnly){
         if(conversationProjectId.value)await queueExplicitNewMaterial(objective,files,accept,prepared);
-        else await inspectBillArchives(files,accept,true,prepared,objective);
+        else{arrivingMaterial.value=null;await inspectBillArchives(files,accept,true,prepared,objective);}
         return;
       }
       if(projectMaterialScope(objective)==='NEW'||!conversationProjectId.value&&assistantProjectGoal(objective)==='PROPOSAL'){
@@ -1927,9 +1956,9 @@ async function inspectBillArchives(files: File[], accept: () => void, materialCo
     }
     if (!current()) return;
     if (!data.meters.length && !data.hourlyLoad && !excelContent?.candidates.length) {
-      const pages = data.needsReview?.slice(0, 5).map(source => `${source.file} 第 ${source.page} 页`).join('、');
+      const pages = data.needsReview?.slice(0, 5).map(reviewText).join(' ');
       updateBillZipItem({ ...item, phase: 'error',
-        message: (pages ? `以下页面需人工复核：${pages}。` : '未识别到账单，请检查原件中的计量点、账期和电量。') +
+        message: (pages || '未识别到账单，请检查原件中的计量点、账期和电量。') +
           (data.hourlyLoadIssue ? ' ' + data.hourlyLoadIssue : '') +
           (originalsSaved ? ' 原件已保存，可在项目文件管理中下载。' : '') });
     }
@@ -4570,6 +4599,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       :reply-guide="conversationProjectId && projectReplyGuide?.generation === conversationGeneration ? projectReplyGuide : null"
       :intake="conversationProjectId ? null : aiIntake" :project-state="projectAiState"
       :material-ownership="pendingMaterial" :material-projects="materialProjects" :material-hints-loading="materialHintsLoading" :material-hints-message="materialHintsMessage" :material-routing="materialRouting" :queued-material="visibleMaterialQueue?{id:visibleMaterialQueue.material.id,text:visibleMaterialQueue.material.text,error:visibleMaterialQueue.error??'',processing:materialHandling,archiveId:queuedArchiveId}:null" @retry-material="retryQueuedMaterial" @cancel-material="cancelQueuedMaterial" :independent-source="independentIntake?.source?.name??null" :independent-intake="!!independentIntake"
+      :arriving-material="visibleArrivingMaterial" @retry-arriving="retryArrivingMaterial" @cancel-arriving="cancelArrivingMaterial"
       @material-destination="confirmMaterialDestination" @material-cancel="cancelMaterialOwnership" @cancel-independent="cancelIndependentIntake"
       :pv-intake="!conversationProjectId?pvVisibleIntake:null" :pv-resolved="!!pvTrial" :pv-directory-unavailable="pvClarification?.directoryFailed===true" :pv-phase="pvProjectPhase" :pv-state="pvTrialState" :pv-auto="pvTrial?.goal??null" :pv-area-confirmed="pvTrial?.useAreaTier===true" :pv-limit="pvQuestionLimit" :pv-busy="pvActionBusy || pvAreaApplying" :pv-message="pvIntakeMessage"
       @pv-answer="text=>sendHomeMessage(undefined,text,false,true)" @pv-branch="choosePvBranch" @pv-review="openPvCapacityReview" @pv-confirm="confirmPvProject" @pv-prerequisite="completePvInputs" @pv-area="answerPvArea" @pv-retry="retryPvTrial" @pv-back="cancelIndependentIntake" @pv-cancel="cancelIndependentIntake"
@@ -4686,7 +4716,6 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     :methods-unavailable="updateWorkflow?.methodSupport === 'UNSUPPORTED'"
     @close="closeUpdatePanel" @check="runUpdates" @install="installSoftware" />
   </AppShell>
-  <BillSendDialog />
   <AccessGuide :request="accessRequest" @close="accessRequest = null" />
   <MembershipDialog :request="membershipRequest" :account="productAccountState" @close="membershipRequest = null" @login="signInForMembership"
     @opened="membershipOpened" @team-services="membershipRequest = null; openTeamPlan(screen === 'knowledge' ? 'knowledge' : 'library')" />

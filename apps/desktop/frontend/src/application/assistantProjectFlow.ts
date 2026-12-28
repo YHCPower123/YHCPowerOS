@@ -9,7 +9,7 @@ export function expresslyConnectsWholeSite(text:string):boolean {
 export type AssistantProjectGoal='PROPOSAL'|'EXPORT'|null;
 
 // Business terminology shared by intent routing and model extraction.
-const pvWithStorage=String.raw`光伏\s*(?:配\s*储(?:能)?|(?:加(?:上)?|和|与|[+＋])\s*储能)`;
+const pvWithStorage=String.raw`光伏\s*(?:配\s*储(?:能)?|(?:加(?:上)?|和|与|及|、|[+＋])\s*储能)`;
 // Both the desktop workflow and the read-only web handoff use the same complete clauses.
 const projectDirective=new RegExp(guards.projectDirective,'u');
 const planDirective=new RegExp(guards.planDirective,'u');

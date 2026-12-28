@@ -17,6 +17,8 @@ export interface OnlineBill {
   maxDemandKw: string | null;
   basicChargeMethod: 'CAPACITY' | 'DEMAND' | null;
   billingCapacityKva: string | null;
+  /** Province, city and district of the place of use, never more of the address. */
+  region?: string | null;
   pages: number[];
   checks: string[];
   /** What was left out without making the energy doubtful. */
@@ -34,17 +36,22 @@ const COMPANY = /[\u4e00-\u9fffA-Za-z0-9（）()·]{2,40}(?:有限责任公司|�
 const SUPPLIER = /电力|供电|电网|售电|配电/u;
 const ADDRESS = /(?:[\u4e00-\u9fff]{2,8}(?:省|自治区))?[\u4e00-\u9fff]{2,8}市[\u4e00-\u9fff]{1,10}(?:区|县|市|镇|路|街)\S*/gu;
 
+const REGION = /^(?:[\u4e00-\u9fff]{2,8}?(?:省|自治区))?[\u4e00-\u9fff]{2,10}?(?:市|自治州|地区|盟)(?:[\u4e00-\u9fff](?:(?![镇乡村街路])[\u4e00-\u9fff]){0,4}?(?:区|县|旗|市))?/u;
+
+/** Prices and weather need the district; street and number stay here. */
+const withoutStreet = (address: string) => (REGION.exec(address)?.[0] ?? '') + HIDDEN;
+
 /** Leaves out who the customer is and where, which recognising the numbers does not need. */
 export function hideCustomer(text: string): string {
   const found = new Set<string>();
   const labelled = text.replace(PRIVATE_VALUE, (_all, label: string, value: string) => {
     if (value.length >= 4) found.add(value);
-    return label + HIDDEN;
+    return label + (/地址/u.test(label) ? withoutStreet(value) : HIDDEN);
   });
   let result = labelled;
   for (const value of found) result = result.replaceAll(value, HIDDEN);
   return result.replace(COMPANY, name => SUPPLIER.test(name) ? name : HIDDEN)
-    .replace(ADDRESS, place => SUPPLIER.test(place) ? place : HIDDEN);
+    .replace(ADDRESS, place => SUPPLIER.test(place) ? place : withoutStreet(place));
 }
 
 /** Where to cut a long document: before a page with energy on it, so that a bill stays in one request. */
@@ -134,10 +141,10 @@ function together(one: BillZipMonth, other: BillZipMonth): BillZipMonth {
 /** What was read of one document, in the form the rest of the app uses. */
 export function onlineBillReview(document: BillFile, bills: readonly OnlineBill[]): BillZipReviewData {
   const meters: BillZipMeter[] = [];
-  const needsReview: { file: string; page: number }[] = [];
+  const needsReview: NonNullable<BillZipReviewData['needsReview']> = [];
   for (const bill of bills) {
     if (bill.month === null || bill.totalKwh === null) {
-      needsReview.push({ file: document.file, page: bill.pages[0]! });
+      needsReview.push({ file: document.file, page: bill.pages[0]!, reason: wrong(bill).join('，') });
       continue;
     }
     const sources = [{ pdfSha256: document.sha256, page: bill.pages[0]!, start: bill.start ?? `${bill.month}-01`,
@@ -146,7 +153,7 @@ export function onlineBillReview(document: BillFile, bills: readonly OnlineBill[
     const checks = wrong(bill);
     meters.push({
       key: number || `${document.sha256}:${meters.length}`, number, suffix: number.slice(-4), assetNumber: bill.assetNumber,
-      customerName: null, locationText: null,
+      customerName: null, locationText: bill.region ?? null,
       months: [{
         month: bill.month, totalKwh: bill.totalKwh, bandKwh: bill.bandKwh, bandPrices: bill.bandPrices, sources,
         maxDemandKw: bill.maxDemandKw, demandSources: bill.maxDemandKw === null ? [] : sources,
@@ -197,14 +204,21 @@ export function joinBillReviews(reviews: readonly BillZipReviewData[]): BillZipR
   return result;
 }
 
-/** Only what needs no second look; the rest is named so that a person reads the original. */
-export function withoutDoubtfulBills(data: BillZipReviewData): BillZipReviewData {
+/** Names what a person has to compare with the original. Those figures stay, so that the work can go on after a look;
+ * only a bill that belongs to no meter is left out. */
+export function withDoubtsNamed(data: BillZipReviewData): BillZipReviewData {
   const needsReview = [...data.needsReview ?? []];
-  const meters = data.meters.flatMap(meter => {
-    const doubtful = meter.months.filter(row => row.checks?.length || !meter.number);
-    needsReview.push(...doubtful.flatMap(row => row.sources.map(source => ({ file: source.file ?? '电费单', page: source.page }))));
-    const months = meter.months.filter(row => !doubtful.includes(row));
-    return months.length ? [{ ...meter, months }] : [];
+  const meters = data.meters.filter(meter => {
+    for (const row of meter.months) if (row.checks?.length || !meter.number) {
+      const reason = row.checks?.join('，') || '没有读到计量点编号';
+      needsReview.push(...row.sources.map(source => ({ file: source.file ?? '电费单', page: source.page, reason, ...(meter.number ? { kept: true as const } : {}) })));
+    }
+    return !!meter.number;
   });
   return needsReview.length === (data.needsReview?.length ?? 0) ? data : { ...data, meters, needsReview };
+}
+
+/** One page to compare with the original, in a sentence. */
+export function reviewText(page: NonNullable<BillZipReviewData['needsReview']>[number]): string {
+  return `${page.file} 第 ${page.page} 页${page.reason ? `：${page.reason}` : ''}。${page.kept ? '请对照原件核对后再确认。' : '没有计入，请核对原件。'}`;
 }
