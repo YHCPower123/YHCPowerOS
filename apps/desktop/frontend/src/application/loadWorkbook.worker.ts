@@ -4,9 +4,14 @@ import * as XLSX from 'xlsx';
 import * as codepage from 'xlsx/dist/cpexcel.full.mjs';
 import { classifyExcelWorkbook, reconcileExcelCandidates, type ExcelContentCandidate } from './excelWorkbookContent';
 import {excelBillDocumentPages,isTaggedExcelBill} from './excelBillDocument';
-import {LoadImportError,loadError,convertLoadIntervals,inspectLoadSamples,type LoadSample,type LoadIntervalOptions} from './loadIntervalConversion';
+import {detectLoadSheet,loadMultiplier} from './loadFormat';
+import {LoadImportError,loadError,convertLoadIntervals,inspectLoadSamples,readsLikeMeter,type LoadSample,type LoadIntervalOptions} from './loadIntervalConversion';
 import {mapLoadWorksheet,type WorkbookData,type WorkbookCell,type WorkbookPage,type LoadWorkbookRequest,type LoadWorkbookResponse,type LoadArchiveBatch,type LoadArchiveEntry,type LoadArchivePreview,type LoadPeriod,type LoadColumnMapping} from './loadWorkbookImport';
 XLSX.set_cptable(codepage);
+// A year at 5 minutes has 105,120 rows, and a day across has 288 columns. The published limits end at
+// 100,000 and 128, so a rule left at its largest value means the limit of this reader.
+const rowLimit=(rules?:RecognitionLoadRules)=>rules&&rules.maxRows<100000?rules.maxRows:220001;
+const columnLimit=(rules?:RecognitionLoadRules)=>rules&&rules.maxColumns<128?rules.maxColumns:320;
 function checkZip(bytes:Uint8Array,maxExpandedBytes=268435456){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let end=-1;
  for(let p=bytes.length-22;p>=Math.max(0,bytes.length-65557);p--)if(view.getUint32(p,true)===0x06054b50){end=p;break;}
@@ -26,12 +31,12 @@ export function readLoadWorkbook(fileName:string,bytes:Uint8Array,rules?:Recogni
  if(!bytes.length||bytes.length>(rules?.maxFileBytes??33554432))return loadError('文件为空或超过32MB。');
  const zip=bytes[0]===80&&bytes[1]===75,ole=[208,207,17,224,161,177,26,225].every((b,i)=>bytes[i]===b);
  if(lower.endsWith('.xlsx')?!zip:!ole)return loadError('文件内容不是对应的Excel格式，请重新保存为Excel文件。');if(zip)checkZip(bytes,rules?.maxExpandedBytes);
- let workbook:XLSX.WorkBook;try{workbook=XLSX.read(bytes,{type:'array',cellDates:false,cellFormula:true,cellNF:true,sheetRows:100002});}catch{return loadError('Excel读取未完成，请核对文件是否损坏或受密码保护。');}
+ let workbook:XLSX.WorkBook;try{workbook=XLSX.read(bytes,{type:'array',cellDates:false,cellFormula:true,cellNF:true,sheetRows:220002});}catch{return loadError('Excel读取未完成，请核对文件是否损坏或受密码保护。');}
  if(!workbook.SheetNames.length||workbook.SheetNames.length>100)return loadError('工作表为空或数量过多。');
  const date1904=!!workbook.Workbook?.WBProps?.date1904;let totalCells=0;
  const sheets=workbook.SheetNames.map(name=>{
   const sheet=workbook.Sheets[name]!,ref=sheet['!fullref']??sheet['!ref'];if(!ref)return {name,date1904,rows:[]};
-  const range=XLSX.utils.decode_range(ref);if(range.e.r+1>(rules?.maxRows??100001)||range.e.c+1>(rules?.maxColumns??128)||!Number.isInteger(range.e.r)||!Number.isInteger(range.e.c))return loadError('工作表超过100000行或128列，请保留本次负荷相关数据。');
+  const range=XLSX.utils.decode_range(ref);if(range.e.r+1>rowLimit(rules)||range.e.c+1>columnLimit(rules)||!Number.isInteger(range.e.r)||!Number.isInteger(range.e.c))return loadError('工作表的行或列太多，请只保留本次负荷相关的数据。');
   totalCells+=(range.e.r+1)*(range.e.c+1);if(totalCells>(rules?.maxCells??2000000))return loadError('工作簿单元格过多，请仅保留负荷数据。');
   const rows:WorkbookCell[][]=[];
   for(let r=0;r<=range.e.r;r++){
@@ -111,10 +116,33 @@ function convertMeterSamples(samples: LoadSample[], source: ReturnType<typeof in
  return { options, conversion: convertLoadIntervals(samples, options, period) };
 }
 
+/** Archives in the other styles: meter readings, energy per interval, one day across. */
+function convertClassifiedMeter(entries: LoadArchiveEntry[], meter: string, period: LoadPeriod, rules: RecognitionLoadRules): LoadArchivePreview | undefined {
+ const candidates = reconcileExcelCandidates(entries.flatMap((entry, index) =>
+  classifyExcelWorkbook(entry.name, readLoadWorkbook(entry.name, new Uint8Array(entry.bytes), rules), index * 1000))).candidates;
+ const own = candidates.filter(c => c.kind === 'LOAD' && c.scope === 'METER' && !c.duplicateOf && c.identity.meterNumbers[0] === meter);
+ const options = own[0]?.load;
+ if (!options) return undefined;
+ if (own.some(c => JSON.stringify(c.load) !== JSON.stringify(options))) return loadError('同一计量点的单位、倍率或采样间隔不同，请分别核对。');
+ const samples = own.flatMap(c => c.samples.map(sample => ({ ...sample, file: c.source.fileName, sheet: c.source.sheet })));
+ const source = inspectLoadSamples(samples);
+ validateRecognitionLoad(rules, undefined, options);
+ return { options, conversion: convertLoadIntervals(samples, options, period), source, files: entries.length,
+  meters: [...new Set(candidates.flatMap(c => c.kind === 'LOAD' ? c.identity.meterNumbers : []))].sort() };
+}
+
 export function convertMeterLoadArchive(entries: LoadArchiveEntry[], meter: string, period: LoadPeriod, rules: RecognitionLoadRules): LoadArchivePreview {
  const expected = meter.trim();
  if (!expected) return loadError('请先为当前计量点填写与原表一致的表计资产编号。');
- const { meters, files } = readMeterLoadArchive(entries, rules, expected);
+ let read: ReturnType<typeof readMeterLoadArchive>;
+ try {
+  read = readMeterLoadArchive(entries, rules, expected);
+ } catch (cause) {
+  const other = cause instanceof LoadImportError ? convertClassifiedMeter(entries, expected, period, rules) : undefined;
+  if (other) return other;
+  throw cause;
+ }
+ const { meters, files } = read;
  const samples = meters.get(expected) ?? [];
  if (!samples.length) return loadError(`原表未找到表计资产编号「${expected}」。请核对当前计量点。`);
  const source = inspectLoadSamples(samples);
@@ -132,7 +160,7 @@ export function convertMeterLoadBatch(entries: LoadArchiveEntry[], rules: Recogn
   if(!candidates.length||candidates.some(c=>c.kind!=='LOAD'||c.scope==='FACTORY_AGGREGATE'||c.identity.meterNumbers.length!==1||c.overlaps.length))return undefined;
   const options=new Map<string,LoadIntervalOptions>();meters=new Map();files=entries.length;
   for(const c of candidates){if(c.duplicateOf)continue;const number=c.identity.meterNumbers[0]!;
-   const previous=options.get(number);if(previous&&JSON.stringify(previous)!==JSON.stringify(c.load))return loadError('同一计量点的单位或采样间隔不同，请分别核对。');
+   const previous=options.get(number);if(previous&&JSON.stringify(previous)!==JSON.stringify(c.load))return loadError('同一计量点的单位、倍率或采样间隔不同，请分别核对。');
    options.set(number,c.load!);meters.set(number,[...(meters.get(number)??[]),...c.samples.map(s=>({...s,file:c.source.fileName,sheet:c.source.sheet}))]);
   }
   const sources=[...meters.keys()].sort().map(number=>({number,samples:meters.get(number)!,source:inspectLoadSamples(meters.get(number)!)}));
@@ -212,10 +240,17 @@ export function createLoadWorkbookHost(){
     const data:WorkbookPage={sheetName:sheet.name,header:sheet.rows[request.headerRow]!,rows:sheet.rows.slice(start,start+50).map((cells,i)=>({rowNumber:start+i+1,cells})),page,totalPages};return {id:request.id,ok:true,data};
    }
    if(!activeRules)return loadError('识别设置已更新，请重新读取文件。');
+   if (request.kind === 'DETECT') {
+    return { id: request.id, ok: true, data: detectLoadSheet(sheet, activeRules.fields, request.headerRow) };
+   }
    if (request.kind === 'RECOGNIZE') {
     const samples = mapLoadWorksheet(sheet, request.mapping);
     const source = inspectLoadSamples(samples);
-    const options = { ...request.options, minutes: source.minutes, multiplier: '1' };
+    if (request.options.dataType === 'ENERGY' && readsLikeMeter(samples)) return loadError('这列数字一直在增加，像是电表读数，请返回手动录入，核对数据类型和倍率。');
+    const start = request.mapping.headerRow;
+    const multiplier = request.options.dataType === 'CUMULATIVE'
+     ? request.options.multiplier ?? loadMultiplier(sheet, start, sheet.rows.slice(start + 1)) ?? '' : '1';
+    const options = { ...request.options, minutes: source.minutes, multiplier };
     validateRecognitionLoad(activeRules, request.mapping, options);
     const conversion = convertLoadIntervals(samples, options, request.period);
     return { id: request.id, ok: true, data: { conversion, source, options } };

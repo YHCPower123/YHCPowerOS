@@ -1,6 +1,7 @@
 import { Exact } from './economicDecimal';
-import { inspectLoadSamples, decimalLoadValue, LoadImportError, type LoadSample, type LoadIntervalOptions } from './loadIntervalConversion';
-import { mapLoadWorksheet, type WorkbookCell, type WorkbookData, type WorkbookSheet, type LoadColumnRole } from './loadWorkbookImport';
+import { headerOf, isCost, isPrice, loadLayout, loadMultiplier, measureOf, meterHeader } from './loadFormat';
+import { inspectLoadSamples, readsLikeMeter, decimalLoadValue, LoadImportError, type LoadSample, type LoadIntervalOptions } from './loadIntervalConversion';
+import { mapLoadWorksheet, type WorkbookCell, type WorkbookData, type WorkbookSheet } from './loadWorkbookImport';
 
 export interface ExcelContentRow {
  month:string; totalKwh:string|null; bandKwh:(string|null)[]; bandPrices:(string|null)[]; cost:string|null;
@@ -19,32 +20,14 @@ const clean=(s:string)=>s.normalize('NFKC').replace(/\s/gu,'').toLowerCase();
 const text=(c:WorkbookCell|undefined)=>String(c?.value??'').trim();
 const nonempty=(row:WorkbookCell[])=>row.some(c=>c.value!==null&&text(c)!=='');
 const band=(s:string)=>/尖/.test(s)?0:/深谷/.test(s)?4:/谷/.test(s)?3:/峰/.test(s)?1:/平/.test(s)?2:-1;
-function column(s:string):LoadColumnRole {
- if(/^(日期时间|数据时间|时间戳|timestamp|datetime)(\(.*\))?$/.test(s))return 'DATETIME';
- if(/^(用电日期|日期|date)$/.test(s))return 'DATE';
- if(/^(分时|时间|时刻|time)$/.test(s))return 'TIME';
- return 'IGNORE';
-}
 const monthly=(s:string)=>/^(账期|月份|年月|统计月份|结算月份|period|month)$/.test(s);
-const isPrice=(s:string)=>/电价|单价|元\/(?:kw)?h/.test(s);
-const isCost=(s:string)=>!isPrice(s)&&/费用|电费|金额|应付/.test(s);
 const isEnergy=(s:string)=>!isPrice(s)&&!isCost(s)&&/电量|电能|energy/.test(s);
 const measureUnit=(s:string)=>/\(([^()]+)\)$/.exec(s)?.[1];
-function loadOptions(s:string):Pick<LoadIntervalOptions,'dataType'|'unit'>|undefined {
- if(isPrice(s)||isCost(s))return;
- const unit=measureUnit(s);
- if(/功率|负荷|power|load/.test(s)&&['kw','千瓦'].includes(unit??''))return {dataType:'POWER',unit:'kW'};
- if(isEnergy(s)){
-  if(['mwh','兆瓦时'].includes(unit??''))return {dataType:/累计|累积|表底|读数/.test(s)?'CUMULATIVE':'ENERGY',unit:'MWh'};
-  if(['kwh','千瓦时','度'].includes(unit??''))return {dataType:/累计|累积|表底|读数/.test(s)?'CUMULATIVE':'ENERGY',unit:'kWh'};
- }
-}
-function header(row:WorkbookCell[]) {
- const h=row.map(c=>clean(c.text||text(c))),roles=h.map(column);
- const month=h.findIndex(monthly), data=h.flatMap((s,i)=>loadOptions(s)?[i]:[]);
- const hasTime=roles.includes('DATETIME')||roles.includes('DATE')&&roles.includes('TIME');
- const measures=h.some(s=>isEnergy(s)||isPrice(s)||isCost(s));
- return {h,roles,month,data,recognized:hasTime||month>=0&&measures};
+function header(sheet:WorkbookSheet,start:number,from:number,end?:number) {
+ const h=(sheet.rows[start]??[]).map(headerOf);
+ const layout=loadLayout(sheet,start,{from,...(end===undefined?{}:{end})});
+ const month=h.findIndex(monthly);
+ return {h,layout,month,recognized:!!layout||month>=0&&h.some(s=>isEnergy(s)||isPrice(s)||isCost(s))};
 }
 function monthValue(cell:WorkbookCell|undefined,date1904:boolean) {
  const s=text(cell),m=/^(\d{4})[-/年]?(\d{1,2})(?:月)?$/.exec(s);
@@ -65,17 +48,18 @@ function value(cell:WorkbookCell|undefined,row:number,col:number,scale='1'){
 }
 function identities(h:string[],rows:WorkbookCell[][]){
  const get=(pattern:RegExp)=>[...new Set(rows.flatMap(row=>h.flatMap((s,i)=>pattern.test(s)&&text(row[i])?[text(row[i])]:[])))].sort();
- return {meterNumbers:get(/^(表计资产编号|计量点编号|计量点号|电表编号|表计编号|meterid)$/),
+ return {meterNumbers:get(meterHeader),
   customerCodes:get(/^(电力用户编码|用户编号|用户编码|户号)$/),customerNames:get(/^(电力用户名称|用电企业|企业名称|客户名称)$/),projectNames:get(/^(项目名称|项目名)$/)};
 }
 export function classifyExcelWorkbook(fileName:string,book:WorkbookData,offset=0):ExcelContentCandidate[]{
  const candidates:ExcelContentCandidate[]=[];
  for(const sheet of book.sheets){
-  let starts=sheet.rows.flatMap((r,i)=>header(r).recognized?[i]:[]);
+  let starts:number[]=[];
+  sheet.rows.forEach((_,i)=>{if(header(sheet,i,(starts.at(-1)??-1)+1,Math.min(sheet.rows.length,i+20)).recognized)starts.push(i);});
   if(!starts.length)starts=[0];
   for(let b=0;b<starts.length;b++){
    const start=starts[b]!,end=(starts[b+1]??sheet.rows.length);
-   const {h,roles,month,data,recognized}=header(sheet.rows[start]??[]);
+   const from=b?starts[b-1]!+1:0,{h,layout,month,recognized}=header(sheet,start,from,end);
    const body=sheet.rows.slice(start+1,end);while(body.length&&!nonempty(body.at(-1)!))body.pop();
    const c:ExcelContentCandidate={id:`excel-${offset+candidates.length+1}`,kind:'UNKNOWN',
     source:{fileName,sheet:sheet.name,headerRow:start+1,startRow:start+2,endRow:start+1+body.length,headers:sheet.rows[start]?.map(c=>c.text||text(c))??[]},
@@ -83,23 +67,21 @@ export function classifyExcelWorkbook(fileName:string,book:WorkbookData,offset=0
    c.scope=sheet.rows.slice(0,start+1).some(r=>r.some(cell=>/全厂|全站|全企业|全园区|项目合计/.test(text(cell))))||body.some(r=>r.some(cell=>/^(全厂合计|全厂汇总|全厂总负荷|项目合计)$/.test(text(cell))))?'FACTORY_AGGREGATE':c.identity.meterNumbers.length===1?'METER':'UNCONFIRMED';
    const extras:ExcelContentCandidate[]=[];
    try{
-    if(h.some(s=>/发电量|上网|外送|售电|线损电量|无功|视在功率/.test(s)))throw Error('此区块含发电、上网或其他非用电口径，请分别核对，不能当作用电量或购电价。');
-    for(const row of body)for(let i=0;i<h.length;i++)if(/^(表计资产编号|计量点编号|计量点号|电表编号|表计编号|meterid)$/.test(h[i]!)){
+    if(h.some(s=>/发电量|上网|外送|售电|线损电量/.test(s)||!layout&&/无功|视在功率/.test(s)))throw Error('此区块含发电、上网或其他非用电口径，请分别核对，不能当作用电量或购电价。');
+    for(const row of body)for(let i=0;i<h.length;i++)if(meterHeader.test(h[i]!)){
      const cell=row[i];if(cell?.excelError||cell?.formula||typeof cell?.value==='number'&&(!Number.isSafeInteger(cell.value)||cell.text!==String(cell.value)))throw Error('计量点编号含公式、精度或前导零歧义，请使用原始文本编号确认。');
     }
      for(const row of body)for(let i=0;i<h.length;i++)if(/^(项目名称|项目名|电力用户名称|用电企业|企业名称|客户名称)$/.test(h[i]!)&&(row[i]?.formula||row[i]?.excelError))throw Error('项目或企业名称需要核对，请使用明确的名称。');
     if(!recognized||!body.some(nonempty))throw Error('未找到可确定的时间、单位和业务字段，请选择内容类型并核对表头。');
-    if(roles.includes('DATETIME')||roles.includes('DATE')&&roles.includes('TIME')){
-     const legacy=h.includes('表计资产编号')&&h.includes('数据时间')&&data.some(i=>clean(text(body[0]?.[i]))==='总');
-     const measures=legacy?data.filter(i=>clean(text(body[0]?.[i]))==='总'):data;
-     if(measures.length!==1)throw Error('无法确定哪一列是功率或电量，请在负荷导入中选择列和单位。');
-     const opts=loadOptions(h[measures[0]!]!)!;
-     if(opts.dataType==='CUMULATIVE'&&opts.unit!=='kWh')throw Error('累计读数须按现有负荷入口核对单位，不能直接按区间电量采用。');
-     const normalized:WorkbookSheet={...sheet,rows:sheet.rows.slice(0,start+1).concat(body.map(row=>row.map((cell,i)=>{
-      if(roles[i]!=='DATE')return cell;const m=/^(\d{4})(\d{2})(\d{2})$/.exec(text(cell));
-      return m?{...cell,value:m.slice(1).join('-')}:cell;
-     })))};
-     const meterColumn=h.findIndex(s=>/^(表计资产编号|计量点编号|计量点号|电表编号|表计编号|meterid)$/.test(s));
+    if(layout){
+     const legacy=h.includes('表计资产编号')&&h.includes('数据时间')&&layout.measures.some(i=>clean(text(body[0]?.[i]))==='总');
+     const totals=legacy?layout.measures.filter(i=>clean(text(body[0]?.[i]))==='总'):[];
+     const roles=totals.length===1?layout.roles.map((r,i)=>i===totals[0]?'DATA' as const:r==='DATA'?'IGNORE' as const:r):layout.roles;
+     const {dataType,unit}=totals.length===1?measureOf(h[totals[0]!]!)??{}:layout;
+     if(!roles.includes('DATA'))throw Error('无法确定哪一列是功率或电量，请在负荷导入中选择列和单位。');
+     if(!dataType)throw Error('表里没有写清是功率、用电量还是电表读数，请在负荷导入中选择。');
+     if(!unit)throw Error('表里没有写单位，请在负荷导入中选择单位。');
+     const meterColumn=h.findIndex(s=>meterHeader.test(s));
      if(meterColumn>=0&&body.some((row,i)=>(!legacy||i>0)&&nonempty(row)&&!text(row[meterColumn])))throw Error('部分有效记录缺少完整计量点编号，不能丢弃这些行或自动归到其他点。');
      const ids=c.identity.meterNumbers.length?[...c.identity.meterNumbers]:[undefined];
      if(ids.length>128||ids.length*body.length>2000000)throw Error('本区块计量点或记录超过分组预算，请分批核对。');
@@ -108,10 +90,15 @@ export function classifyExcelWorkbook(fileName:string,book:WorkbookData,offset=0
       const target=group===0?c:{...c,id:`excel-${offset+candidates.length+group+1}`,source:{...c.source},issues:[],samples:[],rows:[],overlaps:[]};
       target.identity=identities(h,number?body.filter(row=>text(row[meterColumn])===number):body);
       target.scope=c.scope==='FACTORY_AGGREGATE'?'FACTORY_AGGREGATE':number?'METER':'UNCONFIRMED';
-      target.samples=mapLoadWorksheet(normalized,{format:'LONG',headerRow:start,roles:roles.map((r,i)=>i===measures[0]?'DATA':r)},undefined,
-       (row,line)=>(!legacy||line>=start+3)&&(!number||text(row[meterColumn])===number));
+      target.samples=mapLoadWorksheet(sheet,{format:layout.format,headerRow:start,roles},undefined,
+       (row,line)=>line<=end&&(!legacy||line>=start+3)&&(!number||text(row[meterColumn])===number));
       const source=inspectLoadSamples(target.samples);
-      target.load={...opts,minutes:source.minutes,multiplier:'1'};target.originalUnit=opts.unit;target.kind='LOAD';
+      const multiplier=loadMultiplier(sheet,start,number?body.filter(row=>text(row[meterColumn])===number):body,from);
+      if(multiplier===null)throw Error('表里的倍率不止一个，请按倍率分开导入。');
+      if(dataType==='CUMULATIVE'&&!multiplier)throw Error('电表读数要乘倍率，表里没有写倍率，请在负荷导入中填写。');
+      if(dataType==='ENERGY'&&readsLikeMeter(target.samples))throw Error('这列数字一直在增加，像是电表读数，请在负荷导入中核对数据类型和倍率。');
+      if(dataType!=='CUMULATIVE'&&multiplier&&multiplier!=='1')target.issues.push(`表里写有倍率 ${multiplier}，本次按已乘倍率处理，请核对。`);
+      target.load={dataType,unit,minutes:source.minutes,multiplier:dataType==='CUMULATIVE'?multiplier!:'1'};target.originalUnit=unit;target.kind='LOAD';
       if(legacy)target.source.startRow=start+3;
       if(!number)target.issues.push('未找到完整计量点编号；客户编码不是计量点。请确认这是合计还是某一个计量点的数据。');
       if(group)extras.push(target);

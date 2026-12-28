@@ -1,5 +1,6 @@
 import {validateRecognitionLoad,type RecognitionLoadRules} from './dataRecognitionPlugin';
-import {LoadImportError,loadError,loadBusinessMinute,loadMinuteText,decimalLoadValue,type LoadIssue,type LoadSample,type LoadIntervalOptions,type LoadConversion,type inspectLoadSamples} from './loadIntervalConversion';
+import {LoadImportError,loadError,loadBusinessMinute,loadMinuteText,decimalLoadValue,type LoadIssue,type LoadSample,type LoadMinutes,type LoadIntervalOptions,type LoadConversion,type inspectLoadSamples} from './loadIntervalConversion';
+import type { LoadDetection } from './loadFormat';
 import type { HourlyImport } from './couplingImports';
 import type { ExcelContentReview } from './excelWorkbookContent';
 export interface WorkbookCell {value:string|number|boolean|null;text:string;formula?:boolean;excelError?:boolean}
@@ -10,7 +11,8 @@ export interface LoadColumnMapping {format:'WIDE'|'LONG';headerRow:number;roles:
 export interface WorkbookSummary {sheets:{name:string;rows:number;columns:number}[]}
 export interface WorkbookPage {sheetName:string;header:WorkbookCell[];rows:{rowNumber:number;cells:WorkbookCell[]}[];page:number;totalPages:number}
 export type LoadPeriod = { start: string; endExclusive: string };
-type LoadOptionsCandidate = Pick<LoadIntervalOptions, 'dataType' | 'unit'>;
+/** Without a multiplier, a meter register uses the one stated in the table. */
+type LoadOptionsCandidate = Pick<LoadIntervalOptions, 'dataType' | 'unit'> & { multiplier?: string };
 export interface LoadRecognitionPreview {
   conversion: LoadConversion;
   source: ReturnType<typeof inspectLoadSamples>;
@@ -25,14 +27,14 @@ export interface LoadArchiveBatch {
     number: string;
     firstTimestamp: string;
     lastTimestamp: string;
-    minutes: 15 | 30 | 60;
+    minutes: LoadMinutes;
     missingHours: number;
     energyKwh: string;
     hourly: HourlyImport;
   }[];
 }
-export type LoadWorkbookRequest=({kind:'CLASSIFY_CONTENT';entries:LoadArchiveEntry[]}|{kind:'READ';fileName:string;bytes:ArrayBuffer;rules?:RecognitionLoadRules}|{kind:'PAGE';sheet:number;page:number;headerRow:number}|{kind:'CONVERT';sheet:number;mapping:LoadColumnMapping;options:LoadIntervalOptions;period:LoadPeriod}|{kind:'RECOGNIZE';sheet:number;mapping:LoadColumnMapping;options:LoadOptionsCandidate;period:LoadPeriod}|{kind:'ARCHIVE';entries:LoadArchiveEntry[];meter:string;period:LoadPeriod;rules?:RecognitionLoadRules}|{kind:'ARCHIVE_BATCH';entries:LoadArchiveEntry[];period?:LoadPeriod;rules?:RecognitionLoadRules})&{id:number};
-export type LoadWorkbookResponse={id:number;ok:true;data:WorkbookSummary|WorkbookPage|LoadConversion|LoadRecognitionPreview|LoadArchivePreview|LoadArchiveBatch|ExcelContentReview|undefined}|{id:number;ok:false;issues:LoadIssue[]};
+export type LoadWorkbookRequest=({kind:'CLASSIFY_CONTENT';entries:LoadArchiveEntry[]}|{kind:'READ';fileName:string;bytes:ArrayBuffer;rules?:RecognitionLoadRules}|{kind:'PAGE';sheet:number;page:number;headerRow:number}|{kind:'CONVERT';sheet:number;mapping:LoadColumnMapping;options:LoadIntervalOptions;period:LoadPeriod}|{kind:'DETECT';sheet:number;headerRow?:number}|{kind:'RECOGNIZE';sheet:number;mapping:LoadColumnMapping;options:LoadOptionsCandidate;period:LoadPeriod}|{kind:'ARCHIVE';entries:LoadArchiveEntry[];meter:string;period:LoadPeriod;rules?:RecognitionLoadRules}|{kind:'ARCHIVE_BATCH';entries:LoadArchiveEntry[];period?:LoadPeriod;rules?:RecognitionLoadRules})&{id:number};
+export type LoadWorkbookResponse={id:number;ok:true;data:WorkbookSummary|WorkbookPage|LoadConversion|LoadDetection|LoadRecognitionPreview|LoadArchivePreview|LoadArchiveBatch|ExcelContentReview|undefined}|{id:number;ok:false;issues:LoadIssue[]};
 const blank=(cell:WorkbookCell|undefined)=>cell===undefined||cell.value===null||typeof cell.value==='string'&&cell.value.trim()==='';
 function excelMinute(value:number,date1904:boolean,at:{row:number;column:number}):number{
  if(!Number.isFinite(value)||value<0||value>2958465)return loadError('Excel日期数值无效。',at);
@@ -42,6 +44,8 @@ function excelMinute(value:number,date1904:boolean,at:{row:number;column:number}
 }
 function dateMinute(cell:WorkbookCell|undefined,date1904:boolean,withTime:boolean,at:{row:number;column:number}):number{
  if(blank(cell))return loadError('缺少业务日期或日期时间。',at);
+ const compact=/^(\d{4})(\d{2})(\d{2})$/.exec(String(cell!.value).trim());
+ if(compact&&!withTime)return loadBusinessMinute(compact.slice(1).join('-')+'T00:00:00',at);
  if(typeof cell!.value==='number'){
   const value=excelMinute(cell!.value,date1904,at);if(!withTime&&value%1440!==0)return loadError('日期列含有时间，请选择日期+时间列。',at);return value;
  }
@@ -58,11 +62,17 @@ function timeMinute(cell:WorkbookCell|undefined,at:{row:number;column:number}):n
   const n=cell!.value;if(n>=0&&n<1){const minute=n*1440;if(Math.abs(minute-Math.round(minute))>.001)return loadError('时间不是整分钟。',at);return Math.round(minute);}if(Number.isInteger(n)&&n>=0&&n<=24)return n*60;
   return loadError('时间列请使用时刻或Excel时间格式。',at);
  }
- const m=/^(\d{1,2})(?:(?::|时)(\d{2})?(?:分)?(?::00)?)?$/.exec(String(cell!.value).trim());
+ // 00:00-00:15 names the interval by its start.
+ const m=/^(\d{1,2})(?:(?::|时|点)(\d{2})?(?:分)?(?::00)?)?(?:\s*[-~～至—]+\s*\d{1,2}(?:(?::|时|点)(?:\d{2})?(?:分)?(?::00)?)?)?$/.exec(String(cell!.value).trim().replace('：',':').replace('：',':'));
  if(!m)return loadError('未识别时刻，请使用0时、08:00或08:15等明确列头。',at);
  const h=Number(m[1]),minute=Number(m[2]??0);if(h>24||minute>59||h===24&&minute!==0)return loadError('时刻超出有效范围。',at);return h*60+minute;
 }
-export function mapLoadWorksheet(sheet:WorkbookSheet,mapping:LoadColumnMapping,interval?:15|30|60,includeRow?:(row:WorkbookCell[],line:number)=>boolean):LoadSample[]{
+/** The minute of the day that a column header names, if it names one. */
+export function loadHeaderMinute(cell:WorkbookCell|undefined):number|undefined{
+ if(blank(cell)||cell!.excelError)return;
+ try{return timeMinute(cell,{row:1,column:1});}catch{return;}
+}
+export function mapLoadWorksheet(sheet:WorkbookSheet,mapping:LoadColumnMapping,interval?:LoadMinutes,includeRow?:(row:WorkbookCell[],line:number)=>boolean):LoadSample[]{
  const {roles,headerRow,format}=mapping;if(!Number.isInteger(headerRow)||headerRow<0||headerRow>=sheet.rows.length||!['WIDE','LONG'].includes(format)||roles.some(r=>!['IGNORE','DATETIME','DATE','TIME','DATA'].includes(r)))return loadError('请选择表头行和各列的内容。');
  const columns=(role:LoadColumnRole)=>roles.flatMap((r,i)=>r===role?[i]:[]),date=columns('DATE'),time=columns('TIME'),both=columns('DATETIME'),data=columns('DATA');
  if(format==='LONG'?(data.length!==1||!(both.length===1&&!date.length&&!time.length||!both.length&&date.length===1&&time.length===1)):(date.length!==1||time.length>0||both.length>0||!data.length))return loadError(format==='LONG'?'竖排请选择一列数据，以及日期+时间或日期与时间两列。':'横排请选择一个日期列，并选择带明确时刻列头的数据列。');
@@ -106,6 +116,7 @@ export class LoadWorkbookClient {
  }
  page(sheet:number,page:number,headerRow:number){return this.request<WorkbookPage>({kind:'PAGE',sheet,page,headerRow} as Omit<LoadWorkbookRequest,'id'>);}
  convert(sheet:number,mapping:LoadColumnMapping,options:LoadIntervalOptions,period:{start:string;endExclusive:string}){if(this.rules)validateRecognitionLoad(this.rules,mapping,options);return this.request<LoadConversion>({kind:'CONVERT',sheet,mapping,options,period} as Omit<LoadWorkbookRequest,'id'>);}
+ detect(sheet:number,headerRow?:number){return this.request<LoadDetection|undefined>({kind:'DETECT',sheet,...(headerRow===undefined?{}:{headerRow})} as Omit<LoadWorkbookRequest,'id'>);}
  recognize(sheet: number, mapping: LoadColumnMapping, options: LoadOptionsCandidate, period: LoadPeriod) {
   return this.request<LoadRecognitionPreview>({kind:'RECOGNIZE',sheet,mapping,options,period} as Omit<LoadWorkbookRequest,'id'>);
  }

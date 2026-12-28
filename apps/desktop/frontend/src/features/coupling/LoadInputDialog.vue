@@ -2,11 +2,12 @@
 import { MAX_PROJECT_FILE_BYTES, MAX_PROJECT_FILE_MIB } from "../../infrastructure/projectFiles";
 import { inspectDesktopLoadArchive } from '../../infrastructure/desktopLoadArchive';
 import AiLoadRecognition from './AiLoadRecognition.vue';
-import {openRecognitionSession,recognitionFileDigest,type RecognitionPort,type RecognitionSession,type RecognitionReceipt} from '../../application/dataRecognitionPlugin';
+import {intervalEnabled,receiptSettings,openRecognitionSession,recognitionFileDigest,type RecognitionPort,type RecognitionSession,type RecognitionReceipt} from '../../application/dataRecognitionPlugin';
 import {computed,markRaw,nextTick,onBeforeUnmount,ref,shallowRef,useId,watch} from 'vue';
 import {decodeHourlyCsv,type HourlyImport,type HourlyImportKind} from '../../application/couplingImports';
 import {LoadWorkbookClient,suggestLoadMapping,type WorkbookSummary,type WorkbookPage,type LoadColumnRole,type LoadArchivePreview} from '../../application/loadWorkbookImport';
-import {formatLoadIssue,LoadImportError,type LoadDataType,type LoadIssue,type LoadConversion} from '../../application/loadIntervalConversion';
+import type {LoadDetection} from '../../application/loadFormat';
+import {formatLoadIssue,loadMinutes,loadUnits,LoadImportError,type LoadDataType,type LoadMinutes,type LoadUnit,type LoadIssue,type LoadConversion} from '../../application/loadIntervalConversion';
 import type {ProjectMeteringPoint} from '../../application/couplingTypes';
 const props=withDefaults(defineProps<{recognition?:RecognitionPort|undefined;countryCode?:string;projectType?:string;open:boolean;period:{start:string;endExclusive:string};meteringPoint?:ProjectMeteringPoint|null;kind?:HourlyImportKind;preview?:()=>Promise<HourlyImport>;retainFile?:((file:File)=>Promise<void>)|undefined}>(),{kind:'LOAD'});
 const emit=defineEmits<{cancel:[];confirm:[value:HourlyImport,confirmedMissing:boolean,receipt?:RecognitionReceipt]}>();
@@ -16,21 +17,23 @@ const climate=computed(()=>props.kind==='CLIMATE'),entry=ref<'MANUAL'|'AI'>('MAN
 const meterConfirmed=ref(false);
 watch(()=>[props.open,props.meteringPoint?.number,entry.value,pending.value],()=>{meterConfirmed.value=false;});
 const needsMeterConfirmation=computed(()=>!climate.value&&!!props.meteringPoint&&!!pending.value&&pending.value.origin!=='GENERATED');
-const dataType=ref<LoadDataType>('POWER'),unit=ref<'kWh'|'kW'|'MWh'>('kW'),format=ref<'WIDE'|'LONG'>('LONG'),minutes=ref<15|30|60>(60),multiplier=ref('1');
+const dataType=ref<LoadDataType>('POWER'),unit=ref<LoadUnit>('kW'),format=ref<'WIDE'|'LONG'>('LONG'),minutes=ref<LoadMinutes>(60),multiplier=ref('1');
 const fileName=ref(''),workbook=ref<WorkbookSummary|null>(null),sheet=ref(0),headerLine=ref(1),sourcePageIndex=ref(0),sourcePage=ref<WorkbookPage|null>(null),sourceBusy=ref(false),roles=ref<LoadColumnRole[]>([]),previewPage=ref(0),issues=ref<LoadIssue[]>([]),conversion=ref<LoadConversion|null>(null),busyText=ref('');
 const archive=shallowRef<LoadArchivePreview|null>(null);
+const notes=ref<string[]>([]);let stated:string|undefined,filling=false;
 let generation=0,pageGeneration=0,alive=true,client:LoadWorkbookClient|null=null,timer:ReturnType<typeof setTimeout>|undefined,returnFocus:HTMLElement|null=null;
 const missing=computed(()=>Object.values(pending.value?.missingIndexes??{}).reduce((sum,v)=>sum+v.length,0));
-const units=computed(()=>dataType.value==='POWER'?['kW']:dataType.value==='CUMULATIVE'?['kWh']:['kWh','MWh']);
+const units=computed(()=>loadUnits[dataType.value]);
+const intervals=computed(()=>loadMinutes.filter(value=>!recognition.value||intervalEnabled(recognition.value.record.configuration.parameters.load,value)));
 const previewRows=computed(()=>pending.value?.timestamps.slice(previewPage.value*50,previewPage.value*50+50).map((stamp,i)=>({stamp,value:pending.value!.series.load_kw?.[previewPage.value*50+i]??null}))??[]);
 const previewPages=computed(()=>Math.max(1,Math.ceil((pending.value?.timestamps.length??0)/50)));
 const columnRoles=[['IGNORE','不采用'],['DATETIME','日期+时间'],['DATE','日期'],['TIME','时间'],['DATA','数据']] as const;
 function stop(){if(timer!==undefined)clearTimeout(timer);timer=undefined;client?.dispose();client=null;pageGeneration++;}
-function reset(){recognition.value?.cancel();recognition.value=null;recognitionEpoch++;recognitionBusy.value=false;recognitionError.value='';fileHash=null;generation++;stop();pending.value=null;confirmed.value=false;error.value='';busy.value=false;entry.value='MANUAL';fileName.value='';workbook.value=null;archive.value=null;sourcePage.value=null;roles.value=[];issues.value=[];conversion.value=null;sourceBusy.value=false;previewPage.value=0;}
+function reset(){recognition.value?.cancel();recognition.value=null;recognitionEpoch++;recognitionBusy.value=false;recognitionError.value='';fileHash=null;generation++;stop();pending.value=null;confirmed.value=false;error.value='';busy.value=false;entry.value='MANUAL';fileName.value='';workbook.value=null;archive.value=null;sourcePage.value=null;roles.value=[];issues.value=[];notes.value=[];conversion.value=null;sourceBusy.value=false;previewPage.value=0;}
 watch(()=>[props.open,props.period.start,props.period.endExclusive,props.kind],async()=>{reset();if(props.open){returnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;await nextTick();panel.value?.focus();}else returnFocus?.focus();},{immediate:true});
 watch(()=>[props.open,props.countryCode,props.projectType,props.period.start,props.period.endExclusive],async()=>{const ticket=++recognitionEpoch;recognition.value?.cancel();recognition.value=null;recognitionError.value='';if(!props.open||climate.value)return;recognitionBusy.value=true;try{const session=await openRecognitionSession(props.recognition,props.countryCode??'',props.projectType??'','LOAD');if(!alive||!props.open||ticket!==recognitionEpoch){session.cancel();return;}recognition.value=markRaw(session);const r=session.record.configuration.parameters.load;dataType.value=r.defaultType;format.value=r.defaultFormat;minutes.value=r.defaultInterval;}catch(e){if(ticket===recognitionEpoch)recognitionError.value=e instanceof Error?e.message:'暂时无法识别资料。';}finally{if(ticket===recognitionEpoch)recognitionBusy.value=false;}},{immediate:true});
-watch(dataType,type=>{unit.value=type==='POWER'?'kW':'kWh';if(type==='ENERGY')multiplier.value='1';});
-watch(format,()=>{if(sourcePage.value)roles.value=suggestLoadMapping(sourcePage.value.header,format.value,recognition.value?.record.configuration.parameters.load.fields);});
+watch(dataType,type=>{if(filling)return;if(!loadUnits[type].includes(unit.value))unit.value=loadUnits[type][0]!;multiplier.value=type==='CUMULATIVE'?stated??'':'1';});
+watch(format,()=>{if(!filling&&sourcePage.value)roles.value=suggestLoadMapping(sourcePage.value.header,format.value,recognition.value?.record.configuration.parameters.load.fields);});
 watch([dataType,unit,format,minutes,multiplier,roles],()=>scheduleConversion(),{deep:true});
 onBeforeUnmount(()=>{alive=false;generation++;stop();returnFocus?.focus();});
 function cancel(){reset();emit('cancel');returnFocus?.focus();}
@@ -53,7 +56,7 @@ async function keepOriginal(file:File){
  if(props.retainFile)await props.retainFile(file);
 }
 async function readExcel(file:File){
- const ticket=++generation;stop();pending.value=null;confirmed.value=false;conversion.value=null;workbook.value=null;archive.value=null;sourcePage.value=null;roles.value=[];issues.value=[];error.value='';fileName.value=file.name;previewPage.value=0;busy.value=true;busyText.value='正在读取Excel…';
+ const ticket=++generation;stop();pending.value=null;confirmed.value=false;conversion.value=null;workbook.value=null;archive.value=null;sourcePage.value=null;roles.value=[];issues.value=[];notes.value=[];error.value='';fileName.value=file.name;previewPage.value=0;busy.value=true;busyText.value='正在读取Excel…';
  try{
   const owner=recognition.value;if(!owner)throw Error(recognitionError.value||'资料识别还没有准备好，请稍后重试。');const rules=owner.record.configuration.parameters.load;
   if(/\.zip$/i.test(file.name)) {
@@ -78,13 +81,23 @@ async function readExcel(file:File){
  finally{if(ticket===generation)busy.value=false;}
 }
 function drop(e:DragEvent){const files=e.dataTransfer?.files;if(!files?.length)return;if(files.length!==1){generation++;if(timer!==undefined)clearTimeout(timer);timer=undefined;busy.value=false;pending.value=null;confirmed.value=false;showError(new LoadImportError([{severity:'ERROR',message:'每次请选择一个 Excel 或 ZIP 文件。'}]));return;}void readExcel(files[0]!);}
-async function readPage(remap=false){
+async function fill(found:LoadDetection){
+ // One pass: the watchers below would otherwise put the defaults back.
+ filling=true;stated=found.multiplier;
+ format.value=found.format;roles.value=found.roles;notes.value=found.notes;
+ if(found.dataType)dataType.value=found.dataType;
+ unit.value=found.unit??(loadUnits[dataType.value].includes(unit.value)?unit.value:loadUnits[dataType.value][0]!);
+ if(found.minutes)minutes.value=found.minutes;
+ multiplier.value=dataType.value==='CUMULATIVE'?stated??'':'1';
+ await nextTick();filling=false;
+}
+async function readPage(remap=false,findHeader=true){
  const worker=client;if(!worker||!workbook.value)return;const ticket=++pageGeneration;sourceBusy.value=true;
- try{const page=await worker.page(sheet.value,sourcePageIndex.value,headerLine.value-1);if(!alive||!props.open||client!==worker||ticket!==pageGeneration)return;sourcePage.value=page;sourcePageIndex.value=page.page;if(remap){roles.value=suggestLoadMapping(page.header,format.value,recognition.value?.record.configuration.parameters.load.fields);scheduleConversion();}}
+ try{const found=remap?await worker.detect(sheet.value,findHeader?undefined:headerLine.value-1):undefined;if(!alive||!props.open||client!==worker||ticket!==pageGeneration)return;if(found)headerLine.value=found.headerRow+1;const page=await worker.page(sheet.value,sourcePageIndex.value,headerLine.value-1);if(!alive||!props.open||client!==worker||ticket!==pageGeneration)return;sourcePage.value=page;sourcePageIndex.value=page.page;if(remap){stated=undefined;notes.value=[];if(found)await fill(found);else roles.value=suggestLoadMapping(page.header,format.value,recognition.value?.record.configuration.parameters.load.fields);scheduleConversion();}}
  catch(cause){if(alive&&props.open&&client===worker&&ticket===pageGeneration){pending.value=null;busy.value=false;showError(cause);}}
  finally{if(ticket===pageGeneration)sourceBusy.value=false;}
 }
-function changeSheet(resetHeader=true){generation++;if(timer!==undefined)clearTimeout(timer);timer=undefined;busy.value=false;pending.value=null;confirmed.value=false;conversion.value=null;sourcePage.value=null;sourcePageIndex.value=0;if(resetHeader)headerLine.value=1;void readPage(true);}
+function changeSheet(resetHeader=true){generation++;if(timer!==undefined)clearTimeout(timer);timer=undefined;busy.value=false;pending.value=null;confirmed.value=false;conversion.value=null;sourcePage.value=null;sourcePageIndex.value=0;if(resetHeader)headerLine.value=1;void readPage(true,resetHeader);}
 function scheduleConversion(){
  if(climate.value||!client||!workbook.value||!sourcePage.value)return;
  const ticket=++generation,worker=client;pending.value=null;conversion.value=null;confirmed.value=false;issues.value=[];error.value='';previewPage.value=0;busy.value=true;busyText.value='正在转换为小时负荷…';if(timer!==undefined)clearTimeout(timer);
@@ -96,7 +109,7 @@ function scheduleConversion(){
 function setRole(index:number,e:Event){roles.value[index]=(e.target as HTMLSelectElement).value as LoadColumnRole;}
 function sourcePageMove(offset:number){sourcePageIndex.value+=offset;void readPage();}
 function display(value:string|null){if(value===null)return '缺失';const number=Number(value);return Number.isFinite(number)?number.toLocaleString('zh-CN',{maximumFractionDigits:2}):value;}
-async function apply(){if(busy.value||error.value||!pending.value||pending.value.requiresConfirmation&&!confirmed.value||needsMeterConfirmation.value&&!meterConfirmed.value)return;const value=pending.value;if(climate.value||value.origin==='GENERATED'){emit('confirm',value,confirmed.value);return;}const session=recognition.value;if(!session)return;const ticket=generation;busy.value=true;try{const receipt=await session.receipt(value,{kind:'FILE',fileName:fileName.value,fileSha256:fileHash,sheetName:workbook.value?.sheets[sheet.value]?.name??null,settings:archive.value?null:{format:format.value,headerRow:headerLine.value-1,roles:[...roles.value],dataType:dataType.value,unit:unit.value,minutes:minutes.value,multiplier:multiplier.value,period:{...props.period}}});if(alive&&props.open&&ticket===generation)emit('confirm',value,confirmed.value,receipt);}catch(e){if(ticket===generation)error.value=e instanceof Error?e.message:'采用前核对未完成，原输入已保留。';}finally{if(ticket===generation)busy.value=false;}}
+async function apply(){if(busy.value||error.value||!pending.value||pending.value.requiresConfirmation&&!confirmed.value||needsMeterConfirmation.value&&!meterConfirmed.value)return;const value=pending.value;if(climate.value||value.origin==='GENERATED'){emit('confirm',value,confirmed.value);return;}const session=recognition.value;if(!session)return;const ticket=generation;busy.value=true;try{const receipt=await session.receipt(value,{kind:'FILE',fileName:fileName.value,fileSha256:fileHash,sheetName:workbook.value?.sheets[sheet.value]?.name??null,settings:archive.value?null:receiptSettings({format:format.value,headerRow:headerLine.value-1,roles:[...roles.value],dataType:dataType.value,unit:unit.value,minutes:minutes.value,multiplier:multiplier.value.trim(),period:{...props.period}})});if(alive&&props.open&&ticket===generation)emit('confirm',value,confirmed.value,receipt);}catch(e){if(ticket===generation)error.value=e instanceof Error?e.message:'采用前核对未完成，原输入已保留。';}finally{if(ticket===generation)busy.value=false;}}
 </script>
 <template>
  <div v-if="open" class="import-backdrop" @keydown="keydown">
@@ -117,10 +130,10 @@ async function apply(){if(busy.value||error.value||!pending.value||pending.value
    </template>
    <template v-else>
     <p v-if="recognitionBusy" role="status">正在准备资料识别…</p><p v-if="recognitionError" role="alert" class="error">{{recognitionError}}</p><div v-if="!archive" class="load-options" data-load-options>
-     <label>负荷数据类型<select v-model="dataType" data-load-type><option v-if="!recognition||recognition.record.configuration.parameters.load.inputTypes.includes('CUMULATIVE')" value="CUMULATIVE">累计电量读数</option><option v-if="!recognition||recognition.record.configuration.parameters.load.inputTypes.includes('POWER')" value="POWER">实时有功功率</option><option v-if="!recognition||recognition.record.configuration.parameters.load.inputTypes.includes('ENERGY')" value="ENERGY">实时用电量</option></select></label>
+     <label>负荷数据类型<select v-model="dataType" data-load-type><option v-if="!recognition||recognition.record.configuration.parameters.load.inputTypes.includes('CUMULATIVE')" value="CUMULATIVE">累计电量读数</option><option v-if="!recognition||recognition.record.configuration.parameters.load.inputTypes.includes('POWER')" value="POWER">实时有功功率</option><option v-if="!recognition||recognition.record.configuration.parameters.load.inputTypes.includes('ENERGY')" value="ENERGY">每段用电量</option></select></label>
      <label>单位<select v-model="unit" data-load-unit><option v-for="u in units" :key="u" :value="u">{{u}}</option></select></label>
      <label>数据格式<select v-model="format" data-load-format><option v-if="!recognition||recognition.record.configuration.parameters.load.formats.includes('WIDE')" value="WIDE">横排格式</option><option v-if="!recognition||recognition.record.configuration.parameters.load.formats.includes('LONG')" value="LONG">竖排格式</option></select></label>
-     <label>数据时间<select v-model="minutes" data-load-interval><option v-if="!recognition||recognition.record.configuration.parameters.load.intervals.includes(60)" :value="60">小时</option><option v-if="!recognition||recognition.record.configuration.parameters.load.intervals.includes(15)" :value="15">15分钟</option><option v-if="!recognition||recognition.record.configuration.parameters.load.intervals.includes(30)" :value="30">30分钟</option></select></label>
+     <label>数据时间<select v-model="minutes" data-load-interval><option v-for="value in intervals" :key="value" :value="value">{{value===60?'1小时':value+'分钟'}}</option></select></label>
      <label>倍率<input v-model="multiplier" data-load-multiplier inputmode="decimal" :disabled="dataType==='ENERGY'"/></label>
     </div>
     <p class="period-note">业务期间：{{period.start}} 至 {{period.endExclusive}}（不含结束日），按区间开始时间归属。</p>
@@ -136,9 +149,11 @@ async function apply(){if(busy.value||error.value||!pending.value||pending.value
      </section>
      <section class="load-result" data-load-result aria-label="小时负荷预览">
       <h3>小时负荷预览</h3><p v-if="busy" role="status">{{busyText}}</p><p v-if="error&&!issues.length" role="alert" class="error">{{error}}</p>
+      <ul v-if="notes.length" class="issues" role="status" data-load-notes><li v-for="note in notes" :key="note">{{note}}</li></ul>
       <ul v-if="issues.length" class="issues" :class="{error:!!error}" :role="error?'alert':'status'"><li v-for="(issue,i) in issues.slice(0,20)" :key="i">{{formatLoadIssue(issue)}}</li><li v-if="issues.length>20">另有{{issues.length-20}}项，请核对原始记录。</li></ul>
       <template v-if="pending"><div class="result-summary"><span>有效小时：{{pending.timestamps.length-missing}}</span><span>缺失小时：{{missing}}</span><span v-if="conversion">用电量：{{display(conversion.hourlyEnergyKwh)}} kWh</span></div>
        <label v-if="pending.requiresConfirmation" class="confirmation"><input v-model="confirmed" type="checkbox" data-confirm-missing/>已知{{missing}}小时缺失，同意本次测算按 0 处理。</label>
+       <p v-if="conversion?.endLabelled" class="period-note">原表写的是每段的结束时间，已换算成开始时间。</p>
        <p v-if="pending.droppedLeapRows">已略去{{pending.droppedLeapRows}}条闰日小时记录，不转移电量。</p>
        <div class="table-scroll result-table"><table><thead><tr><th scope="col">业务日期</th><th scope="col">时间</th><th scope="col">负荷（kW）</th></tr></thead><tbody><tr v-for="row in previewRows" :key="row.stamp"><td>{{row.stamp.slice(0,10)}}</td><td>{{row.stamp.slice(11,16)}}</td><td :class="{missing:row.value===null}">{{display(row.value)}}</td></tr></tbody></table></div>
        <div class="paging"><button type="button" :disabled="previewPage===0" @click="previewPage--">上一页</button><span>{{previewPage+1}} / {{previewPages}}</span><button type="button" :disabled="previewPage+1>=previewPages" @click="previewPage++">下一页</button></div>

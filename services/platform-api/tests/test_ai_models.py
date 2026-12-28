@@ -144,6 +144,12 @@ def test_load_ai_recognizes_column_roles_without_receiving_workbook_values(tmp_p
                                      "provider": "deepseek", "model": "deepseek-flash", "ruleVersion": 1}
             assert len(calls) == 1
             assert json.loads(calls[0]["messages"][-1]["content"]) == body
+            for data_type, unit, status in (("CUMULATIVE", "MWh", 200), ("POWER", "MW", 200), ("POWER", "kWh", 422)):
+                async def answer(url, key, payload):
+                    return json.dumps({"format": "LONG", "roles": ["DATETIME", "DATA"], "dataType": data_type, "unit": unit})
+
+                monkeypatch.setattr(ai_models, "complete", answer)
+                assert (await client.post(ROOT + "/load", json=body, headers=headers)).status_code == status
 
     asyncio.run(run())
 

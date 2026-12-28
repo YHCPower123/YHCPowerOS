@@ -37,7 +37,7 @@ it('splits mixed blocks and retains duplicate sources without making them count 
 });
 it.each([
  [['日期时间','负荷'],['2026-01-01 00:00',1],['2026-01-01 01:00',2]],
- [['日期时间','功率(kW)'],['2026-01-01 00:00',1],['2026-01-01 00:20',2]],
+ [['日期时间','功率(kW)'],['2026-01-01 00:00',1],['2026-01-01 00:07',2]],
  [['说明','值'],['不明确',3]],
 ].map(rows=>({rows})))('keeps unclear units, unsupported intervals and unknown content pending review without guessing',({rows})=>{
  const review=classify({待核:rows});expect(review.candidates[0]).toMatchObject({kind:'UNKNOWN'});expect(review.candidates[0].issues.length).toBeGreaterThan(0);

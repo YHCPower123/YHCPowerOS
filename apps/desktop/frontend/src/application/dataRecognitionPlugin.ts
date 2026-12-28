@@ -19,7 +19,7 @@ export interface RecognitionConfiguration{
 export interface RecognitionReference{objectId:string;releaseId:string;version:number;countryCode:string;presetKey:typeof recognitionKey;contractVersion:'1.0.0';methodVersion:'DATA_RECOGNITION_V1';contentSha256:string}
 export interface RecognitionRelease{objectId:string;releaseId:string;version:number;countryCode:string;category:typeof recognitionCategory;presetKey:typeof recognitionKey;status:'PUBLISHED'|'INACTIVE'|'DRAFT';configuration:RecognitionConfiguration;contentSha256:string;updatedBy:string;publishedBy?:string}
 export interface RecognitionCurrent{countryCode:string;category:typeof recognitionCategory;projectType:string;revision:number;status:'PUBLISHED'|'MISSING'|'STOPPED'|'REMOVED';items:RecognitionRelease[]}
-export interface RecognitionSource{kind:'FILE'|'MANUAL';fileName:string|null;fileSha256:string|null;sheetName:string|null;settings:(LoadColumnMapping&LoadIntervalOptions&{period:{start:string;endExclusive:string}})|null}
+export interface RecognitionSource{kind:'FILE'|'MANUAL';fileName:string|null;fileSha256:string|null;sheetName:string|null;settings:RecognitionSettings|null}
 export interface RecognitionReceipt{schemaVersion:1;capability:RecognitionCapability;reference:RecognitionReference;method:'LOAD_IMPORT_HOURLY_V1'|'BILL_ENTRY_NORMALIZATION_V1';appliedAt:string;source:RecognitionSource;outputSha256:string}
 export interface RecognitionPort{current(country:string,project:string,refresh:boolean):Promise<RecognitionCurrent>;history(country:string,release:string):Promise<RecognitionRelease>}
 const validators=new Map<string,ReturnType<Ajv2020['compile']>>();
@@ -53,8 +53,16 @@ export async function parseRecognitionCurrent(raw:unknown,country:string,project
  if(!v||typeof v!=='object'||Object.keys(v).length!==names.length||names.some(k=>!Object.hasOwn(v,k))||v.countryCode!==country||v.category!==recognitionCategory||v.projectType!==project||!['RESIDENTIAL','COMMERCIAL_INDUSTRIAL','UTILITY_SCALE'].includes(project)||!Number.isSafeInteger(v.revision)||v.revision<0||!['PUBLISHED','MISSING','STOPPED','REMOVED'].includes(v.status)||!Array.isArray(v.items)||v.items.length!==(v.status==='PUBLISHED'?1:0))throw Error('识别能力状态不一致。');
  for(const item of v.items){await parseRecognitionRelease(item,country);if(!item.configuration.projectTypes.includes(project))throw Error('识别能力不适用于当前项目。');}return structuredClone(v);
 }
+/** 5, 10 and 20 minutes come with 15: published rules can only list 15, 30 and 60, and installed versions reject others. */
+export const intervalEnabled=(rules:RecognitionLoadRules,minutes:LoadIntervalOptions['minutes'])=>
+ (rules.intervals as number[]).includes(minutes===5||minutes===10||minutes===20?15:minutes);
+export type RecognitionSettings=LoadColumnMapping&LoadIntervalOptions&{period:{start:string;endExclusive:string}};
+/** The receipt keeps the settings in the form every installed version can read; newer forms keep the file and its digest only. */
+export function receiptSettings(settings:RecognitionSettings):RecognitionSettings|null{
+ return [15,30,60].includes(settings.minutes)&&settings.unit!=='MW'&&settings.roles.length<=128?settings:null;
+}
 export function validateRecognitionLoad(rules:RecognitionLoadRules,mapping?:LoadColumnMapping,options?:LoadIntervalOptions){
- check('LoadRules',rules);if(!rules.enabled||mapping&&!rules.formats.includes(mapping.format)||options&&(!rules.inputTypes.includes(options.dataType)||!rules.intervals.includes(options.minutes)))throw Error('暂不支持所选的转换方式。');
+ check('LoadRules',rules);if(!rules.enabled||mapping&&!rules.formats.includes(mapping.format)||options&&(!rules.inputTypes.includes(options.dataType)||!intervalEnabled(rules,options.minutes)))throw Error('暂不支持所选的转换方式。');
 }
 export const recognitionStatus=(s:string)=>({PUBLISHED:'可以使用',MISSING:'尚未发布',STOPPED:'已停用',REMOVED:'已移除'}[s]??'暂不可用');
 export function parseRecognitionReceipt(value:unknown):RecognitionReceipt{check('ImportReceipt',value);return structuredClone(value) as RecognitionReceipt;}

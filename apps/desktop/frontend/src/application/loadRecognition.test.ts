@@ -27,6 +27,6 @@ describe('load workbook AI preview', () => {
 
   it('asks for manual review when the source does not establish a supported sampling interval', () => {
     expect(() => inspectLoadSamples([sample('00:00', '0', 2)])).toThrow('采样间隔');
-    expect(() => inspectLoadSamples([sample('00:00', '0', 2), sample('00:20', '2', 3)])).toThrow('采样间隔');
+    expect(() => inspectLoadSamples([sample('00:00', '0', 2), sample('00:07', '2', 3)])).toThrow('采样间隔');
   });
 });

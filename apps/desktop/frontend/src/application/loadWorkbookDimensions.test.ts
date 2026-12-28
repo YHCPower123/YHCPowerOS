@@ -23,7 +23,7 @@ it('reads every stored load cell when a workbook incorrectly declares only A1', 
 });
 
 it('still rejects actual cells beyond the load column limit despite an understated dimension', async () => {
-  const row = Array.from({ length: 129 }, (_, i) => i);
+  const row = Array.from({ length: 321 }, (_, i) => i);
   const bytes = await declaredAsOneCell([row]);
-  expect(() => readLoadWorkbook('超限.xlsx', bytes)).toThrow('128列');
+  expect(() => readLoadWorkbook('超限.xlsx', bytes)).toThrow('列太多');
 });

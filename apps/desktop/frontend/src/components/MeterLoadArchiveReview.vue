@@ -14,7 +14,7 @@ const props = defineProps<{
     number: string;
     firstTimestamp: string;
     lastTimestamp: string;
-    minutes: 15 | 30 | 60;
+    minutes: number;
     missingHours: number;
     energyKwh: string;
   }[];
