@@ -219,6 +219,7 @@ def create_app(
         mini_version = "release" if mini_release and os.environ.get("YHCPOWER_MINI_TRIAL_CODES") != "1" else "trial"
         official = StagingWechatLogin(
             mini_product=mini_product, mini_release=mini_release,
+            link_codes=mini_version == "release" and os.environ.get("YHCPOWER_LOGIN_LINK") == "1",
             repository=StagingWechatLoginRepository(resolved_settings.database_url.get_secret_value()),
             identity=WechatIdentityClient.from_staging_credentials(
                 credentials_dir, mini_version=mini_version),

@@ -4,8 +4,9 @@ The updater on the host brings one signed program that serves every site and car
 the address, name and logo of this site, on request also its base data and the example curves of the simulator, and
 packs the installer: no compiling here. A finished package waits for the owner, who publishes it to the site's own
 download page. The same package updates the programs that are already installed. The owner says how many packages stay on
-the server. Visitors download from the net disks; the site's own copy, in its bucket (object_storage.py) or on the server,
-is the spare way with daily limits (download_limits.py).
+the server. Visitors take the small installer, which fetches that package from this site, or the whole package from the net
+disks; the site's own copy, in its bucket (object_storage.py) or on the server, is the spare way. Both of the site's own
+ways have daily limits (download_limits.py).
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,7 +38,7 @@ from . import desktop_signing, site_identity
 from .admin_staff.policy import Person
 from .admin_staff.routes import person_of
 from .desktop_content import shares
-from .desktop_package import Problem, pack, update_files
+from .desktop_package import Problem, components, pack, patches, starter, update_files
 from .download_limits import DownloadLimits, Limits
 from .mini_program import MiniProgram
 from .object_storage import ObjectStorage, StorageError
@@ -50,6 +51,7 @@ from .system_update import Updater
 PREFIX = "/api/v2/admin/clients"
 DOWNLOAD = "/api/v2/desktop-installer/"  # every gateway hands /api/ to the site; other addresses each need a rule there
 UPDATE = "/api/v2/desktop-update"
+STARTER, WHOLE = "/api/v2/desktop-setup", "/api/v2/desktop-package"  # SiteStarter.cs asks for the second
 WITH_DATA = (0, 1, 99)  # Older programs refuse a package with data,
 WITH_BRANDS = (0, 2, 23)  # and older ones example projects and the key for OEM brands.
 # The curves behind the two example sites on the energy page. They are not part of the public program: the owner adds
@@ -63,7 +65,10 @@ LANGUAGES = ({"code": "zh-CN", "name": "中文", "ready": True}, {"code": "en", 
 HOLDINGS_SECONDS = 60
 SAMPLE_BYTES, EXAMPLE_BYTES = 1 << 20, 1 << 25
 KEEP, RESERVE = 5, 1 << 30  # packages on the disk; bytes that generating never touches
-STORED = "yhcpoweros/desktop/{}.zip"
+STORED, STORED_FILE = "yhcpoweros/desktop/{}.zip", "yhcpoweros/desktop/files/{}"
+READER = "bill-reader.zip"  # what recognises electricity bills; the desktop fetches it when it is first used
+UNUSED_SECONDS = 24 * 60 * 60
+COPIED = 64 * 1024  # smaller files are not worth a copy in the bucket
 # Belongs to "全部" only. Neither exists yet. What only members may open is never packed.
 ADVANCED = ({"code": "KNOWLEDGE", "name": "高级知识库", "ready": False}, {"code": "SCENES", "name": "高级 3D 场景", "ready": False})
 TRIAL_SECONDS, LINK_SECONDS = 2 * 60 * 60, 2 * 60  # A visitor's download begins at once.
@@ -114,6 +119,10 @@ def _mark(files: dict[str, bytes]) -> str:
     return hashlib.sha256(b"\0".join(files.values())).hexdigest()
 
 
+def _safe(name: str) -> str:
+    return re.sub(r"[/:*?|]", "", name).strip(". ") or "软件"
+
+
 class Options(BaseModel):
     """What the installer carries."""
     model_config = ConfigDict(extra="forbid")
@@ -122,6 +131,7 @@ class Options(BaseModel):
     language: Literal["zh-CN"] = "zh-CN"
     simulator: bool = False
     projects: bool = False  # the example projects; they show Chinese places
+    reader: bool = False  # the recognition of electricity bills comes along instead of when it is first used
 
 
 class Keep(BaseModel):
@@ -131,6 +141,7 @@ class Keep(BaseModel):
 
 class DesktopPackages:
     """The packages of this site and which of them the download page offers. Every process reads the same file."""
+    STARTER = STARTER
 
     def __init__(self, folder: str | os.PathLike | None):
         self.base = Path(folder) if folder else None
@@ -159,6 +170,65 @@ class DesktopPackages:
             if file.name not in names:
                 file.unlink(missing_ok=True)
                 self._list(file.stem).unlink(missing_ok=True)
+        used = {sha for file in self.base.glob("*.files.json") for sha in self._parts(file)}
+        for file in self.parts.glob("*"):
+            # A package that is being made is not listed yet.
+            if file.name not in used and file.stat().st_mtime < time() - UNUSED_SECONDS:
+                file.unlink(missing_ok=True)
+
+    @property
+    def parts(self) -> Path:
+        """Files beside the packages, by their checksum: differences to earlier versions, and components."""
+        return self.base / "parts"
+
+    @staticmethod
+    def _parts(file: Path) -> list[str]:
+        try:
+            value = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        return [*(row["sha256"] for row in value.get("patches", ())), *value.get("components", {}).values()]
+
+    def starter(self) -> dict | None:
+        """The small installer, which fetches the published package from this site."""
+        try:
+            return json.loads((self.base / "starter/about.json").read_text(encoding="utf-8")) if self.base else None
+        except (OSError, ValueError):
+            return None
+
+    def started(self) -> dict | None:
+        """The same, when there is a published package for it."""
+        return self.starter() if self.offered() else None
+
+    def listed(self, identity: str) -> dict | None:
+        try:
+            return json.loads(self._list(identity).read_text(encoding="utf-8"))
+        except FileNotFoundError:  # made by an earlier version
+            return None
+
+    def fetched(self, sha256: str) -> tuple[Path, int, int] | None:
+        """A file for installed programs: where it lies, from which byte and how long. Also those of the package before:
+        a program that began then may finish. Components come from every kept package, because older programs ask for theirs."""
+        for package, listed in filter(None, (self.update(), self.update(former=True))):
+            for row in listed["files"]:
+                if row["sha256"] == sha256:
+                    return package, row["start"], row["packedBytes"]
+        state = self.state() if self.base else {"packages": []}
+        for row in state["packages"]:
+            if sha256 in self._parts(self._list(row["id"])) and (self.parts / sha256).is_file():
+                return self.parts / sha256, 0, (self.parts / sha256).stat().st_size
+        return None
+
+    def whole(self, sha256: str) -> dict | None:
+        """The published package itself, or the one before: a small installer that began then may finish."""
+        state = self.state() if self.base else {"packages": [], "published": None}
+        rows = (self.find(state, (state["published"] or {}).get(key)) for key in ("package", "previous"))
+        return next((row for row in rows if row and row["sha256"] == sha256), None)
+
+    def copied(self, identity: str) -> list[str]:
+        """What the bucket holds beside the package itself, so that installed programs need not ask the server."""
+        listed = self.listed(identity) or {"files": []}
+        return list(dict.fromkeys([*(row["sha256"] for row in listed["files"] if row["packedBytes"] >= COPIED), *self._parts(self._list(identity))]))
 
     def _list(self, identity: str) -> Path:
         return self.base / f"{identity}.files.json"
@@ -172,10 +242,8 @@ class DesktopPackages:
         `former`: the package that it replaced; a program that began before may finish."""
         state = self.state() if self.base else {"packages": [], "published": None}
         row = self.find(state, (state["published"] or {}).get("previous" if former else "package"))
-        try:
-            return row and (self.path(row), json.loads(self._list(row["id"]).read_text(encoding="utf-8")))
-        except FileNotFoundError:  # made by an earlier version
-            return None
+        listed = row and self.listed(row["id"])
+        return (self.path(row), listed) if listed else None
 
     # The installers this site made: an OEM package may only carry one of them.
     def _installers(self) -> list[str]:
@@ -265,7 +333,7 @@ class DesktopPackages:
         return hmac.new(key, f"{identity}:{until}:{int(trial)}".encode(), hashlib.sha256).hexdigest()
 
     def link(self, row: dict, trial: bool = False) -> str:
-        storage = None if trial else ObjectStorage.configured()
+        storage = None if trial else ObjectStorage.downloads()
         if storage and self.remote().get(row["id"]) == storage.place:
             return storage.link(STORED.format(row["id"]), row["fileName"], LINK_SECONDS)
         until = int(time()) + (TRIAL_SECONDS if trial else LINK_SECONDS)
@@ -286,7 +354,7 @@ class CloudCopies:
         self.now: dict = {}  # package, percent, message
 
     def view(self, state: dict) -> dict:
-        storage, published = ObjectStorage.configured(), (state["published"] or {}).get("package")
+        storage, published = ObjectStorage.downloads(), (state["published"] or {}).get("package")
         if not storage:
             return {"state": "NONE", "percent": None, "message": None}
         if not published or self.packages.remote().get(published) == storage.place:
@@ -295,14 +363,14 @@ class CloudCopies:
         return {"state": "FAILED" if now.get("message") else "RUNNING", "percent": now.get("percent"), "message": now.get("message")}
 
     async def sync(self) -> None:
-        storage = ObjectStorage.configured()
+        storage = ObjectStorage.downloads()
         if not storage:
             return
         remote, kept, row = self.packages.remote(), {row["id"] for row in self.packages.state()["packages"]}, self.packages.offered()
         if row and remote.get(row["id"]) != storage.place:
             self.now = {"package": row["id"], "percent": 0, "message": None}
             try:
-                await storage.put(STORED.format(row["id"]), self.packages.path(row), lambda percent: self.now.update(percent=percent))
+                await storage.put(STORED.format(row["id"]), self.packages.path(row), lambda percent: self.now.update(percent=percent), row["fileName"])
             except StorageError as error:
                 self.now.update(percent=None, message="STORAGE_" + str(error))
                 return
@@ -310,14 +378,43 @@ class CloudCopies:
                 return
             remote[row["id"]] = storage.place
             self.packages.keep_remote(remote)
-        for identity in [identity for identity in remote if identity not in kept]:
+        if row:
+            await self._files(storage, remote, self.packages.copied(row["id"]))
+        used = {"files/" + sha for identity in kept for sha in self.packages.copied(identity)}
+        for identity in [identity for identity in remote if identity not in kept | used]:
             try:
                 if remote[identity] == storage.place:
-                    await storage.remove(STORED.format(identity))
+                    await storage.remove(STORED_FILE.format(identity[6:]) if identity.startswith("files/") else STORED.format(identity))
             except StorageError:
                 continue
             del remote[identity]
             self.packages.keep_remote(remote)
+
+    async def _files(self, storage: ObjectStorage, remote: dict[str, str], names: list[str]) -> None:
+        """The single files for installed programs. Until one is there the server hands it out."""
+        for sha in names:
+            found = self.packages.fetched(sha) if remote.get("files/" + sha) != storage.place else None
+            if not found:
+                continue
+            source, start, size = found
+            piece = self.packages.base / "copy.new"
+            try:
+                await asyncio.to_thread(self._cut, source, start, size, piece)
+                await storage.put(STORED_FILE.format(sha), piece)
+            except (StorageError, FileNotFoundError):  # Tried again after a while.
+                return
+            finally:
+                piece.unlink(missing_ok=True)
+            remote["files/" + sha] = storage.place
+            self.packages.keep_remote(remote)
+
+    @staticmethod
+    def _cut(source: Path, start: int, left: int, target: Path) -> None:
+        with open(source, "rb") as file, open(target, "wb") as output:
+            file.seek(start)
+            while left and (block := file.read(min(left, 1 << 20))):
+                left -= len(block)
+                output.write(block)
 
     async def follow(self) -> None:
         while True:
@@ -411,6 +508,9 @@ class DesktopWork:
             if certificate:
                 self.job.update(step="SIGN", percent=None, received=None)
                 signed = await asyncio.to_thread(desktop_signing.sign, self.program, certificate, self.packages.base)
+                await asyncio.to_thread(self._starter, certificate)
+            else:
+                await asyncio.to_thread(self._starter, None)
             self.job.update(step="PACK", percent=None, received=None)
             await asyncio.to_thread(self._pack, by, options, data, signed)
         except Problem as problem:
@@ -418,6 +518,29 @@ class DesktopWork:
         except (OSError, ValueError, KeyError):
             code = "DESKTOP_PACK_FAILED"
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
+
+    def _starter(self, certificate) -> None:
+        """Made anew only when something in it changes, because Windows trusts a file more the longer it is known."""
+        name, folder = BRAND.name or SHIPPED, self.packages.base / "starter"
+        made = starter(self.program, {"origin": site_identity.ORIGIN, "name": name, "environment": self.environment})
+        if not made:
+            return
+        mark, before = made[1] + (certificate["email"].lower() if certificate else ""), self.packages.starter()
+        if before and before["mark"] == mark:
+            return
+        folder.mkdir(exist_ok=True)
+        new = folder / "starter.new"
+        try:
+            new.write_bytes(made[0])
+            signed = desktop_signing.sign_file(self.program, certificate, new) if certificate else None
+            content = new.read_bytes()
+            about = {"mark": mark, "fileName": f"{_safe(name)}-安装程序.exe", "sizeBytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+                     "signedBy": signed and signed["name"], "createdAt": moment()}
+            os.replace(new, folder / "starter.exe")
+            (folder / "about.new").write_text(json.dumps(about, ensure_ascii=False), encoding="utf-8")
+            os.replace(folder / "about.new", folder / "about.json")
+        finally:
+            new.unlink(missing_ok=True)
 
     async def _data(self, options: Options) -> dict[str, Path]:
         """The published base data of this site and what its pages show, written by a process of its own (desktop_data.py)."""
@@ -461,21 +584,26 @@ class DesktopWork:
         if shutil.disk_usage(self.packages.base).free < RESERVE + 3 * size + 2 * sum(path.stat().st_size for path in data.values()):
             raise Problem("DESKTOP_DISK_FULL")
         site, identity = site_files(self.environment, program, _number(loaded)), uuid4().hex
+        parts = self.packages.parts
         new = self.packages.base / f"{identity}.new"
         try:
+            fetched = components(program, parts)
+            # An option for computers without a network. Up to 0.2.36 the program itself carried the reader.
+            if options.reader and READER in fetched:
+                data = {**data, f"components/{READER}": parts / fetched[READER]}
             size, sha = pack(program, site, new, data, signed and signed[0])
-            self.packages.keep_list(identity, update_files(new, loaded["version"]))
+            listed = update_files(new, loaded["version"])
+            self.packages.keep_list(identity, {**listed, "patches": patches(program, listed, signed and signed[0], parts), "components": fetched})
             self.packages.issue((signed[0] if signed else program) / "installer.exe")
             os.replace(new, self.packages.base / f"{identity}.zip")
         finally:
             new.unlink(missing_ok=True)
             shutil.rmtree(self.packages.base / "data", ignore_errors=True)
         name = BRAND.name or SHIPPED
-        safe = re.sub(r"[/:*?|]", "", name).strip(". ") or "软件"
         state = self.packages.state()
         self.packages.save({**state, "packages": [{
             "id": identity, "version": loaded["version"], "release": loaded["release"], "name": name, "origin": site_identity.ORIGIN, "mark": _mark(site),
-            "fileName": f"{safe}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
+            "fileName": f"{_safe(name)}-桌面版-{loaded['version']}.zip", "sizeBytes": size, "sha256": sha, "createdAt": moment(), "by": by,
             "signedBy": signed and signed[1]["name"], **options.model_dump()}, *state["packages"]]})
 
     def signing(self) -> dict:
@@ -485,6 +613,11 @@ class DesktopWork:
         except Problem:
             ready = True
         return {"ready": ready, "publisher": desktop_signing.last(self.packages.base) if ready else None}
+
+    def _shown_starter(self) -> dict | None:
+        """`ready`: the download page offers it; not until a package that it can fetch is published."""
+        value = self.packages.starter()
+        return value and {**{key: value[key] for key in ("fileName", "sizeBytes", "signedBy", "createdAt")}, "address": STARTER, "ready": self.packages.started() is not None}
 
     def view(self) -> dict:
         job = self.job  # Before the packages: a job that has ended must not be shown without its package.
@@ -508,6 +641,7 @@ class DesktopWork:
                     "available": available and {key: available.get(key) for key in ("version", "builtAt", "sizeBytes")}, "outdated": reason,
                     "package": show(package), "published": show(self.packages.find(state, published.get("package"))),
                     "previous": show(self.packages.find(state, published.get("previous"))), "job": job,
+                    "starter": self._shown_starter(),
                     "packages": [show(row) for row in state["packages"] if self.packages.find(state, row["id"])], "keep": state["keep"], "space": self.packages.space(state),
                     "signing": signing, "options": state["options"], "sampleReady": self.packages.sample() is not None, "examplesReady": self.packages.examples() is not None,
                     "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
@@ -740,31 +874,54 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
             raise HTTPException(404, "DOWNLOAD_LINK_EXPIRED")
         return packages.answer(row)
 
+    @router.get(STARTER, include_in_schema=False)
+    def small():
+        """The small installer. It is public, so that people can pass its address on."""
+        found = packages.started()
+        if not found:
+            raise HTTPException(404, "DOWNLOAD_UNAVAILABLE")
+        return FileResponse(packages.base / "starter/starter.exe", media_type="application/vnd.microsoft.portable-executable", filename=found["fileName"],
+                            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+
+    @router.get(WHOLE, include_in_schema=False)
+    def newest(response: Response):
+        """What the small installer fetches, from the address of the updates: the published package with all that was
+        chosen for it, the same file as on the net disks."""
+        response.headers["Cache-Control"] = "no-store"
+        row = packages.offered()
+        return {"sha256": row["sha256"], "sizeBytes": row["sizeBytes"]} if row else {"sha256": None, "sizeBytes": 0}
+
     @router.get(UPDATE, include_in_schema=False)
-    def update(response: Response):
+    def update(response: Response, form: int = 1):
         """The version on the download page and its files. Nothing here is secret: the program is public, and the
-        package without its data is all that can be reached."""
+        data of the site is not among the files. Programs up to 0.2.36 know only the first form."""
         response.headers["Cache-Control"] = "no-store"
         found = packages.update()
         if not found:
             return {"version": None, "files": []}
-        return {**found[1], "files": [{key: value for key, value in row.items() if key != "start"} for row in found[1]["files"]]}
+        files = [{key: value for key, value in row.items() if key != "start"} for row in found[1]["files"]]
+        return {"version": found[1]["version"], "files": files, **({"patches": found[1].get("patches", [])} if form >= 2 else {})}
 
     @router.get(UPDATE + "/{sha256}", include_in_schema=False)
-    def update_file(request: Request, sha256: str):
-        found = (((package, row) for package, listed in filter(None, (packages.update(), packages.update(former=True)))
-                  for row in listed["files"] if row["sha256"] == sha256))
-        package, row = next(found, (None, None))
-        if not row:
+    def update_file(request: Request, sha256: str, form: int = 1, direct: bool = False):
+        """`form` 2 may be sent on to the bucket or its CDN; `direct` is for a program that could not reach that."""
+        row = packages.whole(sha256)
+        found = (packages.path(row), 0, row["sizeBytes"]) if row else packages.fetched(sha256)
+        if not found:
             raise HTTPException(404, "DESKTOP_UPDATE_CHANGED")
-        total, wanted = row["packedBytes"], re.fullmatch(r"bytes=(\d{1,12})-", request.headers.get("range", ""))
+        package, start, total = found
+        wanted = re.fullmatch(r"bytes=(\d{1,12})-", request.headers.get("range", ""))
         first = int(wanted[1]) if wanted and int(wanted[1]) < total else 0
-        if not limits.update(request_address(request), total - first):
-            raise HTTPException(429, "DOWNLOAD_LIMIT_ADDRESS")
+        refused = (limits.install if row else limits.update)(request_address(request), total - first)
+        if refused:
+            raise HTTPException(429, refused)
+        storage = ObjectStorage.downloads() if form >= 2 and not direct else None
+        if storage and packages.remote().get(row["id"] if row else "files/" + sha256) == storage.place:
+            return RedirectResponse(storage.link(STORED.format(row["id"]) if row else STORED_FILE.format(sha256), None, LINK_SECONDS), 302, {"Cache-Control": "no-store"})
 
         def content():
             with open(package, "rb") as file:
-                file.seek(row["start"] + first)
+                file.seek(start + first)
                 left = total - first
                 while left and (block := file.read(min(left, 1 << 18))):
                     left -= len(block)

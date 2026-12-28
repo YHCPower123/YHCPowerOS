@@ -8,6 +8,7 @@ const projects=require('../../lib/projects.js');
 const carbon=require('../../lib/carbon.js');
 const stream=require('../../lib/live-carbon.js');
 const inbox = require('../../lib/inbox.js');
+const linkCode=require('../../lib/link.js');
 const {data: inboxData, kinds, onShow: inboxShow, onHide: inboxHide, onUnload: inboxUnload, ...actions} = inbox;
 
 Page({
@@ -21,6 +22,15 @@ Page({
 
   onLoad(options) {
     const app=getApp();
+    // An ordinary link that WeChat opened here can carry the same sign-in code as a mini program code.
+    const code=linkCode(options&&options.q,app.origin);
+    if(code!==null){
+      if(app.miniEntryEnabled&&code==='test'){
+        this.setData({scanState:'error',message:'设置正确，可以在总后台换成平台二维码了。'});
+        return;
+      }
+      options={scene:code};
+    }
     // Render ordinary entry from the initial native page data, without waiting for login.
     // Explicit flows supersede it before any user interaction.
     if(!app.miniEntryEnabled||options&&(options.login==='1'||['projects','work'].includes(options.open)||options.verifyPhone==='1'||

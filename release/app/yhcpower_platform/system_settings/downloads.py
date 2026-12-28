@@ -17,6 +17,7 @@ HOSTS = {
 SERVER_HOST = OWN_HOSTS
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2048)]
 Version = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r'^(?:[0-9]{1,6}(?:\.[0-9]{1,6}){2})?$')]
+NET_DISKS = ('baidu', 'quark')
 CHANNELS = {'baidu': '百度网盘', 'quark': '夸克网盘', 'wework': '企业微信', 'feishu': '飞书'}
 
 
@@ -63,6 +64,8 @@ class DownloadSettings(BaseModel):
     sizeBytes: int = Field(strict=True, ge=0, lt=2**40)
     sha256: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r'^(?:[0-9a-fA-F]{64})?$')]
     serverUrl: Link
+    # What else lies on the net disks, shown on their cards.
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40, pattern=r'^[^\x00-\x1f]*$')] = ''
     channels: list[DownloadChannel] = Field(min_length=len(HOSTS), max_length=len(HOSTS))
 
     @field_validator('serverUrl')

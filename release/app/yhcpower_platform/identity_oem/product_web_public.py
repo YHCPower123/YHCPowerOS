@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
 from ..request_guard import request_address
-from ..system_settings.downloads import CHANNELS, HOSTS, SERVER_HOST, https_link, older
+from ..system_settings.downloads import CHANNELS, HOSTS, NET_DISKS, SERVER_HOST, https_link, older
 from ..system_settings.models import SystemSettingsError
 from .account_service import AccountError
 from .product_web_login import HEADERS, PREFIX
@@ -36,8 +36,9 @@ def signed_download(server_url, key_file):
     return url._replace(query=f'sign={fields}-{digest}').geturl()
 
 
-def download_content(settings, spare):
-    """The net disks come first. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None."""
+def download_content(settings, spare, starter=None):
+    """The small installer comes first, then the net disks with the whole package. `spare`: the site's own copy is 'OPEN', 'FULL' for today, or None.
+    `starter`: the small installer of this site, where it can be used."""
     cards = []
     for channel in settings['channels']:
         if not channel['enabled'] or https_link(channel['url'], HOSTS[channel['id']]) is None:
@@ -47,6 +48,8 @@ def download_content(settings, spare):
             code += f'<br>版本 {escape(channel["version"])}'
             if older(channel['version'], settings['version']):
                 code += '，新版本正在上传' if older(channel['version'], UPGRADES) else '，装好后可以在软件里升级'
+        if settings.get('note') and channel['id'] in NET_DISKS:
+            code += f'<br>{escape(settings["note"])}'
         cards.append(f'<a class="channel" href="{escape(channel["url"], quote=True)}" target="_blank" rel="noopener noreferrer">'
                      f'<strong>{CHANNELS[channel["id"]]}</strong><span>{code}</span></a>')
     if spare == 'OPEN':
@@ -54,13 +57,19 @@ def download_content(settings, spare):
     elif spare:
         other = f'<p class="spare">{"备用下载" if cards else ""}今天的下载名额已经用完，请{"使用网盘" if cards else "明天再来"}。</p>'
     else:
-        other = '' if cards else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
+        other = '' if cards or starter else '<p class="notice">暂时没有可用的下载方式，请稍后再来。</p>'
+    if starter:
+        size = f'{max(1, round(starter["sizeBytes"] / 1024))} KB' if starter['sizeBytes'] < 2**20 else f'{starter["sizeBytes"] / 2**20:.1f} MB'
+        cards.insert(0, f'<a class="channel" href="{escape(starter["address"], quote=True)}" download><strong>在线安装</strong>'
+                        f'<span>小安装程序，只有 {size}，推荐使用<br>双击后自动下载主程序并安装</span></a>')
+        if len(cards) > 1:
+            other = '<p class="spare">网速慢，或者电脑不能上网时，可以从网盘下载完整安装包。</p>' + other
     channels = (f'<div class="channels">{"".join(cards)}</div>' if cards else '') + other
     release = []
     if settings['version']:
         release.append(('最新版本', settings['version']))
     if settings['sizeBytes']:
-        release.append(('大小', f'{settings["sizeBytes"] / 1024 / 1024:.0f} MB'))
+        release.append(('完整安装包', f'{settings["sizeBytes"] / 1024 / 1024:.0f} MB'))
     if settings['sha256']:
         release.append(('文件校验码（SHA-256）', settings['sha256']))
     rows = ''.join(f'<div><dt>{name}</dt><dd>{escape(value)}</dd></div>' for name, value in release)
@@ -118,7 +127,8 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
             value = await repository.get()
         except SystemSettingsError:
             value = {'version': '', 'sizeBytes': 0, 'sha256': '', 'serverUrl': '', 'channels': []}
-        return page('product_web_download.html', download_content(value, spare(value)))
+        started = packages.started() if packages is not None else None
+        return page('product_web_download.html', download_content(value, spare(value), started and {**started, 'address': packages.STARTER}))
 
     @router.get('/download/verify', include_in_schema=False)
     async def verify_page(request: Request):

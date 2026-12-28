@@ -22,6 +22,9 @@ _ENVIRONMENTS = {"live": 0, "sandbox": 1}
 _API_ERROR = "WECHAT_IDENTITY_API_"
 # Errors about our own access or signature. Any other answer to a query means there is no such paid order.
 _OWN_ERRORS = {"-1", "40001", "40013", "40014", "42001", "45009", "45011", "48001", "61024", "268490003"}
+_KEY_REFUSED = "268490003"
+_BUSY = {"268490011", "268490012", "268490015"}
+_REFUNDED = {5, 8, 9, 10}
 _PAID = {2: "SUCCESS", 3: "SUCCESS", 4: "SUCCESS", 5: "REFUND", 7: "REFUND", 8: "REFUND", 9: "REFUND", 10: "REFUND", 6: "CLOSED"}
 
 
@@ -30,13 +33,18 @@ class VirtualPayment(WechatPayment):
     delivered: bool = False
 
 
+def _article(sku):
+    """WeChat allows 20 characters for the id of an article. A longer one is cut and marked, so that it stays unique."""
+    return sku if len(sku) <= 20 else f"{sku[:11]}-{hashlib.sha256(sku.encode()).hexdigest()[:8]}"
+
+
 def goods(sku, amount_fen):
     """The article to set up in WeChat for a SKU: its id, the number bought and the price of one."""
     if sku.startswith("CASH-"):
         if amount_fen % 100:
             raise WechatPayError("WECHAT_PAY_REJECTED")
         return "CASH", amount_fen // 100, 100
-    return sku.removesuffix("-RENEW") if sku.startswith("PROJECTS-") else sku, 1, amount_fen
+    return _article(sku.removesuffix("-RENEW") if sku.startswith("PROJECTS-") else sku), 1, amount_fen
 
 
 def _sign(key, message):
@@ -44,6 +52,8 @@ def _sign(key, message):
 
 
 class WechatVirtualPay:
+    pause = 1.0  # Seconds between two questions about an article.
+
     @classmethod
     def from_file(cls, path, client):
         try:
@@ -82,8 +92,67 @@ class WechatVirtualPay:
                 "paySig": _sign(self._app_key, "requestVirtualPayment&" + data), "signature": _sign(session_key, data)}
 
     async def _call(self, path, payload):
-        body = json.dumps(payload, separators=(",", ":"))
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return await asyncio.to_thread(self._client.mini_program_payment, path, body, _sign(self._app_key, path + "&" + body))
+
+    async def check(self):
+        """VIRTUAL_OK, or why WeChat refuses the key. WeChat offers no way to check the OfferID."""
+        try:
+            await self._call("/xpay/query_upload_goods", {"env": self._env})
+        except WechatIdentityError as error:
+            code = str(error).removeprefix(_API_ERROR)
+            if code == _KEY_REFUSED:
+                return "VIRTUAL_KEY"
+            if code == "268490021":
+                return "VIRTUAL_NOT_OPEN"
+            # WeChat checks the signature first, so these answers also prove the key.
+            return "VIRTUAL_OK" if code in _BUSY or code == "268490002" else "NO_ANSWER"
+        return "VIRTUAL_OK"
+
+    async def set_up(self, article, name, price_fen, picture):
+        """Creates an article in WeChat and releases it. WeChat works on one article at a time.
+
+        READY; EXISTS: WeChat has had this article before and may keep its old price; KEY, BUSY, FAILED or NO_ANSWER.
+        """
+        item = {"id": article, "name": name[:20], "price": price_fen, "remark": name, "item_url": picture}
+        try:
+            existed = False
+            for step, body in (("upload", item), ("publish", {"id": article})):
+                await self._call(f"/xpay/start_{step}_goods", {f"{step}_item": [body], "env": self._env})
+                state = await self._finished(step, article)
+                if state not in (1, 2):
+                    return "BUSY" if state is None else "FAILED"
+                existed |= state == 1
+        except WechatIdentityError as error:
+            code = str(error).removeprefix(_API_ERROR)
+            return "KEY" if code == _KEY_REFUSED else "BUSY" if code in _BUSY else "NO_ANSWER" if code == str(error) else "FAILED"
+        return "EXISTS" if existed else "READY"
+
+    async def _finished(self, step, article, attempts=12):
+        """How WeChat finished with this article: 1 existed before, 2 done, 3 failed. None: still working."""
+        for _ in range(attempts):
+            await asyncio.sleep(self.pause)
+            reply = await self._call(f"/xpay/query_{step}_goods", {"env": self._env})
+            items = reply.get(f"{step}_item")
+            for item in items if isinstance(items, list) else ():
+                if isinstance(item, dict) and item.get("id") == article and item.get(f"{step}_status") in (1, 2, 3):
+                    return item[f"{step}_status"]
+        return None
+
+    async def refunded(self, trade_no, payer):
+        """What WeChat has given back of an order so far, in fen."""
+        try:
+            reply = await self._call("/xpay/query_order", {"openid": payer, "env": self._env, "order_id": trade_no})
+        except WechatIdentityError:
+            raise WechatPayError("WECHAT_PAY_UNAVAILABLE") from None
+        order = reply.get("order")
+        if not isinstance(order, dict) or order.get("order_id") != trade_no:
+            raise WechatPayError("WECHAT_PAY_UNAVAILABLE")
+        total, left, status = order.get("order_fee"), order.get("left_fee"), order.get("status")
+        if type(total) is not int or type(left) is not int or not 0 <= left <= total:
+            raise WechatPayError("WECHAT_PAY_UNAVAILABLE")
+        # Nothing left counts only together with a refund: an order without one could show it as empty.
+        return total - left if left or status in _REFUNDED else 0
 
     async def query(self, trade_no, payer):
         """The state of an order, or None while WeChat knows no such order."""
