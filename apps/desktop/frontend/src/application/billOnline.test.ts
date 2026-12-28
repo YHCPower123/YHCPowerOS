@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hideCustomer, joinBillReviews, onlineBillReview, withoutDoubtfulBills, type OnlineBill } from './billOnline';
+import { hideCustomer, joinBillReviews, onlineBillReview, withoutDoubtfulBills, billRequests, type OnlineBill } from './billOnline';
 
 const read = (change: Partial<OnlineBill> = {}): OnlineBill => ({ meterNumber: '11238023', assetNumber: null, month: '2026-04',
   start: '2026-04-01', end: '2026-04-30', totalKwh: '27', bandKwh: [null, '12', '10', '5', null], bandPrices: [null, '1.1', '0.7', '0.3', null],
@@ -17,7 +17,7 @@ it('counts the same bill once and adds two parts of a month', () => {
   const same = joinBillReviews([review([read()]), review([read()], 'b.pdf')]);
   expect(same).toMatchObject({ pdfFiles: 2, duplicates: 1, meters: [{ number: '11238023', suffix: '8023', months: [{ month: '2026-04', totalKwh: '27' }] }] });
   const parts = joinBillReviews([review([read({ end: '2026-04-15' })]), review([read({ start: '2026-04-16', maxDemandKw: '4', bandPrices: [null, '1.10', '0.8', '0.3', null] })], 'b.pdf')]);
-  expect(parts.meters[0]!.months[0]).toMatchObject({ totalKwh: '54', bandKwh: [null, '24', '20', '10', null], bandPrices: [null, '1.1', null, '0.3', null],
+  expect(parts.meters[0]!.months[0]).toMatchObject({ totalKwh: '54', bandKwh: ['0', '24', '20', '10', '0'], bandPrices: [null, '1.1', '0.75', '0.3', null], notes: ['分几次结算，单价按电量平均'],
     maxDemandKw: '4', demandSources: [{ file: 'b.pdf' }], sources: [{ file: 'a.pdf', method: 'OCR' }, { file: 'b.pdf' }] });
   const conflict = joinBillReviews([review([read()]), review([read({ totalKwh: '28' })], 'b.pdf')]);
   expect(conflict.meters[0]!.months[0]!.checks).toEqual(['同一账期有两份账单，电量不一样']);
@@ -30,4 +30,24 @@ it('leaves doubtful bills to a person when nobody looks at the single numbers', 
   expect(sure.meters[0]!.months.map(row => row.month)).toEqual(['2026-04']);
   expect(sure.needsReview).toHaveLength(2);
   expect(withoutDoubtfulBills(sure)).toBe(sure);
+});
+
+it('adds settlements that share a day, and a band that only one of them has', () => {
+  const parts = joinBillReviews([review([read({ start: '2026-04-20', end: '2026-05-01', totalKwh: '30', bandKwh: [null, '12', '10', '5', '3'], bandPrices: [null, '1.1', '0.7', null, '0.2'] }),
+    read({ start: '2026-04-01', end: '2026-04-20', pages: [2] })])]);
+  expect(parts).toMatchObject({ duplicates: 0, meters: [{ months: [{ totalKwh: '57', bandKwh: ['0', '24', '20', '10', '3'], bandPrices: [null, '1.1', '0.7', null, '0.2'] }] }] });
+  expect(parts.meters[0]!.months[0]!.checks).toBeUndefined();
+});
+
+it('cuts a long document before a page with energy on it', () => {
+  const energy = { text: '正向有功(总)' }, more = { text: '说明' };
+  expect(billRequests([energy, more, energy, energy, more, energy, more]).map(pages => pages.length)).toEqual([5, 2]);
+  expect(billRequests(Array(13).fill({ image: 'x' })).map(pages => pages.length)).toEqual([6, 6, 1]);
+  expect(billRequests(Array(7).fill(more)).map(pages => pages.length)).toEqual([6, 1]);
+});
+
+it('hides the names a statement mentions beside the customer data', () => {
+  const text = hideCustomer('尊敬的 苏州示例化工有限公司：\n导出人员：张示例  导出时间：2026-05-02\n有功总  1200');
+  for (const name of ['苏州示例化工', '张示例']) expect(text).not.toContain(name);
+  expect(text).toContain('有功总  1200');
 });

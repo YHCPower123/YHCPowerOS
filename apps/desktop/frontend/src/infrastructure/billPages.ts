@@ -24,7 +24,8 @@ class ProgramFiles {
 
 /** The lines as they stand on the page; a PDF keeps its words in any order. */
 export function textLines(items: readonly Pick<TextItem, 'str' | 'transform' | 'width' | 'height'>[]): string {
-  const words = items.filter(item => item.str.trim()).map(item => ({ text: item.str, x: item.transform[4] as number,
+  // Watermarks run across the page; between the figures they would be taken for part of them.
+  const words = items.filter(item => item.str.trim() && Math.abs(item.transform[1] as number) <= Math.abs(item.transform[0] as number) * 0.02).map(item => ({ text: item.str, x: item.transform[4] as number,
     y: item.transform[5] as number, end: (item.transform[4] as number) + item.width, height: item.height || Math.abs(item.transform[3] as number) || 8 }));
   words.sort((a, b) => b.y - a.y);
   const lines: (typeof words)[] = [];
@@ -49,6 +50,13 @@ function canvasOf(width: number, height: number) {
   return { canvas, context };
 }
 
+/** Nothing on the page but a pale watermark. */
+function blank(canvas: HTMLCanvasElement): boolean {
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < data.length; i += 4) if (data[i]! + data[i + 1]! + data[i + 2]! < 450) return false;
+  return true;
+}
+
 /** `texts` holds the page texts when the whole PDF consists of readable text. */
 async function pdfPages(data: Uint8Array): Promise<{ pages: BillPage[]; texts?: string[] }> {
   const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -68,10 +76,12 @@ async function pdfPages(data: Uint8Array): Promise<{ pages: BillPage[]; texts?: 
         pages.push({ text: hideCustomer(text) });
         continue;
       }
+      const watermarked = !text.trim() && content.items.length > 0;
       const size = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: MAX_SIDE / Math.max(size.width, size.height) });
       const { canvas } = canvasOf(viewport.width, viewport.height);
       await page.render({ canvas, viewport }).promise;
+      if (watermarked && blank(canvas)) continue;
       pages.push({ image: canvas.toDataURL('image/jpeg', 0.85) });
     }
     return { pages, ...(texts.length === pages.length ? { texts } : {}) };

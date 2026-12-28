@@ -1,4 +1,4 @@
-import { Exact } from './economicDecimal';
+import { economicSum, Exact } from './economicDecimal';
 import type { BillZipMeter, BillZipMonth, BillZipReviewData } from './billZipIntake';
 
 /** A page as the online recognition gets it: a picture, or the text a file already holds. */
@@ -19,6 +19,8 @@ export interface OnlineBill {
   billingCapacityKva: string | null;
   pages: number[];
   checks: string[];
+  /** What was left out without making the energy doubtful. */
+  notes?: string[];
 }
 
 export interface BillFile { file: string; sha256: string; pages: BillPage[] }
@@ -26,7 +28,7 @@ export interface BillFile { file: string; sha256: string; pages: BillPage[] }
 /** Pages sent in one request. */
 export const BILL_PAGES_PER_REQUEST = 6;
 const HIDDEN = '（已隐去）';
-const PRIVATE_LABEL = '(?:结算户名|用户名称|客户名称|单位名称|户名|用电地址|联系地址|邮寄地址|地址|联系人|联系电话|手机号码?|电话|开户银行|开户行|银行账号|银行帐号|纳税人识别号|统一社会信用代码)';
+const PRIVATE_LABEL = '(?:结算户名|用户名称|客户名称|单位名称|户名|尊敬的|导出人员|抄表员|核算员|用电地址|联系地址|邮寄地址|地址|联系人|联系电话|手机号码?|电话|开户银行|开户行|银行账号|银行帐号|纳税人识别号|统一社会信用代码)';
 const PRIVATE_VALUE = new RegExp(`(${PRIVATE_LABEL}[ \\t]*(?:[：:][ \\t]*|[ \\t]+))(\\S.*?)(?=[ \\t]{2,}|[ \\t]+[^\\s：:]{2,12}[：:]|$)`, 'gmu');
 const COMPANY = /[\u4e00-\u9fffA-Za-z0-9（）()·]{2,40}(?:有限责任公司|股份有限公司|有限公司|集团公司|工厂|加工厂)/gu;
 const SUPPLIER = /电力|供电|电网|售电|配电/u;
@@ -45,6 +47,19 @@ export function hideCustomer(text: string): string {
     .replace(ADDRESS, place => SUPPLIER.test(place) ? place : HIDDEN);
 }
 
+/** Where to cut a long document: before a page with energy on it, so that a bill stays in one request. */
+export function billRequests(pages: readonly BillPage[]): BillPage[][] {
+  const requests: BillPage[][] = [];
+  const opens = (page: BillPage) => 'image' in page || /有功|用电量/u.test(page.text);
+  for (let first = 0; first < pages.length;) {
+    let end = Math.min(first + BILL_PAGES_PER_REQUEST, pages.length);
+    if (end < pages.length) for (let cut = end; cut > first + BILL_PAGES_PER_REQUEST / 2; cut--) if (opens(pages[cut]!)) { end = cut; break; }
+    requests.push(pages.slice(first, end));
+    first = end;
+  }
+  return requests;
+}
+
 /** Pages with text a person could read; anything else has to be looked at as a picture. */
 export function readableBillText(text: string): boolean {
   return text.replace(/\s/gu, '').length >= 40 && /电/u.test(text) && /\d/u.test(text);
@@ -60,7 +75,7 @@ function sameNumbers(one: BillZipMonth, other: BillZipMonth): boolean {
 }
 
 function overlapping(one: BillZipMonth, other: BillZipMonth): boolean {
-  return one.sources.some(a => other.sources.some(b => a.start <= b.end && b.start <= a.end));
+  return one.sources.some(a => other.sources.some(b => a.start === b.start || a.start < b.end && b.start < a.end));
 }
 
 function agreed<T>(one: T | null | undefined, other: T | null | undefined): T | null {
@@ -71,20 +86,38 @@ function samePrice(one: string | null | undefined, other: string | null | undefi
   return one != null && other != null && Exact.of(one).compare(other) === 0 ? one : null;
 }
 
+/** A band that is not on a bill had no energy, as long as the others make up its total. */
+function bandEnergy(row: BillZipMonth): (string | null)[] {
+  const known = row.bandKwh.filter(value => value != null);
+  return known.length && economicSum(known).compare(row.totalKwh) === 0 ? row.bandKwh.map(value => value ?? '0') : row.bandKwh;
+}
+
+/** What a kWh of a band cost over both parts. */
+function averagePrice(one: BillZipMonth, other: BillZipMonth, band: number): string | null {
+  const parts = [one, other].map(row => ({ energy: Exact.of(bandEnergy(row)[band] ?? '0'), price: row.bandPrices[band] ?? null }))
+    .filter(part => part.energy.compare('0') > 0);
+  if (!parts.length || parts.some(part => part.price === null)) return null;
+  return parts.reduce((sum, part) => sum.add(part.energy.mul(part.price!)), Exact.of('0')).div(parts.reduce((sum, part) => sum.add(part.energy), Exact.of('0'))).text(8);
+}
+
 /** Two bills for parts of one month. */
 function together(one: BillZipMonth, other: BillZipMonth): BillZipMonth {
   const demand = one.maxDemandKw != null && other.maxDemandKw != null
     ? Exact.of(one.maxDemandKw).max(other.maxDemandKw).text() : null;
   const capacity = samePrice(one.billingCapacityKva, other.billingCapacityKva);
   const checks = [...new Set([...one.checks ?? [], ...other.checks ?? []])];
+  const prices = one.bandPrices.map((_, i) => averagePrice(one, other, i));
+  const averaged = prices.some((price, i) => price !== null && [one, other].some(row => row.bandPrices[i] != null && Exact.of(row.bandPrices[i]!).compare(price) !== 0));
+  const notes = [...new Set([...one.notes ?? [], ...other.notes ?? [], ...(averaged ? ['分几次结算，单价按电量平均'] : [])])];
+  const bands = [bandEnergy(one), bandEnergy(other)] as const;
   return {
     month: one.month,
     totalKwh: Exact.of(one.totalKwh).add(other.totalKwh).text(),
-    bandKwh: one.bandKwh.map((value, i) => {
-      const added = other.bandKwh[i];
+    bandKwh: bands[0].map((value, i) => {
+      const added = bands[1][i];
       return value != null && added != null ? Exact.of(value).add(added).text() : null;
     }),
-    bandPrices: one.bandPrices.map((value, i) => samePrice(value, other.bandPrices[i])),
+    bandPrices: prices,
     sources: [...one.sources, ...other.sources],
     maxDemandKw: demand,
     demandSources: demand === null ? [] : [one, other].filter(row => Exact.of(row.maxDemandKw!).compare(demand) === 0)
@@ -94,6 +127,7 @@ function together(one: BillZipMonth, other: BillZipMonth): BillZipMonth {
     billingCapacityKva: capacity,
     billingCapacitySources: capacity === null ? [] : [...one.billingCapacitySources ?? [], ...other.billingCapacitySources ?? []],
     ...(checks.length ? { checks } : {}),
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -119,6 +153,7 @@ export function onlineBillReview(document: BillFile, bills: readonly OnlineBill[
         basicChargeMethod: bill.basicChargeMethod, billingCapacityKva: bill.billingCapacityKva,
         billingCapacitySources: bill.billingCapacityKva === null ? [] : sources,
         ...(checks.length ? { checks } : {}),
+        ...(bill.notes?.length ? { notes: bill.notes } : {}),
       }],
     });
   }

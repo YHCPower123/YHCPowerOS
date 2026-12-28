@@ -1,6 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import { askToSendBills } from '../application/billSend';
-import { BILL_PAGES_PER_REQUEST, emptyBillReview, hideCustomer, joinBillReviews, onlineBillReview,
+import { billRequests, emptyBillReview, hideCustomer, joinBillReviews, onlineBillReview,
   type BillFile, type BillPage, type OnlineBill } from '../application/billOnline';
 import type { readBillFiles, BillZipReviewData } from '../application/billZipIntake';
 import { aiFailure, type DesktopAiStatus } from '../application/homeConversation';
@@ -96,10 +96,10 @@ async function ask(pages: BillPage[], status: DesktopAiStatus): Promise<OnlineBi
 
 async function readOnline(document: BillFile, status: DesktopAiStatus): Promise<BillZipReviewData> {
   const bills: OnlineBill[] = [];
-  for (let first = 0; first < document.pages.length; first += BILL_PAGES_PER_REQUEST) {
-    const part = await ask(document.pages.slice(first, first + BILL_PAGES_PER_REQUEST), status);
-    const last = document.pages.length;
-    bills.push(...part.map(bill => ({ ...bill, pages: bill.pages.map(page => Math.min(page + first, last)) })));
+  let first = 0;
+  for (const pages of billRequests(document.pages)) {
+    const before = first, last = first += pages.length;
+    bills.push(...(await ask(pages, status)).map(bill => ({ ...bill, pages: bill.pages.map(page => Math.min(page + before, last)) })));
   }
   return joinBillReviews([onlineBillReview(document, bills)]);
 }

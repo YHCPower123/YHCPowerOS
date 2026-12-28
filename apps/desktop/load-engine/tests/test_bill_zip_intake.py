@@ -1,5 +1,6 @@
 from io import BytesIO
 from zipfile import ZipFile
+import re
 import unittest
 
 from yhc_load.bill_zip_intake import BillPage, inspect_archives, is_statement_auxiliary
@@ -78,6 +79,9 @@ class BillZipIntakeTests(unittest.TestCase):
         month, = result["meters"][0]["months"]
         self.assertEqual(month["billingCapacityKva"], "1250.00")
         self.assertEqual(month["billingCapacitySources"][0]["page"], 2)
+        by_line = summary.replace("功率因数标准 功率因数 调整系数 (18)调整电费\n", "(18)调整电费(元)\n功率因数标准 功率因数 调整系数\n")
+        result = inspect_archives(bill, lambda _: detail + "(17)市场化分摊总费用 0 0 120\n\f" + by_line)
+        self.assertEqual(result["meters"][0]["months"][0]["billingCapacityKva"], "1250.00")
         result = inspect_archives(bill, lambda _: detail + "\f" + summary)
         month, = result["meters"][0]["months"]
         self.assertIsNone(month["billingCapacityKva"])
@@ -98,6 +102,10 @@ class BillZipIntakeTests(unittest.TestCase):
         tampered = text.replace("1000321 正有功峰", "1000332 正有功峰")
         result = inspect_archives([archive(("a.pdf", b"%PDF-1"))], lambda _: tampered)
         self.assertIsNone(result["meters"][0]["assetNumber"])
+        # Taken line by line, the number stands above and below its row.
+        text = re.sub(r"仪表 (正有功[^\n]*)", r"002SG001\n\1\n1000321", original)
+        result = inspect_archives([archive(("a.pdf", b"%PDF-1"))], lambda _: text)
+        self.assertEqual(result["meters"][0]["assetNumber"], "002SG0011000321")
 
     def test_marks_ocr_source_and_refuses_page_with_unreliable_billing_lines(self):
         sample = archive(("scan.pdf", b"%PDF-1"), ("blurred.pdf", b"%PDF-2"))

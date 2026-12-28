@@ -22,6 +22,7 @@ AMOUNT = r"-?\d[\d,]*(?:\.\d+)?"
 ENERGY = re.compile(rf"(?m)^[ \t]*(?:\S+[ \t]*)?正有功[ \t]*(深谷|[尖峰平谷])[^\r\n]*?[ \t]+({AMOUNT})[ \t]*\r?$")
 METER = re.compile(r"计量点编号[：:]\s*([0-9A-Z]{4,64})")
 ASSET = re.compile(r"(?m)^[ \t]*([0-9A-Z]{4,64})(?:[ \t]*\r?\n[ \t]*([0-9A-Z]{4,64}))?[ \t]+正有功[ \t]*(?:深谷|[尖峰平谷])")
+WRAPPED_ASSET = re.compile(r"(?m)^[ \t]*([0-9A-Z]{4,64})[ \t]*\r?\n[ \t]*正有功[ \t]*(?:深谷|[尖峰平谷])[^\r\n]*\r?\n[ \t]*([0-9A-Z]{4,64})[ \t]*\r?$")
 DATES = re.compile(r"用电开始时间[：:]\s*(\d{8}).*?用电结束时间[：:]\s*(\d{8})", re.S)
 PRICE = re.compile(rf"\(\s*(\d+)\s*\)\s*(电能电费|输配电费|上网环节线损电费|系统运行费用)\((深谷|[尖峰平谷])\)\s+({AMOUNT})\s+({AMOUNT})\s+({AMOUNT})\s*$")
 JOINT_PRICE = re.compile(rf"\(\s*\d+\s*\)\s*(深谷|[尖峰平谷])\s+({AMOUNT})\s+({AMOUNT})\s+({AMOUNT})\s*$")
@@ -69,13 +70,15 @@ def is_statement_auxiliary(text):
 def is_fee_continuation(previous, following):
     return (is_statement_auxiliary(following) and not METER.search(following) and not DATES.search(following)
             and re.search(r"\(17\)\s*市场化分摊总费用[^\r\n]*\s*\Z", previous)
-            and re.match(r"\s*功率因数标准\s*功率因数\s*调整系数\s*\(18\)\s*调整电费", following))
+            and (re.match(r"\s*功率因数标准\s*功率因数\s*调整系数\s*\(18\)\s*调整电费", following)
+                 # Taken line by line, the units above and below the heading stand on lines of their own.
+                 or re.match(r"\s*\(18\)\s*调整电费[^\r\n]*\r?\n\s*功率因数标准\s*功率因数\s*调整系数", following)))
 
 
 def statement_asset(text):
     if "表计资产编号" not in text:
         return None
-    rows = [head + tail for head, tail in ASSET.findall(text)]
+    rows = [head + tail for head, tail in WRAPPED_ASSET.findall(text) or ASSET.findall(text)]
     if len(rows) >= 2 and len(set(rows)) == 1 and len(rows[0]) <= 64:
         return rows[0]
     return None

@@ -188,3 +188,24 @@ def test_the_user_pays_for_one_reading_and_never_for_nothing(tmp_path, monkeypat
     asyncio.run(run())
     # 默认规则：输入 9 元、输出 27 元每百万，乘 2，1 元 1000 点。
     assert settled == [("bill", True, 188), ("bill", True, 188), ("bill", True, 146), ("bill", True, 0)]
+
+
+def test_what_differs_between_the_provinces():
+    # One meter, two kinds of use: the bands are the sum of the rows, confirmed by the printed total.
+    shared = [{"kind": "BUNDLED", "band": band, "kwh": kwh, "rate": rate, "amount": amount} for band, kwh, rate, amount in (
+        ("峰", "600", "1.0481234567", "628.87"), ("平", "300", "0.6", "180"), ("平", "100", "0.8", "80"))]
+    for taken in ([None] * 5, [None, "600", "300", None, None]):
+        result = read(meterNumber="3200000000000-1", totalKwh="1000", bandKwh=taken, charges=shared)
+        assert result["checks"] == [] and result["bandKwh"] == [None, "600", "400", None, None]
+        assert result["bandPrices"][1:3] == ["1.04812346", "0.65"]
+    # A later correction inside the amount: the energy stands, the price is left out and named.
+    corrected = [{"kind": "BUNDLED", "band": band, "kwh": kwh, "rate": "0.90000", "amount": amount} for band, kwh, amount in (("峰", "700", "600"), ("平", "500", "450"))]
+    result = read(bandKwh=[None, "700", "500", None, None], charges=corrected)
+    assert result["checks"] == [] and result["notes"] == ["峰段的电价和电费对不上，单价没有采用"]
+    assert result["bandPrices"][1:3] == [None, "0.90000"]
+    # Part of a month, ending on the first day of the next, belongs to the month printed on the bill.
+    result = read(start="2026-04-20", end="2026-05-01", billMonth="2026-04")
+    assert (result["month"], result["checks"]) == ("2026-04", [])
+    # The demand that is charged stands in a column named capacity.
+    result = read(maxDemandKw="2400", basicChargeMethod="CAPACITY", billingCapacityKva="2400.0")
+    assert result["basicChargeMethod"] == "DEMAND" and result["billingCapacityKva"] is None

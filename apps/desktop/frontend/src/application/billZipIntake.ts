@@ -34,6 +34,8 @@ export interface BillZipMonth {
   billingCapacitySources?: BillSource[];
   /** What the online recognition could not confirm, in plain words. */
   checks?: string[];
+  /** What the user may want to know, without a reason to doubt the bill. */
+  notes?: string[];
 }
 
 export interface BillZipMeter {

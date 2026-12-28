@@ -35,6 +35,7 @@ const candidate = computed(() => {
   return meter.value && months.length ? { ...meter.value, months } : undefined;
 });
 const doubts = computed(() => candidate.value?.months.flatMap(row => (row.checks ?? []).filter(check => meter.value?.number || !check.includes('计量点编号')).map(check => `${row.month} ${check}`)) ?? []);
+const notes = computed(() => candidate.value?.months.flatMap(row => (row.notes ?? []).map(note => `${row.month} ${note}`)) ?? []);
 const bands = ['尖', '峰', '平', '谷', '深谷'];
 
 async function recognize(files: File[], accept: () => void) {
@@ -114,6 +115,7 @@ async function apply() {
           <ul v-if="doubts.length" class="bill-ai-doubts" role="status" aria-label="需要核对">
             <li v-for="doubt in doubts" :key="doubt">{{ doubt }}，请对照原件，填入后可以修改。</li>
           </ul>
+          <p v-for="note in notes" :key="note">{{ note }}。</p>
           <button type="button" data-apply-bill-ai :disabled="busy" @click="apply">填入录入表单</button>
         </div>
       </template>
