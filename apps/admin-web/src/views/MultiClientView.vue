@@ -73,6 +73,8 @@ function take(value: ClientPrograms) {
   if (!limits.value) { const { enabled, account, address, gigabytes, updates, installs } = value.desktop.limits; limits.value = { enabled, account, address, gigabytes, updates, installs }; }
   if (running.value) followed.value = true;
   if (open && (running.value || miniRunning.value || value.checking || value.desktop.storage.state === 'RUNNING')) timer = setTimeout(follow, 2000);
+  // A newer version is made without anybody at this page.
+  else if (open && value.desktop.automatic === 'ON' && value.desktop.outdated) timer = setTimeout(follow, 15_000);
 }
 async function follow() {
   try { take(await clientPrograms.load()); }
@@ -82,7 +84,11 @@ async function run(work: () => Promise<ClientPrograms>, done = '') {
   if (busy.value) return;
   busy.value = true; error.value = notice.value = '';
   try { take(await work()); notice.value = done; if (done) settings.value++; }
-  catch (failure) { error.value = failure instanceof Error ? failure.message : '操作没有完成，请稍后重试。'; }
+  catch (failure) {
+    error.value = failure instanceof Error ? failure.message : '操作没有完成，请稍后重试。';
+    // It began by itself meanwhile: its progress says more than a refusal.
+    if (error.value === reason('DESKTOP_JOB_RUNNING')) { await follow(); if (running.value) error.value = ''; }
+  }
   finally { busy.value = false; asking.value = null; }
 }
 const confirm = () => asking.value === 'publish' ? run(() => clientPrograms.publish(target.value!.id), '已发布到下载页。')
@@ -163,9 +169,9 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
         <p v-if="running" role="status" data-running>{{ progress }}。可以离开这个页面，不影响生成。</p>
         <progress v-if="running" :value="job!.percent ?? undefined" max="100" aria-label="生成进度"></progress>
         <p v-else-if="job && (followed || job.state === 'FAILED')" class="notice" :class="{ error: job.state === 'FAILED' }" role="status" data-result>
-          {{ job.state === 'FAILED' ? reason(job.message ?? '') : '主程序已生成。请先下载完整安装包，在电脑上装一次，没有问题再发布。发布后，小安装程序下载的就是这一份。' }}</p>
+          {{ job.state === 'FAILED' ? `${reason(job.message ?? '')}${job.retryAt ? `${/[。！？]$/.test(reason(job.message ?? '')) ? '' : '。'}${beijing(job.retryAt)} 会自动再试，不用操作，也可以现在点“生成桌面端”。` : ''}` : '主程序已生成。请先下载完整安装包，在电脑上装一次，没有问题再发布。发布后，小安装程序下载的就是这一份。' }}</p>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-        <p v-if="desktop.outdated && !running">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : desktop.outdated === 'SIGNATURE' ? '已填写代码签名的证书，重新生成后安装包才会带签名。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
+        <p v-if="desktop.outdated && !running && !job?.retryAt">{{ desktop.outdated === 'VERSION' ? '桌面程序有新版本，可以重新生成。' : desktop.outdated === 'SIGNATURE' ? '已填写代码签名的证书，重新生成后安装包才会带签名。' : '本站的名称、LOGO 或网址已经改过，重新生成后才会用在安装包里。' }}</p>
 
         <div v-if="asking" class="confirm" role="group" :aria-label="asking === 'publish' ? '确认发布' : '确认退回'">
           <p v-if="asking === 'publish'">发布后，小安装程序和备用下载都换成 {{ target!.version }}，更新包同时发布：已经安装的用户会收到更新公告，在软件里点一下就能升级，项目、数据和登录都会保留。0.1.98 及更早的软件还不能在软件里升级，要重新下载安装一次。网盘里的完整安装包不会自动更换，需要您另外上传。<template v-if="target!.id !== desktop.package?.id">这不是最新的一个：已经装了更新版本的用户不受影响，以后有新版本也先由您发布一次，才会再自动更新。</template></p>

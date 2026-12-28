@@ -320,3 +320,18 @@ it('says whose signature the installer carries and when the certificate ends', a
   expect(page.get('[data-signing]').text()).toContain('还剩 10 天');
   expect(page.get('[data-package]').text()).toContain('已签名');
 });
+
+it('shows the generation that began by itself instead of a refusal, and when a broken download goes on', async () => {
+  const job = { state: 'FAILED', step: null, version: null, percent: null, received: null, message: '桌面程序下载中断了，已经下载好的部分都留着', retryAt: '2026-12-28T02:30:00Z' };
+  const failed = { ...idle, desktop: { ...none, package: made, published: made, automatic: 'ON', outdated: 'VERSION', job } };
+  const going = { ...failed, desktop: { ...failed.desktop, job: { ...job, state: 'RUNNING', step: 'DOWNLOAD', version: '0.2.42', percent: 37, message: null } } };
+  server([failed, new Response(JSON.stringify({ detail: 'DESKTOP_JOB_RUNNING' }), { status: 409 }), going]);
+  const page = show('desktop'); await flushPromises();
+  expect(page.get('[data-result]').text()).toContain('都留着。2026/12/28 10:30:00 会自动再试');
+  expect(page.text()).not.toContain('可以重新生成');
+  await page.get('[data-generate]').trigger('click'); await flushPromises();
+  expect(page.get('[data-running]').text()).toContain('正在下载桌面程序 0.2.42 37%');
+  expect(page.find('[role=alert]').exists()).toBe(false);
+  expect(page.find('[data-result]').exists()).toBe(false);
+  page.unmount();
+});

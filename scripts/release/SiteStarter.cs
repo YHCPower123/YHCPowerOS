@@ -14,6 +14,11 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+// Shown in the properties of the file. The version is that of this small program, not of the desktop program.
+[assembly: AssemblyTitle("桌面端安装程序")]
+[assembly: AssemblyProduct("YHCPowerOS")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 // The small installer of a website: it fetches the program from that website and starts the installer inside.
 // The website writes its address and name over the resource "YHCPowerOS.Starter" and then signs this file

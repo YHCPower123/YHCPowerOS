@@ -75,10 +75,11 @@ TRIAL_SECONDS, LINK_SECONDS = 2 * 60 * 60, 2 * 60  # A visitor's download begins
 RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download settings that describes the installer
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
 AUTOMATIC_SECONDS, RETRY_SECONDS = 5 * 60, 6 * 60 * 60
+DOWNLOAD_PAUSES = 3 * 60, 10 * 60, 30 * 60, 60 * 60  # a download goes on where it broke off, so it is tried again soon
 
 
-def moment() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def moment(at: float | None = None) -> str:
+    return datetime.fromtimestamp(time() if at is None else at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _logo(program: Path) -> bytes:
@@ -436,6 +437,7 @@ class DesktopWork:
         self.updater, self.packages, self.environment = updater, packages, environment
         self.job: dict | None = None
         self.task: asyncio.Task | None = None
+        self.misses, self.pause_until = 0, 0.0
 
     @property
     def program(self) -> Path | None:
@@ -517,6 +519,10 @@ class DesktopWork:
             code = str(problem)
         except (OSError, ValueError, KeyError):
             code = "DESKTOP_PACK_FAILED"
+        # What is made by itself waits before the next attempt; a failed signature is not repeated quickly.
+        broken = code and self.job["step"] == "DOWNLOAD"
+        self.misses = self.misses + 1 if broken else 0
+        self.pause_until = time() + (DOWNLOAD_PAUSES[min(self.misses, len(DOWNLOAD_PAUSES)) - 1] if broken else RETRY_SECONDS) if code else 0
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
 
     def _starter(self, certificate) -> None:
@@ -561,7 +567,7 @@ class DesktopWork:
         return {name: Path(path) for name, path in json.loads((folder / "files.json").read_text(encoding="utf-8")).items()}
 
     async def _arrival(self, request: str) -> None:
-        until = time() + WAIT_SECONDS
+        until, seen = time() + WAIT_SECONDS, None
         while time() < until:
             status = self.updater.read()
             if status["state"] != "READY":
@@ -572,6 +578,8 @@ class DesktopWork:
                     return
                 if job["state"] == "FAILED":
                     raise Problem(job.get("message") or "DESKTOP_PACK_FAILED")
+                if (job.get("version"), job.get("percent")) != seen:  # A slow line may take hours, as long as it moves.
+                    until, seen = time() + WAIT_SECONDS, (job.get("version"), job.get("percent"))
                 self.job.update(version=job.get("version"), percent=job.get("percent"), received=job.get("received"))
             await asyncio.sleep(FOLLOW_SECONDS)
         raise Problem("DESKTOP_PACK_FAILED")
@@ -621,6 +629,8 @@ class DesktopWork:
 
     def view(self) -> dict:
         job = self.job  # Before the packages: a job that has ended must not be shown without its package.
+        if job and job["state"] == "FAILED" and self.due():
+            job = {**job, "retryAt": moment(self.pause_until)}
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
         desktop, published = status.get("desktop") or {}, state["published"] or {}
         available = desktop.get("available") or loaded
@@ -708,18 +718,17 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
 
     async def keep_new() -> None:
         while True:
-            pause = AUTOMATIC_SECONDS
             try:
-                if work.due():
-                    pause = AUTOMATIC_SECONDS if await renew() else RETRY_SECONDS
+                if time() >= work.pause_until and work.due():
+                    await renew()
             except asyncio.CancelledError:
                 raise
             except HTTPException:  # The updater is busy with something else.
                 pass
             except Exception:
                 logging.getLogger(__name__).exception("The desktop installer could not be renewed")
-                pause = RETRY_SECONDS
-            await asyncio.sleep(pause)
+                work.pause_until = time() + RETRY_SECONDS
+            await asyncio.sleep(min(AUTOMATIC_SECONDS, max(5, work.pause_until - time())) if work.pause_until > time() else AUTOMATIC_SECONDS)
 
     if background and packages.base is not None and updater.base is not None:
         keeper: list[asyncio.Task] = []

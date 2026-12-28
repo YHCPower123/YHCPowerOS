@@ -11,7 +11,9 @@ export type DesktopCountry = Readonly<{ code: string; name: string; supported: b
 export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: string; name: string; origin: string; fileName: string; sizeBytes: number; sha256: string; createdAt: string; by: string;
   /** The company whose certificate signed it. */
   signedBy: string | null }>;
-export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'DATA' | 'SIGN' | 'PACK' | null; version?: string | null; percent: number | null; received: string | null; message: string | null }>;
+export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'DATA' | 'SIGN' | 'PACK' | null; version?: string | null; percent: number | null; received: string | null; message: string | null;
+  /** When the site tries again by itself. */
+  retryAt?: string }>;
 export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
 /** `trialOnly`: made by a test site. `changed`: address, name, app id or program differ from what was uploaded. */
 export type MiniProgram = Readonly<{ ready: boolean; appId: string | null; uploadKey: boolean; trialOnly: boolean; version: string | null;

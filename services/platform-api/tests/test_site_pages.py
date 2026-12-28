@@ -164,6 +164,7 @@ def test_the_net_disks_say_which_version_they_hold():
     noted = download_content({**value, 'note': '内有<新能源>学习资料', 'channels': [*channels[:2], {**channels[2], 'enabled': True, 'url': 'https://drive.weixin.qq.com/s'}, channels[3]]}, None)
     assert noted.count('<br>内有&lt;新能源&gt;学习资料') == 2 and noted.count('class="channel"') == 3
     small = download_content(value, None, {'sizeBytes': 90 * 1024, 'address': '/api/v2/desktop-setup'})
+    assert '发布者' not in small and '发布者是“晴天&lt;公司&gt;”' in download_content(value, None, {'sizeBytes': 1, 'address': '/', 'signedBy': '晴天<公司>'})
     assert small.index('只有 90 KB，推荐使用') < small.index('百度网盘') < small.index('可以从网盘下载完整安装包') and small.count('class="channel"') == 3
     assert [row['id'] for row in downloads.behind(value)] == ['baidu'] and downloads.behind(CONTENT) == []
     class Quiet:

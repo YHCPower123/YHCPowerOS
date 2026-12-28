@@ -43,6 +43,7 @@ SPEED_KEPT = 1800
 CHECK_EVERY = 3600
 DESKTOP_EVERY = 600  # 桌面程序比网站晚做好约半小时，所以查得勤一些；没有新版本时只问一下编号
 LOOK = 12  # 秒。连接、测速各最多等这么久，两条线路同时进行
+RETRIES = (10, 30, 60)  # 秒。桌面程序下载断了，隔这么久再接着下载；中间有进展就重新算
 STALLED = 45  # 秒。下载时这么久没有任何进展就换线路
 POLL = 2
 KEEP, MEASURE_EVERY = 5, 600  # 没有设定时留几个旧版本；多久看一次硬盘占用
@@ -519,9 +520,56 @@ class Updater:
             git("init", "-q", "--bare", folder)
         for place, _, names in os.walk(folder):
             for name in names:
-                if name.endswith(".lock"):
+                if name.endswith(".lock") or name.startswith("tmp_"):  # 上次中断时没有收完的
                     os.unlink(place + "/" + name)
         return folder
+
+    def fetch_desktop(self, folder, keys, branch, commit, progress):
+        """先取文件目录，再把还缺的文件一批一批取来。断了只丢正在下载的那一批，已经取到的不再下载。"""
+        def take(*wanted, refs=(), told=None):
+            for key in keys:
+                self.using = key
+                try:
+                    # 说明这个仓库可以缺文件，git 才肯只取一部分
+                    git("-c", "remote.line.url=" + self.addresses[key], "-c", "remote.line.promisor=true", "-c", "remote.line.partialclonefilter=blob:none",
+                        *(("-c", "fetch.negotiationAlgorithm=noop") if wanted else ()), "fetch", "--progress", "--no-tags", "--force", "--no-write-fetch-head",
+                        "--filter=blob:none", *(() if wanted else ("--depth", "1")), "line", *wanted, *refs, folder=folder, limit=3600, progress=told or (lambda percent, size: None))
+                except (Unreachable, OSError):
+                    self.lines[key]["state"] = "DOWN"
+                    continue
+                if wanted or git("rev-parse", "refs/next/desktop", folder=folder).decode().strip() == commit:
+                    return
+            raise Unreachable("fetch")
+
+        def missing():
+            return {row[1:] for row in git("rev-list", "--objects", "--no-object-names", "--missing=print", commit, folder=folder).decode().split() if row.startswith("?")}
+
+        known = re.search(rb"(\d+)\.(\d+)", git("--version"))
+        if not known or (int(known[1]), int(known[2])) < (2, 30):  # 太旧的 git 不会分批，只能整个取
+            return self.fetch(folder, keys, branch, commit, progress=progress)
+        take(refs=("refs/heads/%s:refs/next/desktop" % branch,))
+        wanted, large, small = missing(), [], []
+        for line in git("ls-tree", "-r", "-z", commit, folder=folder).split(b"\0")[:-1]:
+            head, name = line.split(b"\t", 1)
+            identity = head.split()[2].decode()
+            if identity in wanted:
+                wanted.remove(identity)
+                (large if b".part" in name or name.startswith(b"patches/") else small).append(identity)
+        batches = [[identity] for identity in large] + [small[at:at + 12] for at in range(0, len(small), 12)]
+        for index, batch in enumerate(batches):
+            for pause in (*RETRIES, None):
+                try:
+                    take(*batch, told=lambda percent, size: progress((index * 100 + percent) // len(batches), None))
+                    break
+                except Unreachable:
+                    if pause is None:
+                        raise
+                    time.sleep(pause)
+        if missing():
+            raise Unreachable("fetch")
+        git("update-ref", "refs/heads/" + branch, commit, folder=folder)
+        git("update-ref", "-d", "refs/next/desktop", folder=folder)
+        return commit
 
     def check_desktop(self, keys):
         """只看有没有新的桌面程序。看不到不影响网站的更新。"""
@@ -574,7 +622,7 @@ class Updater:
                 # 先走已经有这个版本的线路：另一边可能还没有同步到
                 keys, before = sorted(self.order(), key=lambda key: self.desktop_heads.get(key) != self.desktop_head), {key: dict(row) for key, row in self.lines.items()}
                 try:
-                    commit = self.fetch(store, keys, branch, wanted, progress=progress)
+                    commit = self.fetch_desktop(store, keys, branch, wanted, progress)
                 except Unreachable:
                     # 刚好又发布了新版本时，原来那一份已经取不到，改为下载新的
                     self.both(self.look)
@@ -609,7 +657,7 @@ class Updater:
         except Refused as reason:
             message = str(reason)
         except Unreachable:
-            message = "桌面程序没有下载完整，请稍后再试"
+            message = "桌面程序下载中断了，已经下载好的部分都留着"
         except (OSError, ValueError, subprocess.SubprocessError) as reason:
             message = "更新助手没有完成：%s" % type(reason).__name__
         shutil.rmtree(folder, ignore_errors=True)

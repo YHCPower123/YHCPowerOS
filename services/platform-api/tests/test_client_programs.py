@@ -194,6 +194,38 @@ def test_the_desktop_announces_a_version_that_only_this_server_offers(site):
     assert asyncio.run(notice.current())["notice"]["version"] == CONTENT["version"]
 
 
+def test_a_broken_download_is_soon_tried_again_by_itself(site, monkeypatch):
+    monkeypatch.setattr(client_programs, "AUTOMATIC_SECONDS", .02)
+    site.report(current="1.2.3")
+    site.program()
+    first = site.generate()["package"]
+    asked = []
+    (site.updater / "requests").mkdir(exist_ok=True)
+
+    async def broken(work, request):
+        asked.append(request)
+        (site.updater / "requests/request.json").unlink(missing_ok=True)
+        raise client_programs.Problem("下载中断了")
+    with site.client as client:
+        client.post(f"{PREFIX}/desktop/packages/{first['id']}/publish")
+        monkeypatch.setattr(client_programs.DesktopWork, "_arrival", broken)
+        site.report(current="1.3.0", available={"version": "1.3.0", "release": "b" * 7})
+        for _ in range(150):
+            job = client.get(PREFIX).json()["desktop"]["job"]
+            if job["state"] == "FAILED":
+                break
+            time.sleep(.02)
+        wait = client_programs.datetime.strptime(job["retryAt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=client_programs.timezone.utc).timestamp() - time.time()
+        assert job["message"] == "下载中断了" and 120 < wait <= 180 and len(asked) == 1
+        monkeypatch.setattr(client_programs, "DOWNLOAD_PAUSES", (0,))
+        assert client.post(PREFIX + "/desktop/generate").status_code == 200  # by hand at once, and then again by itself
+        for _ in range(150):
+            if len(asked) > 2:
+                break
+            time.sleep(.02)
+        assert len(asked) > 2
+
+
 def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatch):
     site = Site(tmp_path, monkeypatch, "dev")
     site.program()
