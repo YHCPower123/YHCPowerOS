@@ -46,7 +46,7 @@ const shown = computed(() => configSections.filter(row => row.key !== 'publish' 
 const accounts = (group: ConfigGroup, section: string): Part[] => shown.value.filter(row => row.group === group).map(row => {
   const source = config.value?.sections[row.key].source;
   return { key: row.key, title: row.title, icon: row.icon, text: row.use, section,
-    ...(source === 'ADMIN' ? { state: '已设置' } : source === 'SERVER' ? { state: '使用服务器上的文件' } : source ? { state: '未设置' } : {}) };
+    ...(source === 'ADMIN' ? { state: '已设置' } : source === 'SERVER' ? { state: '使用服务器上的文件' } : config.value?.sections[row.key].values.number ? { state: '已设置' } : source ? { state: '未设置' } : {}) };
 });
 const files = computed(() => Object.keys(config.value?.sections.verification.values ?? {}).length);
 const { part, parts, openPart } = usePageParts(() => [

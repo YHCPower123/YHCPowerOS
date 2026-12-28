@@ -69,6 +69,7 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
                 # What the QR code says, or the secret in it. Shorter ones are Certum's codes for activating a phone.
                 Field("secret", r"otpauth://totp/[ -~]*[?&]secret=[A-Za-z2-7]{26,256}(=|%3D)*(&[ -~]*)?|[A-Za-z2-7]{26,256}=*", secret=True)),
     "publish": (Field("token", r"github_pat_[A-Za-z0-9_]{40,300}", secret=True),),  # read by stable_publish.py, only on the author's test site
+    "filing": (Field("number", r"[\u4e00-\u9fa5]ICP[备证][0-9]{6,12}号(-[0-9]{1,4})?"),),  # shown at the foot of the web pages, see site_brand.py
     "verification": (),  # File names and their contents, which are public anyway.
 }
 
@@ -213,6 +214,8 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
     if section == "loginCode":
         # The released mini program belongs to the production site, and WeChat opens no other one by a link.
         return {"YHCPOWER_LOGIN_LINK": "1"} if production and value["way"] == "link" else {}
+    if section == "filing":
+        return {"YHCPOWER_ICP_NUMBER": value["number"]}
     if section in ("miniUpload", "storage", "signing", "publish"):
         return {}
     if section == "sms":

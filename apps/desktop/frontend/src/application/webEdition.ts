@@ -24,6 +24,9 @@ export function usableOnWeb(screen: ScreenId): boolean {
 }
 
 export const desktopDownloadUrl = import.meta.env.VITE_DESKTOP_DOWNLOAD_URL || '/download';
+export const introductionUrl = '/about';
+/** The ICP filing number of this website, when it has one (server: site_brand.py). */
+export const filingNumber = () => document.querySelector<HTMLMetaElement>('meta[name=site-icp]')?.content.trim() || null;
 
 /** Opens the "download the desktop app or order a custom edition" dialog. */
 export type WebGuide = (feature: string) => void;

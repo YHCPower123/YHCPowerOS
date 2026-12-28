@@ -1058,7 +1058,7 @@ def create_app(
             from .energy_fleet.routes import attach as attach_energy_fleet
             attach_energy_fleet(app, access_gate)
     from .request_guard import RequestGuard
-    from .site_brand import BrandedPages
-    app.add_middleware(BrandedPages)
+    from .site_brand import BrandedPages, filing_number
+    app.add_middleware(BrandedPages, filing=filing_number())
     app.add_middleware(RequestGuard)
     return app

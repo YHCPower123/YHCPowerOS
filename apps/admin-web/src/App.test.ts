@@ -159,13 +159,22 @@ describe("Admin menu", () => {
 
   it("shows staff only what they maintain", async () => {
     const wrapper = await renderWithFetch(admin(STAFF).mock);
-    expect(wrapper.findAll("nav button").map(button => button.text())).toEqual(["首页", "能力包与插件", "测算规则", "系统管理"]);
+    expect(wrapper.findAll("nav button").map(button => button.text())).toEqual(["首页", "能力包与插件", "系统管理"]);
     await groupButton(wrapper, "plugins").trigger("click");
     const cards = wrapper.findAll("[data-group-cards] [data-page]").map(card => card.attributes("data-page"));
     expect(cards).toContain("params-pv");
+    expect(cards).toContain("rule-capacity");
     expect(cards).not.toContain("companies");
     await groupButton(wrapper, "system").trigger("click");
     expect(wrapper.get("h1").text()).toBe("发布与同步");
+    wrapper.unmount();
+  });
+
+  it("opens the old address of the calculation rules at the capability packages", async () => {
+    history.replaceState(null, "", "#/all-rules");
+    const wrapper = await renderWithFetch(admin(OWNER).mock);
+    expect(wrapper.get("h1").text()).toBe("能力包与插件");
+    expect(wrapper.findAll("[data-group-cards] h2").map(title => title.text())).toEqual(["模拟测算", "收益分析", "测算规则", "方案、识别与 AI"]);
     wrapper.unmount();
   });
 

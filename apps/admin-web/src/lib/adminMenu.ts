@@ -59,9 +59,17 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'params-coupled', role: 'RULES', icon: 'coupling', text: '多种设备一起测算时共用的参数', section: '模拟测算', tools: ['coupling'],
       title: '组合项目参数', help: ['光伏、储能、风电等一起测算时共用的年限、折现率、供电优先顺序和流动资金。', draftFirst] },
     { key: 'finance', role: 'RULES', icon: 'finance', text: '增值税、所得税、附加税等税率', section: '收益分析', tools: ['finance'],
-      title: '财务税率', help: ['增值税、所得税、附加税等税率。所得税分档界限在“测算规则”的“消纳、税率分档与核对”里。', draftFirst] },
+      title: '财务税率', help: ['增值税、所得税、附加税等税率。所得税分档界限在同一栏的“消纳、税率分档与核对”里。', draftFirst] },
     { key: 'optimization', role: 'RULES', icon: 'optimization', text: '寻找最佳容量时每次变动多少', section: '收益分析', tools: ['optimization'],
       title: '寻优与敏感性', help: ['寻找最佳容量时每次变动多少，以及对哪些设备生效。', draftFirst] },
+    { key: 'rule-capacity', role: 'RULES', icon: 'charging', text: '变压器、受电上限和升压站的大小', section: '测算规则',
+      title: '用电与接入容量', help: ['按用电量推算工商业变压器和户用受电上限，按装机容量推算集中式升压站。', oldProjects] },
+    { key: 'rule-month-energy', role: 'RULES', icon: 'load', text: '按月份权重推算其他月份的用电量', section: '测算规则',
+      title: '单月用电量推全年', help: ['用户只填一个月用电量时，按这里的月份权重推算其他月份。', oldProjects] },
+    { key: 'rule-month-price', role: 'RULES', icon: 'price', text: '按各省规则推算全年分时电价', section: '测算规则',
+      title: '单月电价推全年', help: ['用户只填一个月电价时，按各省的峰谷比例和各月费用推算全年电价。', oldProjects] },
+    { key: 'rule-measures', role: 'RULES', icon: 'finance', text: '消纳档位、所得税分档和核对误差', section: '测算规则',
+      title: '消纳、税率分档与核对', help: ['消纳比例档位、所得税分档界限、电费单核对误差和储能最低价差。', oldProjects] },
     { key: 'proposal-templates', role: 'CONTENT', icon: 'proposal', text: '用户导出方案时可以选择的模板', section: '方案、识别与 AI', tools: ['proposal'],
       title: '方案模板', help: ['用户导出方案时可以选择的模板。', draftFirst] },
     { key: 'companies', role: 'CONTENT', icon: 'company', text: '企业简介、案例、标志和业务员名片', section: '方案、识别与 AI', tools: ['company'],
@@ -70,16 +78,6 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '资料识别规则', help: ['从用户上传的负荷表和电费单里读取哪些内容，以及单位怎么换算。', draftFirst] },
     { key: 'ai-rules', role: 'CONTENT', icon: 'message', text: 'AI 回答的角色、语气和参考范围', section: '方案、识别与 AI',
       title: 'AI 问答规则', help: ['AI 回答问题时的角色、语气和参考范围。', draftFirst] },
-  ] },
-  { key: 'rules', title: '测算规则', icon: 'finance', pages: [
-    { key: 'rule-capacity', role: 'RULES', icon: 'charging', text: '变压器、受电上限和升压站的大小',
-      title: '用电与接入容量', help: ['按用电量推算工商业变压器和户用受电上限，按装机容量推算集中式升压站。', oldProjects] },
-    { key: 'rule-month-energy', role: 'RULES', icon: 'load', text: '按月份权重推算其他月份的用电量',
-      title: '单月用电量推全年', help: ['用户只填一个月用电量时，按这里的月份权重推算其他月份。', oldProjects] },
-    { key: 'rule-month-price', role: 'RULES', icon: 'price', text: '按各省规则推算全年分时电价',
-      title: '单月电价推全年', help: ['用户只填一个月电价时，按各省的峰谷比例和各月费用推算全年电价。', oldProjects] },
-    { key: 'rule-measures', role: 'RULES', icon: 'finance', text: '消纳档位、所得税分档和核对误差',
-      title: '消纳、税率分档与核对', help: ['消纳比例档位、所得税分档界限、电费单核对误差和储能最低价差。', oldProjects] },
   ] },
   { key: 'products', title: '产品管理', icon: 'product', pages: [
     { key: 'products', role: 'PRODUCTS', icon: 'product', text: '组件、逆变器、储能、风机等的参数和价格', tools: ['rooftop-visual'],
@@ -183,8 +181,8 @@ export const adminMenu: readonly MenuGroup[] = [
   ] },
 ];
 
-/** Pages that moved into another one; their old addresses still open. */
-export const movedPages: Readonly<Record<string, string>> = { settings: 'site-config' };
+/** Pages and groups that moved into another one; their old addresses still open. */
+export const movedPages: Readonly<Record<string, string>> = { settings: 'site-config', 'all-rules': 'all-plugins' };
 export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(page => [page.key, { ...page, group }] as const)));
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */

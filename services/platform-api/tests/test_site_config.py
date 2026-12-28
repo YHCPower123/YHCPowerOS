@@ -187,3 +187,16 @@ def test_the_key_for_payment_in_the_mini_program_is_checked_with_the_saved_mini_
     empty = admin({**site, "YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR": "/nonexistent"})
     assert empty.post(f"{PREFIX}/virtualPay/validate").json() == {"result": "VIRTUAL_MINI_MISSING"}
     assert WechatVirtualPay.pause > 0
+
+
+def test_the_filing_number_of_the_site(site, tmp_path):
+    client = admin(site)
+    assert client.get(PREFIX).json()["sections"]["filing"] == {"source": "NONE", "values": {}, "kept": []}
+    for wrong in ("12345678", "<b>京ICP备12345678号", "京ICP备12345678"):
+        assert save(client, "filing", {"number": wrong}, 0).json()["detail"] == "SITE_CONFIG_INPUT:number"
+    assert save(client, "filing", {"number": " 京ICP备12345678号-1 "}, 0).status_code == 200
+    assert started(site, tmp_path)[1]["YHCPOWER_ICP_NUMBER"] == "京ICP备12345678号-1"
+    ours = admin({**site, "YHCPOWER_PRODUCT_WEB_ORIGIN": "https://yhcpower.com"})
+    assert ours.get(PREFIX).json()["sections"]["filing"]["values"] == {"number": "京ICP备12345678号-1"}
+    ours.delete(f"{PREFIX}/filing?expectedRevision=1")
+    assert ours.get(PREFIX).json()["sections"]["filing"] == {"source": "NONE", "values": {"number": "粤ICP备2025476984号"}, "kept": []}

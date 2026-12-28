@@ -26,6 +26,8 @@ export const configSections: readonly ConfigSection[] = [
   { group: 'login', key: 'sms', title: '短信验证码', icon: 'message', use: '验证用户的手机号。', where: '阿里云“号码认证服务”的“短信认证”。', fields: [
     { name: 'accessKeyId', label: 'AccessKey ID' }, { name: 'accessKeySecret', label: 'AccessKey Secret', secret: true },
     { name: 'signName', label: '短信签名' }, { name: 'templateCode', label: '模板编号' }] },
+  { group: 'login', key: 'filing', title: '网站备案号', icon: 'proposal', use: '显示在网页端、产品介绍页和下载页的最下面，点击打开工信部备案网站。', where: '域名备案通过后的短信或邮件，或者工信部备案网站 beian.miit.gov.cn 的“ICP备案查询”。服务器不在中国大陆的，不用填写。', fields: [
+    { name: 'number', label: 'ICP备案号', hint: '填网站的备案号，例如 京ICP备12345678号-1' }] },
   { group: 'payment', key: 'wechatPay', title: '微信支付', icon: 'finance', use: '用户用微信扫码付款。', where: '微信支付商户平台的“API 安全”。', address: '付款结果通知地址', fields: [
     { name: 'mchid', label: '商户号' }, { name: 'appid', label: '绑定的公众号或小程序编号', hint: '以 wx 开头' }, { name: 'merchantSerial', label: '商户证书序列号' },
     { name: 'platformPublicKeyId', label: '微信支付公钥编号', hint: '以 PUB_KEY_ID_ 开头' }, { name: 'apiV3Key', label: 'APIv3 密钥', secret: true, hint: '32 个字符' },

@@ -12,6 +12,7 @@ import WorkspaceSplitter from "./WorkspaceSplitter.vue";
 import PlatformContactDialog from "./PlatformContactDialog.vue";
 import { guardDesktopOnly, guardPreview, isWebEdition, webGuideKey } from "../application/webEdition";
 import { accessNotice, accountAccessKey, missingAccess, shownAssets, toolEntry, type PaidTier } from "../application/accountAccess";
+import WebFooterLinks from "./WebFooterLinks.vue";
 import WebPreviewNotice from "./WebPreviewNotice.vue";
 import { assetScreens, expertNavigation, expertScreens, screenLabel, type ScreenId, type WorkMode } from "../app/screen";
 import { projectLibraryFilters, type ProjectLibraryFilter } from "../application/projectLibrary";
@@ -392,8 +393,9 @@ async function selectPriceCountry(event: Event) {
           class="approved-project-splitter-right" :label="`调整 ${rightPanelTitle}栏宽度`" :controls="rightPanelId"
           :width="rightWidth" :min="sidebarMin" :max="rightLimit" from-right @resize="rightPanel.preferredWidth = $event" />
       </div>
-      <footer v-if="screen === 'start'" class="approved-support-dock">
-        <button type="button" data-wechat-support-entry aria-haspopup="dialog" @click="wechatSupport?.open()">客服</button>
+      <footer v-if="webEdition || screen === 'start'" class="approved-support-dock">
+        <WebFooterLinks v-if="webEdition" />
+        <button v-if="screen === 'start'" type="button" data-wechat-support-entry aria-haspopup="dialog" @click="wechatSupport?.open()">客服</button>
       </footer>
     </main>
     <PlatformContactDialog v-if="(projectLayout || screen === 'library') && selectedPriceCountryCode" ref="parkContact"
@@ -421,6 +423,7 @@ async function selectPriceCountry(event: Event) {
 .approved-support-dock {
   display: flex;
   flex: none;
+  align-items: center;
   justify-content: flex-end;
   padding: 0 .85rem .45rem;
 }

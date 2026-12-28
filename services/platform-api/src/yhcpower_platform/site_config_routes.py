@@ -12,6 +12,7 @@ from .identity_oem import login_link
 from .identity_oem.product_commerce import ALIPAY_NOTIFY_PATH, NOTIFY_PATH
 from .identity_oem.service_account_welcome import CALLBACK
 from . import stable_publish
+from .site_brand import author_filing
 from .site_config import APPLIED, CREDENTIALS, MAX_VALUE, ON_SERVER, SECTIONS, ConfigError, Store, clean, verification_text, verify
 
 PREFIX = "/api/v2/admin/system/site-config"
@@ -70,6 +71,8 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
             revision, sections = store().read()
         except ConfigError as error:
             raise failed(error) from None
+        shipped = author_filing(environment)
+        values = {"filing": {"number": shipped}, **sections} if shipped else sections
         by_hand = environment.get(ON_SERVER, "").split(",")
         return {
             "revision": revision, "applied": environment.get(APPLIED) == str(revision), "origin": origin,
@@ -80,7 +83,7 @@ def create_site_config_router(environment: Mapping[str, str] = os.environ) -> AP
             "sections": {name: {
                 "source": "ADMIN" if name in sections else "SERVER" if name in by_hand else "NONE",
                 "values": dict(sections.get(name, {})) if name == "verification" else
-                          {field.name: sections[name][field.name] for field in fields if not field.secret and field.name in sections.get(name, {})},
+                          {field.name: values[name][field.name] for field in fields if not field.secret and field.name in values.get(name, {})},
                 "kept": [field.name for field in fields if field.secret and field.name in sections.get(name, {})],
             } for name, fields in SECTIONS.items()},
         }
