@@ -35,7 +35,9 @@ class UpdateNoticeService:
         if not notice['enabled'] or not download['version'] or not offered:
             return {'notice': None}
         value = self._for_version(notice, download['version'])
-        return {'notice': {'version': value['version'], 'notes': value['notes'], 'sizeBytes': download['sizeBytes']}}
+        # Installed programs fetch only what changed and say how much that is. The size of the whole installer misled their users.
+        inside = self.packages is not None and self.packages.update()
+        return {'notice': {'version': value['version'], 'notes': value['notes'], 'sizeBytes': 0 if inside else download['sizeBytes']}}
 
     async def save(self, value, actor):
         version = (await self.downloads.get())['version']

@@ -3,7 +3,7 @@ import { catalogFetch } from '../lib/acceptanceSession';
 /** Publishing the version of this test site for production. Only the author's own test site has it; elsewhere `state` is OFF. */
 export type PublishedVersion = Readonly<{ version: string; release: string; publishedAt?: string | null }>;
 export type PublishRun = Readonly<{ version: string | null; state: 'RUNNING' | 'DONE' | 'GITHUB_ONLY' | 'FAILED'; step: 'START' | 'SIGN' | 'MIRROR' | null; startedAt: string; address: string }>;
-export type PublishBlock = 'UPDATER' | 'BUSY' | 'RUNNING' | 'PUBLISHED' | 'OLDER' | 'DESKTOP_UNTRIED' | 'DESKTOP_BUILDING' | 'DESKTOP_FAILED' | 'DESKTOP_MISSING';
+export type PublishBlock = 'UPDATER' | 'BUSY' | 'RUNNING' | 'PUBLISHED' | 'OLDER' | 'DESKTOP_UNTRIED' | 'DESKTOP_BUILDING' | 'DESKTOP_FAILED' | 'DESKTOP_MISSING' | 'DESKTOP_GONE';
 export type StablePublish = Readonly<{ state: 'OFF' | 'NO_TOKEN' }> | Readonly<{ state: 'ON'; current: PublishedVersion | null; stable: PublishedVersion | null; run: PublishRun | null; blocked: PublishBlock | null }>;
 
 const refusals: Readonly<Record<string, string>> = {

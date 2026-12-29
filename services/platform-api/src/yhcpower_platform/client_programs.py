@@ -77,6 +77,7 @@ RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download setting
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
 AUTOMATIC_SECONDS, RETRY_SECONDS = 5 * 60, 6 * 60 * 60
 DOWNLOAD_PAUSES = 3 * 60, 10 * 60, 30 * 60, 60 * 60  # a download goes on where it broke off, so it is tried again soon
+BY_HAND = 6  # as often is a job of the page tried, in all about three hours
 
 
 def moment(at: float | None = None) -> str:
@@ -427,6 +428,7 @@ class DesktopWork:
         self.job: dict | None = None
         self.task: asyncio.Task | None = None
         self.misses, self.pause_until = 0, 0.0
+        self.again: tuple | None = None  # who asked for what, while a broken download will be tried again
 
     @property
     def program(self) -> Path | None:
@@ -462,7 +464,7 @@ class DesktopWork:
         if options.projects and not self.packages.examples():
             raise HTTPException(409, "DESKTOP_EXAMPLES_MISSING")
 
-    def start(self, person, options: Options | None = None) -> None:
+    def start(self, person, options: Options | None = None, by_hand: bool = False) -> None:
         if self.task and not self.task.done():
             raise HTTPException(409, "DESKTOP_JOB_RUNNING")
         if self.environment not in ("staging", "production") or self.packages.base is None:
@@ -478,9 +480,13 @@ class DesktopWork:
             raise HTTPException(409, "DESKTOP_PROGRAM_MISSING")
         self.packages.save({**state, "options": options.model_dump()})  # Renewals keep them.
         self.job = {"state": "RUNNING", "step": "DOWNLOAD" if request else "PACK", "version": None, "percent": None, "received": None, "message": None}
-        self.task = asyncio.create_task(self._run(request, person.name, options))
+        if by_hand:
+            self.misses = 0
+        asked = (person, options) if by_hand or self.again else None
+        self.again = None
+        self.task = asyncio.create_task(self._run(request, person.name, options, asked))
 
-    async def _run(self, request: str | None, by: str, options: Options) -> None:
+    async def _run(self, request: str | None, by: str, options: Options, asked: tuple | None = None) -> None:
         code = None
         try:
             if request:
@@ -512,6 +518,7 @@ class DesktopWork:
         broken = code and self.job["step"] == "DOWNLOAD"
         self.misses = self.misses + 1 if broken else 0
         self.pause_until = time() + (DOWNLOAD_PAUSES[min(self.misses, len(DOWNLOAD_PAUSES)) - 1] if broken else RETRY_SECONDS) if code else 0
+        self.again = asked if broken and self.misses < BY_HAND else None
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
 
     def _starter(self, certificate) -> None:
@@ -618,7 +625,7 @@ class DesktopWork:
 
     def view(self) -> dict:
         job = self.job  # Before the packages: a job that has ended must not be shown without its package.
-        if job and job["state"] == "FAILED" and self.due():
+        if job and job["state"] == "FAILED" and (self.again or self.due()):
             job = {**job, "retryAt": moment(self.pause_until)}
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
         desktop, published = status.get("desktop") or {}, state["published"] or {}
@@ -710,6 +717,8 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
             try:
                 if time() >= work.pause_until and work.due():
                     await renew()
+                elif time() >= work.pause_until and work.again and work.task.done():
+                    work.start(*work.again)
             except asyncio.CancelledError:
                 raise
             except HTTPException:  # The updater is busy with something else.
@@ -768,7 +777,7 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         person = person_of(request)
         if options:
             await fit(options)
-        work.start(person, options)
+        work.start(person, options, by_hand=True)
         return await whole()
 
     @router.post("/desktop/options")

@@ -2,11 +2,18 @@
 import { computed } from 'vue';
 
 /** What users see when a newer desktop version is available; the admin preview shows the same card. */
-const props = defineProps<{ productName: string; version: string; notes: string; currentVersion?: string; sizeBytes?: number }>();
+const props = defineProps<{ productName: string; version: string; notes: string; currentVersion?: string;
+  /** The whole installer, for a download by hand. */ sizeBytes?: number;
+  /** What an update inside the program fetches. */ downloadBytes?: number }>();
+const megabytes = (bytes: number) => {
+  const value = bytes / 1024 / 1024;
+  return value < 10 ? Math.max(.1, value).toFixed(1) : String(Math.round(value));
+};
 const lines = computed(() => props.notes.split(/\r?\n/).map(line => line.replace(/^\s*(?:[-*•·]|\d+[.、])\s*/, '').trim()).filter(Boolean));
 const facts = computed(() => [
   props.currentVersion && `当前版本 ${props.currentVersion}`,
-  props.sizeBytes && `安装包约 ${Math.max(1, Math.round(props.sizeBytes / 1024 / 1024))} MB`,
+  props.downloadBytes ? `本次只需下载约 ${megabytes(props.downloadBytes)} MB`
+    : props.sizeBytes && `安装包约 ${megabytes(props.sizeBytes)} MB`,
 ].filter(Boolean).join('，'));
 </script>
 

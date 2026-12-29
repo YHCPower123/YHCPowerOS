@@ -25,6 +25,8 @@ let waiting: number | undefined;
 
 const working = computed(() => starting.value || inside.value && ['checking', 'downloading', 'installing'].includes(props.software.status));
 const ready = computed(() => inside.value && props.software.status === 'downloaded');
+/** Known once the program has compared its own files with the new version. */
+const downloadBytes = computed(() => props.software.candidate && props.software.candidate.version === notice.value?.version ? props.software.candidate.sizeBytes : 0);
 const message = computed(() => {
   if (inside.value) {
     if (props.software.lastError) return props.software.lastError;
@@ -82,7 +84,7 @@ onBeforeUnmount(() => { active = false; window.clearTimeout(waiting); });
 <template>
   <WorkspacePreviewDialog :open="notice !== null" title="版本更新" compact @request-close="close">
     <UpdateNoticeCard v-if="notice" data-update-notice :product-name="productName" :version="notice.version"
-      :current-version="notice.currentVersion" :notes="notice.notes" :size-bytes="notice.sizeBytes">
+      :current-version="notice.currentVersion" :notes="notice.notes" :size-bytes="notice.sizeBytes" :download-bytes="downloadBytes">
       <p v-if="message" class="update-message" role="status">{{ message }}</p>
       <footer>
         <button v-if="inside && software.lastError" type="button" data-update-page @click="openPage">到下载页下载</button>

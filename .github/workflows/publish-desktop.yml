@@ -184,12 +184,12 @@ jobs:
           tar -xf desktop.tar -C "$RUNNER_TEMP"
           mv signer "$RUNNER_TEMP/desktop/signer"
           if [ -f patches/index.json ]; then mv patches "$RUNNER_TEMP/desktop/patches"; else echo "::warning::没有算出和旧版本的差异，这一版升级时要下载整个文件"; fi
-          python scripts/release/site-publish.py desktop "$RUNNER_TEMP/desktop" "$(git rev-parse --short=7 HEAD)"
-      - name: 同步到 Gitee
+          YHC_HOLD=1 python scripts/release/site-publish.py desktop "$RUNNER_TEMP/desktop" "$(git rev-parse --short=7 HEAD)"
+      - name: 传到 Gitee，再公布新版本
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           CHANNEL: ${{ inputs.channel || 'testing' }}
         run: |
+          if [ "$CHANNEL" != stable ]; then bash scripts/release/desktop-release.sh; exit; fi
           if [ -z "$GITEE_TOKEN" ]; then echo "::warning::没有设置 GITEE_TOKEN，请在 Gitee 仓库页面点同步按钮"; exit 0; fi
-          if [ "$CHANNEL" = stable ]; then name=desktop; else name=desktop-testing; fi
-          bash scripts/release/gitee-sync.sh "$name" "$name-info"
+          bash scripts/release/gitee-sync.sh desktop desktop-info

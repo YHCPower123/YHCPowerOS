@@ -21,6 +21,7 @@ class GitHub:
     def __init__(self):
         self.stable = {"version": "0.2.35", "release": "ccccccc", "builtAt": "2026-12-27T11:00:00Z", "publishedAt": "2026-12-27T13:00:00Z"}
         self.runs, self.builds, self.steps, self.sent, self.status = [], [], [], [], 204
+        self.kept = ["0.2.37 eeeeeee", "0.2.36 ddddddd"]
 
     def __call__(self, request):
         path = request.url.path
@@ -35,6 +36,8 @@ class GitHub:
             return httpx.Response(401)
         if path.endswith("/contents/latest.json"):
             return httpx.Response(200, json=self.stable) if self.stable else httpx.Response(404)
+        if path.endswith("/commits"):
+            return httpx.Response(200, json=[{"commit": {"message": title}} for title in self.kept])
         if path.endswith("/jobs"):
             return httpx.Response(200, json={"jobs": [{"steps": self.steps}]})
         return httpx.Response(200, json={"workflow_runs": self.builds if "publish-desktop" in path else self.runs})
@@ -83,6 +86,13 @@ def test_the_running_version_is_published_with_its_desktop_program(tmp_path, sit
     assert sent["ref"] == "main" and {**sent["inputs"], "request": ""} == {"version": "0.2.36", "site": "aaaaaaa", "desktop": "ddddddd", "request": ""}
     assert admin.post(URL + "/stable", json={"release": "aaaaaaa"}).status_code == 409 and len(github.sent) == 1
     assert change("POST", URL + "/stable")[:2] == ("系统更新", "发布到正式服")
+
+
+def test_a_version_that_left_the_record_is_not_offered(tmp_path, site, github):
+    github.kept = ["0.2.37 eeeeeee"]
+    admin = page(tmp_path, site, github)
+    assert admin.get(URL + "/stable").json()["blocked"] == "DESKTOP_GONE"
+    assert admin.post(URL + "/stable", json={"release": "aaaaaaa"}).status_code == 409 and github.sent == []
 
 
 @pytest.mark.parametrize("extra,stable,build,reason", [

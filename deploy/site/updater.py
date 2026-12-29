@@ -547,7 +547,16 @@ class Updater:
         known = re.search(rb"(\d+)\.(\d+)", git("--version"))
         if not known or (int(known[1]), int(known[2])) < (2, 30):  # 太旧的 git 不会分批，只能整个取
             return self.fetch(folder, keys, branch, commit, progress=progress)
-        take(refs=("refs/heads/%s:refs/next/desktop" % branch,))
+        def patient(*wanted, **options):
+            for pause in (*RETRIES, None):
+                try:
+                    return take(*wanted, **options)
+                except Unreachable:
+                    if pause is None:
+                        raise
+                    time.sleep(pause)
+
+        patient(refs=("refs/heads/%s:refs/next/desktop" % branch,))
         wanted, large, small = missing(), [], []
         for line in git("ls-tree", "-r", "-z", commit, folder=folder).split(b"\0")[:-1]:
             head, name = line.split(b"\t", 1)
@@ -557,14 +566,7 @@ class Updater:
                 (large if b".part" in name or name.startswith(b"patches/") else small).append(identity)
         batches = [[identity] for identity in large] + [small[at:at + 12] for at in range(0, len(small), 12)]
         for index, batch in enumerate(batches):
-            for pause in (*RETRIES, None):
-                try:
-                    take(*batch, told=lambda percent, size: progress((index * 100 + percent) // len(batches), None))
-                    break
-                except Unreachable:
-                    if pause is None:
-                        raise
-                    time.sleep(pause)
+            patient(*batch, told=lambda percent, size: progress((index * 100 + percent) // len(batches), None))
         if missing():
             raise Unreachable("fetch")
         git("update-ref", "refs/heads/" + branch, commit, folder=folder)
@@ -658,6 +660,8 @@ class Updater:
             message = str(reason)
         except Unreachable:
             message = "桌面程序下载中断了，已经下载好的部分都留着"
+            if self.desktop_heads.get("gitee") != self.desktop_head:
+                message += "。Gitee 还没有同步到这个版本，现在只能从 GitHub 下载"
         except (OSError, ValueError, subprocess.SubprocessError) as reason:
             message = "更新助手没有完成：%s" % type(reason).__name__
         shutil.rmtree(folder, ignore_errors=True)

@@ -15,6 +15,7 @@ const reasons: Readonly<Record<PublishBlock, string>> = {
   DESKTOP_UNTRIED: '这一版的桌面端还没有在测试服试过。请先到“多端生成管理”生成桌面端，装上看看。',
   DESKTOP_BUILDING: '这一版的桌面端正在制作和测试，一般在网站更新后半小时左右完成。',
   DESKTOP_FAILED: '这一版的桌面端没有通过制作或安装测试，不能发布。',
+  DESKTOP_GONE: '发布记录里已经没有这一版的桌面端，不能再发布。请把测试服更新到最新版本，生成桌面端试过以后，发布最新的那一版。',
   DESKTOP_MISSING: '还没有找到这一版的桌面端。请到“多端生成管理”看看，稍后再试。',
 };
 const stages = { START: '正在准备', SIGN: '正在签名并发布', MIRROR: 'GitHub 已发布，正在同步到 Gitee' } as const;

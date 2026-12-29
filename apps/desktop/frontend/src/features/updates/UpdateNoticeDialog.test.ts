@@ -3,13 +3,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import UpdateNoticeDialog from './UpdateNoticeDialog.vue';
 import { isNewerVersion } from '../../application/updateNotice';
-import type { SoftwareStatus } from '../../application/softwareUpdateWorkflow';
+import type { SoftwareCandidate, SoftwareStatus } from '../../application/softwareUpdateWorkflow';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 
 vi.mock('../../infrastructure/desktopBridge', () => ({ invokeDesktopCommand: vi.fn() }));
 const invoke = vi.mocked(invokeDesktopCommand);
 const answer = (version: string) => ({ currentVersion: '0.1.92', notice: { version, notes: '启动更快', sizeBytes: 330 * 1024 * 1024 } });
-const idle = () => reactive({ candidate: null, status: 'unchecked' as SoftwareStatus, lastError: '',
+const idle = () => reactive({ candidate: null as SoftwareCandidate | null, status: 'unchecked' as SoftwareStatus, lastError: '',
   progress: null as { downloadedBytes: number; totalBytes: number } | null });
 const open = (software = idle(), updateInside = vi.fn(async () => false)) =>
   mount(UpdateNoticeDialog, { props: { productName: '绿能云', software, updateInside } });
@@ -68,6 +68,19 @@ it('downloads inside, then restarts; a failure offers a retry and the download p
   await view.get('[data-update-restart]').trigger('click');
   expect(view.emitted('install')).toHaveLength(1);
   expect(invoke).not.toHaveBeenCalledWith('open_desktop_download_page', {});
+  view.unmount();
+});
+
+it('says how much the update fetches, not how large the installer is', async () => {
+  invoke.mockResolvedValue(answer('0.1.93'));
+  const software = idle();
+  const view = open(software);
+  await flushPromises();
+  expect(view.text()).toContain('安装包约 330 MB');
+  software.candidate = { id: '1', currentVersion: '0.1.92', version: '0.1.93', notes: '', sizeBytes: 1_282_475 };
+  await flushPromises();
+  expect(view.text()).toContain('本次只需下载约 1.2 MB');
+  expect(view.text()).not.toContain('安装包');
   view.unmount();
 });
 

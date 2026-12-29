@@ -7,7 +7,7 @@
     site-publish.py both-stable <版本号> <网站程序的源码提交号> <桌面程序的源码提交号>
 
 在公开仓库的文件夹里运行。签名私钥从环境变量 SITE_SIGNING_KEY 读取（PEM，或电脑上的发布工具生成的 XML），
-YHC_REMOTE 是要推送的仓库，默认 origin。需要 git、openssl 和 cryptography。
+YHC_REMOTE 是要推送的仓库，默认 origin。YHC_HOLD=1 时先不推送，提交放在 refs/publish/ 下，由 desktop-release.sh 推送。需要 git、openssl 和 cryptography。
 
 分支：site-testing 和 site 是做好的程序，latest.json 写明版本并签名；site-testing-info 和 site-info 只有这份发布信息、文件清单和版本所在的提交；site-runtime 是运行环境；site-speed 是测速用的 1 MB 文件。
 desktop-testing 和 desktop 是通用桌面程序，也各有一个 -info。
@@ -31,9 +31,9 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 REMOTE = os.environ.get("YHC_REMOTE", "origin")
 BRANCH = {"testing": "site-testing", "stable": "site"}
 DESKTOP = {"testing": "desktop-testing", "stable": "desktop"}
-DESKTOP_KEPT = 3  # 桌面程序大，少留几次。留着上一次，服务器才能只下载有变化的文件
+DESKTOP_KEPT = 6  # 桌面程序大，少留几次。“发布到正式服”从这里找测试服正在用的那一版
 PART = 40 * 1024 * 1024  # Gitee 每个文件最多 50 MB
-KEPT = 30  # 发布分支保留这么多次记录，然后重新开始，仓库不会越来越大
+KEPT = 30  # 发布分支保留最近这么多次记录，再多就去掉最旧的，仓库不会越来越大
 AUTHOR = {"GIT_AUTHOR_NAME": "YHCPower", "GIT_AUTHOR_EMAIL": "369936909+YHCPower123@users.noreply.github.com",
           "GIT_COMMITTER_NAME": "YHCPower", "GIT_COMMITTER_EMAIL": "369936909+YHCPower123@users.noreply.github.com"}
 
@@ -90,9 +90,19 @@ class Branch:
             git("-c", "core.attributesFile=/dev/null", "add", "--all", "--force", ".", env=place, cwd=folder)
             tree = git("write-tree", env=place, cwd=folder).decode().strip()
         kept = DESKTOP_KEPT if self.name in DESKTOP.values() else KEPT
-        fresh = fresh or not self.old or int(git("rev-list", "--count", self.old)) >= kept
-        commit = git("commit-tree", tree, *([] if fresh else ["-p", self.old]), "-m", message).decode().strip()
-        git("push", "-q", *(["--force"] if fresh and self.old else []), REMOTE, f"{commit}:refs/heads/{self.name}")
+        before = [] if fresh or not self.old else git("rev-list", "--first-parent", self.old).decode().split()
+        parent, rewritten = before[0] if before else None, len(before) >= kept
+        if rewritten:  # 去掉最旧的，其余的内容、说明和时间照原样重新连起来。以前整个清空，刚试过的版本就找不到了
+            parent = None
+            for old in reversed(before[:kept - 1]):
+                source, when, title = git("show", "-s", "--format=%T%n%cI%n%s", old).decode().rstrip("\n").split("\n", 2)
+                parent = git("commit-tree", source, *(["-p", parent] if parent else []), "-m", title,
+                             env={"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}).decode().strip()
+        commit = git("commit-tree", tree, *(["-p", parent] if parent else []), "-m", message).decode().strip()
+        if os.environ.get("YHC_HOLD"):
+            git("update-ref", f"refs/publish/{self.name}", commit)
+        else:
+            git("push", "-q", *(["--force"] if self.old and (rewritten or not parent) else []), REMOTE, f"{commit}:refs/heads/{self.name}")
         print(f"{self.name}: {commit[:7]} {message}")
         return commit
 

@@ -24,7 +24,9 @@ import zlib
 
 REMOTE = os.environ.get("YHC_REMOTE", "origin")
 BRANCHES = ("desktop-testing", "desktop")
-VERSIONS = 3
+VERSIONS, STABLE = 3, 2  # 最近几版；正式通道的最近几版总是算上，测试通道走得再快，正式用户也只下载差异
+# 0.2.41 在正式服用了一段时间，0.2.47 发布时却从记录里清空了（当时满 3 次就清空）。还取得到时也比较
+MISSED = ("2f5c7b99072d41096e44dd405900c3f566ec785d",)
 SMALL = 256 * 1024  # 更小的文件直接整个下载
 MAGIC = b"YHCP\x01\0\0\0"
 
@@ -125,20 +127,34 @@ def make(work):
     return {"name": name, "sha256": identity, "packedBytes": len(data), "from": {**describe(old), "head": header(old)}, "to": {**describe(new), "head": header(new)}}
 
 
+def chosen(found):
+    """每个发布分支里的版本：{提交: (制作时间, 发布分支的提交)}。返回要比较的发布分支提交，同一版只算一次。"""
+    newest = lambda versions, count: sorted(versions.items(), key=lambda item: item[1], reverse=True)[:count]
+    every = {release: value for versions in found.values() for release, value in versions.items()}
+    return [value[1] for value in dict([*newest(every, VERSIONS), *newest(found.get("desktop", {}), STABLE)]).values()]
+
+
 def main(folder, output):
     folder, output = Path(folder).resolve(), Path(output).resolve()
-    new, commits = entries((folder / "manifest.txt").read_bytes()), {}
+    new, found = entries((folder / "manifest.txt").read_bytes()), {}
     for branch in BRANCHES:
         if not git("ls-remote", REMOTE, f"refs/heads/{branch}").strip():
             continue
+        found[branch] = {}
         git("fetch", "-q", "--force", "--depth=3", REMOTE, f"refs/heads/{branch}:refs/patches/{branch}")
         for commit in git("rev-list", f"refs/patches/{branch}").decode().split():
             value = git("cat-file", "blob", f"{commit}:latest.json", check=False)
             if value:
                 value = json.loads(value)
-                commits[value["release"]] = (value["builtAt"], commit)
+                found[branch][value["release"]] = (value["builtAt"], commit)
+    for commit in MISSED:
+        git("fetch", "-q", "--depth=1", REMOTE, commit, check=False)
+        value = git("cat-file", "blob", f"{commit}:latest.json", check=False)
+        if value:
+            value = json.loads(value)
+            found.setdefault("desktop", {}).setdefault(value["release"], (value["builtAt"], commit))
     work, seen = [], set()
-    for _, commit in sorted(commits.values(), reverse=True)[:VERSIONS]:
+    for commit in chosen(found):
         for name, sha in entries(git("cat-file", "blob", f"{commit}:manifest.txt")).items():
             if name not in new or new[name] == sha or (name, sha) in seen or len(new_file(folder, name)) < SMALL:
                 continue

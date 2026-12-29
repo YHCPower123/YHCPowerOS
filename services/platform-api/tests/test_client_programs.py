@@ -191,7 +191,7 @@ def test_the_desktop_announces_a_version_that_only_this_server_offers(site):
     site.program()
     package = site.generate()["package"]
     site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish")
-    assert asyncio.run(notice.current())["notice"]["version"] == CONTENT["version"]
+    assert asyncio.run(notice.current())["notice"] == {"version": CONTENT["version"], "notes": "", "sizeBytes": 0}  # the whole size is not what they fetch
 
 
 def test_a_broken_download_is_soon_tried_again_by_itself(site, monkeypatch):
@@ -224,6 +224,39 @@ def test_a_broken_download_is_soon_tried_again_by_itself(site, monkeypatch):
                 break
             time.sleep(.02)
         assert len(asked) > 2
+
+
+def test_a_broken_download_that_was_asked_for_by_hand_goes_on_by_itself(site, monkeypatch):
+    monkeypatch.setattr(client_programs, "AUTOMATIC_SECONDS", .02)
+    monkeypatch.setattr(client_programs, "DOWNLOAD_PAUSES", (0,))
+    site.report(available={"version": "1.3.0", "release": "b" * 7})
+    site.program()
+    asked = []
+
+    async def broken(work, request):
+        asked.append(request)
+        (site.updater / "requests/request.json").unlink(missing_ok=True)
+        if len(asked) != 3:
+            raise client_programs.Problem("下载中断了")
+    monkeypatch.setattr(client_programs.DesktopWork, "_arrival", broken)
+
+    def until(state, count):
+        for _ in range(400):
+            job = client.get(PREFIX).json()["desktop"]["job"]
+            if job["state"] == state and len(asked) >= count:
+                return job
+            time.sleep(.02)
+        raise AssertionError((job, asked))
+    with site.client as client:
+        assert client.get(PREFIX).json()["desktop"]["automatic"] != "ON"
+        client.post(PREFIX + "/desktop/generate")
+        until("DONE", 3)
+        time.sleep(.2)
+        assert len(asked) == 3
+        client.post(PREFIX + "/desktop/generate")
+        assert "retryAt" not in until("FAILED", 3 + client_programs.BY_HAND)
+        time.sleep(.2)
+        assert len(asked) == 3 + client_programs.BY_HAND  # then it waits for the owner
 
 
 def test_elsewhere_nothing_is_packed_and_only_the_owner_may(tmp_path, monkeypatch):
