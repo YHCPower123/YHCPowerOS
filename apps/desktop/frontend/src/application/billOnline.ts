@@ -14,6 +14,8 @@ export interface OnlineBill {
   totalKwh: string | null;
   bandKwh: (string | null)[];
   bandPrices: (string | null)[];
+  /** Printed beside the prices of the bands and already added to them. */
+  includedFundCnyPerKwh?: string | null;
   maxDemandKw: string | null;
   basicChargeMethod: 'CAPACITY' | 'DEMAND' | null;
   billingCapacityKva: string | null;
@@ -127,6 +129,7 @@ function together(one: BillZipMonth, other: BillZipMonth): BillZipMonth {
   const prices = one.bandPrices.map((_, i) => averagePrice(one, other, i));
   const averaged = prices.some((price, i) => price !== null && [one, other].some(row => row.bandPrices[i] != null && Exact.of(row.bandPrices[i]!).compare(price) !== 0));
   const notes = [...new Set([...one.notes ?? [], ...other.notes ?? [], ...(averaged ? ['分几次结算，单价按电量平均'] : [])])];
+  const fund = samePrice(one.includedFundCnyPerKwh, other.includedFundCnyPerKwh);
   const bands = [bandEnergy(one), bandEnergy(other)] as const;
   return {
     month: one.month,
@@ -136,6 +139,7 @@ function together(one: BillZipMonth, other: BillZipMonth): BillZipMonth {
       return value != null && added != null ? Exact.of(value).add(added).text() : null;
     }),
     bandPrices: prices,
+    ...(fund ? { includedFundCnyPerKwh: fund } : {}),
     sources: [...one.sources, ...other.sources],
     maxDemandKw: demand,
     demandSources: demand === null ? [] : [one, other].filter(row => Exact.of(row.maxDemandKw!).compare(demand) === 0)
@@ -174,6 +178,7 @@ export function onlineBillReview(document: BillFile, bills: readonly OnlineBill[
         maxDemandKw: bill.maxDemandKw, demandSources: bill.maxDemandKw === null ? [] : sources,
         basicChargeMethod: bill.basicChargeMethod, billingCapacityKva: bill.billingCapacityKva,
         billingCapacitySources: bill.billingCapacityKva === null ? [] : sources,
+        ...(bill.includedFundCnyPerKwh ? { includedFundCnyPerKwh: bill.includedFundCnyPerKwh } : {}),
         ...(checks.length ? { checks } : {}),
         ...(bill.notes?.length ? { notes: bill.notes } : {}),
       }],

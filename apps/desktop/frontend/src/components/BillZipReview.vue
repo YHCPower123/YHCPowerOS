@@ -255,7 +255,7 @@ function confirm(auto=false) {
     <div v-if="detailsOpen && selected?.months.length" class="zip-review-details">
       <section v-for="detail in detailSelections" :key="detail.meter.key">
         <h3>计量点 {{detail.ordinal}} · 尾号 {{ detail.meter.suffix }} · {{ year.includes(' 至 ')?year:year+' 年' }}</h3>
-        <p>单价按账单的电能、输配、线损和系统运行四项合计。「—」表示未识别或该期不适用。</p>
+        <p>单价是每度电的到户价；账单单列的基金附加已经加进去。「—」表示未识别或该期不适用。</p>
         <table>
           <thead><tr><th>账单月</th><th>总电量 kWh</th><th v-for="band in ['尖','峰','平','谷','深谷']" :key="band">{{ band }} · kWh / 元每 kWh</th><th>计费方式</th><th>计费容量 kVA</th><th>最大需量 kW</th><th>来源</th></tr></thead>
           <tbody>

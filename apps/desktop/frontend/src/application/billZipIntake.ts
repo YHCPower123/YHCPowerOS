@@ -26,6 +26,8 @@ export interface BillZipMonth {
   totalKwh: string;
   bandKwh: (string | null)[];
   bandPrices: (string | null)[];
+  /** The government fund the bill charges on its own line, already added to the prices. */
+  includedFundCnyPerKwh?: string | null;
   sources: BillSource[];
   maxDemandKw?: string | null;
   demandSources?: BillSource[];
@@ -193,6 +195,8 @@ export function adoptBillZipRows(bill: EnergyBillInput, meter: BillZipMeter) {
         row.origins.bandPrices[i] = price === null ? null : 'USER';
       }
     }
+    if (candidate.includedFundCnyPerKwh) row.includedFundCnyPerKwh = candidate.includedFundCnyPerKwh;
+    else if (candidate.bandPrices.some(price => price !== null)) delete row.includedFundCnyPerKwh;
     const method = candidate.basicChargeMethod === undefined
       ? (candidate.maxDemandKw != null ? 'DEMAND' : null)
       : candidate.basicChargeMethod;

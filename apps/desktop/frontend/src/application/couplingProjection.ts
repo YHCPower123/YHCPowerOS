@@ -88,6 +88,7 @@ export function projectBillPrices(row:EnergyBillInput['months'][number],plan?:Pr
 export function mergeEnergyBills(adopted:EnergyBillInput,previous:EnergyBillInput):EnergyBillInput{
  const next=copyFormal(adopted);if(previous.projectSpot)next.projectSpot=copyFormal(previous.projectSpot);if(previous.agencyConversion&&!next.agencyConversion)next.agencyConversion=copyFormal(previous.agencyConversion);if(!next.touPlan&&previous.touPlan)next.touPlan=copyFormal(previous.touPlan);if(previous.userEnergyEntered)next.userEnergyEntered=true;for(const row of next.months){const old=previous.months.find(v=>v.month===row.month);if(!old)continue;
   if(old.billing)row.billing=copyFormal(old.billing);
+  if(old.includedFundCnyPerKwh)row.includedFundCnyPerKwh=old.includedFundCnyPerKwh;
   row.origins??={totalKwh:null,bandKwh:Array(5).fill(null),bandPrices:Array(5).fill(null)};
   if(billCellOrigin(old,'agencyPurchasePriceCnyPerKwh')==='USER'||old.agencyDerived){row.agencyPurchasePriceCnyPerKwh=old.agencyPurchasePriceCnyPerKwh??null;row.origins.agencyPurchasePrice=billCellOrigin(old,'agencyPurchasePriceCnyPerKwh');if(old.agencyDerived)row.agencyDerived=true;}
   if(!previous.userEnergyEntered&&billCellOrigin(old,'totalKwh')==='USER'){row.totalKwh=old.totalKwh;row.origins.totalKwh='USER';}

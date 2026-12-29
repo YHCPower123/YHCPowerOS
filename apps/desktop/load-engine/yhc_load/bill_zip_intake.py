@@ -51,6 +51,7 @@ class Statement(NamedTuple):
     billing_method: str | None
     billing_capacity: Decimal | None
     billing_source: dict
+    fund: Decimal | None = None
 
 
 class BillPage(NamedTuple):
@@ -191,6 +192,19 @@ def statement_prices(lines, energy):
     }
 
 
+def statement_fund(text, energy):
+    """The government fund per kWh charged on its own line; energy times rate giving the printed amount is the proof."""
+    total = sum(energy.values())
+    if "基金及附加费单价" not in text or total <= 0:
+        return None
+    rates = set()
+    for line in text[text.index("基金及附加费单价"):].splitlines():
+        values = [number(value) for value in re.findall(rf"(?<![\d.]){AMOUNT}(?![\d.%])", line)]
+        rates.update(rate for rate, amount in zip(values, values[1:])
+                     if 0 < rate < Decimal("0.2") and amount > 0 and abs(rate * total - amount) <= Decimal("0.02"))
+    return rates.pop() if len(rates) == 1 else None
+
+
 def relevant_bill_fields(text):
     spans = [match.span(group) for pattern in (METER, DATES, ENERGY, DEMAND) for match in pattern.finditer(text)
              for group in range(1, len(match.groups()) + 1)]
@@ -303,6 +317,10 @@ def inspect_statements(statements, extract):
             methods = [method for method, pattern in BASIC_CHARGE.items() if pattern.search(billing_text)]
             billing_method = methods[0] if len(methods) == 1 else None
             billing_capacity = statement_billing_capacity(billing_text) if billing_method == "CAPACITY" else None
+            fund = statement_fund(page if billing_text == page else page + "\n" + billing_text, energy)
+            if fund is not None:
+                # A price is what a kWh costs in all, as the published ones are.
+                prices = {band: rate + fund for band, rate in prices.items()}
             key = (meter, first, last)
             existing = periods.get(key)
             if existing:
@@ -314,7 +332,7 @@ def inspect_statements(statements, extract):
                 source_record = {"pdfSha256": digest, "page": i, "start": str(first), "end": str(last),
                                  "file": name, "method": result.method}
                 billing_source = {**source_record, "page": billing_page, "method": pages[billing_page - 1].method}
-                periods[key] = Statement(energy, prices, source_record, demand, billing_method, billing_capacity, billing_source)
+                periods[key] = Statement(energy, prices, source_record, demand, billing_method, billing_capacity, billing_source, fund)
         if not recognized:
             skipped += 1
 
@@ -334,6 +352,8 @@ def inspect_statements(statements, extract):
             value = next(iter(values))
             return str(value) if len(values) == 1 and value is not None else None
         demand = max(row.demand for row in rows) if all(row.demand is not None for row in rows) else None
+        funds = {row.fund for row in rows}
+        fund = next(iter(funds)) if len(funds) == 1 else None
         methods = {row.billing_method for row in rows if row.billing_method is not None}
         capacities = {row.billing_capacity for row in rows}
         capacity = next(iter(capacities)) if len(capacities) == 1 else None
@@ -342,6 +362,7 @@ def inspect_statements(statements, extract):
             "totalKwh": str(sum(sum(row.energy.values()) for row in rows)),
             "bandKwh": [quantity(band) for band in BANDS],
             "bandPrices": [price(band) for band in BANDS],
+            **({"includedFundCnyPerKwh": str(fund)} if fund is not None and any(price(band) for band in BANDS) else {}),
             "sources": [row.source for row in rows],
             "maxDemandKw": str(demand) if demand is not None else None,
             "basicChargeMethod": next(iter(methods)) if len(methods) == 1 else None,

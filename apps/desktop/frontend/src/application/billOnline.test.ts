@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+import { adoptBillZipRows } from './billZipIntake';
+import { billFundNote } from './couplingBill';
+import { emptyBill, mergeEnergyBills } from './couplingProjection';
 import { billCustomer, hideCustomer, joinBillReviews, onlineBillReview, withDoubtsNamed, reviewText, billRequests, type OnlineBill } from './billOnline';
 
 const read = (change: Partial<OnlineBill> = {}): OnlineBill => ({ meterNumber: '11238023', assetNumber: null, month: '2026-04',
@@ -21,6 +24,18 @@ it('counts the same bill once and adds two parts of a month', () => {
     maxDemandKw: '4', demandSources: [{ file: 'b.pdf' }], sources: [{ file: 'a.pdf', method: 'OCR' }, { file: 'b.pdf' }] });
   const conflict = joinBillReviews([review([read()]), review([read({ totalKwh: '28' })], 'b.pdf')]);
   expect(conflict.meters[0]!.months[0]!.checks).toEqual(['同一账期有两份账单，电量不一样']);
+});
+
+it('keeps the fund that was added to the prices from the bill to the project and says so', () => {
+  const [first, second] = [read({ end: '2026-04-15', includedFundCnyPerKwh: '0.025' }), read({ start: '2026-04-16', includedFundCnyPerKwh: '0.025' })];
+  const meter = joinBillReviews([review([first]), review([second], 'b.pdf')]).meters[0]!;
+  const adopted = adoptBillZipRows(emptyBill('2027-01'), meter)!;
+  const merged = mergeEnergyBills(emptyBill('2027-01'), adopted.bill);
+  expect(merged.months.find(row => row.month === '2026-04')).toMatchObject({ includedFundCnyPerKwh: '0.025', bandPrices: [null, '1.1', '0.7', '0.3', null] });
+  expect(billFundNote(merged.months)).toBe('电价是每度电的到户价，已加上账单单列的基金附加：4月 0.025 元。');
+  expect(billFundNote(emptyBill('2027-01').months)).toBe('');
+  const corrected = joinBillReviews([review([read()])]).meters[0]!;
+  expect(adoptBillZipRows(merged, corrected)!.bill.months.find(row => row.month === '2026-04')).not.toHaveProperty('includedFundCnyPerKwh');
 });
 
 it('goes on with a doubtful bill and says what to compare', () => {

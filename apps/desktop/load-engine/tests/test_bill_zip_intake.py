@@ -86,6 +86,17 @@ class BillZipIntakeTests(unittest.TestCase):
         month, = result["meters"][0]["months"]
         self.assertIsNone(month["billingCapacityKva"])
 
+    def test_a_fund_charged_on_its_own_line_belongs_to_the_price(self):
+        rates = {"电能电费": "0.40", "输配电费": "0.20", "上网环节线损电费": "0.01", "系统运行费用": "0.03"}
+        rows = "".join(f"大工业 ({i}){name}(平) 10.00 {rate} {float(rate) * 10:.2f}\n" for i, (name, rate) in enumerate(rates.items(), 1))
+        fund = "(18)调整电费 基金及附加费单价 (19)基金及附加费 (20)退补电费\n考核标准0.9 0.98 -0.0075 -1.20 0.02500000 {} 0.00\n"
+        text = page("11238023", "20250701", "20250731", "985") + rows
+        for amount, price, included in (("25.00", "0.66500000", "0.02500000"), ("26.00", "0.64", None)):
+            result = inspect_archives([archive(("bill.pdf", b"%PDF-1"))], lambda _: text + fund.format(amount))
+            month, = result["meters"][0]["months"]
+            self.assertEqual(month["bandPrices"][2], price)
+            self.assertEqual(month.get("includedFundCnyPerKwh"), included)
+
     def test_only_explicit_bill_appendices_can_skip_unneeded_ocr(self):
         summary = '应收电费合计\n平均电价\n用电状况 Electricity Consumption Status 信息公告\n'
         readings = '尖峰日抄表信息\n表计资产编号 抄表日期 抄见电量\n'

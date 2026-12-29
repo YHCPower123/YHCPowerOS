@@ -2220,6 +2220,10 @@
                   },
                   "agencyDerived": {
                     "const": true
+                  },
+                  "includedFundCnyPerKwh": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,30}(\\.[0-9]{1,24})?$"
                   }
                 }
               }

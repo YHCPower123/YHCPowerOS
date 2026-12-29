@@ -556,7 +556,8 @@ class Updater:
                         raise
                     time.sleep(pause)
 
-        patient(refs=("refs/heads/%s:refs/next/desktop" % branch,))
+        # 按提交号取：分支上可能已经有更新的版本，而它的发布信息还没有到
+        patient(refs=(commit + ":refs/next/desktop",))
         wanted, large, small = missing(), [], []
         for line in git("ls-tree", "-r", "-z", commit, folder=folder).split(b"\0")[:-1]:
             head, name = line.split(b"\t", 1)

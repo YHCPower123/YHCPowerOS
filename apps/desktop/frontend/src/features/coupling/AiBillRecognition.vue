@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import ConversationComposer from '../../components/ConversationComposer.vue';
 import { billFileProblem, billZipMatchesMeter, readBillFiles, recordedBillMonth, type BillZipMeter, type BillZipReviewData } from '../../application/billZipIntake';
-import { billNumber } from '../../application/couplingBill';
+import { billFundNote, billNumber } from '../../application/couplingBill';
 import type { EnergyBillInput } from '../../application/couplingTypes';
 import { defaultDesktopBrandName, useConversationNames } from '../../application/desktopBrand';
 import { reviewText } from '../../application/billOnline';
@@ -36,7 +36,8 @@ const candidate = computed(() => {
   return meter.value && months.length ? { ...meter.value, months } : undefined;
 });
 const doubts = computed(() => candidate.value?.months.flatMap(row => (row.checks ?? []).filter(check => meter.value?.number || !check.includes('计量点编号')).map(check => `${row.month} ${check}`)) ?? []);
-const notes = computed(() => candidate.value?.months.flatMap(row => (row.notes ?? []).map(note => `${row.month} ${note}`)) ?? []);
+const notes = computed(() => [...candidate.value?.months.flatMap(row => (row.notes ?? []).map(note => `${row.month} ${note}`)) ?? [],
+  billFundNote(candidate.value?.months ?? [])].filter(note => note));
 const bands = ['尖', '峰', '平', '谷', '深谷'];
 
 async function recognize(files: File[], accept: () => void) {

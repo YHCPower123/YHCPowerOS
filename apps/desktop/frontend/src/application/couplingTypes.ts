@@ -28,7 +28,7 @@ export interface EnergyBillInput{
  agencyConversion?:import('./billAgencyConversion').AgencyPriceBasis;
  userEnergyEntered?:true;
  tariffScope:{voltageLevel:string;userCategory:string;userType:string;billingMode:string;taxIncluded:string};
- months:{month:string;reportedTotalKwh?:string|null;agencyDerived?:true;agencyPurchasePriceCnyPerKwh?:string|null;billing?:{basicChargeMethod?:'CAPACITY'|'DEMAND';maximumDemandKw?:string|null};totalKwh:string|null;bandKwh:(string|null)[];bandPrices:(string|null)[];origins?:{agencyPurchasePrice?:BillValueOrigin|null;totalKwh:BillValueOrigin|null;bandKwh:(BillValueOrigin|null)[];bandPrices:(BillValueOrigin|null)[]}}[];
+ months:{month:string;reportedTotalKwh?:string|null;agencyDerived?:true;includedFundCnyPerKwh?:string|null;agencyPurchasePriceCnyPerKwh?:string|null;billing?:{basicChargeMethod?:'CAPACITY'|'DEMAND';maximumDemandKw?:string|null};totalKwh:string|null;bandKwh:(string|null)[];bandPrices:(string|null)[];origins?:{agencyPurchasePrice?:BillValueOrigin|null;totalKwh:BillValueOrigin|null;bandKwh:(BillValueOrigin|null)[];bandPrices:(BillValueOrigin|null)[]}}[];
  loadPolicy:CurrentLoadPolicy|null;spotNodeId:string|null;touPlan?:import('./couplingBillPeriods').ProjectBillTou;
  manualScope?:boolean;manualPolicy?:boolean;manualNode?:boolean;
 }

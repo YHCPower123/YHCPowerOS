@@ -18,7 +18,7 @@ import {couplingPeriods} from '../../application/couplingPeriods';
 import type {PvBandClassification} from '../../application/pvGenerationClassification';
 import {scheduleDayValue,billReviewValue,projectBillReviews,type BillDetails} from '../../application/couplingBillDetails';
 import {billLoadEvidence} from '../../application/billLoadScreen';
-import {monthBilling,billAnnualTotal,billEnteredEnergy} from '../../application/couplingBill';
+import {billFundNote,monthBilling,billAnnualTotal,billEnteredEnergy} from '../../application/couplingBill';
 import {modelLabel,businessValue,billCellOrigin,energyDisplayValue,projectBillPrices,withEstimatedTransformer} from '../../application/couplingProjection';
 import type {BillValueOrigin,CouplingCommon,EnergyBillInput,ModelCode} from '../../application/couplingTypes';
 import {economicSum,Exact} from '../../application/economicDecimal';
@@ -97,6 +97,7 @@ const priceSummary=computed(()=>{if(priceKind.value==='SPOT')return userPrices.v
 const meterEditHint='请切换到具体计量点进行设置。';
 const billScreenEvidence=computed(()=>!props.aggregate&&props.bill&&props.models.includes('PV')&&props.models.includes('STORAGE')
  ?billLoadEvidence(props.bill):null);
+const fundNote=computed(()=>props.aggregate?'':billFundNote(props.bill?.months??[]));
 const billSummary=computed(()=>props.aggregate?billView.value==='ENERGY'?'按同月同档汇总。任一点当月使用模拟电量，合计电量标为模拟；缺少适用档位数据时留空。':'电价、时段和排班按计量点采用。相同的项目资料可在合计页查看，差异或缺失请查看具体计量点。':billView.value==='ENERGY'||billView.value==='PRICE'?'本次采用的用电量、电价和生产安排。':'');
 </script>
 <template>
@@ -108,6 +109,7 @@ const billSummary=computed(()=>props.aggregate?billView.value==='ENERGY'?'按同
    <p v-if="billScreenEvidence?.months.length" class="detail-note" data-bill-load-evidence>
      已记录 {{billScreenEvidence.months.length}} 个账期，票面总电量 {{billScreenEvidence.totalKwh}} kWh；各档电量按账单原值显示。
    </p>
+   <p v-if="billView==='PRICE'&&fundNote" class="detail-note" data-bill-fund>{{fundNote}}</p>
    <template v-if="bill"><div v-if="billView==='ENERGY'||billView==='PRICE'">
     <div class="table-scroll" tabindex="0" aria-label="十二个月分档资料"><table><thead><tr><th scope="col">{{billView==='ENERGY'?'电量':'电价'}}</th><th v-for="row in sortedMonths" :key="row.month" scope="col">{{calendarMonthLabel(row.month)}}</th></tr></thead><tbody>
      <tr v-if="billView==='ENERGY'"><th scope="row">总用电量</th><td v-for="row in sortedMonths" :key="row.month" class="coupling-origin-cell" :data-value-origin="billCellOrigin(row,'totalKwh')" :title="cellOriginTitle(row,'totalKwh')">{{energyDisplayValue(row.totalKwh)}}</td></tr>

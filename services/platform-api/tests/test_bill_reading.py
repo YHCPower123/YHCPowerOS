@@ -244,3 +244,20 @@ def test_energy_from_another_column_gives_way_to_the_charged_one():
                                           ("（已隐去）", None), ("广东电网有限责任公司", None), (None, None), (12, None)])
 def test_the_customer_is_named_as_printed(written, name):
     assert read(customerName=written)["customerName"] == name
+
+
+def test_a_fund_charged_on_its_own_line_belongs_to_the_price():
+    fund = {"kind": "FUND", "band": None, "kwh": None, "rate": "0.02500000", "amount": "30.00"}
+    # Four parts, and the fund beside them.
+    result = read(charges=[*bill()["charges"], fund])
+    assert result["bandPrices"] == [None, "0.66500000", "0.66500000", "0.66500000", None] and result["includedFundCnyPerKwh"] == "0.02500000"
+    whole = [{"kind": "BUNDLED", "band": band, "kwh": kwh, "rate": rate, "amount": amount} for band, kwh, rate, amount in (
+        ("峰", "700", "1.0200", "714"), ("平", "300", "0.6000", "180"), ("谷", "200", "0.2300", "46"))]
+    listed = ["0.40", "0.13", "0.02", "0.05"]
+    result = read(charges=[*whole, fund], listedRates=listed)
+    assert [float(price) for price in result["bandPrices"][1:4]] == [1.045, 0.625, 0.255] and result["notes"] == []
+    # Nothing says that the printed price is without it, or the fund itself does not fit: the price stays as printed.
+    for changes in ({"charges": [*whole, fund]}, {"charges": [*whole, {**fund, "amount": "31"}], "listedRates": listed},
+                    {"charges": [*whole, fund], "listedRates": ["0.40", "0.12", "0.02", "0.05"]}):
+        result = read(**changes)
+        assert result["bandPrices"][2] == "0.6000" and result["includedFundCnyPerKwh"] is None

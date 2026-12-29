@@ -19,7 +19,7 @@ import {copyFormal} from '../../application/simulationPresets';
 import {parseLoadPolicy,type ProductionSettings} from '../../application/loadPolicy';
 import {Exact} from '../../application/economicDecimal';
 import {couplingTariffDimensions} from '../../application/couplingCatalog';
-import {billNumber,billInput,billMonthTotal,billEnteredMonth,billCellOrigin,billEnergyLocked,monthBilling} from '../../application/couplingBill';
+import {billFundNote,billNumber,billInput,billMonthTotal,billEnteredMonth,billCellOrigin,billEnergyLocked,monthBilling} from '../../application/couplingBill';
 type BillingSettings=Required<Pick<CouplingCommon,'basicChargeMethod'|'contractDemandKw'>>&{billingCapacityKva?:string|null};
 type BillMonth=EnergyBillInput['months'][number];
 const props=defineProps<{retainFile?:((file:File)=>Promise<void>)|undefined;zipDraft?:BillZipMeter|null;workbookDraft?:ExcelContentCandidate|null;prepareAgency?:(bill:EnergyBillInput)=>Promise<AgencyPriceBasis>;recognition?:RecognitionPort|undefined;countryCode?:string;projectType?:string;billing?:Pick<CouplingCommon,'basicChargeMethod'|'contractDemandKw'>;safePowerKw?:string|null;simulatedMonthlyPeaks?:Record<string,string>;open:boolean;value:EnergyBillInput;energyPreview?:BillMonth[];meteringPoint?:ProjectMeteringPoint|null;allowFirstMeter?:boolean;sourcesLoading?:boolean;tariffOptions:{voltageLevel:string[];userCategory:string[];userType:string[];billingMode:string[]};tariffClasses?:Pick<EnergyBillInput['tariffScope'],'userCategory'|'userType'|'billingMode'|'voltageLevel'>[];spotNodes:{id:string;name:string}[];readSpot?:(nodeId:string)=>Promise<SpotBillMatrix|null>}>();
@@ -112,6 +112,7 @@ function keydown(e:KeyboardEvent){
 }
 const agencyNote=ref(''),agencyBusy=ref(false);let agencyEpoch=0,agencyEdited=false,agencyReady:Promise<void>=Promise.resolve();
 function deriveAgency(){try{const out=deriveAgencyBill(draft.value);draft.value=out.bill;agencyNote.value=out.issues.length?out.issues.join(' '):out.bill.months.some(row=>row.agencyDerived)?'已按用户电价和本省规则补齐电价。':'';}catch{agencyNote.value='请核对输入的电价，当前输入已保留。';}}
+const fundNote=computed(()=>billFundNote(draft.value.months));
 function priceEdited(){agencyEdited=true;if(draft.value.agencyConversion&&!agencyBusy.value)deriveAgency();}
 function prepareAgency(){const ticket=++agencyEpoch;if(!props.open)return;agencyNote.value='';if(!props.prepareAgency)return;agencyBusy.value=true;
  agencyReady=(async()=>{try{
@@ -224,7 +225,7 @@ function updateEnergy(index:number,key:'totalKwh'|'bandKwh'|'bandPrices',e:Event
   energyEdited.value=true;editedEnergyMonths.add(row.month);error.value='';return;
  }
  row[key][band!]=text||null;row.origins[key][band!]=key==='bandKwh'&&!text?null:'USER';
- if(key==='bandKwh'){energyEdited.value=true;editedEnergyMonths.add(row.month);}else{editedPriceCells.add(row.month+':'+band);priceEdited();}error.value='';
+ if(key==='bandKwh'){energyEdited.value=true;editedEnergyMonths.add(row.month);}else{delete row.includedFundCnyPerKwh;editedPriceCells.add(row.month+':'+band);priceEdited();}error.value='';
 }
 const ratioText=(value:string|undefined)=>value===undefined?'':Exact.of(value).mul('100').text();
 function updateRatio(target:'settings'|'schedule',key:string,e:Event){
@@ -304,6 +305,7 @@ const ratioLabels:Record<keyof Pick<ProductionSettings,'restLoadRatio'|'weekendR
    </div>
    <div v-if="view==='ENERGY'||view==='PRICE'" class="table-scroll" tabindex="0" :aria-label="view==='ENERGY'?'月度电量':'月度电价'">
     <p v-if="view==='PRICE'&&draft.tariffScope.taxIncluded!=='true'" role="status">购电支出按含税单价计算，请选择“含税”并填写含税单价。</p>
+    <p v-if="view==='PRICE'&&fundNote" data-bill-fund>{{fundNote}}</p>
     <table><thead><tr><th scope="col">{{view==='ENERGY'?'电量':'电价'}}</th><th v-for="{row} in months" :key="row.month" scope="col">{{calendarMonthLabel(row.month)}}</th></tr></thead><tbody>
      <tr v-if="view==='ENERGY'"><th scope="row">总用电量</th><td v-for="{row,index:i,total} in months" :key="row.month"><input :data-bill-total="i" :readonly="row.reportedTotalKwh===undefined" class="coupling-origin-cell" :data-value-origin="total.origin" :aria-label="row.month+'总用电量'" :title="pendingEnergyBands.has(row.month)?'补齐后显示合计':total.origin==='SIMULATED'?'模拟数据':row.reportedTotalKwh!==undefined?'电费单票面总电量':undefined" inputmode="decimal" :value="energyInputValue(i+'-total',total.value)" @focus="row.reportedTotalKwh!==undefined&&focusEnergy(i+'-total',total.value)" @input="updateEnergy(i,'totalKwh',$event)" @blur="finishEnergy(i)"/></td></tr>
      <tr v-for="(band,j) in bands" :key="band"><th scope="row">{{band}}</th><td v-for="{row,index:i,energyBands} in months" :key="row.month"><input v-if="view==='ENERGY'" :data-bill-band="i+'-'+j" class="coupling-origin-cell" :data-value-origin="energyBands[j]?.origin" :data-energy-band-missing="pendingEnergyBands.get(row.month)?.missing.includes(j)||undefined" :title="bandInputTitle(row,j,energyBands[j]?.origin??null)" :aria-label="row.month+band+'电量'" inputmode="decimal" :value="energyInputValue(i+'-'+j,energyBands[j]?.value)" @focus="focusEnergy(i+'-'+j,energyBands[j]?.value)" @input="updateEnergy(i,'bandKwh',$event,j)" @blur="finishEnergy(i,j)"/><input v-else :data-bill-price="i+'-'+j" class="coupling-origin-cell" :data-value-origin="billCellOrigin(row,'bandPrices',j)" :aria-label="row.month+band+'电价'" inputmode="decimal" :value="inputText(row.bandPrices[j])" @input="updateEnergy(i,'bandPrices',$event,j)"/></td></tr>

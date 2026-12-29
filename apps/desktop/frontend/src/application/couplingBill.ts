@@ -17,6 +17,12 @@ export function billCellOrigin(row:BillMonth,key:'totalKwh'|'bandKwh'|'bandPrice
  if(key==='agencyPurchasePriceCnyPerKwh')return row.origins?.agencyPurchasePrice??(row.agencyPurchasePriceCnyPerKwh!=null?'USER':null);
  const value=key==='totalKwh'?row.totalKwh:row[key][band],origin=key==='totalKwh'?row.origins?.totalKwh:row.origins?.[key][band];return origin??(value!=null?'USER':null);
 }
+/** Why a price differs from the one printed: the bill charges its government fund on a line of its own. */
+export function billFundNote(months:readonly {month:string;includedFundCnyPerKwh?:string|null}[]):string{
+ const funds=new Map<string,string[]>();
+ for(const row of months)if(row.includedFundCnyPerKwh){const fund=Exact.of(row.includedFundCnyPerKwh).text(4);funds.set(fund,[...funds.get(fund)??[],Number(row.month.slice(5))+'月']);}
+ return funds.size?'电价是每度电的到户价，已加上账单单列的基金附加：'+[...funds].map(([fund,names])=>names.join('、')+' '+fund+' 元').join('，')+'。':'';
+}
 function totalOfBands(values:readonly string[]):string|null{
  try{return values.reduce((n,v)=>n.add(Exact.of(v).text(2)),Exact.of('0')).text();}catch{return null;}
 }
