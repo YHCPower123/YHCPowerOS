@@ -6,8 +6,8 @@ import { day, fen, minute, points, yuan } from '../../lib/displayText';
 import AccountConsumption from './AccountConsumption.vue';
 import AccountPaymentRecords from './AccountPaymentRecords.vue';
 
-const props = defineProps<{ row: AccountPublicRow; summary: AccountSummary | undefined }>();
-const emit = defineEmits<{ close: [] }>();
+const props = defineProps<{ row: AccountPublicRow; summary: AccountSummary | undefined; mayGive: boolean }>();
+const emit = defineEmits<{ close: []; give: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const sections = ['订单', '源力点', '消费记录', '推荐用户'] as const;
 const section = ref<typeof sections[number]>('订单');
@@ -52,7 +52,7 @@ onUnmounted(() => request.abort());
     <div class="sheet">
       <header>
         <div><h2 id="account-title">{{ row.displayName }}</h2><p>{{ row.status === 'ACTIVE' ? '已激活' : '待激活' }}，{{ day(row.registeredAt ?? summary?.registeredAt) }} 注册</p></div>
-        <button type="button" class="quiet" autofocus @click="dialog?.close()">关闭</button>
+        <div class="actions"><button v-if="mayGive" type="button" class="primary" @click="emit('give')">赠送</button><button type="button" class="quiet" autofocus @click="dialog?.close()">关闭</button></div>
       </header>
       <dl class="headline"><div v-for="[label, value] in headline" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div></dl>
       <dl class="facts">
@@ -90,6 +90,7 @@ onUnmounted(() => request.abort());
 .sheet { min-height: 100%; padding: 1.25rem 1.5rem 2rem; }
 header { display: flex; gap: 1rem; align-items: start; justify-content: space-between; }
 h2 { margin: 0; overflow-wrap: anywhere; }
+.actions { margin: 0; white-space: nowrap; }
 header p { margin: .25rem 0 0; color: var(--yhc-text-muted); }
 .headline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0; }
 .headline div { padding: .75rem .9rem; background: var(--yhc-paper); border-radius: var(--yhc-radius-control); }

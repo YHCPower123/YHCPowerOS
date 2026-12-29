@@ -18,7 +18,7 @@ export type ListedCustomer = Customer & Readonly<{ stage: string | null }>;
 export type WaitingCustomer = Customer & Readonly<{ due: boolean; reminders: readonly Reminder[]; lastNote: string | null; notedAt: string | null }>;
 export type CustomerDetail = Customer & Readonly<{ reminders: readonly Reminder[]; deals: readonly Deal[];
   notes: readonly Readonly<{ id: number; way: Way | 'SYSTEM'; content: string; by: string; at: string }>[];
-  orders: readonly Readonly<Pick<AccountPaymentOverview['orders'][number], 'id' | 'kind' | 'amountFen' | 'state' | 'createdAt' | 'paidAt'>>[];
+  orders: readonly Readonly<Pick<AccountPaymentOverview['orders'][number], 'id' | 'kind' | 'amountFen' | 'state' | 'createdAt' | 'paidAt'> & { gift?: boolean }>[];
   usage: Readonly<{ projects: number; projectLimit: number | null; companies: number; operations: number; referredBy: string | null; referred: number; reachable: boolean }> | null }>;
 export type CustomerSettings = Readonly<{ assignTo: string | null; steps: readonly Readonly<{ key: string; title: string }>[]; tags: readonly string[];
   lostReasons: readonly string[]; reminders: Readonly<{ unpaid: boolean; expiringDays: number | null; projectsFull: boolean; inactiveDays: number | null }> }>;

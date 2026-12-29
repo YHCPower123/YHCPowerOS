@@ -202,7 +202,7 @@ onMounted(() => { dialog.value?.showModal(); void load(); });
               <dt>推荐关系</dt><dd>{{ row.usage.referredBy ? `由${row.usage.referredBy}推荐，` : '' }}推荐了 {{ row.usage.referred }} 位用户</dd>
             </dl>
             <table v-if="row.orders.length"><thead><tr><th>时间</th><th>订单</th><th class="number">金额</th><th>状态</th></tr></thead>
-              <tbody><tr v-for="order in row.orders" :key="order.id"><td>{{ minute(order.paidAt ?? order.createdAt) }}</td><td>{{ orderTitles[order.kind] }}</td><td class="number">{{ fen(order.amountFen) }}</td><td>{{ orderStates[order.state] }}</td></tr></tbody></table>
+              <tbody><tr v-for="order in row.orders" :key="order.id"><td>{{ minute(order.paidAt ?? order.createdAt) }}</td><td>{{ orderTitles[order.kind] }}</td><td class="number">{{ fen(order.amountFen) }}</td><td>{{ order.gift ? '平台赠送' : orderStates[order.state] }}</td></tr></tbody></table>
             <p v-else class="muted">还没有订单。</p>
           </template>
         </section>

@@ -30,13 +30,15 @@ export interface AccountPaymentOverview {
   enabled: boolean;
   balance: number;
   grants: { organizationId: string; edition: OemEdition }[];
-  ledger: { id: string; delta: number; recordedAt: string; orderId: string | null; kind?: 'REFERRAL' | 'PURCHASE' | 'WELCOME' | 'CONSUMPTION' }[];
+  ledger: { id: string; delta: number; recordedAt: string; orderId: string | null; kind?: 'GIFT' | 'REFERRAL' | 'PURCHASE' | 'WELCOME' | 'CONSUMPTION' }[];
   orders: {
     id: string;
     kind: 'POINTS' | 'PERSONAL' | 'TEAM' | 'PERSONAL_MONTHLY' | 'CASH_TOPUP' | 'PROJECT_PACK';
     amountFen: number;
     points: number;
     state: 'WAITING' | 'FULFILLED' | 'CLOSED';
+    /** GIFT: given by the platform; the amount is what it would have cost. */
+    channel?: string;
     createdAt: string;
     expiresAt: string;
     paidAt: string | null;
@@ -67,10 +69,41 @@ export async function accountPaymentOverview(userId: string, signal: AbortSignal
   return response.json() as Promise<AccountPaymentOverview>;
 }
 
+/** What the platform can give: an edition as it is sold, or points. */
+export type GiftKind = OemEdition | 'POINTS';
+export type GiftContent = Readonly<{ userId: string; kind: GiftKind; months?: number; points?: number }>;
+export type GiftQuote = Readonly<{ amountFen: number; points: number; expiresAt: string | null }>;
+export type GiftRecord = Readonly<{ id: string; userId: string; displayName?: string; loginName?: string; kind: GiftKind; months: number; points: number;
+  amountFen: number; note: string; givenBy: string; createdAt: string }>;
+export type GiftPage = Readonly<{ total: number; totalFen: number; monthFen: number; items: readonly GiftRecord[] }>;
+export class GiftError extends Error { constructor(readonly code: string, message: string) { super(message); } }
+
+const gifts = '/api/v2/admin/product-accounts/gifts';
+const giftProblems: Readonly<Record<string, string>> = {
+  OEM_EDITION_ALREADY_OWNED: '这位用户已经有这个版本，不用再送。',
+  GIFT_PAYMENT_PENDING: '这位用户正在付款购买这个版本，请过 15 分钟再试。',
+  GIFT_VALUE_CHANGED: '价格刚刚有变化，请核对新的赠送金后再确认。',
+  GIFT_CHANGED: '这次赠送已经提交过，请到赠送记录里核对。',
+  GIFT_USER_NOT_FOUND: '没有找到这位用户，请刷新用户列表。',
+  ADMIN_OWNER_REQUIRED: '只有总管理员可以赠送。',
+};
+async function giftRequest<T>(address: string, init: RequestInit, problem: string): Promise<T> {
+  const response = await catalogFetch(address, { cache: 'no-store', ...init });
+  if (response.ok) return response.json() as Promise<T>;
+  const code = String((await response.json().catch(() => null) as { detail?: unknown } | null)?.detail ?? '');
+  throw new GiftError(code, giftProblems[code] ?? problem);
+}
+const posted = (body: unknown, signal?: AbortSignal): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
+export const quoteGift = (content: GiftContent, signal: AbortSignal) => giftRequest<GiftQuote>(gifts + '/preview', posted(content, signal), '暂时算不出赠送金，请重试。');
+export const giveGift = (content: GiftContent & Readonly<{ requestId: string; amountFen: number; note: string }>) =>
+  giftRequest<unknown>(gifts, posted(content), '没有收到结果，请再点一次确认，不会重复赠送。');
+export const giftRecords = (offset: number, signal: AbortSignal) => giftRequest<GiftPage>(`${gifts}?offset=${offset}`, { signal }, '暂时无法读取赠送记录，请重试。');
+
 const editionNames: Record<OemEdition, string> = { TEAM: '团队 OEM', PERSONAL: '个人 OEM', PERSONAL_MONTHLY: '个人 OEM（按月）' };
 /** What an order was for, as every list names it. */
 export const orderTitles: Readonly<Record<AccountPaymentOverview['orders'][number]['kind'], string>> = { POINTS: '源力点充值', PERSONAL: '个人 OEM', TEAM: '团队 OEM',
   PERSONAL_MONTHLY: '个人 OEM（按月）', CASH_TOPUP: '账户充值', PROJECT_PACK: '云端项目加购' };
+export const giftTitle = (gift: Pick<GiftRecord, 'kind' | 'months' | 'points'>) => gift.kind === 'POINTS' ? '源力点' : gift.kind === 'PERSONAL_MONTHLY' ? `个人 OEM ${gift.months} 个月` : editionNames[gift.kind];
 export const orderStates: Readonly<Record<AccountPaymentOverview['orders'][number]['state'], string>> = { WAITING: '待支付', FULFILLED: '已支付', CLOSED: '已关闭' };
 export function entitlementLabel(entitlements: AccountSummary['entitlements'] | undefined) {
   if (!entitlements) return '—';

@@ -148,6 +148,11 @@ fn source() -> Option<&'static Source> {
         .as_ref()
 }
 
+/// The OEM organization of this copy's package; a new account made here belongs to its OEM user.
+pub(crate) fn organization() -> Option<Uuid> {
+    source().map(|source| source.organization)
+}
+
 /// Short on purpose: the shortcut's record has a long name, and Windows refuses to move a file
 /// to a path of more than 259 characters.
 fn state_folder(data: &Path, exe: &Path) -> PathBuf {

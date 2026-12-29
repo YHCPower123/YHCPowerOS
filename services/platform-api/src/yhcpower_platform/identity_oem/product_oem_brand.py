@@ -207,6 +207,8 @@ def create_oem_brand_router(billing, accounts, packages, signer=None):
 
     @router.get(PREFIX + "/current-brand")
     async def current_brand(request: Request, response: Response):
+        """The brand that a desktop client shows for this account: its own, else that of the OEM user it came from.
+        The latter is a name and a logo only; member functions stay with the account that bought them."""
         owner = await owner_id(request)
         response.headers.update(headers)
         if signer is None:
@@ -214,17 +216,22 @@ def create_oem_brand_router(billing, accounts, packages, signer=None):
         async with billing.connect() as connection:
             brand = await connection.fetchrow(
                 f"""
-                WITH saved AS ({ACCOUNT_BRAND})
+                WITH person AS (
+                    SELECT $1::uuid AS user_id, 0 AS place
+                    UNION ALL SELECT referrer_id, 1 FROM public.product_referral_binding WHERE referred_id=$1
+                )
                 SELECT grant_row.organization_id, saved.display_name, saved.logo, grant_row.edition, grant_row.monthly_expires_at
-                FROM saved
+                FROM person
+                JOIN LATERAL ({ACCOUNT_BRAND.replace("$1", "person.user_id")}) saved ON true
                 JOIN LATERAL (
                     SELECT active.organization_id, active.edition, active.monthly_expires_at
-                    FROM public.product_oem_active_entitlement active WHERE active.administrator_id=$1
+                    FROM public.product_oem_active_entitlement active WHERE active.administrator_id=person.user_id
                     ORDER BY (active.organization_id=saved.organization_id) DESC,
                              CASE active.edition WHEN 'TEAM' THEN 0 WHEN 'PERSONAL' THEN 1 ELSE 2 END,
                              active.organization_id
                     LIMIT 1
                 ) grant_row ON true
+                ORDER BY person.place LIMIT 1
                 """, owner,
             )
         issued = datetime.now(timezone.utc)

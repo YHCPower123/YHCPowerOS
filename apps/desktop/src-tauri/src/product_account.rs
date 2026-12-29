@@ -262,7 +262,7 @@ impl AccountAccess {
     let mut pending=self.pending_wechat.lock().map_err(|_|"ACCOUNT_STATE_FAILED")?;
     if let Some(old)=pending.take(){self.revoke_unfinished(&old);}
     let ticket=self.epoch()?;
-    let mut reply=self.request(&client(None)?,reqwest::Method::POST,&endpoint("start"),Some(&json!({})),&[])?;
+    let mut reply=self.request(&client(None)?,reqwest::Method::POST,&endpoint("start"),Some(&start_body()),&[])?;
     let id=reply["challengeId"].as_str().filter(|s|s.len()==32&&s.bytes().all(|b|b.is_ascii_hexdigit())).ok_or("ACCOUNT_RESPONSE_INVALID")?.to_owned();
     let proof=reply["proof"].as_str().filter(|s|s.len()==43&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')).ok_or("ACCOUNT_RESPONSE_INVALID")?.to_owned();
     let mini=reply["mode"]=="mini-program";
@@ -673,6 +673,12 @@ fn scene_endpoint_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,
   return query.is_empty()&&body.and_then(Value::as_object).is_some_and(|object|object.len()==2&&object.contains_key("draft")&&object.get("expectedRevision").is_some_and(|r|r.is_null()||r.as_i64().is_some_and(|n|n>0)));
  }
  false
+}
+/// A sign-in in an OEM client says which package it is, so that a new account belongs to that OEM user.
+fn start_body()->Value{
+ #[cfg(windows)]
+ if let Some(organization)=crate::oem_source::organization(){return json!({"organizationId":organization});}
+ json!({})
 }
 /// The brand requests of the account page. The package request carries the installer to be checked.
 fn oem_endpoint_allowed(method:&reqwest::Method,path:&str,has_body:bool)->bool{

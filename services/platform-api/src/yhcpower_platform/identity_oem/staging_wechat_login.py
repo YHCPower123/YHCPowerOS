@@ -59,6 +59,8 @@ class StagingWechatLoginRepository:
                      else "SELECT public.staging_wechat_login_action($1, $2::jsonb)")
             if action == "mini-invite-register":
                 query = "SELECT public.product_mini_invited_register($1, $2::jsonb)"
+            elif action == "mini-start" and "organization" in body:
+                query = "SELECT public.product_mini_start_from($1, $2::jsonb)"
             elif action.startswith("mini-admin-"):
                 query = "SELECT public.product_mini_admin($1, $2::jsonb)"
             elif action.startswith("message-"):
@@ -171,7 +173,8 @@ class StagingWechatLogin:
         return (self.is_admin_identity(identity.app_id,identity.open_id)
                 or self.admin_staff is not None and await self.admin_staff(identity.app_id,identity.open_id))
 
-    async def start(self, *, admin=False, separate_mobile=False, web=False):
+    async def start(self, *, admin=False, separate_mobile=False, web=False, organization=None):
+        """`organization`: the OEM organization whose client asks. A new account then belongs to that OEM user."""
         if admin and self.admin_identity is None and not (self.admin_mini and self.admin_staff):
             raise DemoError(404, "WECHAT_LOGIN_UNAVAILABLE")
         linked = self.link_codes and not admin
@@ -182,6 +185,8 @@ class StagingWechatLogin:
         if self.admin_mini if admin else self.mini_product:
             prefix = "mini-admin-" if admin else "mini-"
             body = {"id":challenge_id, "proof":token_hash(proof), "web":web}
+            if organization is not None and not admin:
+                body["organization"] = str(organization)
             result = await self.repository.call(prefix+"start",body)
             try:
                 image = image or await asyncio.to_thread(self.identity.mini_login_qr,challenge_id)

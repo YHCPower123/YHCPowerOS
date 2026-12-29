@@ -298,6 +298,35 @@ def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database,
             fields = json.loads(b64decode((await client.get(runtime, headers=own)).json()["descriptor"]))
             assert fields["displayName"] == final_brand["displayName"] and fields["organizationId"] == str(team)
 
+            # A user who came from the OEM user sees that brand, and nothing else of the benefit.
+            async def shown():
+                envelope = (await client.get(runtime, headers=outsider)).json()
+                return envelope and json.loads(b64decode(envelope["descriptor"]))
+
+            async with fixture_admin(owned_database) as admin:
+                await admin.execute("INSERT INTO public.product_referral_invite(referrer_id) VALUES($1) ON CONFLICT DO NOTHING", owner)
+                await admin.execute("INSERT INTO public.product_referral_binding(referred_id,referrer_id) VALUES($1,$2)", other, owner)
+            fields = await shown()
+            assert fields["displayName"] == final_brand["displayName"] and fields["userId"] == str(other)
+            assert (await client.get(team_base + "/brand", headers=outsider)).status_code == 404
+            assert not await commerce.oem_member(other)
+            async with fixture_admin(owned_database) as admin:
+                await admin.execute("CREATE TEMP TABLE paused AS SELECT * FROM public.product_oem_entitlement WHERE administrator_id=$1 "
+                                    "AND edition<>'PERSONAL_MONTHLY'", owner)
+                await admin.execute("ALTER TABLE public.product_oem_entitlement DISABLE TRIGGER ALL")
+                await admin.execute("DELETE FROM public.product_oem_entitlement WHERE organization_id IN (SELECT organization_id FROM paused)")
+                assert await shown() is None
+                await admin.execute("INSERT INTO public.product_oem_entitlement SELECT * FROM paused")
+                await admin.execute("ALTER TABLE public.product_oem_entitlement ENABLE TRIGGER ALL")
+                assert (await shown())["displayName"] == final_brand["displayName"]
+            # An OEM benefit of one's own comes first.
+            mine = await commerce.create(other, "PERSONAL")
+            await commerce.settle(WechatPayment(mine["order_id"].hex, "SUCCESS", 98_000, "90003"))
+            (own_grant,) = [row["organizationId"] for row in (await commerce.overview(other))["grants"]]
+            assert (await client.put(f"/api/v2/account/oem/{own_grant}/brand", headers=outsider,
+                                     json={**brand, "displayName": "自己的品牌"})).status_code == 200
+            assert (await shown())["displayName"] == "自己的品牌"
+
     asyncio.run(run())
 
 

@@ -44,6 +44,7 @@ class Fake:
         key=body['id']
         if name=='start':
             self.scene=key
+            self.source=body.get('organization')
             self.scans[key]=dict(proof=body['proof'],state='waiting',web=body['web'])
             return dict(expiresAt=datetime.fromtimestamp(time.time()+300,timezone.utc).isoformat())
         d=self.scans.get(key)
@@ -71,6 +72,14 @@ def setup():
     app.include_router(WebLogin(login,f,ORIGIN,mini_exchange=f.mini_program_identity).router())
     app.include_router(ProductWechatAccess(login,'staging',ORIGIN).router(f))
     return f,login,TestClient(app,base_url=ORIGIN,headers={'origin':ORIGIN})
+
+
+@pytest.mark.parametrize('value',['0b0e9a52-6c1e-4d0a-9f43-2f5cf0d3a001',None,'x',7])
+def test_sign_in_of_an_oem_client_names_its_package(value):
+    f,login,c=setup()
+    reply=c.post(LOGIN+'/start',json={} if value is None else {'organizationId':value})
+    assert reply.status_code==200
+    assert f.source==(value if isinstance(value,str) and len(value)==36 else None)
 
 
 @pytest.mark.parametrize('root',[LOGIN,PREFIX])

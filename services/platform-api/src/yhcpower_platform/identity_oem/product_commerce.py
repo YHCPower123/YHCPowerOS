@@ -10,7 +10,7 @@ from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..commerce_wallet import LiveCommerceWallet
@@ -30,6 +30,7 @@ NOTIFY_PATH = "/api/v2/payments/wechat/notify"
 ALIPAY_NOTIFY_PATH = "/api/v2/payments/alipay/notify"
 MINI_PAYMENT = "/api/v2/account/web-login/mini/payment"
 VIRTUAL = "WECHAT_VIRTUAL"  # Paid inside the mini program.
+GIFT = "GIFT"  # Given by the platform. The order holds what it would have cost; no money came in.
 MONTHLY = "PERSONAL_MONTHLY"
 PROJECT_INPUT_EXPORT_POINTS = 300
 CASH_TOPUP = "CASH_TOPUP"
@@ -40,6 +41,7 @@ MAX_RECHARGE_FEN = 300_000
 LEGACY_MONTHLY_PRICE_FEN = 990
 PAYMENT_CONTRACT = "x-yhc-payment-contract"
 MINI_CONTRACT = "x-yhc-mini-payment"
+GIFTS = "/api/v2/admin/product-accounts/gifts"
 MINI_GOODS = "/api/v2/admin/system/site-config/virtualPay/goods"
 Channel = Literal["WECHAT", "ALIPAY"]
 PROVIDER_ERRORS = (WechatPayError, AlipayPayError)
@@ -108,6 +110,20 @@ class MiniOrder(BaseModel):
     orderId: UUID
 
 
+class GiftContent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    userId: UUID
+    kind: Literal["PERSONAL", "TEAM", "PERSONAL_MONTHLY", "POINTS"]
+    months: int = Field(default=1, strict=True, ge=1, le=36)
+    points: int = Field(default=0, strict=True, ge=0, le=10_000_000)
+
+
+class GiftRequest(GiftContent):
+    requestId: UUID
+    amountFen: int = Field(strict=True, gt=0, le=2_147_483_647)  # The value that the giver saw.
+    note: str = Field(min_length=1, max_length=160)
+
+
 class ProjectExportQuote(BaseModel):
     model_config = ConfigDict(extra="forbid")
     maxPoints: int = Field(strict=True, ge=0, le=PROJECT_INPUT_EXPORT_POINTS)
@@ -159,6 +175,27 @@ def cash_offer(sku):
 
 def order_quote(row):
     return row["kind"], row["amount_fen"], row["points"] + row["oem_bonus_points"]
+
+
+def points_value(points, tiers):
+    """What so many points cost now: the price of the largest recharge tier that is not larger."""
+    if not tiers:
+        return max(1, points * 100 // POINTS_PER_YUAN)
+    ordered = sorted(tiers, key=lambda tier: tier.points)
+    tier = next((tier for tier in reversed(ordered) if tier.points <= points), ordered[0])
+    return max(1, (points * tier.amountFen * 2 + tier.points) // (2 * tier.points))
+
+
+def gift_quote(content, settings):
+    """(article, value in fen, points) of a gift. An edition brings the points that come with its purchase."""
+    if content.kind == "POINTS":
+        if not content.points or content.months != 1:
+            raise HTTPException(422, "GIFT_INVALID")
+        return "GIFT-POINTS", points_value(content.points, settings.rechargeTiers), content.points
+    if content.points or (content.months != 1 and content.kind != MONTHLY):
+        raise HTTPException(422, "GIFT_INVALID")
+    _, amount, points = offers(settings)[content.kind]
+    return content.kind, amount * content.months, points * content.months
 
 
 def monthly_term(successful_at, previous):
@@ -224,16 +261,16 @@ class ProductCommerce:
         return self.available_offers(settings).get(sku)
 
     async def overview(self, owner, *, include_monthly=True, modern=True, web_checkout=True, include_funds=False,
-                       mini=False):
+                       mini=False, include_gifts=False):
         include_funds = include_funds and (self.prepaid_enabled or self.invite_root is not None)
         settings = await self.settings.read()
         async with self.billing.connect() as connection:
             orders = await connection.fetch(
                 f"SELECT {ORDER_FIELDS} FROM public.product_payment_order WHERE user_id = $1 "
                 "AND ($2 OR kind <> $3) AND ($4 OR channel IN ('WECHAT','WECHAT_VIRTUAL')) AND NOT (channel='WECHAT_VIRTUAL' AND state='WAITING') "
-                "AND ($5 OR (kind<>$6 AND channel <> 'BALANCE')) "
+                "AND ($5 OR (kind<>$6 AND channel <> 'BALANCE')) AND ($7 OR channel<>'GIFT') "
                 "ORDER BY created_at DESC LIMIT 20",
-                owner, include_monthly, MONTHLY, web_checkout, include_funds and self.prepaid_enabled, CASH_TOPUP,
+                owner, include_monthly, MONTHLY, web_checkout, include_funds and self.prepaid_enabled, CASH_TOPUP, include_gifts,
             )
             grants = await connection.fetch(
                 'SELECT grant_row.organization_id AS "organizationId", grant_row.edition, '
@@ -246,6 +283,8 @@ class ProductCommerce:
             ledger = await connection.fetch(
                 """SELECT event_id AS id, delta, recorded_at AS "recordedAt", order_id AS "orderId",
                 CASE WHEN referral_referred_id IS NOT NULL THEN 'REFERRAL'
+                     WHEN EXISTS(SELECT 1 FROM public.product_payment_order gift
+                                 WHERE gift.order_id=product_wallet_ledger.order_id AND gift.channel='GIFT') THEN 'GIFT'
                      WHEN order_id IS NOT NULL THEN 'PURCHASE'
                      WHEN delta > 0 THEN 'WELCOME' ELSE 'CONSUMPTION' END AS kind
                 """
@@ -487,7 +526,7 @@ class ProductCommerce:
                 "SELECT user_id, channel, kind, amount_fen, transaction_id, payer_open_id FROM public.product_payment_order "
                 "WHERE order_id=$1 AND state='FULFILLED'", order_id,
             )
-            if not order or order["channel"] == "BALANCE":
+            if not order or order["channel"] in ("BALANCE", GIFT):
                 raise HTTPException(404, "PAYMENT_REFUND_ORDER_NOT_FOUND")
             wechat_topup = order["kind"] == CASH_TOPUP and order["channel"] in ("WECHAT", VIRTUAL)
             if not (self.funds_enabled or wechat_topup):
@@ -586,6 +625,81 @@ class ProductCommerce:
             if not row:
                 raise HTTPException(409, "PROMOTION_WITHDRAWAL_CHANGED")
             return dict(row)
+
+    async def quote_gift(self, content):
+        """What a gift would be worth and until when it would last. Nothing is changed."""
+        settings = await self.settings.read()
+        _, amount, points = gift_quote(content, settings)
+        async with self.billing.connect() as connection:
+            await self.check_gift(connection, content)
+            expires = (await self.monthly_period(connection, content.userId, datetime.now(timezone.utc), content.months))[1] \
+                if content.kind == MONTHLY else None
+        return {"amountFen": amount, "points": points, "expiresAt": expires}
+
+    async def check_gift(self, connection, content):
+        if not await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.product_account_names($1::uuid[]))", [content.userId]):
+            raise HTTPException(404, "GIFT_USER_NOT_FOUND")
+        await self.check_purchase_entitlement(connection, content.userId, content.kind)
+        # A payment that arrives after the gift could no longer be delivered: these editions are held once.
+        if content.kind in ("PERSONAL", "TEAM") and await connection.fetchval(
+            "SELECT 1 FROM public.product_payment_order WHERE user_id=$1 AND kind=$2 AND state='WAITING' "
+            "AND expires_at>now() - interval '1 minute'", content.userId, content.kind,
+        ):
+            raise HTTPException(409, "GIFT_PAYMENT_PENDING")
+
+    async def give(self, gift, giver, giver_name):
+        """Opens the same rights as a purchase. No money came in, so nobody earns a promotion fee."""
+        note = gift.note.strip()
+        if not note:
+            raise HTTPException(422, "GIFT_INVALID")
+        async with self.billing.connect() as connection, connection.transaction():
+            await connection.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 115))", str(gift.userId))
+            sku, amount, points = gift_quote(gift, await self.settings.read())
+            known = await connection.fetchrow(
+                f"SELECT user_id, {ORDER_FIELDS}, (SELECT months FROM public.product_gift given "
+                "WHERE given.order_id=bought.order_id) AS months FROM public.product_payment_order bought "
+                "WHERE order_id=$1 AND channel='GIFT'", gift.requestId)
+            if known is not None:  # Sent twice, for example after the connection broke.
+                if (known["user_id"], known["kind"], known["months"], known["amount_fen"]) != (
+                        gift.userId, gift.kind, gift.months, gift.amountFen):
+                    raise HTTPException(409, "GIFT_CHANGED")
+                return order_view(known)
+            await self.check_gift(connection, gift)
+            if amount != gift.amountFen:
+                raise HTTPException(409, "GIFT_VALUE_CHANGED")
+            at = datetime.now(timezone.utc)
+            try:
+                order = await connection.fetchrow(
+                    "INSERT INTO public.product_payment_order "
+                    "(order_id,user_id,sku,kind,amount_fen,points,oem_bonus_points,expires_at,channel,state,transaction_id,paid_at) "
+                    f"VALUES($1,$2,$3,$4,$5,$6,$7,$8,'GIFT','FULFILLED',$9,$8) RETURNING {ORDER_FIELDS}",
+                    gift.requestId, gift.userId, sku, gift.kind, amount, points if gift.kind == "POINTS" else 0,
+                    points if gift.kind != "POINTS" else 0, at, gift.requestId.hex)
+            except asyncpg.UniqueViolationError:
+                raise HTTPException(409, "GIFT_CHANGED") from None
+            await connection.execute(
+                "INSERT INTO public.product_gift(order_id,months,note,granted_by,granted_by_name) VALUES($1,$2,$3,$4,$5)",
+                gift.requestId, gift.months, note, giver, giver_name)
+            await self.fulfill(connection, gift.userId, gift.requestId, gift.kind, points, at, months=gift.months)
+            return order_view(order)
+
+    async def list_gifts(self, offset):
+        async with self.billing.connect() as connection:
+            total = await connection.fetchrow(
+                'SELECT count(*) AS total, coalesce(sum(amount_fen),0)::bigint AS "totalFen", '
+                "coalesce(sum(amount_fen) FILTER (WHERE paid_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Shanghai') "
+                "AT TIME ZONE 'Asia/Shanghai'),0)::bigint AS \"monthFen\" "
+                "FROM public.product_payment_order WHERE channel='GIFT'")
+            rows = await connection.fetch(
+                'SELECT gift.order_id AS id, o.user_id AS "userId", o.kind, gift.months, o.points+o.oem_bonus_points AS points, '
+                'o.amount_fen AS "amountFen", gift.note, gift.granted_by_name AS "givenBy", gift.created_at AS "createdAt" '
+                "FROM public.product_gift gift JOIN public.product_payment_order o USING(order_id) "
+                "ORDER BY gift.created_at DESC, gift.order_id LIMIT 20 OFFSET $1", offset)
+            people = await connection.fetch(
+                'SELECT user_id AS "userId", display_name AS "displayName", login_name AS "loginName" '
+                "FROM public.product_account_names($1::uuid[])", list({row["userId"] for row in rows}))
+        names = {person["userId"]: dict(person) for person in people}
+        return {**dict(total), "items": [{**row, **names.get(row["userId"], {})} for row in map(dict, rows)]}
 
     async def purchase_balance(self, owner, sku, expected, *, replace_order_id=None):
         if not self.prepaid_enabled:
@@ -1000,7 +1114,19 @@ class ProductCommerce:
                                             payment.successful_at, await self.settings.read())
 
     @staticmethod
-    async def fulfill(connection, owner, identity, kind, points, paid_at):
+    async def monthly_period(connection, owner, paid_at, months=1):
+        """Start and end of the monthly edition after so many more months. Time that is left is kept."""
+        term = await connection.fetchrow(
+            "SELECT monthly_started_at,monthly_expires_at FROM public.product_oem_entitlement "
+            "WHERE administrator_id=$1 AND edition=$2", owner, MONTHLY,
+        )
+        for _ in range(months):
+            start, end = monthly_term(paid_at, term)
+            term = {"monthly_started_at": start, "monthly_expires_at": end}
+        return start, end
+
+    @classmethod
+    async def fulfill(cls, connection, owner, identity, kind, points, paid_at, *, months=1):
         if points:
             await connection.execute(
                 "INSERT INTO public.product_wallet(user_id,available_points) VALUES($1,$2) ON CONFLICT(user_id) "
@@ -1012,11 +1138,7 @@ class ProductCommerce:
                 identity, owner, points,
             )
         if kind == MONTHLY:
-            previous = await connection.fetchrow(
-                "SELECT monthly_started_at,monthly_expires_at FROM public.product_oem_entitlement "
-                "WHERE administrator_id=$1 AND edition=$2", owner, MONTHLY,
-            )
-            start, end = monthly_term(paid_at, previous)
+            start, end = await cls.monthly_period(connection, owner, paid_at, months)
             await connection.execute(
                 "INSERT INTO public.product_oem_entitlement(organization_id,administrator_id,edition,order_id,"
                 "monthly_started_at,monthly_expires_at) VALUES($1,$2,$3,$4,$5,$6) "
@@ -1133,7 +1255,25 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
     async def admin_overview(request: Request, response: Response, userId: UUID):
         await access.require_platform_administrator(request)
         response.headers["Cache-Control"] = "no-store"
-        return await commerce.overview(userId)
+        return await commerce.overview(userId, include_gifts=True)
+
+    @router.get(GIFTS)
+    async def list_gifts(request: Request, response: Response, offset: int = Query(0, ge=0, le=1_000_000)):
+        await access.require_platform_administrator(request)
+        response.headers["Cache-Control"] = "no-store"
+        return await commerce.list_gifts(offset)
+
+    @router.post(GIFTS + "/preview")
+    async def quote_gift(request: Request, response: Response, body: GiftContent):
+        await access.require_platform_administrator(request)
+        response.headers["Cache-Control"] = "no-store"
+        return await commerce.quote_gift(body)
+
+    @router.post(GIFTS)
+    async def give(request: Request, response: Response, body: GiftRequest):
+        actor = (await access.require_platform_administrator(request))["subject"]["user"]
+        response.headers["Cache-Control"] = "no-store"
+        return await commerce.give(body, UUID(actor["userId"]), actor.get("displayName") or "")
 
     @router.post(PREFIX + "/orders")
     async def create(request: Request, response: Response, body: Checkout):

@@ -4,7 +4,7 @@ import { fen, minute, points } from '../../lib/displayText';
 
 type Entry = AccountPaymentOverview['ledger'][number];
 defineProps<{ overview: AccountPaymentOverview; show: '订单' | '源力点' }>();
-const reason = (entry: Entry) => entry.kind === 'REFERRAL' ? '推荐注册奖励' : entry.orderId ? '充值到账' : entry.delta > 0 ? '首次登录赠送' : '使用扣除';
+const reason = (entry: Entry) => entry.kind === 'GIFT' ? '平台赠送' : entry.kind === 'REFERRAL' ? '推荐注册奖励' : entry.orderId ? '充值到账' : entry.delta > 0 ? '首次登录赠送' : '使用扣除';
 </script>
 
 <template>
@@ -13,7 +13,7 @@ const reason = (entry: Entry) => entry.kind === 'REFERRAL' ? '推荐注册奖励
       <tbody><tr v-for="order in overview.orders" :key="order.id">
         <td>{{ minute(order.paidAt ?? order.createdAt) }}</td>
         <td>{{ orderTitles[order.kind] }}<template v-if="order.points">，{{ points(order.points) }}</template><small>订单号 {{ order.id }}</small></td>
-        <td class="number">{{ fen(order.amountFen) }}</td><td>{{ orderStates[order.state] }}</td></tr></tbody></table>
+        <td class="number">{{ fen(order.amountFen) }}</td><td>{{ order.channel === 'GIFT' ? '平台赠送' : orderStates[order.state] }}</td></tr></tbody></table>
     <p v-else class="muted">还没有订单。</p>
     <p v-if="overview.orders.length >= 20" class="muted">只显示最近 20 笔。</p>
   </template>

@@ -32,6 +32,8 @@ export function fetchLogs(kind: LogKind, search = '', before?: number) {
 export type BusinessSummary = Readonly<{
   users: Readonly<{ total: number; waiting: number; today: number; month: number; signedIn: number }>;
   payments: Readonly<{ totalFen: number; orders: number; todayFen: number; monthFen: number; monthTopUpFen: number; monthOrders: number; refundedFen: number }>;
+  /** Given away at the price of the day; not part of the payments. */
+  gifts: Readonly<{ totalFen: number; monthFen: number; count: number }>;
   withdrawals: Readonly<{ waiting: number; waitingFen: number }>;
   days: readonly Readonly<{ day: string; users: number; paidFen: number }>[] }>;
 export type SystemHealth = Readonly<{ startedAt: string; database: Readonly<{ ready: boolean; answerMs: number | null; sizeBytes: number | null }>;

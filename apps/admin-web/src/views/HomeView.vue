@@ -66,6 +66,7 @@ watch(profile, load);
         <section class="card"><h3>保持登录的用户</h3><b class="figure">{{ people(business.users.signedIn) }}</b><p>还有 {{ business.users.waiting }} 个账号没有激活</p></section>
         <section class="card"><h3>本月收款</h3><b class="figure">{{ money(business.payments.monthFen) }}</b><p>今天 {{ money(business.payments.todayFen) }}，其中本月余额充值 {{ money(business.payments.monthTopUpFen) }}</p></section>
         <section class="card"><h3>累计收款</h3><b class="figure">{{ money(business.payments.totalFen) }}</b><p>{{ business.payments.orders }} 笔，已退款 {{ money(business.payments.refundedFen) }}</p></section>
+        <section class="card" data-gifts><h3>累计赠送金</h3><b class="figure">{{ money(business.gifts.totalFen) }}</b><p>{{ business.gifts.count }} 次，本月 {{ money(business.gifts.monthFen) }}，不算收款</p></section>
         <section class="card"><h3>待处理提现</h3><b class="figure">{{ business.withdrawals.waiting }} 笔</b><p>{{ money(business.withdrawals.waitingFen) }} <button type="button" class="link" @click="open('accounts')">去处理</button></p></section>
       </div>
       <div v-if="business" class="tiles">

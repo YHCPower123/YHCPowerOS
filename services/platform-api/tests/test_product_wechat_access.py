@@ -20,7 +20,7 @@ CATALOG = "/api/v2/account/catalog"
 
 
 class Official:
-    async def start(self):
+    async def start(self, *, organization=None):
         return {"mode": "official-account"}
 
     async def desktop(self, action, body):

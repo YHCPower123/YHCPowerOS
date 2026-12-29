@@ -5,7 +5,7 @@ import HomeView from './HomeView.vue';
 
 const answers: Record<string, unknown> = {
   overview: { drafts: [{ page: 'tou', count: 2 }], latestMonths: [], recent: [] },
-  'business-summary': { users: { total: 1234, waiting: 3, today: 2, month: 40, signedIn: 90 }, withdrawals: { waiting: 1, waitingFen: 5000 },
+  'business-summary': { users: { total: 1234, waiting: 3, today: 2, month: 40, signedIn: 90 }, gifts: { totalFen: 398000, monthFen: 990, count: 2 }, withdrawals: { waiting: 1, waitingFen: 5000 },
     payments: { totalFen: 1234500, orders: 12, todayFen: 0, monthFen: 99900, monthTopUpFen: 50000, monthOrders: 3, refundedFen: 0 },
     days: [{ day: '2026-12-22', users: 1, paidFen: 0 }, { day: '2026-12-23', users: 2, paidFen: 99900 }] },
   'system-health': { startedAt: new Date().toISOString(), database: { ready: false, answerMs: null, sizeBytes: null }, disk: { ready: true, usedPercent: 30, freeBytes: 2 ** 34 }, backup: null },

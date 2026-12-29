@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, shallowRef } from 'vue';
+import { computed, inject, nextTick, onUnmounted, ref, shallowRef, type Ref } from 'vue';
+import type { AdminProfile } from '../../api/adminStaff';
 import { accountSummaries, entitlementLabel, type AccountSummary } from '../../api/accountManagement';
 import { productApi, type AccountPublicRow } from '../../api/products';
 import { day, fen, points } from '../../lib/displayText';
 import FilterRow from '../filters/FilterRow.vue';
 import ListPager from '../ListPager.vue';
 import AccountDrawer from './AccountDrawer.vue';
+import GiftDialog from './GiftDialog.vue';
 
 const props = defineProps<{ initialSearch?: string }>();
 const emit = defineEmits<{ busy: [busy: boolean]; find: [login: string] }>();
@@ -21,6 +23,10 @@ const rows = shallowRef<readonly AccountPublicRow[]>([]), total = ref(0), page =
 const summaries = shallowRef<ReadonlyMap<string, AccountSummary>>(new Map());
 const loading = ref(false), loaded = ref(false), error = ref(''), partly = ref(false);
 const selected = shallowRef<AccountPublicRow | null>(null);
+const profile = inject<Ref<AdminProfile | null>>('adminProfile', ref(null));
+/** Giving away what is sold is up to the owner of the site, like withdrawals and refunds. */
+const mayGive = computed(() => profile.value?.owner !== false);
+const receiver = shallowRef<AccountPublicRow | null>(null), given = ref('');
 let request: AbortController | undefined;
 
 async function load(target = page.value) {
@@ -61,6 +67,9 @@ const people = computed(() => rows.value.map(row => {
   };
 }));
 
+function give(row: AccountPublicRow) { selected.value = null; given.value = ''; receiver.value = row; }
+function gave(text: string) { receiver.value = null; given.value = text; void load(); }
+
 const dialog = ref<HTMLDialogElement | null>(null), opening = ref(false), busy = ref(false), notice = ref('');
 const name = ref(''), display = ref(''), activation = ref<{ loginName: string; value: string } | null>(null);
 async function startProvision() {
@@ -99,6 +108,7 @@ void load(0);
     <div class="toolbar-line"><h3>用户</h3>
       <button type="button" class="quiet" :disabled="loading" @click="load()">刷新</button>
       <button type="button" data-open-provision @click="startProvision">开通账号</button></div>
+    <p v-if="given" class="notice" role="status">{{ given }}</p>
     <p v-if="error" class="notice error" role="alert">{{ error }} <button type="button" class="quiet" @click="load()">重试</button></p>
     <p v-if="partly" class="notice error" role="alert">权益和余额暂时没有读到。 <button type="button" class="quiet" @click="load()">重试</button></p>
     <div v-if="people.length" class="table-scroll" tabindex="0" :aria-busy="loading"><table aria-label="用户">
@@ -112,7 +122,8 @@ void load(0);
         <td class="number">{{ person.spent }}</td>
         <td>{{ day(person.row.registeredAt) }}</td>
         <td><span class="status" :data-status="person.row.status">{{ person.row.status === 'ACTIVE' ? '已激活' : '待激活' }}</span></td>
-        <td><button type="button" aria-haspopup="dialog" :aria-label="`查看${person.row.displayName}`" @click="selected = person.row">查看</button></td>
+        <td><button type="button" aria-haspopup="dialog" :aria-label="`查看${person.row.displayName}`" @click="selected = person.row">查看</button>
+          <button v-if="mayGive" type="button" aria-haspopup="dialog" :aria-label="`赠送给${person.row.displayName}`" @click="give(person.row)">赠送</button></td>
       </tr></tbody>
     </table></div>
     <p v-else-if="loading" class="muted" role="status">正在读取…</p>
@@ -137,7 +148,8 @@ void load(0);
       <div class="actions"><button :disabled="busy">{{ busy ? '正在开通…' : '开通' }}</button><button type="button" class="quiet" :disabled="busy" @click="dialog?.close()">取消</button></div>
     </form>
   </dialog>
-  <AccountDrawer v-if="selected" :key="selected.userId" :row="selected" :summary="summaries.get(selected.userId)" @close="selected = null" />
+  <GiftDialog v-if="receiver" :key="receiver.userId" :row="receiver" :summary="summaries.get(receiver.userId)" @close="receiver = null" @done="gave" @busy="emit('busy', $event)" />
+  <AccountDrawer v-if="selected" :key="selected.userId" :row="selected" :may-give="mayGive" :summary="summaries.get(selected.userId)" @close="selected = null" @give="give(selected)" />
 </template>
 
 <style scoped>
@@ -155,6 +167,7 @@ tbody tr:hover { background: var(--yhc-selected-soft); }
 .person small { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-edition] { white-space: nowrap; }
 [data-edition] small { display: block; }
+tbody td:last-child { white-space: nowrap; }
 .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .status::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; background: var(--yhc-warning); border-radius: 50%; }
 .status[data-status=ACTIVE]::before { background: var(--yhc-success); }
