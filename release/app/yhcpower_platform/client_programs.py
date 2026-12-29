@@ -65,7 +65,8 @@ LANGUAGES = ({"code": "zh-CN", "name": "中文", "ready": True}, {"code": "en", 
 HOLDINGS_SECONDS = 60
 SAMPLE_BYTES, EXAMPLE_BYTES = 1 << 20, 1 << 25
 KEEP, RESERVE = 5, 1 << 30  # packages on the disk; bytes that generating never touches
-STORED, STORED_FILE = "yhcpoweros/desktop/{}.zip", "yhcpoweros/desktop/files/{}"
+FOLDER = "yhcpoweros/desktop"
+STORED, STORED_FILE = FOLDER + "/{}.zip", FOLDER + "/parts/{}"  # up to 0.2.46 "files/": some copies there are empty
 READER = "bill-reader.zip"  # what recognises electricity bills; the desktop fetches it when it is first used
 UNUSED_SECONDS = 24 * 60 * 60
 COPIED = 64 * 1024  # smaller files are not worth a copy in the bucket
@@ -75,10 +76,11 @@ TRIAL_SECONDS, LINK_SECONDS = 2 * 60 * 60, 2 * 60  # A visitor's download begins
 RELEASE = ("version", "sizeBytes", "sha256")  # the part of the download settings that describes the installer
 FOLLOW_SECONDS, WAIT_SECONDS = 2, 60 * 60
 AUTOMATIC_SECONDS, RETRY_SECONDS = 5 * 60, 6 * 60 * 60
+DOWNLOAD_PAUSES = 3 * 60, 10 * 60, 30 * 60, 60 * 60  # a download goes on where it broke off, so it is tried again soon
 
 
-def moment() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def moment(at: float | None = None) -> str:
+    return datetime.fromtimestamp(time() if at is None else at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _logo(program: Path) -> bytes:
@@ -380,11 +382,11 @@ class CloudCopies:
             self.packages.keep_remote(remote)
         if row:
             await self._files(storage, remote, self.packages.copied(row["id"]))
-        used = {"files/" + sha for identity in kept for sha in self.packages.copied(identity)}
+        used = {"parts/" + sha for identity in kept for sha in self.packages.copied(identity)}
         for identity in [identity for identity in remote if identity not in kept | used]:
             try:
                 if remote[identity] == storage.place:
-                    await storage.remove(STORED_FILE.format(identity[6:]) if identity.startswith("files/") else STORED.format(identity))
+                    await storage.remove(f"{FOLDER}/{identity}" if "/" in identity else STORED.format(identity))
             except StorageError:
                 continue
             del remote[identity]
@@ -393,28 +395,16 @@ class CloudCopies:
     async def _files(self, storage: ObjectStorage, remote: dict[str, str], names: list[str]) -> None:
         """The single files for installed programs. Until one is there the server hands it out."""
         for sha in names:
-            found = self.packages.fetched(sha) if remote.get("files/" + sha) != storage.place else None
+            found = self.packages.fetched(sha) if remote.get("parts/" + sha) != storage.place else None
             if not found:
                 continue
             source, start, size = found
-            piece = self.packages.base / "copy.new"
             try:
-                await asyncio.to_thread(self._cut, source, start, size, piece)
-                await storage.put(STORED_FILE.format(sha), piece)
+                await storage.put(STORED_FILE.format(sha), source, part=(start, size))
             except (StorageError, FileNotFoundError):  # Tried again after a while.
                 return
-            finally:
-                piece.unlink(missing_ok=True)
-            remote["files/" + sha] = storage.place
+            remote["parts/" + sha] = storage.place
             self.packages.keep_remote(remote)
-
-    @staticmethod
-    def _cut(source: Path, start: int, left: int, target: Path) -> None:
-        with open(source, "rb") as file, open(target, "wb") as output:
-            file.seek(start)
-            while left and (block := file.read(min(left, 1 << 20))):
-                left -= len(block)
-                output.write(block)
 
     async def follow(self) -> None:
         while True:
@@ -436,6 +426,7 @@ class DesktopWork:
         self.updater, self.packages, self.environment = updater, packages, environment
         self.job: dict | None = None
         self.task: asyncio.Task | None = None
+        self.misses, self.pause_until = 0, 0.0
 
     @property
     def program(self) -> Path | None:
@@ -517,6 +508,10 @@ class DesktopWork:
             code = str(problem)
         except (OSError, ValueError, KeyError):
             code = "DESKTOP_PACK_FAILED"
+        # What is made by itself waits before the next attempt; a failed signature is not repeated quickly.
+        broken = code and self.job["step"] == "DOWNLOAD"
+        self.misses = self.misses + 1 if broken else 0
+        self.pause_until = time() + (DOWNLOAD_PAUSES[min(self.misses, len(DOWNLOAD_PAUSES)) - 1] if broken else RETRY_SECONDS) if code else 0
         self.job = {**self.job, "state": "FAILED" if code else "DONE", "step": None, "percent": None, "received": None, "message": code}
 
     def _starter(self, certificate) -> None:
@@ -561,7 +556,7 @@ class DesktopWork:
         return {name: Path(path) for name, path in json.loads((folder / "files.json").read_text(encoding="utf-8")).items()}
 
     async def _arrival(self, request: str) -> None:
-        until = time() + WAIT_SECONDS
+        until, seen = time() + WAIT_SECONDS, None
         while time() < until:
             status = self.updater.read()
             if status["state"] != "READY":
@@ -572,6 +567,8 @@ class DesktopWork:
                     return
                 if job["state"] == "FAILED":
                     raise Problem(job.get("message") or "DESKTOP_PACK_FAILED")
+                if (job.get("version"), job.get("percent")) != seen:  # A slow line may take hours, as long as it moves.
+                    until, seen = time() + WAIT_SECONDS, (job.get("version"), job.get("percent"))
                 self.job.update(version=job.get("version"), percent=job.get("percent"), received=job.get("received"))
             await asyncio.sleep(FOLLOW_SECONDS)
         raise Problem("DESKTOP_PACK_FAILED")
@@ -621,6 +618,8 @@ class DesktopWork:
 
     def view(self) -> dict:
         job = self.job  # Before the packages: a job that has ended must not be shown without its package.
+        if job and job["state"] == "FAILED" and self.due():
+            job = {**job, "retryAt": moment(self.pause_until)}
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
         desktop, published = status.get("desktop") or {}, state["published"] or {}
         available = desktop.get("available") or loaded
@@ -708,24 +707,25 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
 
     async def keep_new() -> None:
         while True:
-            pause = AUTOMATIC_SECONDS
             try:
-                if work.due():
-                    pause = AUTOMATIC_SECONDS if await renew() else RETRY_SECONDS
+                if time() >= work.pause_until and work.due():
+                    await renew()
             except asyncio.CancelledError:
                 raise
             except HTTPException:  # The updater is busy with something else.
                 pass
             except Exception:
                 logging.getLogger(__name__).exception("The desktop installer could not be renewed")
-                pause = RETRY_SECONDS
-            await asyncio.sleep(pause)
+                work.pause_until = time() + RETRY_SECONDS
+            await asyncio.sleep(min(AUTOMATIC_SECONDS, max(5, work.pause_until - time())) if work.pause_until > time() else AUTOMATIC_SECONDS)
 
     if background and packages.base is not None and updater.base is not None:
         keeper: list[asyncio.Task] = []
 
         @router.on_event("startup")
         async def begin():
+            if keeper:  # FastAPI calls this twice for a router. Two at once spoiled each other's copies (0.2.46).
+                return
             keeper.extend(asyncio.create_task(work) for work in (keep_new(), copies.follow()))
 
         @router.on_event("shutdown")
@@ -916,7 +916,7 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
         if refused:
             raise HTTPException(429, refused)
         storage = ObjectStorage.downloads() if form >= 2 and not direct else None
-        if storage and packages.remote().get(row["id"] if row else "files/" + sha256) == storage.place:
+        if storage and packages.remote().get(row["id"] if row else "parts/" + sha256) == storage.place:
             return RedirectResponse(storage.link(STORED.format(row["id"]) if row else STORED_FILE.format(sha256), None, LINK_SECONDS), 302, {"Cache-Control": "no-store"})
 
         def content():

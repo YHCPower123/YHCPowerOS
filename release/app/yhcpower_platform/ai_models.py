@@ -262,7 +262,7 @@ class LoadMapping(Input):
     format: Literal["LONG", "WIDE"] | None
     roles: list[LoadColumnRole] = Field(min_length=2, max_length=128)
     dataType: Literal["POWER", "ENERGY", "CUMULATIVE"] | None
-    unit: Literal["kW", "kWh", "MWh"] | None
+    unit: Literal["kW", "MW", "kWh", "MWh"] | None
 
 
 def public_config(config: Stored) -> dict:
@@ -505,8 +505,8 @@ LOAD_MAPPING_INSTRUCTIONS = (
     " {format, roles, dataType, unit}。roles 必须与 headers 一一对应且顺序相同，"
     "可用 IGNORE、DATETIME、DATE、TIME、DATA。竖排 LONG：使用一个 DATETIME 或各一个 DATE、TIME，"
     "以及唯一一个 DATA。横排 WIDE：使用一个 DATE，带明确采样时刻的列均为 DATA。"
-    "数据类型 POWER 是有功功率（kW）；ENERGY 是每区间电量（kWh 或 MWh）；"
-    "CUMULATIVE 是累计表计读数（kWh）。不能从表头确定的类型、格式或单位填 null。"
+    "数据类型 POWER 是有功功率（kW 或 MW）；ENERGY 是每区间电量（kWh 或 MWh）；"
+    "CUMULATIVE 是累计表计读数、示数或表底（kWh 或 MWh），倍率列填 IGNORE。kWh 与 MWh、kW 与 MW 不能混淆。不能从表头确定的类型、格式或单位填 null。"
     "有多个等价候选且无法确定时不要任选，返回 format:null。不要推断倍率或任何负荷数值。"
 )
 
@@ -1148,8 +1148,16 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             messages = await asyncio.to_thread(bill_reading.messages, pages, release.config.bill.guidance, provider)
             try:
                 raw = await observed_call(request, config, provider, model,
-                                          lambda _: invoke(config, provider, model, messages, 6000, bill=True))
-                return [bill_reading.reviewed(row) for row in validated(raw, bill_reading.Bills).bills]
+                                          lambda _: invoke(config, provider, model, messages, 8000, bill=True))
+                try:
+                    raw = bill_reading.answered(raw)
+                except ValueError:
+                    raise HTTPException(502, "AI_PROVIDER_RESPONSE_INVALID") from None
+                found = [bill_reading.reviewed(row) for row in validated(raw, bill_reading.Bills).bills]
+                # What has to be looked at, never a figure or a name.
+                logging.getLogger("uvicorn.error").info("bill_reading provider=%s bills=%d doubts=%s", provider, len(found),
+                                                        sorted({text for row in found for text in (*row["checks"], *row["notes"])}))
+                return found
             finally:
                 for call in (calls or ())[before:]:
                     call["billable"] = False
@@ -1243,7 +1251,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             {"role": "user", "content": json.dumps({"headers": body.headers}, ensure_ascii=False)},
         ]
         result = validated(await model_call(request, config, provider, model, messages, 1600), LoadMapping)
-        units = {"POWER": ("kW",), "ENERGY": ("kWh", "MWh"), "CUMULATIVE": ("kWh",)}
+        units = {"POWER": ("kW", "MW"), "ENERGY": ("kWh", "MWh"), "CUMULATIVE": ("kWh", "MWh")}
         if (result.format is None or result.unit not in units.get(result.dataType, ())
                 or len(result.roles) != len(body.headers)):
             raise HTTPException(422, "AI_LOAD_MAPPING_UNCERTAIN")

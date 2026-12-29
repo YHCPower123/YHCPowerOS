@@ -62,6 +62,8 @@ def download_content(settings, spare, starter=None):
         size = f'{max(1, round(starter["sizeBytes"] / 1024))} KB' if starter['sizeBytes'] < 2**20 else f'{starter["sizeBytes"] / 2**20:.1f} MB'
         cards.insert(0, f'<a class="channel" href="{escape(starter["address"], quote=True)}" download><strong>在线安装</strong>'
                         f'<span>小安装程序，只有 {size}，推荐使用<br>双击后自动下载主程序并安装</span></a>')
+        if starter.get('signedBy'):
+            other = f'<p class="spare">第一次打开时，Windows 可能会询问是否运行。请核对发布者是“{escape(starter["signedBy"])}”，再继续。</p>' + other
         if len(cards) > 1:
             other = '<p class="spare">网速慢，或者电脑不能上网时，可以从网盘下载完整安装包。</p>' + other
     channels = (f'<div class="channels">{"".join(cards)}</div>' if cards else '') + other

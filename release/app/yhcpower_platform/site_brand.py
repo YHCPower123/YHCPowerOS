@@ -3,11 +3,15 @@
 Without a setting everything stays as it comes with the program. With one, the name takes the place of 源和储 in
 every page this server sends and in its messages. The logo is served at OWN_LOGO and pages point there: a gateway may
 answer the addresses of the shipped pictures itself. <meta> tags tell the web edition both.
+
+The ICP filing number (备案号) goes the same way. It belongs to the address, so the pages of another owner show only
+the number entered there (系统管理 → 系统配置 → 网站备案号), and none without it.
 """
 import asyncio
 from base64 import b64encode
+import os
 import re
-from typing import Annotated
+from typing import Annotated, Mapping
 from urllib.parse import quote, unquote
 
 import asyncpg
@@ -19,6 +23,8 @@ from .database import connect
 SHIPPED = "源和储"
 SHIPPED_NAME = re.compile(SHIPPED + "(?!_注册商标)")  # not in the file name of the shipped logo
 LOGO_PATHS = frozenset({"/workspace/brand.png", "/brand/源和储_注册商标_用户提供原图.png", "/brand/proposal-logo.jpg"})
+FILING_PLACE = "<!--site-icp-->"  # where the introduction and the download page show the number
+AUTHOR_FILING = "粤ICP备2025476984号"
 OWN_LOGO = "/workspace/brand.png"
 MAX_LOGO = 2 * 1024 * 1024
 REFRESH_SECONDS = 20  # Each process keeps its own copy.
@@ -46,6 +52,17 @@ class SiteBrand:
 
 
 BRAND = SiteBrand()
+
+
+def author_filing(environment: Mapping[str, str]) -> str | None:
+    """The number of the author's own address, which needs no setting."""
+    from .data_supply.issuer import ISSUER_HOST
+    origin = environment.get("YHCPOWER_PRODUCT_WEB_ORIGIN") or environment.get("YHCPOWER_WECHAT_LOGIN_ORIGIN") or ""
+    return AUTHOR_FILING if ISSUER_HOST.fullmatch(origin) else None
+
+
+def filing_number(environment: Mapping[str, str] = os.environ) -> str | None:
+    return environment.get("YHCPOWER_ICP_NUMBER") or author_filing(environment)
 
 
 def branded(value: str) -> str:
@@ -124,11 +141,11 @@ def create_site_brand_router(store: SiteBrandStore, access_gate) -> APIRouter:
 class BrandedPages:
     """Pure ASGI. Only HTML pages are read and changed; everything else passes through untouched."""
 
-    def __init__(self, app, brand: SiteBrand = BRAND):
-        self.app, self.brand = app, brand
+    def __init__(self, app, brand: SiteBrand = BRAND, filing: str | None = None):
+        self.app, self.brand, self.filing = app, brand, filing
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or not (self.brand.name or self.brand.logo):
+        if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or not (self.brand.name or self.brand.logo or self.filing):
             return await self.app(scope, receive, send)
         if self.brand.logo and unquote(scope["path"]) in LOGO_PATHS:
             answer = Response(self.brand.logo, media_type="image/png",
@@ -158,6 +175,9 @@ class BrandedPages:
                     tags += f'<meta name="site-logo" content="{OWN_LOGO}">'
                     for shipped in LOGO_PATHS:
                         text = text.replace(shipped, OWN_LOGO).replace(quote(shipped), OWN_LOGO)
+                if self.filing:
+                    tags += f'<meta name="site-icp" content="{self.filing}">'
+                    text = text.replace(FILING_PLACE, f'<a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{self.filing}</a>')
                 page = text.replace("<head>", "<head>" + tags, 1).encode()
                 headers = [(key, value) for key, value in headers if key.lower() != b"content-length"] + [(b"content-length", str(len(page)).encode())]
             await send({**start, "headers": headers})
