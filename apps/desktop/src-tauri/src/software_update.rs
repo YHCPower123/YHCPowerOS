@@ -182,7 +182,8 @@ async fn download_artifact(app:&tauri::AppHandle,epoch:u64,artifact:&Artifact,pa
  Ok(())
 }
 /// Fetches the rest of a file behind its first `size` bytes. A broken line is taken up again as long as something arrives.
-/// The website may send the program on to its CDN once; when that does not answer, the website itself is asked.
+/// The website may send the program on to its CDN once; when that does not answer or has not the
+/// right file, the website itself is asked.
 pub(crate) async fn fetch(artifact:&Artifact,file:&mut std::fs::File,mut size:u64,progress:&mut (dyn FnMut(u64)->Result<(),String>+Send))->Result<(),String>{
  use std::io::{Seek,SeekFrom,Write};
  const TRIES:u32=3;
@@ -194,15 +195,19 @@ pub(crate) async fn fetch(artifact:&Artifact,file:&mut std::fs::File,mut size:u6
   tries+=1;
   let ask=|url:&str|{let request=http.get(url).timeout(Duration::from_secs(900));if size>0{request.header(reqwest::header::RANGE,format!("bytes={size}-"))}else{request}};
   let Ok(mut response)=ask(&url).send().await else{continue};
+  let mut copy=false;
   if site&&!direct&&response.status()==reqwest::StatusCode::FOUND{
-   let target=response.headers().get(reqwest::header::LOCATION).and_then(|value|value.to_str().ok()).filter(|value|value.starts_with("https://")).map(str::to_owned);
+   let target=response.headers().get(reqwest::header::LOCATION).and_then(|value|value.to_str().ok()).filter(|value|value.starts_with("https://")||cfg!(test)&&value.starts_with("http://127.0.0.1:")).map(str::to_owned);
    let answer=match target{Some(target)=>ask(&target).send().await.ok().filter(|answer|answer.status().is_success()),None=>None};
    let Some(answer)=answer else{direct=true;tries-=1;continue};
-   response=answer;
+   response=answer;copy=true;
   }
   if response.status()==reqwest::StatusCode::TOO_MANY_REQUESTS{return Err("SOFTWARE_DOWNLOAD_LIMIT".into());}
   if !response.status().is_success(){return Err("SOFTWARE_DOWNLOAD_FAILED".into());}
-  let offset=download_offset(response.status(),response.headers(),size,artifact.size_bytes)?;
+  let offset=match download_offset(response.status(),response.headers(),size,artifact.size_bytes){
+   Err(_) if copy=>{direct=true;tries-=1;continue}
+   offset=>offset?,
+  };
   if offset!=size{file.set_len(offset).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;size=offset;}
   file.seek(SeekFrom::Start(size)).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
   while let Ok(Some(chunk))=response.chunk().await{
@@ -210,7 +215,7 @@ pub(crate) async fn fetch(artifact:&Artifact,file:&mut std::fs::File,mut size:u6
    file.write_all(&chunk).map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED")?;
    progress(size)?;
   }
-  if size>before{tries=0;}
+  if size>before{tries=0;}else if copy{direct=true;tries=0;}
  }
  if size!=artifact.size_bytes{return Err("SOFTWARE_DOWNLOAD_INCOMPLETE".into());}
  file.sync_all().map_err(|_|"SOFTWARE_DOWNLOAD_WRITE_FAILED".into())
@@ -417,6 +422,27 @@ pub(crate) fn install_software_update(app:tauri::AppHandle,state:tauri::State<'_
   assert_eq!(asked.map(|(_,range)|range),[None,None,Some("range: bytes=4-".into()),Some("range: bytes=9-".into())]);
  }
  #[test]fn installation_excludes_active_native_operations_and_resets_after_failure(){let gate=ActivityGate::default();let active=gate.enter().unwrap();assert!(gate.install().is_err());drop(active);let install=gate.install().unwrap();assert!(gate.enter().is_err());drop(install);assert!(gate.enter().is_ok());}
+ #[test]fn a_download_goes_around_a_wrong_copy_in_the_bucket(){
+  use std::io::{BufRead,BufReader,Write};
+  // Empty as on 2026-12-29, a wrong length, and a line that breaks before anything arrived.
+  for copy in ["HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n","HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\n0123","HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n"]{
+   let server=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+   let origin=format!("http://{}",server.local_addr().unwrap());
+   let answers=[format!("HTTP/1.1 302 Found\r\nLocation: {origin}/copy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),copy.to_owned(),"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789".to_owned()];
+   let asked=std::thread::spawn(move||answers.map(|answer|{
+    let (mut stream,_)=server.accept().unwrap();
+    let lines:Vec<_>=BufReader::new(stream.try_clone().unwrap()).lines().map(Result::unwrap).take_while(|line|!line.is_empty()).collect();
+    stream.write_all(answer.as_bytes()).unwrap();
+    lines[0].clone()
+   }));
+   let artifact=Artifact{url:format!("{origin}/file{}",site_software_update::FORM),size_bytes:10,sha256:String::new(),signature:String::new()};
+   let folder=tempfile::tempdir().unwrap();let path=folder.path().join("file");
+   let mut file=std::fs::File::create(&path).unwrap();
+   tauri::async_runtime::block_on(fetch(&artifact,&mut file,0,&mut |_|Ok(()))).unwrap();
+   assert_eq!(std::fs::read(&path).unwrap(),b"0123456789");
+   assert_eq!(asked.join().unwrap(),["GET /file?form=2 HTTP/1.1","GET /copy HTTP/1.1","GET /file?form=2&direct=true HTTP/1.1"]);
+  }
+ }
  #[cfg(windows)]
  #[test]fn worker_command_removes_only_the_internal_fixed_runtime_key(){
   let c=worker_command(std::path::Path::new("worker.exe"),std::path::Path::new("request.json"),std::path::Path::new("job"));

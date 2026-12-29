@@ -9,6 +9,8 @@ import zlib
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from test_client_programs import DOWNLOAD, PREFIX, SIGNED_IN, WEB, site  # noqa: F401
 from yhcpower_platform import client_programs, download_limits, object_storage
@@ -132,6 +134,56 @@ def test_installed_programs_are_sent_to_the_cdn(site, bucket, monkeypatch):  # n
     assert ask("installer.exe").status_code == 200  # too small for a copy
     for query in ("", "?form=2&direct=true"):  # programs up to 0.2.36, and those that cannot reach the CDN
         assert zlib.decompress(ask("resources/model.bin", query).content, -15) == content
+
+
+def test_copies_made_up_to_0_2_46_are_not_used_and_go(site, bucket, monkeypatch):  # noqa: F811
+    """Two copying jobs at once had left empty files in the bucket, marked as good."""
+    files, _ = bucket
+    monkeypatch.setattr(client_programs, "COPIED", 1000)
+    site.report()
+    site.program()
+    (site.updater / "desktop/program/resources/model.bin.part00").write_bytes(content := os.urandom(3000))
+    for index in (1, 2):
+        (site.updater / f"desktop/program/resources/model.bin.part0{index}").unlink()
+    manifest = site.updater / "desktop/manifest.txt"
+    manifest.write_text(manifest.read_text().replace(hashlib.sha256(b"x" * 3000).hexdigest(), hashlib.sha256(content).hexdigest()))
+    package = site.generate()["package"]
+    site.client.post(f"{PREFIX}/desktop/packages/{package['id']}/publish")
+    sha = next(row["sha256"] for row in site.client.get(UPDATE).json()["files"] if row["name"] == "resources/model.bin")
+    ask = lambda: site.client.get(f"{UPDATE}/{sha}?form=2", follow_redirects=False)
+    old = f"/yhcpoweros/desktop/files/{sha}"
+    files[old] = b""
+    site.packages.keep_remote({"files/" + sha: ObjectStorage.downloads().place})
+    assert ask().status_code == 200 and zlib.decompress(ask().content, -15) == content  # at once, before any new copy
+
+    async def twice():
+        await asyncio.gather(*(CloudCopies(site.packages).sync() for _ in range(2)))
+    asyncio.run(twice())
+    assert old not in files and zlib.decompress(files[f"/yhcpoweros/desktop/parts/{sha}"], -15) == content
+    assert ask().status_code == 302
+
+
+def test_a_copy_that_is_cut_short_is_not_taken_for_good(bucket, tmp_path):
+    files, _ = bucket
+    (tmp_path / "source").write_bytes(b"0123456789")
+    storage = ObjectStorage.configured()
+    asyncio.run(storage.put("a", tmp_path / "source", part=(2, 5)))
+    assert files["/a"] == b"23456"
+    with pytest.raises(object_storage.StorageError):
+        asyncio.run(storage.put("b", tmp_path / "source", part=(8, 5)))
+
+
+def test_the_copying_job_runs_once(tmp_path, monkeypatch):
+    begun = []
+
+    async def follow(self):
+        begun.append(self)
+    monkeypatch.setattr(CloudCopies, "follow", follow)
+    app = FastAPI()
+    app.include_router(client_programs.create_client_programs_router(str(tmp_path / "updater"), str(tmp_path / "desktop"), "staging", None, True))
+    with TestClient(app):
+        pass
+    assert len(begun) == 1
 
 
 def test_the_daily_amount_for_updates(tmp_path, monkeypatch):

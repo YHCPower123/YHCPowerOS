@@ -98,18 +98,23 @@ class ObjectStorage:
             return answer
         raise StorageError("BUCKET" if b"NoSuchBucket" in answer.content or answer.status_code == 404 else "KEY" if answer.status_code == 403 else "NO_ANSWER")
 
-    async def put(self, name: str, path: Path, progress: Callable[[int], None] = lambda percent: None, file_name: str | None = None) -> None:
-        """`file_name`: what a browser calls the file. The CDN hands on what the bucket says."""
-        size, value, sent = path.stat().st_size, hashlib.md5(usedforsecurity=False), 0
+    async def put(self, name: str, path: Path, progress: Callable[[int], None] = lambda percent: None, file_name: str | None = None,
+                  part: tuple[int, int] | None = None) -> None:
+        """`file_name`: what a browser calls the file. The CDN hands on what the bucket says. `part`: only from this byte, this many."""
+        start, size = part or (0, path.stat().st_size)
+        value, sent = hashlib.md5(usedforsecurity=False), 0
 
         async def content():
             nonlocal sent
             with open(path, "rb") as file:
-                while block := file.read(BLOCK):
+                file.seek(start)
+                while sent < size and (block := file.read(min(BLOCK, size - sent))):
                     value.update(block)
                     sent += len(block)
                     progress(sent * 100 // size)
                     yield block
+            if sent != size:  # The file on the disk is shorter than it should be.
+                raise StorageError("NO_ANSWER")
         answer = await self._send("PUT", name, content(), size, 120,
                                   {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(file_name)} if file_name else {})
         if answer.headers.get("etag", "").strip('"').lower() != value.hexdigest():

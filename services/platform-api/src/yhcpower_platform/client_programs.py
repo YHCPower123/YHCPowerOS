@@ -65,7 +65,8 @@ LANGUAGES = ({"code": "zh-CN", "name": "中文", "ready": True}, {"code": "en", 
 HOLDINGS_SECONDS = 60
 SAMPLE_BYTES, EXAMPLE_BYTES = 1 << 20, 1 << 25
 KEEP, RESERVE = 5, 1 << 30  # packages on the disk; bytes that generating never touches
-STORED, STORED_FILE = "yhcpoweros/desktop/{}.zip", "yhcpoweros/desktop/files/{}"
+FOLDER = "yhcpoweros/desktop"
+STORED, STORED_FILE = FOLDER + "/{}.zip", FOLDER + "/parts/{}"  # up to 0.2.46 "files/": some copies there are empty
 READER = "bill-reader.zip"  # what recognises electricity bills; the desktop fetches it when it is first used
 UNUSED_SECONDS = 24 * 60 * 60
 COPIED = 64 * 1024  # smaller files are not worth a copy in the bucket
@@ -381,11 +382,11 @@ class CloudCopies:
             self.packages.keep_remote(remote)
         if row:
             await self._files(storage, remote, self.packages.copied(row["id"]))
-        used = {"files/" + sha for identity in kept for sha in self.packages.copied(identity)}
+        used = {"parts/" + sha for identity in kept for sha in self.packages.copied(identity)}
         for identity in [identity for identity in remote if identity not in kept | used]:
             try:
                 if remote[identity] == storage.place:
-                    await storage.remove(STORED_FILE.format(identity[6:]) if identity.startswith("files/") else STORED.format(identity))
+                    await storage.remove(f"{FOLDER}/{identity}" if "/" in identity else STORED.format(identity))
             except StorageError:
                 continue
             del remote[identity]
@@ -394,28 +395,16 @@ class CloudCopies:
     async def _files(self, storage: ObjectStorage, remote: dict[str, str], names: list[str]) -> None:
         """The single files for installed programs. Until one is there the server hands it out."""
         for sha in names:
-            found = self.packages.fetched(sha) if remote.get("files/" + sha) != storage.place else None
+            found = self.packages.fetched(sha) if remote.get("parts/" + sha) != storage.place else None
             if not found:
                 continue
             source, start, size = found
-            piece = self.packages.base / "copy.new"
             try:
-                await asyncio.to_thread(self._cut, source, start, size, piece)
-                await storage.put(STORED_FILE.format(sha), piece)
+                await storage.put(STORED_FILE.format(sha), source, part=(start, size))
             except (StorageError, FileNotFoundError):  # Tried again after a while.
                 return
-            finally:
-                piece.unlink(missing_ok=True)
-            remote["files/" + sha] = storage.place
+            remote["parts/" + sha] = storage.place
             self.packages.keep_remote(remote)
-
-    @staticmethod
-    def _cut(source: Path, start: int, left: int, target: Path) -> None:
-        with open(source, "rb") as file, open(target, "wb") as output:
-            file.seek(start)
-            while left and (block := file.read(min(left, 1 << 20))):
-                left -= len(block)
-                output.write(block)
 
     async def follow(self) -> None:
         while True:
@@ -735,6 +724,8 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
 
         @router.on_event("startup")
         async def begin():
+            if keeper:  # FastAPI calls this twice for a router. Two at once spoiled each other's copies (0.2.46).
+                return
             keeper.extend(asyncio.create_task(work) for work in (keep_new(), copies.follow()))
 
         @router.on_event("shutdown")
@@ -925,7 +916,7 @@ def create_client_download_router(packages: DesktopPackages) -> APIRouter:
         if refused:
             raise HTTPException(429, refused)
         storage = ObjectStorage.downloads() if form >= 2 and not direct else None
-        if storage and packages.remote().get(row["id"] if row else "files/" + sha256) == storage.place:
+        if storage and packages.remote().get(row["id"] if row else "parts/" + sha256) == storage.place:
             return RedirectResponse(storage.link(STORED.format(row["id"]) if row else STORED_FILE.format(sha256), None, LINK_SECONDS), 302, {"Cache-Control": "no-store"})
 
         def content():
