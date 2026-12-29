@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { ProductAccountWorkflow, type ProductAccountPort } from "../../application/productAccount";
+import { accountEditions, oemPersonalBonus } from "./accountEditionGuide";
 import ProductAccountPage from "./ProductAccountPage.vue";
 import type { AccountSection } from "./accountSections";
 
@@ -574,6 +575,37 @@ describe("ProductAccountPage", () => {
       if (originalClose) Object.defineProperty(prototype, "close", originalClose);
       else Reflect.deleteProperty(prototype, "close");
       invoke.mockReset();
+    }
+  });
+
+  it("shows when an edition given for some months ends and lets it be bought for good", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const prototype = HTMLDialogElement.prototype;
+    const originalClose = Object.getOwnPropertyDescriptor(prototype, "close");
+    Object.defineProperty(prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
+    const team = { edition: "TEAM", organizationId: "team", active: true, expiresAt: new Date(Date.now() + 5_000).toISOString() };
+    invoke.mockReset();
+    invoke.mockImplementation(async (command) => command === "product_oem_brand" ? null
+      : { enabled: true, offers: [{ sku: "TEAM", kind: "TEAM", amountFen: accountEditions.team.amountFen, points: oemPersonalBonus }], balance: 0, orders: [], grants: [team] });
+    const { wrapper, select } = openAccount(true);
+    try {
+      await flushPromises();
+      expect(wrapper.get(".account-metrics").text()).toMatch(/团队 OEM\s*有效至/);
+      expect(wrapper.text()).not.toContain("已享有长期 OEM 权益");
+      const payment = wrapper.findComponent({ name: "ProductPayment" }).vm as unknown as { permanentOemStatus(edition: "team"): string };
+      expect(payment.permanentOemStatus("team")).toBe("available");
+      await select("version");
+      expect(wrapper.get(".edition-monthly").text()).toContain("到期后再订购月付版");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(wrapper.find(".brand-panel").exists()).toBe(false);
+      await select("overview");
+      expect(wrapper.get(".account-metrics").text()).toContain("免费版");
+    } finally {
+      wrapper.unmount();
+      if (originalClose) Object.defineProperty(prototype, "close", originalClose);
+      else Reflect.deleteProperty(prototype, "close");
+      invoke.mockReset();
+      vi.useRealTimers();
     }
   });
 

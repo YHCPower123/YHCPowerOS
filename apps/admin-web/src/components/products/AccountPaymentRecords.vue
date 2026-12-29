@@ -4,7 +4,7 @@ import { fen, minute, points } from '../../lib/displayText';
 
 type Entry = AccountPaymentOverview['ledger'][number];
 defineProps<{ overview: AccountPaymentOverview; show: '订单' | '源力点' }>();
-const reason = (entry: Entry) => entry.kind === 'GIFT' ? '平台赠送' : entry.kind === 'REFERRAL' ? '推荐注册奖励' : entry.orderId ? '充值到账' : entry.delta > 0 ? '首次登录赠送' : '使用扣除';
+const reason = (entry: Entry) => entry.kind === 'GIFT' ? '平台赠送' : entry.kind === 'GIFT_END' ? '赠送到期或撤回' : entry.kind === 'REFERRAL' ? '推荐注册奖励' : entry.orderId ? '充值到账' : entry.delta > 0 ? '首次登录赠送' : '使用扣除';
 </script>
 
 <template>

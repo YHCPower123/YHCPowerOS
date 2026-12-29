@@ -114,13 +114,18 @@ class GiftContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     userId: UUID
     kind: Literal["PERSONAL", "TEAM", "PERSONAL_MONTHLY", "POINTS"]
-    months: int = Field(default=1, strict=True, ge=1, le=36)
+    months: int | None = Field(default=None, strict=True, ge=1, le=36)  # None: for good.
     points: int = Field(default=0, strict=True, ge=0, le=10_000_000)
 
 
 class GiftRequest(GiftContent):
     requestId: UUID
     amountFen: int = Field(strict=True, gt=0, le=2_147_483_647)  # The value that the giver saw.
+    note: str = Field(min_length=1, max_length=160)
+
+
+class GiftRevocation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     note: str = Field(min_length=1, max_length=160)
 
 
@@ -189,13 +194,21 @@ def points_value(points, tiers):
 def gift_quote(content, settings):
     """(article, value in fen, points) of a gift. An edition brings the points that come with its purchase."""
     if content.kind == "POINTS":
-        if not content.points or content.months != 1:
+        if not content.points:
             raise HTTPException(422, "GIFT_INVALID")
         return "GIFT-POINTS", points_value(content.points, settings.rechargeTiers), content.points
-    if content.points or (content.months != 1 and content.kind != MONTHLY):
+    # The personal edition for some months is the monthly one, which has no form without an end.
+    if content.points or (content.months is None) != (content.kind != MONTHLY) and content.kind != "TEAM":
         raise HTTPException(422, "GIFT_INVALID")
     _, amount, points = offers(settings)[content.kind]
-    return content.kind, amount * content.months, points * content.months
+    if content.months is None:
+        return content.kind, amount, points
+    if content.kind == MONTHLY:
+        return content.kind, amount * content.months, points * content.months
+    # Nobody can buy the team edition by the month: the monthly price is raised as the team price is over the personal one.
+    whole, personal = settings.teamOemPriceFen, settings.personalOemPriceFen
+    value = (settings.personalOemMonthlyPriceFen * content.months * whole * 2 + personal) // (2 * personal)
+    return content.kind, max(1, min(whole, value)), min(points, settings.personalOemMonthlyBonusPoints * content.months)
 
 
 def monthly_term(successful_at, previous):
@@ -208,6 +221,22 @@ def monthly_term(successful_at, previous):
     month = base.month % 12 + 1
     end = base.replace(year=year, month=month, day=min(start.day, monthrange(year, month)[1]))
     return start, end
+
+
+def add_months(at, months):
+    local = at.astimezone(PAYMENT_ZONE)
+    year, month = divmod(local.year * 12 + local.month - 1 + months, 12)
+    return local.replace(year=year, month=month + 1, day=min(local.day, monthrange(year, month + 1)[1]))
+
+
+def term_start(start, end):
+    """A start for a period with a new end. Renewals count their days from it, so both fall on the same day of the month."""
+    end = end.astimezone(PAYMENT_ZONE)
+    if start is not None:
+        start = start.astimezone(PAYMENT_ZONE)
+        if start < end and end.day == min(start.day, monthrange(end.year, end.month)[1]):
+            return start
+    return end.replace(year=end.year - 1, month=1)
 
 
 class ProductCommerce:
@@ -282,7 +311,8 @@ class ProductCommerce:
             balances = await available_wallet_points(connection, [owner])
             ledger = await connection.fetch(
                 """SELECT event_id AS id, delta, recorded_at AS "recordedAt", order_id AS "orderId",
-                CASE WHEN referral_referred_id IS NOT NULL THEN 'REFERRAL'
+                CASE WHEN gift_order_id IS NOT NULL THEN 'GIFT_END'
+                     WHEN referral_referred_id IS NOT NULL THEN 'REFERRAL'
                      WHEN EXISTS(SELECT 1 FROM public.product_payment_order gift
                                  WHERE gift.order_id=product_wallet_ledger.order_id AND gift.channel='GIFT') THEN 'GIFT'
                      WHEN order_id IS NOT NULL THEN 'PURCHASE'
@@ -318,14 +348,9 @@ class ProductCommerce:
     async def member_access_until(self, owner):
         async with self.billing.connect() as connection:
             deadline = await connection.fetchval(
-                "SELECT CASE WHEN count(*)=0 THEN NULL "
-                "WHEN bool_or(grant_row.edition IN ('PERSONAL','TEAM') AND grant_row.monthly_expires_at IS NULL) "
-                "THEN now()+interval '60 seconds' ELSE least(max(grant_row.monthly_expires_at),now()+interval '60 seconds') END "
-                "FROM public.product_oem_entitlement grant_row "
-                "JOIN public.product_oem_active_entitlement active USING (organization_id) "
-                "WHERE grant_row.administrator_id=$1 AND ("
-                "(grant_row.edition IN ('PERSONAL','TEAM') AND grant_row.monthly_expires_at IS NULL) OR "
-                "(grant_row.edition='PERSONAL_MONTHLY' AND grant_row.monthly_expires_at>now()))", owner)
+                "SELECT CASE WHEN count(*)=0 THEN NULL WHEN bool_or(monthly_expires_at IS NULL) "
+                "THEN now()+interval '60 seconds' ELSE least(max(monthly_expires_at),now()+interval '60 seconds') END "
+                "FROM public.product_oem_active_entitlement WHERE administrator_id=$1", owner)
             return int(deadline.timestamp()) if deadline is not None else None
 
     async def oem_member(self, owner):
@@ -632,20 +657,31 @@ class ProductCommerce:
         _, amount, points = gift_quote(content, settings)
         async with self.billing.connect() as connection:
             await self.check_gift(connection, content)
-            expires = (await self.monthly_period(connection, content.userId, datetime.now(timezone.utc), content.months))[1] \
-                if content.kind == MONTHLY else None
+            _, expires = await self.gift_term(connection, content, datetime.now(timezone.utc))
         return {"amountFen": amount, "points": points, "expiresAt": expires}
 
     async def check_gift(self, connection, content):
         if not await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.product_account_names($1::uuid[]))", [content.userId]):
             raise HTTPException(404, "GIFT_USER_NOT_FOUND")
         await self.check_purchase_entitlement(connection, content.userId, content.kind)
-        # A payment that arrives after the gift could no longer be delivered: these editions are held once.
-        if content.kind in ("PERSONAL", "TEAM") and await connection.fetchval(
+        # Nobody should pay for what was just given for good.
+        if content.kind in ("PERSONAL", "TEAM") and content.months is None and await connection.fetchval(
             "SELECT 1 FROM public.product_payment_order WHERE user_id=$1 AND kind=$2 AND state='WAITING' "
             "AND expires_at>now() - interval '1 minute'", content.userId, content.kind,
         ):
             raise HTTPException(409, "GIFT_PAYMENT_PENDING")
+
+    async def gift_term(self, connection, content, at):
+        """When a gift runs. More months of an edition follow the time that the user already has."""
+        if content.months is None:
+            return at, None
+        if content.kind == "POINTS":
+            return at, add_months(at, content.months)
+        current = await connection.fetchval(
+            "SELECT monthly_expires_at FROM public.product_oem_entitlement WHERE administrator_id=$1 AND edition=$2",
+            content.userId, content.kind)
+        _, end = await self.monthly_period(connection, content.userId, at, content.months, edition=content.kind)
+        return max(at, current or at), end
 
     async def give(self, gift, giver, giver_name):
         """Opens the same rights as a purchase. No money came in, so nobody earns a promotion fee."""
@@ -677,22 +713,110 @@ class ProductCommerce:
                     points if gift.kind != "POINTS" else 0, at, gift.requestId.hex)
             except asyncpg.UniqueViolationError:
                 raise HTTPException(409, "GIFT_CHANGED") from None
+            starts, ends = await self.gift_term(connection, gift, at)
             await connection.execute(
-                "INSERT INTO public.product_gift(order_id,months,note,granted_by,granted_by_name) VALUES($1,$2,$3,$4,$5)",
-                gift.requestId, gift.months, note, giver, giver_name)
+                "INSERT INTO public.product_gift(order_id,months,note,granted_by,granted_by_name,starts_at,ends_at,points_left) "
+                "VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+                gift.requestId, gift.months, note, giver, giver_name, starts, ends, points)
             await self.fulfill(connection, gift.userId, gift.requestId, gift.kind, points, at, months=gift.months)
             return order_view(order)
+
+    async def revoke_gift(self, identity, revoker=None, revoker_name="", note=None):
+        """Takes back what a gift still holds: time that has not passed and points that were not used. Without a note
+        nothing is changed and the answer says what would happen."""
+        note = note and note.strip()
+        async with self.billing.connect() as connection:
+            work = connection.transaction()
+            await work.start()
+            try:
+                result = await self.take_back(connection, identity)
+                if note:
+                    await connection.execute(
+                        "UPDATE public.product_gift SET revoked_at=now(),revoked_by=$2,revoked_by_name=$3,revoke_note=$4,returned_fen=$5 "
+                        "WHERE order_id=$1", identity, revoker, revoker_name, note, result["returnedFen"])
+            except BaseException:
+                await work.rollback()
+                raise
+            await (work.commit() if note else work.rollback())
+            return result
+
+    async def take_back(self, connection, identity):
+        owner = await connection.fetchval(
+            "SELECT user_id FROM public.product_payment_order WHERE order_id=$1 AND channel='GIFT'", identity)
+        if owner is None:
+            raise HTTPException(404, "GIFT_NOT_FOUND")
+        await connection.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 115))", str(owner))
+        gift = await connection.fetchrow(
+            "SELECT o.kind, o.amount_fen, o.points, gift.starts_at, gift.ends_at, gift.revoked_at, clock_timestamp() AS at "
+            "FROM public.product_gift gift JOIN public.product_payment_order o USING(order_id) WHERE order_id=$1", identity)
+        kind, at, ends = gift["kind"], gift["at"], gift["ends_at"]
+        if gift["revoked_at"] is not None:
+            raise HTTPException(409, "GIFT_ALREADY_REVOKED")
+        if ends is not None and ends <= at or ends is None and kind == MONTHLY:
+            raise HTTPException(409, "GIFT_NOTHING_LEFT")
+        taken = await connection.fetchval("SELECT public.product_gift_take($1)", identity)
+        if taken is None:
+            raise HTTPException(409, "GIFT_POINTS_IN_USE")
+        if kind == "POINTS":
+            if not taken:
+                raise HTTPException(409, "GIFT_NOTHING_LEFT")
+            returned = (gift["amount_fen"] * taken * 2 + gift["points"]) // (2 * gift["points"])
+            return {"kind": kind, "points": taken, "returnedFen": returned, "edition": None, "expiresAt": None}
+        held = await connection.fetchrow(
+            "SELECT order_id, monthly_started_at, monthly_expires_at FROM public.product_oem_entitlement "
+            "WHERE administrator_id=$1 AND edition=$2", owner, kind)
+        returned, end = gift["amount_fen"], None
+        if ends is not None:
+            unused = ends - max(gift["starts_at"], at)
+            returned = round(returned * (unused / (ends - gift["starts_at"])))
+            await connection.execute(
+                "UPDATE public.product_gift SET starts_at=starts_at-$4::interval, ends_at=ends_at-$4::interval WHERE starts_at>=$3 "
+                "AND revoked_at IS NULL AND order_id IN (SELECT order_id FROM public.product_payment_order WHERE user_id=$1 AND kind=$2)",
+                owner, kind, ends, unused)
+            if held["monthly_expires_at"] is not None:
+                end = max(at, held["monthly_expires_at"] - unused)
+        elif held["order_id"] == identity and held["monthly_expires_at"] is None:
+            # Months given before it still count.
+            end = max(at, await connection.fetchval(
+                "SELECT max(ends_at) FROM public.product_gift JOIN public.product_payment_order USING(order_id) "
+                "WHERE user_id=$1 AND kind=$2 AND revoked_at IS NULL", owner, kind) or at)
+        if end is not None:
+            await connection.execute(
+                "UPDATE public.product_oem_entitlement SET monthly_started_at=$3, monthly_expires_at=$4 "
+                "WHERE administrator_id=$1 AND edition=$2", owner, kind, term_start(held["monthly_started_at"], end), end)
+        state = "KEPT" if end is None else "ENDED" if end <= at else "SHORTENED"
+        return {"kind": kind, "points": taken, "returnedFen": returned, "edition": state, "expiresAt": end if state == "SHORTENED" else None}
+
+    async def expire_gifts(self):
+        """An edition ends by its date alone; the unused points of an ended gift have to be taken out of the account."""
+        async with self.billing.connect() as connection:
+            for row in await connection.fetch(
+                    "SELECT order_id FROM public.product_gift WHERE points_left>0 AND ends_at<=now() ORDER BY ends_at LIMIT 500"):
+                await connection.execute("SELECT public.product_gift_take($1)", row["order_id"])
+
+    async def watch_gifts(self):
+        while True:
+            try:
+                await self.expire_gifts()
+            except (OSError, TimeoutError, asyncpg.PostgresError, HTTPException):
+                logging.getLogger(__name__).warning("Ended gifts could not be read")
+            await asyncio.sleep(60)
 
     async def list_gifts(self, offset):
         async with self.billing.connect() as connection:
             total = await connection.fetchrow(
-                'SELECT count(*) AS total, coalesce(sum(amount_fen),0)::bigint AS "totalFen", '
-                "coalesce(sum(amount_fen) FILTER (WHERE paid_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Shanghai') "
+                'SELECT count(*) AS total, coalesce(sum(amount_fen-returned_fen),0)::bigint AS "totalFen", '
+                "coalesce(sum(amount_fen-returned_fen) FILTER (WHERE paid_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Shanghai') "
                 "AT TIME ZONE 'Asia/Shanghai'),0)::bigint AS \"monthFen\" "
-                "FROM public.product_payment_order WHERE channel='GIFT'")
+                "FROM public.product_gift JOIN public.product_payment_order USING(order_id)")
             rows = await connection.fetch(
                 'SELECT gift.order_id AS id, o.user_id AS "userId", o.kind, gift.months, o.points+o.oem_bonus_points AS points, '
-                'o.amount_fen AS "amountFen", gift.note, gift.granted_by_name AS "givenBy", gift.created_at AS "createdAt" '
+                'o.amount_fen AS "amountFen", gift.note, gift.granted_by_name AS "givenBy", gift.created_at AS "createdAt", '
+                'gift.ends_at AS "endsAt", gift.points_left AS "pointsLeft", gift.returned_fen AS "returnedFen", '
+                'gift.points_returned AS "pointsReturned", gift.revoked_at AS "revokedAt", '
+                'gift.revoked_by_name AS "revokedBy", gift.revoke_note AS "revokeNote", '
+                "CASE WHEN gift.revoked_at IS NOT NULL THEN 'REVOKED' WHEN gift.ends_at<=now() THEN 'ENDED' "
+                "WHEN o.kind='POINTS' AND gift.points_left=0 THEN 'USED' ELSE 'ACTIVE' END AS state "
                 "FROM public.product_gift gift JOIN public.product_payment_order o USING(order_id) "
                 "ORDER BY gift.created_at DESC, gift.order_id LIMIT 20 OFFSET $1", offset)
             people = await connection.fetch(
@@ -922,8 +1046,9 @@ class ProductCommerce:
     async def check_purchase_entitlement(connection, owner, kind):
         editions = ["PERSONAL", "TEAM"] if kind == MONTHLY else [kind]
         if kind not in ("POINTS", CASH_TOPUP) and await connection.fetchval(
-            "SELECT 1 FROM public.product_oem_active_entitlement WHERE administrator_id=$1 AND edition=ANY($2::text[])",
-            owner, editions,
+            # An edition that was only given for some months can still be bought for good.
+            "SELECT 1 FROM public.product_oem_active_entitlement WHERE administrator_id=$1 AND edition=ANY($2::text[]) "
+            "AND ($3 OR monthly_expires_at IS NULL)", owner, editions, kind == MONTHLY,
         ):
             raise HTTPException(409, "OEM_EDITION_ALREADY_OWNED")
 
@@ -1114,11 +1239,11 @@ class ProductCommerce:
                                             payment.successful_at, await self.settings.read())
 
     @staticmethod
-    async def monthly_period(connection, owner, paid_at, months=1):
-        """Start and end of the monthly edition after so many more months. Time that is left is kept."""
+    async def monthly_period(connection, owner, paid_at, months=1, *, edition=MONTHLY):
+        """Start and end of an edition after so many more months. Time that is left is kept."""
         term = await connection.fetchrow(
             "SELECT monthly_started_at,monthly_expires_at FROM public.product_oem_entitlement "
-            "WHERE administrator_id=$1 AND edition=$2", owner, MONTHLY,
+            "WHERE administrator_id=$1 AND edition=$2", owner, edition,
         )
         for _ in range(months):
             start, end = monthly_term(paid_at, term)
@@ -1126,7 +1251,7 @@ class ProductCommerce:
         return start, end
 
     @classmethod
-    async def fulfill(cls, connection, owner, identity, kind, points, paid_at, *, months=1):
+    async def fulfill(cls, connection, owner, identity, kind, points, paid_at, *, months=None):
         if points:
             await connection.execute(
                 "INSERT INTO public.product_wallet(user_id,available_points) VALUES($1,$2) ON CONFLICT(user_id) "
@@ -1137,21 +1262,24 @@ class ProductCommerce:
                 "INSERT INTO public.product_wallet_ledger(event_id,user_id,delta,order_id) VALUES($1,$2,$3,$1)",
                 identity, owner, points,
             )
-        if kind == MONTHLY:
-            start, end = await cls.monthly_period(connection, owner, paid_at, months)
+        if kind == MONTHLY or months and kind != "POINTS":
+            start, end = await cls.monthly_period(connection, owner, paid_at, months or 1, edition=kind)
             await connection.execute(
                 "INSERT INTO public.product_oem_entitlement(organization_id,administrator_id,edition,order_id,"
                 "monthly_started_at,monthly_expires_at) VALUES($1,$2,$3,$4,$5,$6) "
                 "ON CONFLICT(administrator_id,edition) DO UPDATE SET monthly_started_at=EXCLUDED.monthly_started_at,"
-                "monthly_expires_at=EXCLUDED.monthly_expires_at", uuid4(), owner, MONTHLY, identity, start, end,
+                "monthly_expires_at=EXCLUDED.monthly_expires_at", uuid4(), owner, kind, identity, start, end,
             )
         elif kind == PROJECT_PACK:
             await connection.execute("SELECT public.cloud_project_pack_add($1)", identity)
-        elif kind != "POINTS":
-            await connection.execute(
-                "INSERT INTO public.product_oem_entitlement(organization_id,administrator_id,edition,order_id) "
-                "VALUES($1,$2,$3,$4)", uuid4(), owner, kind, identity,
-            )
+        elif kind != "POINTS" and not await connection.fetchval(
+            # An edition with an end was a gift. What is held for good is held once.
+            "INSERT INTO public.product_oem_entitlement AS held(organization_id,administrator_id,edition,order_id) "
+            "VALUES($1,$2,$3,$4) ON CONFLICT(administrator_id,edition) DO UPDATE SET order_id=EXCLUDED.order_id,"
+            "monthly_started_at=NULL,monthly_expires_at=NULL WHERE held.monthly_expires_at IS NOT NULL RETURNING true",
+            uuid4(), owner, kind, identity,
+        ):
+            raise HTTPException(409, "OEM_EDITION_ALREADY_OWNED")
 
 
 def create_commerce_router(commerce, accounts, access, web_login=None):
@@ -1274,6 +1402,20 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
         actor = (await access.require_platform_administrator(request))["subject"]["user"]
         response.headers["Cache-Control"] = "no-store"
         return await commerce.give(body, UUID(actor["userId"]), actor.get("displayName") or "")
+
+    @router.post(GIFTS + "/{identity}/revoke/preview")
+    async def quote_revocation(request: Request, response: Response, identity: UUID):
+        await access.require_platform_administrator(request)
+        response.headers["Cache-Control"] = "no-store"
+        return await commerce.revoke_gift(identity)
+
+    @router.post(GIFTS + "/{identity}/revoke")
+    async def revoke(request: Request, response: Response, identity: UUID, body: GiftRevocation):
+        actor = (await access.require_platform_administrator(request))["subject"]["user"]
+        response.headers["Cache-Control"] = "no-store"
+        if not body.note.strip():
+            raise HTTPException(422, "GIFT_INVALID")
+        return await commerce.revoke_gift(identity, UUID(actor["userId"]), actor.get("displayName") or "", body.note)
 
     @router.post(PREFIX + "/orders")
     async def create(request: Request, response: Response, body: Checkout):

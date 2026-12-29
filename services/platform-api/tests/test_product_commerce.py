@@ -96,6 +96,9 @@ def owned_database():
         apply((MIGRATIONS / "000131_registration_source_points.up.sql").read_bytes())
         apply((MIGRATIONS / "000133_project_input_export_free_receipt.up.sql").read_bytes())
         apply((MIGRATIONS / "000157_mini_program_payment.up.sql").read_bytes())
+        # Only parts of the replaced report functions have their tables in this small database.
+        for name in ("000178_product_gifts", "000180_gift_terms"):
+            apply(b"SET check_function_bodies=off;" + (MIGRATIONS / f"{name}.up.sql").read_bytes())
         port = docker("port", container, "5432/tcp").split(":")[-1]
         yield f"postgresql://postgres@127.0.0.1:{port}/postgres"
     finally:

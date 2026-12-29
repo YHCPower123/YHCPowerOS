@@ -108,7 +108,8 @@ class BrandSigner:
             "schemaVersion": 1, "purpose": "DESKTOP_OEM_BRAND", "environment": self.environment,
             "userId": str(owner), "organizationId": str(brand["organization_id"]),
             "displayName": brand["display_name"], "logoSha256": sha256(brand["logo"]).hexdigest(),
-            "edition": brand["edition"], "issuedAt": int(issued.timestamp()),
+            # Installed programs take an end only from the monthly edition; a team edition given for some months has one too.
+            "edition": brand["edition"] if expires is None else MONTHLY, "issuedAt": int(issued.timestamp()),
             "validUntil": int(expires.timestamp()) if expires is not None else None,
         }, brand["logo"])
 
@@ -180,19 +181,19 @@ def create_oem_brand_router(billing, accounts, packages, signer=None):
             return UUID((await accounts.authenticate(request))["userId"])
         except AccountError as error:
             raise HTTPException(error.status, error.code) from None
-    async def active_edition(connection, owner, organization_id):
+    async def active_edition(connection, owner, organization_id, *, permanent=False):
         edition = await connection.fetchval(
-            "SELECT edition FROM public.product_oem_active_entitlement WHERE organization_id=$1 AND administrator_id=$2",
-            organization_id, owner,
+            "SELECT edition FROM public.product_oem_active_entitlement WHERE organization_id=$1 AND administrator_id=$2 "
+            "AND (NOT $3 OR monthly_expires_at IS NULL)", organization_id, owner, permanent,
         )
         if edition is None:
             raise HTTPException(404, "OEM_ORGANIZATION_NOT_FOUND")
         return edition
 
-    async def administrator(request, organization_id):
+    async def administrator(request, organization_id, *, permanent=False):
         owner = await owner_id(request)
         async with billing.connect() as connection:
-            return owner, await active_edition(connection, owner, organization_id)
+            return owner, await active_edition(connection, owner, organization_id, permanent=permanent)
 
     async def read(owner):
         async with billing.connect() as connection:
@@ -258,9 +259,7 @@ def create_oem_brand_router(billing, accounts, packages, signer=None):
     @router.get(PREFIX + "/{organization_id}/package-access")
     async def package_access(request: Request, response: Response, organization_id: UUID):
         # The 0.1.25 client uses this route to create its locally branded, permanent ZIP.
-        _, edition = await administrator(request, organization_id)
-        if edition == MONTHLY:
-            raise HTTPException(404, "OEM_ORGANIZATION_NOT_FOUND")
+        await administrator(request, organization_id, permanent=True)
         response.headers.update(headers)
         return {"authorized": True}
 

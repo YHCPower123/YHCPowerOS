@@ -119,7 +119,7 @@ function permanentOemOffer(edition: AccountPaidEdition) {
 function permanentOemStatus(edition: AccountPaidEdition): PermanentOemStatus {
   if (!props.connected) return 'unavailable';
   if (!view.value) return message.value ? 'unavailable' : 'loading';
-  if (view.value.grants.some(grant => grant.edition === oemSkus[edition] && grant.active)) return 'owned';
+  if (view.value.grants.some(grant => grant.edition === oemSkus[edition] && grant.active && !grant.expiresAt)) return 'owned'; // One lent for some months can still be bought.
   return view.value.enabled && permanentOemOffer(edition) ? 'available' : 'unavailable';
 }
 function openPermanentOemCheckout(edition: AccountPaidEdition) {
@@ -151,10 +151,9 @@ function publishView(next: PaymentView) {
   let nextExpiry = Infinity;
   const grants = next.grants.map(grant => {
     const expiry = Date.parse(grant.expiresAt ?? '');
-    const active = grant.edition === 'PERSONAL_MONTHLY'
-      ? grant.active === true && expiry > now
-      : grant.active !== false;
-    if (active && grant.edition === 'PERSONAL_MONTHLY') nextExpiry = Math.min(nextExpiry, expiry);
+    const ends = grant.edition === 'PERSONAL_MONTHLY' || !!grant.expiresAt;
+    const active = ends ? grant.active === true && expiry > now : grant.active !== false;
+    if (active && ends) nextExpiry = Math.min(nextExpiry, expiry);
     return { ...grant, active };
   });
   view.value = { ...next, grants };

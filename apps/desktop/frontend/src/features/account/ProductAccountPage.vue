@@ -149,12 +149,12 @@ function submitFundsRecharge() {
 }
 const activeGrants = computed(() => paymentView.value?.grants.filter(grant => grant.active) ?? []);
 const monthlyGrant = computed(() => paymentView.value?.grants.find(grant => grant.edition === oemSkus.monthly));
-const monthlyExpiry = computed(() => {
-  const expiresAt = monthlyGrant.value?.expiresAt;
-  if (!expiresAt || !Number.isFinite(Date.parse(expiresAt))) return '';
-  return new Date(expiresAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
-});
+const until = (expiresAt: string | null | undefined) => !expiresAt || !Number.isFinite(Date.parse(expiresAt)) ? ''
+  : new Date(expiresAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
+const monthlyExpiry = computed(() => until(monthlyGrant.value?.expiresAt));
+// The monthly edition is not sold beside one of these. The platform may have given one for some months.
 const ownsPermanentOem = computed(() => activeGrants.value.some(grant => grant.edition === 'PERSONAL' || grant.edition === 'TEAM'));
+const lentGrant = computed(() => activeGrants.value.every(grant => grant.expiresAt) ? activeGrants.value.find(grant => grant.edition !== oemSkus.monthly) : undefined);
 const monthlyQuote = computed(() => paymentView.value?.offers.find(item => item.sku === oemSkus.monthly && item.kind === oemSkus.monthly));
 const monthlyOffer = computed(() => paymentView.value?.enabled && !ownsPermanentOem.value ? monthlyQuote.value : undefined);
 const monthlyAmount = computed(() => new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
@@ -352,6 +352,7 @@ onUnmounted(()=>{
         aria-label="修改用户名" @click="editName">修改</button>
     </div>
     <div><dt>专属版本</dt><dd>{{paymentView?paidVersion:demoView?demoVersion:'待校验'}}</dd><small v-if="demoView">本机模拟权益</small>
+      <small v-else-if="lentGrant">有效至<time :datetime="lentGrant.expiresAt ?? undefined">{{until(lentGrant.expiresAt)}}</time></small>
       <small v-else-if="monthlyExpiry">月付版{{monthlyGrant?.active?'有效至':'已到期 · '}}<time :datetime="monthlyGrant?.expiresAt ?? undefined">{{monthlyExpiry}}</time></small>
       <button type="button" class="secondary metric-action" data-open-editions aria-haspopup="dialog" @click="openEditions">开通</button>
     </div>
@@ -429,7 +430,7 @@ onUnmounted(()=>{
           <button v-else-if="!workflow.state.connected && localWechat" type="button" :disabled="busy" @click="emit('wechat-sign-in')">微信扫码登录</button>
         </div>
         <p v-if="!workflow.state.connected && !localWechat">请登录后开通。</p>
-        <p v-else-if="ownsPermanentOem">已开通长期 OEM 权益，无需订购月付版。</p>
+        <p v-else-if="ownsPermanentOem">{{lentGrant ? 'OEM 权益还在有效期内，到期后再订购月付版。' : '已开通长期 OEM 权益，无需订购月付版。'}}</p>
         <p v-else-if="paymentView && !monthlyOffer">当前无法按此报价在线开通。</p>
       </template>
     </AccountEditionGuide>
@@ -572,7 +573,7 @@ onUnmounted(()=>{
           :disabled="edition === 'monthly' && !monthlyOffer && (workflow.state.connected || !localWechat) || edition === 'personal' && personalDisabled"
           :aria-label="edition === 'personal' ? undefined : `查看${accountEditions[edition].name}`" @click="selectEdition(edition)">
           <template v-if="edition === 'monthly'">
-            {{ownsPermanentOem ? '已享有长期 OEM 权益' : monthlyOffer ? (monthlyGrant ? '续费' : '开通月付版') : workflow.state.connected ? '暂不可购买' : '登录后开通'}}
+            {{lentGrant ? '已享有 OEM 权益' : ownsPermanentOem ? '已享有长期 OEM 权益' : monthlyOffer ? (monthlyGrant ? '续费' : '开通月付版') : workflow.state.connected ? '暂不可购买' : '登录后开通'}}
           </template>
           <template v-else>{{edition === 'team' ? '选择团队服务' : personalAction}}</template>
         </button>

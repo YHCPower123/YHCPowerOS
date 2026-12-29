@@ -30,7 +30,7 @@ export interface AccountPaymentOverview {
   enabled: boolean;
   balance: number;
   grants: { organizationId: string; edition: OemEdition }[];
-  ledger: { id: string; delta: number; recordedAt: string; orderId: string | null; kind?: 'GIFT' | 'REFERRAL' | 'PURCHASE' | 'WELCOME' | 'CONSUMPTION' }[];
+  ledger: { id: string; delta: number; recordedAt: string; orderId: string | null; kind?: 'GIFT' | 'GIFT_END' | 'REFERRAL' | 'PURCHASE' | 'WELCOME' | 'CONSUMPTION' }[];
   orders: {
     id: string;
     kind: 'POINTS' | 'PERSONAL' | 'TEAM' | 'PERSONAL_MONTHLY' | 'CASH_TOPUP' | 'PROJECT_PACK';
@@ -73,8 +73,11 @@ export async function accountPaymentOverview(userId: string, signal: AbortSignal
 export type GiftKind = OemEdition | 'POINTS';
 export type GiftContent = Readonly<{ userId: string; kind: GiftKind; months?: number; points?: number }>;
 export type GiftQuote = Readonly<{ amountFen: number; points: number; expiresAt: string | null }>;
-export type GiftRecord = Readonly<{ id: string; userId: string; displayName?: string; loginName?: string; kind: GiftKind; months: number; points: number;
-  amountFen: number; note: string; givenBy: string; createdAt: string }>;
+export type GiftRecord = Readonly<{ id: string; userId: string; displayName?: string; loginName?: string; kind: GiftKind; points: number;
+  amountFen: number; note: string; givenBy: string; createdAt: string; endsAt: string | null; pointsLeft: number; pointsReturned: number; returnedFen: number;
+  revokedAt: string | null; revokedBy: string; revokeNote: string | null; state: 'ACTIVE' | 'USED' | 'ENDED' | 'REVOKED' }>;
+/** What leaves the account when a gift is taken back. KEPT: the user has paid for the edition since. */
+export type GiftReturn = Readonly<{ kind: GiftKind; points: number; returnedFen: number; edition: 'ENDED' | 'SHORTENED' | 'KEPT' | null; expiresAt: string | null }>;
 export type GiftPage = Readonly<{ total: number; totalFen: number; monthFen: number; items: readonly GiftRecord[] }>;
 export class GiftError extends Error { constructor(readonly code: string, message: string) { super(message); } }
 
@@ -85,7 +88,11 @@ const giftProblems: Readonly<Record<string, string>> = {
   GIFT_VALUE_CHANGED: '价格刚刚有变化，请核对新的赠送金后再确认。',
   GIFT_CHANGED: '这次赠送已经提交过，请到赠送记录里核对。',
   GIFT_USER_NOT_FOUND: '没有找到这位用户，请刷新用户列表。',
-  ADMIN_OWNER_REQUIRED: '只有总管理员可以赠送。',
+  GIFT_NOT_FOUND: '没有找到这笔赠送，请刷新赠送记录。',
+  GIFT_ALREADY_REVOKED: '这笔赠送已经撤回过了，请刷新赠送记录。',
+  GIFT_NOTHING_LEFT: '这笔赠送已经用完或到期，没有可以撤回的了。',
+  GIFT_POINTS_IN_USE: '用户正在使用源力点，请过几分钟再试。',
+  ADMIN_OWNER_REQUIRED: '只有总管理员可以赠送和撤回。',
 };
 async function giftRequest<T>(address: string, init: RequestInit, problem: string): Promise<T> {
   const response = await catalogFetch(address, { cache: 'no-store', ...init });
@@ -99,11 +106,14 @@ export const giveGift = (content: GiftContent & Readonly<{ requestId: string; am
   giftRequest<unknown>(gifts, posted(content), '没有收到结果，请再点一次确认，不会重复赠送。');
 export const giftRecords = (offset: number, signal: AbortSignal) => giftRequest<GiftPage>(`${gifts}?offset=${offset}`, { signal }, '暂时无法读取赠送记录，请重试。');
 
+export const quoteRevocation = (id: string, signal: AbortSignal) => giftRequest<GiftReturn>(`${gifts}/${id}/revoke/preview`, { method: 'POST', signal }, '暂时查不到可以撤回多少，请重试。');
+export const revokeGift = (id: string, note: string) => giftRequest<GiftReturn>(`${gifts}/${id}/revoke`, posted({ note }), '没有收到结果，请刷新赠送记录核对。');
+
 const editionNames: Record<OemEdition, string> = { TEAM: '团队 OEM', PERSONAL: '个人 OEM', PERSONAL_MONTHLY: '个人 OEM（按月）' };
 /** What an order was for, as every list names it. */
 export const orderTitles: Readonly<Record<AccountPaymentOverview['orders'][number]['kind'], string>> = { POINTS: '源力点充值', PERSONAL: '个人 OEM', TEAM: '团队 OEM',
   PERSONAL_MONTHLY: '个人 OEM（按月）', CASH_TOPUP: '账户充值', PROJECT_PACK: '云端项目加购' };
-export const giftTitle = (gift: Pick<GiftRecord, 'kind' | 'months' | 'points'>) => gift.kind === 'POINTS' ? '源力点' : gift.kind === 'PERSONAL_MONTHLY' ? `个人 OEM ${gift.months} 个月` : editionNames[gift.kind];
+export const giftTitle = (kind: GiftKind) => kind === 'POINTS' ? '源力点' : kind === 'TEAM' ? '团队 OEM' : '个人 OEM';
 export const orderStates: Readonly<Record<AccountPaymentOverview['orders'][number]['state'], string>> = { WAITING: '待支付', FULFILLED: '已支付', CLOSED: '已关闭' };
 export function entitlementLabel(entitlements: AccountSummary['entitlements'] | undefined) {
   if (!entitlements) return '—';
