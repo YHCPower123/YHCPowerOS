@@ -238,3 +238,9 @@ def test_energy_from_another_column_gives_way_to_the_charged_one():
     assert "各时段电量按电费明细采用" not in result["notes"], "the peak row is missing, so nothing is replaced"
     result = read(totalKwh=None, bandKwh=["0", "290", "530", None, None], charges=charged)
     assert (result["totalKwh"], result["checks"], result["notes"]) == ("920", [], ["各时段电量按电费明细采用"])
+
+
+@pytest.mark.parametrize("written,name", [("东莞市示例五金制品有限公司", "东莞市示例五金制品有限公司"), (" 示例 电子：", "示例 电子"), ("东莞**公司", None),
+                                          ("（已隐去）", None), ("广东电网有限责任公司", None), (None, None), (12, None)])
+def test_the_customer_is_named_as_printed(written, name):
+    assert read(customerName=written)["customerName"] == name

@@ -17,6 +17,8 @@ export interface OnlineBill {
   maxDemandKw: string | null;
   basicChargeMethod: 'CAPACITY' | 'DEMAND' | null;
   billingCapacityKva: string | null;
+  /** As printed; only pictures carry it, from texts it is taken on this computer. */
+  customerName?: string | null;
   /** Province, city and district of the place of use, never more of the address. */
   region?: string | null;
   pages: number[];
@@ -25,7 +27,8 @@ export interface OnlineBill {
   notes?: string[];
 }
 
-export interface BillFile { file: string; sha256: string; pages: BillPage[] }
+/** `customers`: who the texts of the pages name, which is not sent. */
+export interface BillFile { file: string; sha256: string; pages: BillPage[]; customers?: (string | null)[] }
 
 /** Pages sent in one request. */
 export const BILL_PAGES_PER_REQUEST = 6;
@@ -52,6 +55,14 @@ export function hideCustomer(text: string): string {
   for (const value of found) result = result.replaceAll(value, HIDDEN);
   return result.replace(COMPANY, name => SUPPLIER.test(name) ? name : HIDDEN)
     .replace(ADDRESS, place => SUPPLIER.test(place) ? place : withoutStreet(place));
+}
+
+const CUSTOMER = /(?:结算户名|用户名称|客户名称|单位名称|户名)[ \t]*(?:[：:][ \t]*|[ \t]+)(\S.*?)(?=[ \t]{2,}|[ \t]+[^\s：:]{2,12}[：:]|$)/mu;
+
+/** Who the bill is for, read from its text before that is hidden. */
+export function billCustomer(text: string): string | null {
+  const name = CUSTOMER.exec(text)?.[1]?.replace(/[：:]$/u, '').trim() ?? '';
+  return name.length >= 2 && name.length <= 80 && !/[*＊×：:]|隐去|供电(?:公司|局|所)|电网|^\d+$/u.test(name) ? name : null;
 }
 
 /** Where to cut a long document: before a page with energy on it, so that a bill stays in one request. */
@@ -142,7 +153,11 @@ function together(one: BillZipMonth, other: BillZipMonth): BillZipMonth {
 export function onlineBillReview(document: BillFile, bills: readonly OnlineBill[]): BillZipReviewData {
   const meters: BillZipMeter[] = [];
   const needsReview: NonNullable<BillZipReviewData['needsReview']> = [];
-  for (const bill of bills) {
+  const named = bills.map(bill => bill.customerName ?? bill.pages.map(page => document.customers?.[page - 1]).find(name => name) ?? null);
+  const names = new Set([...named, ...document.customers ?? []].filter(name => name));
+  // A page without a name belongs to the only customer the document names.
+  const only = names.size === 1 ? [...names][0]! : null;
+  for (const [index, bill] of bills.entries()) {
     if (bill.month === null || bill.totalKwh === null) {
       needsReview.push({ file: document.file, page: bill.pages[0]!, reason: wrong(bill).join('，') });
       continue;
@@ -153,7 +168,7 @@ export function onlineBillReview(document: BillFile, bills: readonly OnlineBill[
     const checks = wrong(bill);
     meters.push({
       key: number || `${document.sha256}:${meters.length}`, number, suffix: number.slice(-4), assetNumber: bill.assetNumber,
-      customerName: null, locationText: bill.region ?? null,
+      customerName: named[index] ?? only, locationText: bill.region ?? null,
       months: [{
         month: bill.month, totalKwh: bill.totalKwh, bandKwh: bill.bandKwh, bandPrices: bill.bandPrices, sources,
         maxDemandKw: bill.maxDemandKw, demandSources: bill.maxDemandKw === null ? [] : sources,
@@ -194,7 +209,7 @@ export function joinBillReviews(reviews: readonly BillZipReviewData[]): BillZipR
       meters.set(id, {
         ...meter, ...known,
         assetNumber: known ? known.assetNumber ?? meter.assetNumber ?? null : meter.assetNumber ?? null,
-        customerName: known ? agreed(known.customerName, meter.customerName) : meter.customerName ?? null,
+        customerName: known?.customerName && meter.customerName ? agreed(known.customerName, meter.customerName) : known?.customerName ?? meter.customerName ?? null,
         locationText: known ? agreed(known.locationText, meter.locationText) : meter.locationText ?? null,
         months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
       });

@@ -1,5 +1,5 @@
 import { listen } from '@tauri-apps/api/event';
-import { billRequests, emptyBillReview, hideCustomer, joinBillReviews, onlineBillReview,
+import { billCustomer, billRequests, emptyBillReview, hideCustomer, joinBillReviews, onlineBillReview,
   type BillFile, type BillPage, type OnlineBill } from '../application/billOnline';
 import type { readBillFiles, BillZipReviewData } from '../application/billZipIntake';
 import { aiFailure, type DesktopAiStatus } from '../application/homeConversation';
@@ -118,12 +118,12 @@ async function inspectOnline(input: Input, status: DesktopAiStatus, progress?: T
     seen.add(sha256);
     const read = finished.get(sha256);
     if (read) { reviews.push(read); continue; }
-    const { pages, texts } = statement.pages
-      ? { pages: statement.pages.map(text => ({ text: hideCustomer(text) })), texts: statement.pages }
+    const { pages, texts, customers } = statement.pages
+      ? { pages: statement.pages.map(text => ({ text: hideCustomer(text) })), texts: statement.pages, customers: statement.pages.map(billCustomer) }
       : await billPages(statement.name, statement.bytes);
     const known = texts && await readByRules(statement, texts);
     if (known) reviews.push(known);
-    else documents.push({ file: statement.name, sha256, pages });
+    else documents.push({ file: statement.name, sha256, pages, ...(customers ? { customers } : {}) });
   }
   if (documents.length) {
     let done = 0, failure: unknown;

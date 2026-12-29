@@ -1,6 +1,6 @@
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
-import { hideCustomer, readableBillText, type BillPage } from '../application/billOnline';
+import { billCustomer, hideCustomer, readableBillText, type BillPage } from '../application/billOnline';
 
 /** Longest side of a page sent as a picture: small print stays readable, and the file small. */
 const MAX_SIDE = 2400;
@@ -58,7 +58,7 @@ function blank(canvas: HTMLCanvasElement): boolean {
 }
 
 /** `texts` holds the page texts when the whole PDF consists of readable text. */
-async function pdfPages(data: Uint8Array): Promise<{ pages: BillPage[]; texts?: string[] }> {
+async function pdfPages(data: Uint8Array): Promise<{ pages: BillPage[]; texts?: string[]; customers?: (string | null)[] }> {
   const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const port = new PdfWorker();
   const worker = pdf.PDFWorker.create({ port });
@@ -66,13 +66,14 @@ async function pdfPages(data: Uint8Array): Promise<{ pages: BillPage[]; texts?: 
     const document = await pdf.getDocument({ data, worker, BinaryDataFactory: ProgramFiles, cMapUrl: 'program/', cMapPacked: true,
       wasmUrl: 'program/', useWorkerFetch: false, useSystemFonts: true }).promise;
     if (document.numPages > MAX_PAGES) throw Error('BILL_ZIP_LIMIT');
-    const pages: BillPage[] = [], texts: string[] = [];
+    const pages: BillPage[] = [], texts: string[] = [], customers: (string | null)[] = [];
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const content = await page.getTextContent();
       const text = textLines(content.items.filter((item): item is TextItem => 'str' in item)).normalize('NFKC');
       if (readableBillText(text)) {
         texts.push(text);
+        customers.push(billCustomer(text));
         pages.push({ text: hideCustomer(text) });
         continue;
       }
@@ -83,8 +84,9 @@ async function pdfPages(data: Uint8Array): Promise<{ pages: BillPage[]; texts?: 
       await page.render({ canvas, viewport }).promise;
       if (watermarked && blank(canvas)) continue;
       pages.push({ image: canvas.toDataURL('image/jpeg', 0.85) });
+      customers.push(null);
     }
-    return { pages, ...(texts.length === pages.length ? { texts } : {}) };
+    return { pages, customers, ...(texts.length === pages.length ? { texts } : {}) };
   } finally {
     worker.destroy();
     port.terminate();
@@ -103,7 +105,7 @@ async function imagePage(file: Blob): Promise<BillPage> {
   } finally { image.close(); }
 }
 
-export async function billPages(name: string, data: Uint8Array<ArrayBuffer>): Promise<{ pages: BillPage[]; texts?: string[] }> {
+export async function billPages(name: string, data: Uint8Array<ArrayBuffer>): Promise<{ pages: BillPage[]; texts?: string[]; customers?: (string | null)[] }> {
   try {
     return /\.pdf$/iu.test(name) ? await pdfPages(data.slice()) : { pages: [await imagePage(new Blob([data]))] };
   } catch (reason) {

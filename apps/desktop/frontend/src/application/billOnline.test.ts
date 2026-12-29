@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hideCustomer, joinBillReviews, onlineBillReview, withDoubtsNamed, reviewText, billRequests, type OnlineBill } from './billOnline';
+import { billCustomer, hideCustomer, joinBillReviews, onlineBillReview, withDoubtsNamed, reviewText, billRequests, type OnlineBill } from './billOnline';
 
 const read = (change: Partial<OnlineBill> = {}): OnlineBill => ({ meterNumber: '11238023', assetNumber: null, month: '2026-04',
   start: '2026-04-01', end: '2026-04-30', totalKwh: '27', bandKwh: [null, '12', '10', '5', null], bandPrices: [null, '1.1', '0.7', '0.3', null],
@@ -60,4 +60,15 @@ it('hides the names a statement mentions beside the customer data', () => {
   const text = hideCustomer('尊敬的 苏州示例化工有限公司：\n导出人员：张示例  导出时间：2026-05-02\n有功总  1200');
   for (const name of ['苏州示例化工', '张示例']) expect(text).not.toContain(name);
   expect(text).toContain('有功总  1200');
+});
+
+it('names the customer of a bill, also where only another page of it does', () => {
+  expect(billCustomer('结算户名：东莞市示例五金制品有限公司  户号：0312345678\n用电地址：示例')).toBe('东莞市示例五金制品有限公司');
+  expect(billCustomer('户名 示例化工 (苏州) 有限公司 户号：3200')).toBe('示例化工 (苏州) 有限公司');
+  for (const text of ['户名：东莞**公司', '户名：广东电网有限责任公司', '有功总  1200']) expect(billCustomer(text)).toBeNull();
+  const texts = { file: 'a.pdf', sha256: 'a', pages: [{ text: 'x' }, { text: 'y' }], customers: ['示例五金', null] };
+  expect(onlineBillReview(texts, [read(), read({ meterNumber: '2', pages: [2] })]).meters.map(meter => meter.customerName)).toEqual(['示例五金', '示例五金']);
+  const picture = (customerName: string | null) => review([read({ customerName, month: customerName ? '2026-04' : '2026-05' })]);
+  expect(joinBillReviews([picture('示例五金'), picture(null)]).meters[0]!.customerName).toBe('示例五金');
+  expect(joinBillReviews([picture('示例五金'), review([read({ customerName: '另一家', month: '2026-05' })])]).meters[0]!.customerName).toBeNull();
 });

@@ -55,6 +55,7 @@ INSTRUCTIONS = """
 - basicChargeMethod：按容量计收基本电费填 CAPACITY，按需量（包括“实际最大需量”）填 DEMAND，没有基本电费或看不出填 null。
 - billingCapacityKva：按容量计收时的计费容量，kVA。
 - listedRates：价目表里不分时段的各项单价，元/kWh，按代理购电、输配、线损、系统运行的顺序写成四个值；没有价目表填 null。
+- customerName：结算户名；没有时用户名、用户名称或客户名称，照抄全称。不是供电公司、电网公司或售电公司的名称。被隐去、带星号或看不清时填 null。
 - region：用电地址开头的省、市、区县，例如“广东省东莞市”。只写到区县，不写街道、园区和门牌。
 
 数值一律写成字符串，不带单位、千分位逗号或指数，小数位照抄。票面用万千瓦时或兆瓦时的，换成 kWh 只移动小数点。
@@ -117,6 +118,7 @@ class Bill(Answer):
     maxDemandKw: Quantity | None = None
     basicChargeMethod: Literal["CAPACITY", "DEMAND"] | None = None
     billingCapacityKva: Quantity | None = None
+    customerName: str | None = None
     region: str | None = None
 
     @field_validator("pages", mode="before")
@@ -152,6 +154,13 @@ class Bill(Answer):
     @classmethod
     def method(cls, value):
         return value if value in ("CAPACITY", "DEMAND") else None
+
+    @field_validator("customerName", mode="before")
+    @classmethod
+    def customer(cls, value):
+        """A name the project can carry: complete, and not the one who sent the bill."""
+        name = re.sub(r"\s+", " ", value).strip(" ：:") if isinstance(value, str) else ""
+        return name if 2 <= len(name) <= 80 and not re.search(r"[*＊×]|隐去|供电(?:公司|局|所)|电网|^null$|^\d+$", name) else None
 
     @field_validator("region", mode="before")
     @classmethod
@@ -409,7 +418,7 @@ def reviewed(bill: Bill) -> dict:
         "totalKwh": format(total, "f") if total is not None else None, "bandKwh": bands, "bandPrices": prices,
         "maxDemandKw": bill.maxDemandKw, "basicChargeMethod": method,
         "billingCapacityKva": capacity if method == "CAPACITY" else None,
-        "region": bill.region, "pages": sorted(set(bill.pages)) or [1], "checks": checks, "notes": notes,
+        "customerName": bill.customerName, "region": bill.region, "pages": sorted(set(bill.pages)) or [1], "checks": checks, "notes": notes,
     }
 
 
