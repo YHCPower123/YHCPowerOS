@@ -17,6 +17,7 @@ from ..calculation_rules.models import CalculationRuleError
 from ..data_import.workbook import MIME
 from . import intake, models, regions
 from .models import EnergyMapError
+from .private import PrivateRepository, add_private_admin
 
 PATH = "/api/v2/energy-map"
 ADMIN = "/api/v2/admin/energy-map"
@@ -47,6 +48,7 @@ def create_energy_map_router(repository, access, accounts, web=None) -> APIRoute
     """The map for users. The server alone decides what somebody gets; nothing else is ever sent."""
     router = APIRouter()
     owner = signed_in(accounts, web)
+    private = PrivateRepository(repository)
     kept: tuple[float, dict | None] = 0.0, None
 
     async def current() -> dict | None:
@@ -73,13 +75,15 @@ def create_energy_map_router(repository, access, accounts, web=None) -> APIRoute
     @router.get(PATH)
     async def overview(request: Request, response: Response, client: Client = Query(...)):
         response.headers["Cache-Control"] = "private, no-store"
-        _, _, published, view, names = await admitted(request, client)
+        user, _, published, view, names = await admitted(request, client)
         if published is None:
             return {"version": 0, "view": view, "files": {}, "provinces": [], "need": None}
         settings, files = published["settings"], published["files"]
         need = next((tier for tier in (REGISTERED, OEM, TEAM_OEM) if models.VIEWS[settings["levels"][tier]] > models.VIEWS[view]), None)
         provinces = sorted({name.split("-")[1] for name in files if "-" in name})
-        return {"version": published["version"], "publishedAt": published["publishedAt"], "view": view, "need": need, "example": settings["exampleProvince"],
+        # Said only to those who have a grant.
+        granted = await call(private.topics, user)
+        return {**({"private": granted} if granted else {}), "version": published["version"], "publishedAt": published["publishedAt"], "view": view, "need": need, "example": settings["exampleProvince"],
                 "backboneKv": settings["backboneKv"], "files": {name: files[name][0] for name in names},
                 "provinces": [{"code": code, "name": regions.name(code), "open": f"places-{code}" in names or f"lines-{code}" in names} for code in provinces]}
 
@@ -119,6 +123,16 @@ def create_energy_map_router(repository, access, accounts, web=None) -> APIRoute
         return {key: found[key] for key in ("no", "content", "kind", "name", "place", "exact", "voltageKv", "powerKw", "energyKwh", "status", "startYear",
                                             "source", "sourceDate", "reliability")}
 
+    @router.get(PATH + "/private/{province}")
+    async def confidential(province: Annotated[str, Path(pattern=r"^[0-9]{2}0000$")], request: Request, response: Response, client: Client = Query(...)):
+        response.headers["Cache-Control"] = "private, no-store"
+        user, *_ = await admitted(request, client)
+        granted = await call(private.topics, user)
+        if not granted:
+            raise HTTPException(404, "Not Found")   # as at an address that does not exist
+        await call(repository.count_use, user, "files")
+        return {"items": await call(private.look, user, granted, province)}
+
     return router
 
 
@@ -129,6 +143,8 @@ def create_energy_map_admin_router(repository) -> APIRouter:
     def staff(request: Request, response: Response):
         response.headers["Cache-Control"] = "no-store"
         return person_of(request)
+
+    add_private_admin(router, PrivateRepository(repository), call)
 
     @router.get("")
     async def overview(request: Request, response: Response):

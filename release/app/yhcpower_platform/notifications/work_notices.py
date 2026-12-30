@@ -12,10 +12,13 @@ from ..customers.repository import waiting as waiting_customers
 from ..download_limits import DownloadLimits
 from ..site_brand import branded
 from ..system_settings.downloads import CHANNELS, behind
+from ..system_settings.map_source import refused_today
 from . import wecom
 
 BEIJING = timezone(timedelta(hours=8))
 ATTEMPTS = 6
+MAP_REFUSED = ("【源和储】天地图今天拒绝了用户的地图请求，多半是今日用量已满，通常第二天恢复。请到天地图控制台查看用量；"
+               "用量没满时，请检查“系统配置”里“地图”的密钥。经常用满时，可以向天地图申请提高配额。")
 # WeCom takes 20 messages a minute from one robot.
 PER_ROUND = 10
 
@@ -134,6 +137,8 @@ async def collect(connection, now: datetime | None = None, machine: dict | None 
             page = await connection.fetchval("SELECT content FROM public.product_download_settings WHERE singleton")
             for key, content in download_notices(json.loads(page), DownloadLimits(os.environ.get("YHCPOWER_DESKTOP_DIR")), now.date()) if page else ():
                 await add(connection, "SYSTEM", branded(content), key)
+            if await refused_today(connection, now):
+                await add(connection, "SYSTEM", branded(MAP_REFUSED), f"map-refused:{now.date()}")
         await connection.execute("UPDATE public.admin_notice_settings SET collected_at=clock_timestamp(),system_problems=$1", state)
 
 
