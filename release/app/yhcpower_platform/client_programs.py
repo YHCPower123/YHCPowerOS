@@ -435,6 +435,7 @@ class DesktopWork:
         self.job: dict | None = None
         self.task: asyncio.Task | None = None
         self.misses, self.pause_until = 0, 0.0
+        self.request, self.moved = None, 0.0  # the download that the helper does for this job, and when it last moved
         self.again: tuple | None = None  # who asked for what, while a broken download will be tried again
 
     @property
@@ -491,7 +492,14 @@ class DesktopWork:
             self.misses = 0
         asked = (person, options) if by_hand or self.again else None
         self.again = None
+        self.request, self.moved = request, time()
         self.task = asyncio.create_task(self._run(request, person.name, options, asked))
+
+    def stop(self) -> None:
+        """Only a download can be stopped; what follows takes a minute or two."""
+        if self.request and self.job["state"] == "RUNNING" and self.job["step"] == "DOWNLOAD":
+            self.updater.halt(self.request)
+            self.request = None
 
     async def _run(self, request: str | None, by: str, options: Options, asked: tuple | None = None) -> None:
         code = None
@@ -522,7 +530,7 @@ class DesktopWork:
         except (OSError, ValueError, KeyError):
             code = "DESKTOP_PACK_FAILED"
         # What is made by itself waits before the next attempt; a failed signature is not repeated quickly.
-        broken = code and self.job["step"] == "DOWNLOAD"
+        broken = code and self.job["step"] == "DOWNLOAD" and code != "DESKTOP_STOPPED"
         self.misses = self.misses + 1 if broken else 0
         self.pause_until = time() + (DOWNLOAD_PAUSES[min(self.misses, len(DOWNLOAD_PAUSES)) - 1] if broken else RETRY_SECONDS) if code else 0
         self.again = asked if broken and self.misses < BY_HAND else None
@@ -572,6 +580,8 @@ class DesktopWork:
     async def _arrival(self, request: str) -> None:
         until, seen = time() + WAIT_SECONDS, None
         while time() < until:
+            if self.request != request:
+                raise Problem("DESKTOP_STOPPED")
             status = self.updater.read()
             if status["state"] != "READY":
                 raise Problem("UPDATER_NOT_RUNNING")
@@ -581,9 +591,11 @@ class DesktopWork:
                     return
                 if job["state"] == "FAILED":
                     raise Problem(job.get("message") or "DESKTOP_PACK_FAILED")
-                if (job.get("version"), job.get("percent")) != seen:  # A slow line may take hours, as long as it moves.
-                    until, seen = time() + WAIT_SECONDS, (job.get("version"), job.get("percent"))
-                self.job.update(version=job.get("version"), percent=job.get("percent"), received=job.get("received"))
+                now = tuple(job.get(key) for key in ("version", "phase", "percent"))
+                if now != seen:  # A slow line may take hours, as long as it moves.
+                    self.moved, seen = time(), now
+                    until = self.moved + WAIT_SECONDS
+                self.job.update({key: job.get(key) for key in ("version", "phase", "line", "percent", "received")})
             await asyncio.sleep(FOLLOW_SECONDS)
         raise Problem("DESKTOP_PACK_FAILED")
 
@@ -634,6 +646,8 @@ class DesktopWork:
         job = self.job  # Before the packages: a job that has ended must not be shown without its package.
         if job and job["state"] == "FAILED" and (self.again or self.due()):
             job = {**job, "retryAt": moment(self.pause_until)}
+        if job and job["state"] == "RUNNING" and job["step"] == "DOWNLOAD":
+            job = {**job, "stillMinutes": int((time() - self.moved) // 60), "stoppable": bool(self.request)}
         status, state, loaded = self.updater.read(), self.packages.state(), self.loaded()
         desktop, published = status.get("desktop") or {}, state["published"] or {}
         available = desktop.get("available") or loaded
@@ -785,6 +799,12 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         if options:
             await fit(options)
         work.start(person, options, by_hand=True)
+        return await whole()
+
+    @router.post("/desktop/stop")
+    async def stop(request: Request):
+        person_of(request)
+        work.stop()
         return await whole()
 
     @router.post("/desktop/options")
