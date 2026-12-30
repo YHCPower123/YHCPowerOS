@@ -48,7 +48,16 @@ export function normalizeOrder(value: unknown, available: readonly NavEntry[]): 
   return Array.from(ids);
 }
 export function savedOrder(available: readonly NavEntry[]): ScreenId[] {
-  try { return normalizeOrder(JSON.parse(localStorage.getItem(preferenceKey) ?? "null"), available); }
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(preferenceKey) ?? "null"), order = normalizeOrder(saved, available);
+    // An order saved before the project hall existed says nothing about it: show it once, until the user saves again.
+    if (saved && order.length && !(typeof saved === "object" && "hall" in saved) && !order.includes("project-hall")
+      && available.some(item => item.id === "project-hall")) {
+      const tools = order.indexOf("tools");
+      order.splice(tools < 0 ? order.length : tools, 0, "project-hall");
+    }
+    return order;
+  }
   catch { return normalizeOrder(null, available); }
 }
 export type ToolPanel = "ai-rules" | "data-recognition" | "proposal-templates" | "proposal-companies";

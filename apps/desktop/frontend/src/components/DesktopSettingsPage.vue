@@ -161,7 +161,7 @@ function save() {
     error.value=checked.problem;return false;
   }
   const writes=checked.writes;
-  if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, visible:next })]);
+  if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, hall:true, visible:next })]);
   if (size.value !== props.size) writes.push([fontPreferenceKey,size.value]);
   const problem=writeAll(writes);
   if(problem){error.value=problem;return false}

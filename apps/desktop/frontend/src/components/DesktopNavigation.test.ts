@@ -16,7 +16,7 @@ it("uses only registry destinations; migrates aliases and denies foreign or unav
   expect(normalizeOrder(["tools","price","price-library","start","iot","recognition"], availableNavigation()))
     .toEqual(["tools","price-library","iot-operations","data-recognition"]);
   expect(normalizeOrder({version: 999, visible: []}, availableNavigation())).toEqual(
-    ["library","price-library","knowledge","products","iot-operations","tools"]);
+    ["library","price-library","knowledge","products","iot-operations","project-hall","tools"]);
   expect(normalizeOrder({version:1, visible:[]}, availableNavigation())).toEqual([]);
 });
 
@@ -28,9 +28,9 @@ it("keeps default layout, supports pin, hide, reorder, cancel, restart, expert a
   await w.get(".admin-entry").trigger("click");
   expect(w.get("[data-settings-page]").text()).toContain("桌面导航");
   expect(w.find(".approved-global-rail,.approved-context-sidebar,.approved-topbar,.navigation-dialog").exists()).toBe(false);
-  expect(w.findAll("[data-nav-item]")).toHaveLength(6);
+  expect(w.findAll("[data-nav-item]")).toHaveLength(7);
   await w.get('[data-category="regular"]').trigger("click");
-  expect(w.findAll("[data-nav-item]")).toHaveLength(6);
+  expect(w.findAll("[data-nav-item]")).toHaveLength(7);
   await w.get('[data-category="plugins"]').trigger("click");
   expect(w.findAll("[data-nav-item]")).toHaveLength(20);
   await w.get('[data-category="order"]').trigger("click");
@@ -46,7 +46,7 @@ it("keeps default layout, supports pin, hide, reorder, cancel, restart, expert a
   await w.get("[data-return-desktop]").trigger("click");
   await w.setProps({mode:"expert"});
   expect(w.findAll(".approved-global-rail [data-screen]").map(b=>b.attributes("data-screen"))).toEqual(
-    ["start","price-library","library","knowledge","products","iot-operations","ai-rules","data-recognition","proposal-companies","account"]);
+    ["start","price-library","library","knowledge","products","iot-operations","project-hall","ai-rules","data-recognition","proposal-companies","account"]);
   w.unmount();
   const r=shell();
   expect(r.find('[data-screen="tools"]').exists()).toBe(false);
@@ -104,7 +104,7 @@ it("cannot persist a privileged route or change a mode by loading a legacy list"
   localStorage.setItem(preferenceKey,JSON.stringify(["admin","project-ai","export","local","recognition","ai-rules"]));
   const w=shell();
   expect(w.findAll(".approved-global-rail [data-screen]").map(b=>b.attributes("data-screen")))
-    .toEqual(["start","data-recognition","ai-rules","account"]);
+    .toEqual(["start","data-recognition","ai-rules","project-hall","account"]);
   await w.get(".admin-entry").trigger("click");
   expect(w.find('[data-open-nav="admin"]').exists()).toBe(false);
   expect(w.emitted("mode-change")).toBeUndefined();
@@ -197,7 +197,7 @@ it("ignores fixed entries in old preferences, keeps the remaining order and save
   localStorage.setItem(preferenceKey,legacy);
   const w=shell();
   const rail=()=>w.findAll(".approved-global-rail [data-screen]").map(item=>item.attributes("data-screen"));
-  expect(rail()).toEqual(["start","price-library","tools","library","account"]);
+  expect(rail()).toEqual(["start","price-library","project-hall","tools","library","account"]);
   expect(localStorage.getItem(preferenceKey)).toBe(legacy);
   await w.get(".admin-entry").trigger("click");
   for(const category of ["regular","plugins","order"]){
@@ -205,10 +205,11 @@ it("ignores fixed entries in old preferences, keeps the remaining order and save
     expect(w.get("[data-settings-page]").text()).not.toMatch(/工作台|账户|固定首位|锁定|不可配置/);
     expect(w.find('[data-nav-item="start"],[data-nav-item="account"]').exists()).toBe(false);
   }
-  expect(w.findAll("[data-nav-item]").map(item=>item.attributes("data-nav-item"))).toEqual(["price-library","tools","library"]);
+  expect(w.findAll("[data-nav-item]").map(item=>item.attributes("data-nav-item"))).toEqual(["price-library","project-hall","tools","library"]);
+  await w.get('[data-nav-item="project-hall"] input').setValue(false);
   await w.get('[data-nav-item="price-library"] [data-down]').trigger("click");
   await w.get("[data-save-nav]").trigger("click");
-  expect(JSON.parse(localStorage.getItem(preferenceKey)!)).toEqual({version:1,visible:["tools","price-library","library"]});
+  expect(JSON.parse(localStorage.getItem(preferenceKey)!)).toEqual({version:1,hall:true,visible:["tools","price-library","library"]});
   await w.get("[data-return-desktop]").trigger("click");
   expect(rail()).toEqual(["start","tools","price-library","library","account"]);
   w.unmount();
@@ -228,10 +229,10 @@ it("always renders workbench and account outside the shortcut scroller, even wit
   await w.get(".admin-entry").trigger("click");
   expect(w.findAll("[data-nav-item]")).toHaveLength(0);
   await w.get("[data-reset-nav]").trigger("click");
-  expect(w.findAll("[data-nav-item]")).toHaveLength(6);
+  expect(w.findAll("[data-nav-item]")).toHaveLength(7);
   await w.get("[data-save-nav]").trigger("click");
   await w.get("[data-return-desktop]").trigger("click");
-  expect(w.findAll(".approved-rail-shortcuts [data-screen]").map(i=>i.attributes("data-screen"))).toEqual(["library","price-library","knowledge","products","iot-operations","tools"]);
+  expect(w.findAll(".approved-rail-shortcuts [data-screen]").map(i=>i.attributes("data-screen"))).toEqual(["library","price-library","knowledge","products","iot-operations","project-hall","tools"]);
   expect(w.findAll(".approved-account-entry")).toHaveLength(1);
   w.unmount();
 });

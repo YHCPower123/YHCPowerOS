@@ -18,6 +18,7 @@ export type ScreenId =
   | "finance-tool"
   | "optimization-tool"
   | "iot-operations"
+  | "project-hall"
   | "coupling-workspace"
   | "project-workspace"
   | "project-ai"
@@ -66,6 +67,7 @@ export const globalNavigation: ReadonlyArray<{ id: ScreenId; icon: string; label
   { id: "knowledge", icon: "⌕", label: "知识库" },
   { id: "products", icon: "◇", label: "产品库" },
   { id: "iot-operations", icon: "⌁", label: "能碳管理" },
+  { id: "project-hall", icon: "◫", label: "项目大厅" },
   { id: "tools", icon: "⊞", label: "工具库" },
 ];
 

@@ -305,6 +305,7 @@ async function selectPriceCountry(event: Event) {
         <button v-for="page in assetPages" :key="page" type="button" :aria-pressed="screen === page" :aria-current="screen === page ? 'page' : undefined" :data-asset-page="page" @click="navigate(page)">{{ screenLabel(page) }}</button>
       </nav>
       <slot v-if="screen === 'products'" name="product-categories" />
+      <slot v-if="screen === 'project-hall'" name="hall-navigation" />
       <slot v-if="screen === 'account'" name="account-navigation" />
       <slot v-if="screen === 'knowledge'" name="knowledge-navigation" />
       <template v-if="projectLayout">
