@@ -1,0 +1,2 @@
+<input wx:if="{{kind === 'nickname'}}" class="username" type="nickname" placeholder="用户名" value="{{value}}" maxlength="30" bindinput="onEdit" bindblur="onEdit" />
+<button class="phone" wx:elif="{{kind === 'phone'}}" open-type="getPhoneNumber" bindgetphonenumber="onPhone" disabled="{{disabled}}">{{label}}</button>

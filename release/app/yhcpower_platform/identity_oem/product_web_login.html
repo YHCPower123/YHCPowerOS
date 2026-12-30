@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录源和储</title>
+<style nonce="__NONCE__">
+  :root{font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#142d46;background:#f4f8fb}
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:1rem;background-image:linear-gradient(#d7e3ef32 1px,transparent 1px),linear-gradient(90deg,#d7e3ef32 1px,transparent 1px);background-size:32px 32px}
+  main{width:min(100%,24rem);padding:2rem 1.5rem 1.5rem;text-align:center;background:#fff;border:1px solid #d3e0ed;border-radius:1.15rem;box-shadow:0 18px 48px #183c641a}
+  .logo{width:3.25rem;height:3.25rem;object-fit:contain}
+  h1{margin:.5rem 0 1.25rem;font-size:1.35rem;line-height:1.3}
+  .code{position:relative;display:grid;place-items:center;width:13rem;height:13rem;margin:auto;padding:.5rem;background:#fff;border:1px solid #d3e0ed;border-radius:1rem}
+  .code img{display:block;width:100%;height:100%;object-fit:contain}
+  .cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:.6rem;border-radius:inherit;background:#fffffff0}
+  .spin{width:2rem;height:2rem;border:3px solid #d3e0ed;border-top-color:#155b93;border-radius:50%;animation:turn .8s linear infinite}
+  .done{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:#1f9d5c;color:#fff;font-size:1.6rem;line-height:1}
+  @keyframes turn{to{transform:rotate(1turn)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+  #status{min-height:1.6em;margin:1rem 0 0;color:#526f89}
+  button{min-height:2.75rem;font:inherit;color:#fff;background:#155b93;border:0;border-radius:.6rem;padding:.5rem 1.1rem;cursor:pointer}
+  button:hover{background:#0f4b7b} a{color:#155b93} :focus-visible{outline:2px solid #155b93;outline-offset:3px}
+  /* Inside another page: that page brings the card and the title. */
+  .inline,.inline body{background:#fff;overflow:hidden}
+  .inline body{display:block;min-height:0;padding:0} .inline main{width:100%;padding:.25rem;border:0;border-radius:0;box-shadow:none}
+  .inline .logo,.inline h1{display:none}
+</style>
+<main>
+  <img class="logo" src="/workspace/brand.png" alt="">
+  <h1>登录源和储</h1>
+  <div id="code" class="code">
+    <img id="qr" alt="源和储网页用户登录二维码" hidden>
+    <div id="wait" class="cover"><span class="spin" aria-hidden="true"></span></div>
+    <div id="scanned" class="cover" hidden><span class="done" aria-hidden="true">✓</span></div>
+    <div id="again" class="cover" hidden><button id="start" type="button">刷新二维码</button></div>
+  </div>
+  <p id="status" role="status">正在准备二维码…</p>
+  <a id="simulate" target="_blank" rel="noopener noreferrer" hidden>打开本机模拟的小程序</a>
+  <button id="mini-relogin" type="button" hidden>在小程序中重新登录</button>
+</main>
+<script nonce="__NONCE__">
+  const status = document.getElementById('status');
+  const code = document.getElementById('code');
+  const covers = ['wait', 'scanned', 'again'].map(id => document.getElementById(id));
+  const qr = document.getElementById('qr');
+  const start = document.getElementById('start');
+  const simulate = document.getElementById('simulate');
+  const miniRelogin = document.getElementById('mini-relogin');
+  const params = new URLSearchParams(location.search);
+  const inline = params.get('inline') === '1' && window.parent !== window;
+  const binding = params.get('bind') === '1';
+  const miniEntry = !binding && sessionStorage.getItem('mini-entry') === '1';
+  const base = '/api/v2/account/web-login';
+  const request = (path, method) => fetch(base + path, {method, credentials:'same-origin', cache:'no-store', redirect:'error'});
+  if (inline) {
+    document.documentElement.classList.add('inline');
+    // The page around this one gives it exactly the height it needs, so it never scrolls.
+    new ResizeObserver(() => window.parent.postMessage({type:'yhcpower-login-size',
+      height:Math.ceil(document.querySelector('main').getBoundingClientRect().height)}, location.origin)).observe(document.querySelector('main'));
+  }
+  function cover(id) {
+    for (const item of covers) item.hidden = item.id !== id;
+  }
+  function signedOut(message) {
+    status.textContent = message;
+    qr.hidden = true;
+    qr.removeAttribute('src');
+    simulate.hidden = true;
+    simulate.removeAttribute('href');
+    cover('again');
+    code.hidden = miniEntry;
+    miniRelogin.hidden = !miniEntry;
+    if (miniEntry) status.textContent = '当前会话已退出或到期，请在小程序中重新登录。';
+  }
+  if (miniEntry) {
+    const sdk = document.createElement('script');
+    sdk.nonce = document.currentScript.nonce;
+    sdk.src = 'https://res.wx.qq.com/open/js/jweixin-1.6.0.js';
+    document.head.append(sdk);
+    miniRelogin.addEventListener('click', () => {
+      const native = window.wx?.miniProgram;
+      if (native) native.reLaunch({url:'/pages/workspace/index', fail: reopenMini});
+      else reopenMini();
+    });
+  }
+  function reopenMini() {
+    status.textContent = '请返回微信，重新打开源和储小程序。';
+  }
+  function signedIn() {
+    cover('scanned');
+    status.textContent = '登录成功，正在进入…';
+    if (inline) {
+      window.parent.postMessage({type:'yhcpower-signed-in'}, location.origin);
+      return;
+    }
+    location.replace(sessionStorage.getItem('mini-link') ? '/mini-login' : miniEntry ? '/workspace' : '/');
+  }
+  let failures = 0;
+  // Slow while nobody has scanned; quick once somebody is about to confirm on the phone.
+  const next = scanned => setTimeout(poll, scanned ? 400 : 1000);
+  async function poll() {
+    try {
+      const response = await request('/poll', 'POST');
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      failures = 0;
+      if (value.state === 'confirmed') return signedIn();
+      if (value.state === 'expired') return signedOut('二维码已过期，请刷新。');
+      const scanned = value.state === 'scanned';
+      if (scanned) {
+        cover('scanned');
+        status.textContent = simulate.hidden ? '已扫码，请在手机上确认登录。' : '已模拟扫码，请在模拟的小程序确认登录。';
+      }
+      next(scanned);
+    } catch {
+      if (++failures > 3) return signedOut('网络连接中断，请刷新二维码。');
+      next(false);
+    }
+  }
+  async function begin() {
+    cover('wait');
+    status.textContent = '正在准备二维码…';
+    try {
+      const response = await request('/start', 'POST');
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      const mini = value.mode === 'mini-program';
+      const allowed = mini ? /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/ : /^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/;
+      if (typeof value.qrImage !== 'string' || value.qrImage.length>262144 || !allowed.test(value.qrImage)) throw new Error();
+      qr.src = value.qrImage;
+      qr.hidden = false;
+      if (/^\/api\/v2\/account\/wechat-demo\/mobile\/[a-f0-9]{32}$/.test(value.simulationPath || '')) {
+        simulate.href = value.simulationPath;
+        simulate.hidden = false;
+      }
+      cover('');
+      status.textContent = simulate.hidden ? '请用微信扫一扫登录' : '本机预览不连接微信，请打开模拟的小程序并确认登录。';
+      failures = 0;
+      next(false);
+    } catch {
+      signedOut('暂时无法获取二维码，请重试。');
+    }
+  }
+  start.addEventListener('click', begin);
+  if (inline) begin();  // The page around this one has just found that nobody is signed in.
+  else request('/session', 'GET').then(response => {
+    if (response.ok) signedIn();
+    else if (miniEntry) signedOut('');
+    else begin();
+  }).catch(() => signedOut('暂时无法连接，请重试。'));
+</script>
+</html>

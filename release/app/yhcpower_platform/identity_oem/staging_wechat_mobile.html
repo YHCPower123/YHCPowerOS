@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style nonce="__NONCE__">
+  body{margin:0;background:#f1f6fa;color:#13314a;font:16px/1.55 system-ui,sans-serif}
+  main{box-sizing:border-box;width:min(32rem,calc(100% - 24px));margin:36px auto;padding:24px;background:white;border:1px solid #dce8f1;border-radius:16px}
+  h1{font-size:1.4rem;margin:0 0 12px}
+  button,input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid #a2bbcd;border-radius:8px;font:inherit}
+  button{margin-top:12px;border-color:#155b93;background:#155b93;color:white}
+  button:disabled{opacity:.55}
+  button.secondary{color:#155b93;background:white}
+  label{display:block;margin-top:12px}
+  input{margin-top:4px}
+  details{margin-top:12px;padding:12px;border:1px solid #dce8f1;border-radius:8px;background:#f1f6fa}
+</style>
+<main data-challenge="__CHALLENGE__" data-state="__STATE__">
+  <h1>__TITLE__</h1>
+  <p id="status" role="status">__MESSAGE__</p>
+  <div id="actions" hidden>
+    <button id="follow" type="button" hidden>关注并登录</button>
+    <button id="skip" class="secondary" type="button" hidden>暂不关注，手机号登录</button>
+    <details id="follow-help" hidden>
+      <summary>关注后没有收到登录消息</summary>
+      <p>在微信打开公众号「源和储」（微信号 YHC-Power）并点击「关注」。如未收到登录消息，返回此页确认登录。</p>
+      <button id="confirm-followed" class="secondary" type="button">已关注，确认登录</button>
+    </details>
+    <button id="confirm" type="button" hidden>确认登录源和储</button>
+    <button id="message-confirm" type="button" hidden>确认登录源和储</button>
+    <button id="admin-confirm" type="button" hidden>确认平台管理员登录</button>
+  </div>
+  <div id="phone-panel" hidden>
+    <p>当前微信身份已验证。请输入手机号并完成短信验证，确认登录源和储。</p>
+    <label>手机号<input id="phone" autocomplete="tel-national" inputmode="tel" maxlength="11"></label>
+    <button id="send" class="secondary" type="button">获取短信验证码</button>
+    <label>验证码<input id="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label>
+    <button id="verify" type="button">验证并登录</button>
+    <button id="back" class="secondary" type="button">返回登录选项</button>
+  </div>
+</main>
+<script nonce="__NONCE__">
+  const main = document.querySelector('main');
+  const status = document.querySelector('#status');
+  const actions = document.querySelector('#actions');
+  const phonePanel = document.querySelector('#phone-panel');
+  const phone = document.querySelector('#phone');
+  const code = document.querySelector('#code');
+  function showChoices(state) {
+    actions.hidden = false;
+    document.querySelector('#confirm').hidden = state !== 'followed';
+    document.querySelector('#follow').hidden = state !== 'unfollowed';
+    document.querySelector('#skip').hidden = state === 'followed';
+    document.querySelector('#follow-help').hidden = state === 'followed';
+    status.textContent = state === 'followed' ? '请确认这是你本人发起的登录。'
+      : state === 'unfollowed' ? '关注「源和储」后，在公众号会话中点击登录消息。'
+      : '暂时无法查询关注状态。你可以重新确认关注，或使用手机号验证。';
+  }
+  async function submit(action) {
+    const data = {action, challengeId: main.dataset.challenge};
+    if (action === 'send' || action === 'verify') {
+      data.phone = phone.value.trim();
+      if (!/^1[3-9][0-9]{9}$/.test(data.phone)) {
+        status.textContent = '请输入有效的中国大陆手机号。';
+        phone.focus();
+        return;
+      }
+    }
+    if (action === 'verify') {
+      data.code = code.value.trim();
+      if (!/^[0-9]{6}$/.test(data.code)) {
+        status.textContent = '请输入六位短信验证码。';
+        code.focus();
+        return;
+      }
+    }
+    const buttons = document.querySelectorAll('button');
+    buttons.forEach(button => button.disabled = true);
+    status.textContent = action === 'follow' ? '正在打开公众号…'
+      : action === 'send' ? '正在发送验证码…' : '正在确认登录…';
+    try {
+      const response = await fetch('__MOBILE_PATH__', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        status.textContent = result.message;
+      } else if (result.state === 'confirmed') {
+        status.textContent = action === 'admin-confirm' ? '管理员登录已确认，请回到电脑继续。' : '登录已确认，请回到电脑继续。';
+        actions.hidden = true;
+        phonePanel.hidden = true;
+        phone.value = '';
+        code.value = '';
+      } else if (result.state === 'following') {
+        status.textContent = '关注后，请在公众号会话里点击登录消息。';
+        window.location.assign(result.url);
+      } else if (result.state === 'sent') {
+        status.textContent = '验证码已发送，5 分钟内有效。';
+        code.focus();
+      } else if (action === 'message-confirm') {
+        status.textContent = result.state === 'unfollowed'
+          ? '请先关注「源和储」，再确认登录。也可从电脑重新扫码，使用手机号登录。'
+          : '暂时无法确认关注状态，请稍后重试。';
+      } else {
+        showChoices(result.state);
+      }
+    } catch {
+      status.textContent = '网络暂时不可用，请稍后重试。';
+    } finally {
+      buttons.forEach(button => button.disabled = false);
+    }
+  }
+  for (const action of ['confirm', 'confirm-followed', 'follow', 'send', 'verify', 'message-confirm', 'admin-confirm']) {
+    document.getElementById(action).addEventListener('click', () => submit(action));
+  }
+  document.querySelector('#skip').addEventListener('click', () => {
+    actions.hidden = true;
+    phonePanel.hidden = false;
+    status.textContent = '手机号登录';
+    phone.focus();
+  });
+  document.querySelector('#back').addEventListener('click', () => {
+    phonePanel.hidden = true;
+    phone.value = '';
+    code.value = '';
+    showChoices(main.dataset.state === 'followed' ? 'unknown' : main.dataset.state);
+  });
+  if (['followed', 'unfollowed', 'unknown'].includes(main.dataset.state)) showChoices(main.dataset.state);
+  if (main.dataset.state === 'admin-confirm') {
+    document.querySelector('h1').textContent = '登录源和储平台后台';
+    status.textContent = '请确认这是你本人发起的平台管理员登录。';
+    actions.hidden = false;
+    document.querySelector('#admin-confirm').hidden = false;
+  }
+  if (main.dataset.state === 'message-confirm') {
+    actions.hidden = false;
+    document.querySelector('#message-confirm').hidden = false;
+    submit('message-confirm');
+  }
+</script>
+</html>

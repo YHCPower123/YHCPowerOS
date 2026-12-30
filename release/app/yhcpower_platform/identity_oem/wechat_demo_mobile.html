@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源和储小程序 · 本机模拟</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;margin:0;background:#edf4f9;color:#18384e;padding:28px 16px}
+main{max-width:460px;margin:auto;background:white;border:1px solid #d5e2ed;border-radius:18px;padding:26px}
+header{font-weight:700;color:#155b93}h1{font-size:1.5rem;margin:.6rem 0}label{display:grid;gap:5px;margin:12px 0}
+input,button,select{font:inherit;min-height:44px;border-radius:9px;padding:8px 12px;border:1px solid #b9ccda}
+button{cursor:pointer;color:white;background:#155b93;border-color:#155b93}button.secondary{background:white;color:#155b93}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1673aa;outline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.hint{color:#4f6778}.code{padding:9px;background:#edf4f9;border-radius:8px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style></head>
+<body><main><header>源和储小程序 · 本机模拟</header><h1>扫码登录</h1>
+<p class="hint">此页代替手机上的源和储小程序，确认本次登录。仅使用合成身份和测试号码，不会请求微信或发送短信。</p>
+<p id="status" role="status">正在核对本次登录…</p>
+<div id="choose-identity" class="actions" hidden><button type="button" id="invite-identity" hidden>使用受邀的合成微信</button><button type="button" id="keep-identity" hidden>使用上次的合成微信</button><button class="secondary" type="button" id="new-identity">换一个合成微信</button></div>
+<form id="form" hidden>
+<div id="first"><label>显示名称<input id="display" value="微信测试用户" maxlength="60" required></label>
+<label>账号归属<select id="account"><option value="new">创建合成账号</option><option value="old">绑定合成旧账号</option></select></label>
+<p id="invite-confirmed" hidden>已通过推荐链接进入，可直接注册，无需填写手机号。</p>
+<div id="old" hidden><button id="fixture" class="secondary" type="button">生成合成旧账号</button><p id="fixture-result" class="code" hidden></p>
+<label>旧账号<input id="login-name" autocomplete="off"></label><label>旧账号测试密码<input id="password" type="password" autocomplete="off"></label>
+<label>测试手机号<input id="phone" inputmode="numeric" autocomplete="off" pattern="1990000[0-9]{4}"></label>
+<button id="sms" type="button" class="secondary">获取模拟验证码</button>
+<p id="sms-result" class="code" hidden></p>
+<label>验证码<input id="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off"></label></div></div>
+<div class="actions"><button id="confirm" type="submit">确认登录</button><button id="close" type="button" class="secondary">取消</button></div>
+</form></main>
+<script nonce="__NONCE__">
+const get=id=>document.getElementById(id), status=get("status"), form=get("form");
+const challengeId=location.pathname.split("/").at(-1);
+const cacheKey="yhc-local-demo-wechat:"+challengeId;
+const lastKey="yhc-local-demo-wechat:last-confirmed";
+const inviteKey="yhc-local-demo-wechat:invite-followed";
+let identity=sessionStorage.getItem(cacheKey);
+get("phone").value="1990000"+String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,"0");
+let known=false, busy=false;
+const errors={DEMO_CODE:"验证码不正确或已过期。",DEMO_SESSION:"请核对合成旧账号和密码。",DEMO_EXPIRED:"二维码已过期，请回到桌面刷新。",DEMO_CONFLICT:"当前测试资料已被使用，请换一个测试号码或刷新二维码。",DEMO_THROTTLED:"操作过于频繁，请稍后再试。"};
+async function request(action,fields={}){
+  const r=await fetch("/api/v2/account/wechat-demo/mobile-action",{method:"POST",cache:"no-store",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({challengeId,identity,action,...fields})});
+  const result=await r.json();if(!r.ok)throw Error(errors[result.detail]||"暂时无法完成，请回到桌面重试。");return result;
+}
+async function run(button,fn){
+  if(busy)return;busy=true;button.disabled=true;
+  try{await fn();}catch(error){status.textContent=error.message;}finally{busy=false;button.disabled=false;}
+}
+function registrationFields(){
+  const old=!known&&get("account").value==="old";
+  get("old").hidden=!old;
+  get("phone").required=old;
+  get("code").required=old;
+  get("phone").disabled=!old;
+  get("code").disabled=!old;
+}
+get("account").addEventListener("change",registrationFields);
+get("fixture").onclick=()=>run(get("fixture"),async()=>{
+  const r=await request("fixture"); const p=get("fixture-result");
+  p.hidden=false;p.textContent="测试账号："+r.loginName+"；测试密码："+r.password+"。请在下方手动核验。";get("login-name").value=r.loginName;
+});
+get("sms").onclick=()=>run(get("sms"),async()=>{
+  if(!get("phone").reportValidity())return;
+  const r=await request("sms",{phone:get("phone").value});
+  get("sms-result").hidden=false;get("sms-result").textContent="本机模拟验证码："+r.code;
+  status.textContent="请填写验证码后确认。";get("code").focus();
+});
+form.onsubmit=event=>{event.preventDefault();void run(get("confirm"),async()=>{
+  const values=known?{}:{displayName:get("display").value};
+  if(!known&&get("account").value==="old"){
+    Object.assign(values,{loginName:get("login-name").value,password:get("password").value,phone:get("phone").value,code:get("code").value});
+  }
+  await request("confirm",values);localStorage.setItem(lastKey,identity);
+  if(localStorage.getItem(inviteKey)===identity)localStorage.removeItem(inviteKey);
+  form.hidden=true;get("password").value="";get("fixture-result").textContent="";
+  status.textContent="已确认登录，请返回刚才扫码的页面。";
+});};
+get("close").onclick=()=>{form.hidden=true;status.textContent="已退出本页，可回到桌面关闭或刷新二维码。";};
+function scan(nextIdentity){
+  identity=nextIdentity;sessionStorage.setItem(cacheKey,identity);get("choose-identity").hidden=true;
+  request("scan").then(result=>{known=result.known;get("first").hidden=known;
+  get("invite-confirmed").hidden=result.inviteFollowed!==true;
+  registrationFields();get("display").required=!known;form.hidden=false;
+  status.textContent=known?"已识别本机测试身份，请确认登录。":"首次使用，确认后会注册账号；绑定旧账号请核验原账号和测试手机号。";
+  }).catch(error=>status.textContent=error.message);
+}
+const last=localStorage.getItem(lastKey);
+const invited=localStorage.getItem(inviteKey);
+if(identity)scan(identity);
+else if(last||invited){status.textContent="选择这次用于确认的合成微信身份。";get("choose-identity").hidden=false;
+ get("invite-identity").hidden=!invited;get("invite-identity").onclick=()=>scan(invited);
+ get("keep-identity").hidden=!last||last===invited;get("keep-identity").onclick=()=>scan(last);
+ get("new-identity").onclick=()=>scan("demo-"+crypto.randomUUID());}
+else scan("demo-"+crypto.randomUUID());
+</script></body></html>

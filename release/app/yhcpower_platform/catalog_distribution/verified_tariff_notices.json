@@ -1,0 +1,24 @@
+[
+  {
+    "release": {
+      "categoryCode": "TOU_PLAN",
+      "schemaVersion": "3.0.0",
+      "objectId": "5afd7fd5-80b8-5835-808d-3d0d6e5a655e",
+      "releaseId": "0de7d303-1965-41fe-945d-f56151bf7d3b",
+      "version": 2,
+      "businessMonth": "2026-10",
+      "validFrom": "2026-10-01T00:00:00Z"
+    },
+    "priceAreaObjectId": "61f118e7-9306-5f30-bca0-0184d96debfe",
+    "sourceTypeCode": "ADMIN_CONFIRMED",
+    "publicNotice": {
+      "sourceId": "9e69a4d3-7ebc-4456-a61d-4413d701ace3",
+      "kind": "IMPLEMENTATION_NOTICE",
+      "title": "2026年10月1日起，山东将执行新的分时电价峰谷时段",
+      "publisher": "威海市发展和改革委员会",
+      "effectiveFrom": "2026-10-01",
+      "url": "https://fgw.weihai.gov.cn/art/2026/9/16/art_53887_6617746.html",
+      "documentId": "aa50fbfebfee51d70a91d248151b14e12961a70f3029bbd5c7e38a7352686fea"
+    }
+  }
+]

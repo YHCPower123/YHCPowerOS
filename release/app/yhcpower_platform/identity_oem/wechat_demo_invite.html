@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>源和储 · 推荐注册</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}body{font:16px/1.65 system-ui,sans-serif;margin:0;background:#edf4f9;color:#18384e;padding:32px 16px}
+main{max-width:500px;margin:auto;background:white;border:1px solid #d5e2ed;border-radius:18px;padding:28px}
+header{color:#155b93;font-weight:700}h1{font-size:1.55rem;margin:.65rem 0}
+button{font:inherit;min-height:44px;border:1px solid #155b93;border-radius:9px;padding:8px 16px;background:#155b93;color:#fff;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}button:focus-visible{outline:3px solid #1673aa;outline-offset:3px}
+.hint{color:#4f6778}[hidden]{display:none!important}
+</style></head>
+<body><main><header>源和储 · 本机模拟</header><h1>好友邀请你使用源和储</h1>
+<p>进入小程序后，首次成功登录即可完成推荐注册。无需填写邀请码或手机号。</p>
+<p class="hint">此页仅用于本机验收，不会连接微信或发短信。</p>
+<button id="follow" type="button">模拟进入小程序</button>
+<p id="status" role="status"></p>
+<p id="next" hidden>打开本机桌面端，点击「账户 → 打开扫码模拟页」，在同一浏览器中选择「使用受邀的合成微信」。</p>
+</main>
+<script nonce="__NONCE__">
+const follow=document.getElementById("follow"), status=document.getElementById("status");
+const key="yhc-local-demo-wechat:invite-followed";
+follow.onclick=async()=>{
+  follow.disabled=true;
+  try{
+    const identity=localStorage.getItem(key)||"demo-"+crypto.randomUUID();
+    const response=await fetch("/api/v2/account/wechat-demo/invite-follow",{method:"POST",credentials:"omit",cache:"no-store",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({inviteToken:location.pathname.split("/").at(-1),identity})});
+    if(!response.ok)throw new Error(response.status===429?"操作过于频繁，请稍后再试。":"暂时无法进入，请检查推荐链接后再试。");
+    const result=await response.json();
+    if(result.state==="registered"){
+      if(localStorage.getItem(key)===identity)localStorage.removeItem(key);
+      status.textContent="此身份已经注册，重复登录不会再次计入推荐。";
+      return;
+    }
+    if(result.state!=="followed")throw new Error("暂时无法进入，请稍后再试。");
+    localStorage.setItem(key,identity);
+    status.textContent="已模拟进入，首次成功登录后计入推荐。";
+    document.getElementById("next").hidden=false;
+    follow.hidden=true;
+  }catch(error){status.textContent=error.message;}
+  finally{follow.disabled=false;}
+};
+</script></body></html>

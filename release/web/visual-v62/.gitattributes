@@ -1,0 +1,3 @@
+# Preserve the exact bytes of vendored DOT resources for source-custody.json.
+* -text
+*.glb binary

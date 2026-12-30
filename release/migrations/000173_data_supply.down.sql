@@ -1,0 +1,16 @@
+BEGIN;
+DROP FUNCTION public.data_supply_published(text[]);
+DROP FUNCTION public.data_supply_changed(text,text[],boolean);
+DROP FUNCTION public.data_supply_write(text,text[],jsonb);
+DROP FUNCTION public.data_supply_erase(text,text,text[]);
+DROP FUNCTION public.data_supply_keys(text);
+DROP FUNCTION public.data_supply_read(text,text,text[]);
+DROP FUNCTION public.data_supply_column(text,text);
+DROP FUNCTION public.data_supply_table(text);
+DROP TABLE public.data_supply_state;
+DROP TABLE public.data_supply_part;
+DROP TABLE public.data_supply_unit;
+DROP TABLE public.data_grant_use;
+DROP TABLE public.data_grant;
+DELETE FROM public.schema_migration WHERE version='000173_data_supply';
+COMMIT;

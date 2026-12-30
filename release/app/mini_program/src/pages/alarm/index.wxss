@@ -1,0 +1,6 @@
+page{background:#eff5f4;color:#163048}.wrap{padding:32rpx}.header{background:#093942;color:#fff;border-radius:24rpx;padding:32rpx;font-size:38rpx;font-weight:bold}
+.card{margin:24rpx 0;padding:32rpx;background:#fff;border-radius:24rpx;line-height:1.65;overflow-wrap:anywhere}
+.grade{font-size:33rpx;font-weight:bold;color:#8b410d;margin-bottom:18rpx}
+.reading{font-weight:600}.sub{color:#556978;font-size:27rpx;margin:22rpx 0}
+.state{background:#def5ea;padding:16rpx;color:#12634d;border-radius:14rpx}button{margin-top:20rpx;font-size:30rpx}
+input{background:#eff5f4;border:2rpx solid #b7cdcc;border-radius:14rpx;height:92rpx;padding:0 20rpx;font-size:29rpx}

@@ -1,0 +1,5 @@
+<block wx:if="{{url}}"><web-view src="{{url}}" bindload="loaded" binderror="fail" /></block>
+<view wx:else style="padding:56rpx 40rpx;line-height:1.8;font-size:30rpx;color:#214b51">
+  <view>{{message}}</view>
+  <button wx:if="{{failed}}" style="margin-top:36rpx" bindtap="back">返回</button>
+</view>

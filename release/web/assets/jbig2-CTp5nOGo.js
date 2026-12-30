@@ -1,0 +1,1 @@
+var e=`/assets/jbig2-BUnLb-NU.wasm`;export{e as default};

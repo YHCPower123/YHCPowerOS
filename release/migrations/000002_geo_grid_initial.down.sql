@@ -1,0 +1,39 @@
+BEGIN;
+
+DELETE FROM schema_migration
+WHERE version = '000002_geo_grid_initial';
+
+DROP TRIGGER geo_grid_release_payload_required_trigger ON catalog_release;
+
+DROP TRIGGER geo_grid_region_resource_binding_payload_guard_trigger ON region_resource_binding;
+DROP TRIGGER geo_grid_region_resource_binding_category_trigger ON region_resource_binding;
+DROP TRIGGER geo_grid_region_price_binding_payload_guard_trigger ON region_price_area_binding;
+DROP TRIGGER geo_grid_region_price_binding_category_trigger ON region_price_area_binding;
+DROP TRIGGER geo_grid_price_area_payload_guard_trigger ON price_area;
+DROP TRIGGER geo_grid_price_area_category_trigger ON price_area;
+DROP TRIGGER geo_grid_region_grid_binding_payload_guard_trigger ON region_grid_binding;
+DROP TRIGGER geo_grid_region_grid_binding_category_trigger ON region_grid_binding;
+DROP TRIGGER geo_grid_grid_area_payload_guard_trigger ON grid_area;
+DROP TRIGGER geo_grid_grid_area_category_trigger ON grid_area;
+DROP TRIGGER geo_grid_default_path_validate_trigger ON region_default_path;
+DROP TRIGGER geo_grid_default_path_payload_guard_trigger ON region_default_path;
+DROP TRIGGER geo_grid_default_path_category_trigger ON region_default_path;
+DROP TRIGGER geo_grid_admin_region_parent_trigger ON admin_region;
+DROP TRIGGER geo_grid_admin_region_payload_guard_trigger ON admin_region;
+DROP TRIGGER geo_grid_admin_region_category_trigger ON admin_region;
+
+DROP TABLE region_resource_binding;
+DROP TABLE region_price_area_binding;
+DROP TABLE price_area;
+DROP TABLE region_grid_binding;
+DROP TABLE grid_area;
+DROP TABLE region_default_path;
+DROP TABLE admin_region;
+
+DROP FUNCTION geo_grid_release_payload_required();
+DROP FUNCTION geo_grid_validate_default_path();
+DROP FUNCTION geo_grid_validate_admin_region_parent();
+DROP FUNCTION geo_grid_payload_guard();
+DROP FUNCTION geo_grid_assert_release_category();
+
+COMMIT;

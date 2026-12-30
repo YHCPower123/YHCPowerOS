@@ -1,0 +1,9 @@
+{
+  "name": "@yhcpower/mini-upload",
+  "private": true,
+  "description": "WeChat's own upload tool and the Node.js that runs it. The server fetches exactly these files when the owner uploads the mini program for the first time.",
+  "dependencies": {
+    "miniprogram-ci": "2.1.31",
+    "node-linux-x64": "22.24.0"
+  }
+}

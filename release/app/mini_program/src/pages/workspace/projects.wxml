@@ -1,0 +1,87 @@
+<view class="lib-tools">
+  <button wx:if="{{resultProject}}" bindtap="backToPlans">‹ 已保存方案</button>
+  <button wx:elif="{{libStatus==='detail'}}"  bindtap="refreshProjects">‹ 项目库</button>
+  <button wx:else bindtap="backToStart">‹ 首页</button>
+  <button wx:if="{{libStatus==='ready'}}" class="lib-refresh" bindtap="refreshProjects">刷新</button>
+</view>
+<view wx:if="{{libStatus==='result' && readout}}"><include src="results.wxml"/></view>
+<view wx:elif="{{libStatus==='loading'}}"  class="lib-info" role="status">
+  <view class="lib-pulse"></view>{{resultProject?'正在核对已保存的测算结果…':'正在读取云端项目…'}}
+</view>
+<view wx:elif="{{libStatus==='error'}}" class="lib-info" role="status">
+  <image src="/art/box.svg"/><view>{{libNote}}</view>
+  <button class="main" bindtap="refreshProjects">重新加载项目库</button>
+</view>
+<view wx:elif="{{libStatus==='detail' && planDetail}}">
+  <view class="lib-hero">
+    <view class="lib-cap">测算方案 · {{planDetail.source}}云端版本</view>
+    <view class="lib-title">{{planDetail.name}}</view>
+    <view class="lib-fine">已同步附件 {{planDetail.files}} 个<text wx:if="{{planDetail.missing}}">　缺少 {{planDetail.missing}} 个附件</text></view>
+  </view>
+  <view class="lib-group">已保存方案<text wx:if="{{planDetail.plans}}">{{planDetail.total}} 份</text></view>
+  <view class="lib-info" wx:if="{{!planDetail.plans}}">此云端版本未提供可读取的方案目录。可在原设备查看完整项目。</view>
+  <view class="lib-info" wx:elif="{{!planDetail.plans.length}}">此版本还没有已保存的方案。</view>
+  <view class="lib-card" wx:else>
+    <button wx:for="{{planDetail.plans}}" wx:key="key" class="lib-row" bindtap="openResult" data-key="{{item.resultKey}}" disabled="{{!item.resultKey}}">
+      <view class="lib-body"><view class="lib-name">{{item.scope}} · 方案 {{item.number}}</view>
+        <view class="lib-small">{{item.basisName}}　{{item.at}}</view>
+        <view class="lib-small">{{item.resultKey?'查看测算结果':'此版本暂无可读取的详情'}}</view>
+      </view>
+      <text wx:if="{{item.resultKey}}" class="lib-arrow">›</text>
+    </button>
+  </view>
+  <view class="lib-tools" wx:if="{{planDetail.pages>1}}">
+      <button disabled="{{!planDetail.page}}" data-step="-1" bindtap="planPage">上一页</button>
+      <text class="lib-small">{{planDetail.page+1}} / {{planDetail.pages}}</text>
+      <button disabled="{{planDetail.page+1>=planDetail.pages}}" data-step="1" bindtap="planPage">下一页</button>
+    </view>
+    <view class="lib-help">时间为北京时间。打开方案可查看保存时的测算结果。</view>
+</view>
+<view wx:elif="{{libStatus==='ready'}}">
+  <view class="lib-hero">
+    <view class="lib-cap"><view class="lib-cloud"></view>当前账号 · 云端项目</view>
+    <view class="lib-counts">
+      <button data-kind="plans" bindtap="filterProjects"><text>{{plansState==='error'?'—':planCount}}</text>测算方案</button>
+      <button data-kind="energy" bindtap="filterProjects"><text>{{siteState==='error'?'—':siteCount}}</text>能碳管理</button>
+    </view>
+  </view>
+  <view class="lib-search">
+    <view class="lib-lens"></view>
+    <input type="text" value="{{libQuery}}" placeholder="搜索项目或企业名称" bindinput="findProject" confirm-type="search" maxlength="120"/>
+    <button wx:if="{{libQuery}}" bindtap="clearSearch" aria-label="清空搜索">×</button>
+  </view>
+  <view class="lib-switch">
+    <button wx:for="{{libKinds}}" wx:key="key" data-kind="{{item.key}}" bindtap="filterProjects" class="{{item.key===libKind?'lib-chosen':''}}">{{item.name}}</button>
+  </view>
+  <block wx:if="{{libKind!=='plans' && (site || !libQuery)}}">
+    <view class="lib-group">能碳管理</view>
+    <view wx:if="{{site}}" class="lib-card">
+      <button class="lib-row" data-key="park" bindtap="visitSite">
+        <image src="/art/park.svg"/>
+        <view class="lib-body">
+          <view class="lib-name">{{site.name}}</view>
+          <view class="lib-small"><text class="lib-tag {{site.mode}}">{{site.status}}</text>仿真采集</view>
+          <view class="lib-small" wx:if="{{site.updated}}">{{site.updated}} 更新</view>
+        </view>
+        <text class="lib-arrow">›</text>
+      </button>
+      <view class="lib-links">
+        <button wx:for="{{modules}}" wx:key="key" data-key="{{item.key}}" bindtap="visitSite">{{item.name}}</button>
+      </view>
+    </view>
+    <view wx:else class="lib-info">{{siteNote}}</view>
+  </block>
+  <block wx:if="{{libKind!=='energy' && (planRows.length || !libQuery)}}">
+    <view class="lib-group">测算方案</view>
+    <view class="lib-card" wx:if="{{planRows.length}}">
+      <button class="lib-row" wx:for="{{planRows}}" wx:key="projectId" data-id="{{item.projectId}}" bindtap="readProject">
+        <image src="/art/report.svg"/>
+        <view class="lib-body"><view class="lib-name">{{item.name}}</view><view class="lib-small">{{item.source}} · 查看已保存方案</view></view>
+        <text class="lib-arrow">›</text>
+      </button>
+    </view>
+    <view class="lib-info" wx:if="{{planNote}}">{{planNote}}</view>
+  </block>
+  <view class="lib-info" wx:if="{{libQuery && !site && !planRows.length}}">没有匹配的已读取项目<button bindtap="clearSearch">清空搜索</button></view>
+  <view class="lib-help">仅显示当前账号已同步的项目。本机独有的项目和临时交接文件不会出现在这里。</view>
+</view>

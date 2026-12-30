@@ -1,0 +1,1 @@
+"""Platform-owned templates and company cards for the proposal output workflow."""

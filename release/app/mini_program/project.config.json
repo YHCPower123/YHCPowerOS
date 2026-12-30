@@ -1,0 +1,13 @@
+{
+  "appid": "wx0000000000000001",
+  "projectname": "YHCPowerOS",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "src/",
+  "setting": {
+    "minified": true,
+    "minifyWXML": true,
+    "minifyWXSS": true,
+    "es6": true,
+    "enhance": true
+  }
+}

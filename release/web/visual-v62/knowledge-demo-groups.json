@@ -1,0 +1,23 @@
+{
+  "assets": {
+    "typical-house": ["户用屋顶光伏", "/visual-v62/typical-scenes.html?scene=house"],
+    "typical-house-storage": ["户用光储", "/visual-v62/typical-scenes.html?scene=house-storage"],
+    "typical-island": ["离网微电网（海岛）", "/visual-v62/typical-scenes.html?scene=island"],
+    "commercial-lv": ["工商业屋顶光伏", "/visual-v62/typical-scenes.html?scene=roof"],
+    "storage-ci-cabinet": ["工商业储能", "/visual-v62/typical-scenes.html?scene=ci-storage"],
+    "ci-cabinet-interior": ["储能柜内部", "/visual-v62/typical-scenes.html?scene=cabinet"],
+    "charge-depot": ["光储充电站", "/visual-v62/typical-scenes.html?scene=charge"],
+    "ev-vehicle-dc": ["充电桩和汽车", "/visual-v62/typical-scenes.html?scene=charging"],
+    "wind-farm": ["风电场", "/visual-v62/typical-scenes.html?scene=wind"],
+    "wind-exterior": ["风机结构", "/visual-v62/typical-scenes.html?scene=turbine"],
+    "pv-grid-guide": ["光伏怎么并网", "/visual-v62/typical-scenes.html?scene=connect"],
+    "microgrid-grid-pv-storage-ev": ["光储充微电网", "/visual-v62/typical-scenes.html?scene=grid-solar"],
+    "microgrid-grid-wind-pv-storage": ["风光储微电网", "/visual-v62/typical-scenes.html?scene=grid-wind"],
+    "microgrid-grid-wind-pv-storage-ev": ["智能微电网", "/visual-v62/typical-scenes.html?scene=smart"]
+  },
+  "groups": [
+    ["typical-house", "commercial-lv", "charge-depot", "wind-farm", "microgrid-grid-wind-pv-storage-ev"],
+    ["ci-cabinet-interior", "ev-vehicle-dc", "wind-exterior", "storage-ci-cabinet", "typical-house-storage"],
+    ["microgrid-grid-pv-storage-ev", "microgrid-grid-wind-pv-storage", "microgrid-grid-wind-pv-storage-ev", "typical-island", "wind-farm"]
+  ]
+}

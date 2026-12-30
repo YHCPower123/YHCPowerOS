@@ -1,0 +1,99 @@
+<view class="carbon">
+  <view class="line">
+    <button class="to-home" bindtap="goHome">‹ {{libOpen?'项目库':'首页'}}</button>
+    <view wx:if="{{cloud}}" class="sync-pill {{syncState}}">测试云 · {{syncLabel}}</view>
+    <view wx:else class="sample">仿真样本 · 未连接企业数据</view>
+  </view>
+  <view class="module-tabs">
+    <button wx:for="{{modules}}" wx:key="key" data-key="{{item.key}}" class="{{moduleKey===item.key?'sel':''}}" bindtap="openModule">{{item.name}}</button>
+  </view>
+  <view wx:if="{{cloud}}" class="sync-panel">
+    <view class="cloud-row"><view class="cloud-title">{{model ? model.company : '企业云同步'}}</view>
+      <button class="cloud-action" bindtap="refreshEnergy" disabled="{{syncing}}">{{syncing?'更新中':'刷新'}}</button>
+    </view>
+    <block wx:if="{{model}}">
+      <view class="cloud-time">{{model.window}}</view>
+      <view class="cloud-caption">{{syncState==='stale'?'数据已过期，请检查电脑采集和网络。':'后台仿真采集 · 每 10 秒对齐 · 最近连续时段'}}</view>
+    </block>
+    <view wx:else class="cloud-caption">{{syncNote}}</view>
+    <button wx:if="{{canToggle}}" disabled="{{syncing}}" class="cloud-toggle" bindtap="toggleEnergy">{{syncState==='off'?'开启仿真同步':'关闭仿真同步'}}</button>
+  </view>
+  <block wx:if="{{model}}">
+  <view wx:if="{{!cloud}}" class="site">
+    <view>{{model.company}}</view>
+    <picker range="{{model.dates}}" value="{{selection.period}}" bindchange="pickDay"><view>{{model.date}}　⌄</view></picker>
+  </view>
+  <block wx:if="{{moduleKey==='park'}}">
+    <view class="metrics">
+      <button wx:for="{{model.metrics}}" wx:key="name" class="metric {{selection.metric===index?'chosen':''}}" data-index="{{index}}" bindtap="pickMetric">
+        <view class="tag"><text class="mark m{{index}}">{{item.icon}}</text>{{item.name}}</view>
+        <view class="figure">{{item.value}} <text>{{item.unit}}</text></view>
+      </button>
+    </view>
+    <view class="box">
+      <view class="chart-title"><text>{{model.metricName}}趋势</text><text class="small-unit">{{model.metricUnit}} / {{cloud?'10 秒':'小时段'}}</text></view>
+      <view class="chart-info">{{model.timeLabel}}　{{model.metricReadout}} {{model.metricUnit}}</view>
+      <view class="plot">
+        <view wx:for="{{model.bars}}" wx:key="key" class="slot" data-index="{{index}}" bindtap="pickHour">
+          <view class="bar {{model.selectedHour===index?'active-bar':''}}" style="height:{{item.height}}%"></view>
+        </view>
+      </view>
+      <view wx:if="{{cloud}}" class="axis"><text>{{model.left}}</text><text>{{model.right}}</text></view>
+      <view wx:else class="axis"><text>00时</text><text>06</text><text>12</text><text>18</text><text>23时</text></view>
+      <view class="note">最高 {{model.peak}} {{model.metricUnit}}，出现在 {{model.peakTime}}。点柱形查看分时数据。</view>
+    </view>
+    <view class="box">
+      <view class="chart-title">园区碳排放</view>
+      <view class="figure">{{model.carbon}} <text>t CO₂</text></view>
+      <view wx:for="{{model.scopes}}" wx:key="key" class="pair"><view>{{item.key}}<text>{{item.source}}</text></view><view>{{item.value===null?'未核算':item.value+' t'}}</view></view>
+      <view class="note">购电 {{model.grid}} kWh，天然气 {{model.gas}} Nm³。示例因子分别为 {{model.gridFactor}} kg CO₂/kWh 和 {{model.factor}} kg CO₂/Nm³。光伏自发电与充电子表均不重复加总。</view>
+    </view>
+    <button class="to-next" data-key="foot" bindtap="openModule">查看产品碳足迹　→</button>
+  </block>
+  <block wx:else>
+    <view class="products">
+      <button wx:for="{{model.products}}" wx:key="*this" data-index="{{index}}" class="{{selection.product===index?'pick':''}}" bindtap="pickProduct">{{item}}</button>
+    </view>
+    <view wx:if="{{model.missing}}" class="box">当前时段产量或工艺数据不足，暂无可核算的结果。可切换产品或等待下一次采集。</view>
+    <block wx:else>
+    <view class="statement">
+      <view>{{moduleKey==='foot'?'单位产品碳足迹':'产品全生命周期碳足迹报告'}}</view>
+      <view class="main-figure">{{model.intensity}} <text>kg CO₂ / {{model.unit}}</text></view>
+      <view class="minor">{{model.name}}　{{model.quantity}} {{model.unit}}　合计 {{model.batch}} kg CO₂</view>
+    </view>
+    <view wx:if="{{moduleKey==='foot'}}" class="box">
+      <view class="chart-title">全生命周期构成</view>
+      <view class="stack"><view wx:for="{{model.stage}}" wx:key="name" style="flex:{{item.share}};background:{{item.color}}"></view></view>
+      <view class="columns"><text>环节</text><text>kg CO₂ / {{model.unit}}</text><text>占比</text></view>
+      <view class="columns nums" wx:for="{{model.stage}}" wx:key="name"><view><text class="square" style="background:{{item.color}}"></text>{{item.name}}</view><text>{{item.each}}</text><text>{{item.share}}%</text></view>
+      <view class="note">{{model.finding}}</view>
+    </view>
+    <block wx:else>
+      <view class="box">
+        <view class="chart-title">核算说明</view>
+        <view class="note">{{model.reportPeriod}}</view>
+        <view class="note">{{model.source}}</view>
+        <view class="note">{{model.scope}}。{{model.comparison}}</view>
+        <view class="note">{{model.finding}}</view>
+      </view>
+      <view class="box">
+        <view class="chart-title">五环节排放明细</view>
+        <view class="note">单位为 kg CO₂，点开各环节可查看计算依据。</view>
+        <view class="chapter" wx:for="{{model.stage}}" wx:key="name">
+          <button class="pair" data-index="{{index}}" bindtap="toggleStage"><view><text class="square" style="background:{{item.color}}"></text>{{item.name}}</view><view>{{item.amount}}　{{index===expanded?'−':'＋'}}</view></button>
+          <view wx:if="{{expanded===index}}">
+            <view class="note">{{item.method}}</view>
+            <view class="detail" wx:for="{{item.details}}" wx:for-item="detail" wx:key="key">
+              <view class="pair"><view>{{detail.label}}</view><view>{{detail.value}}</view></view>
+              <view wx:for="{{detail.values}}" wx:for-item="val" wx:key="key" class="line"><text>{{val.label}}</text><text>{{val.value}}</text></view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
+    <view class="note">本批产品包含材料、运输、生产、使用及回收。不同于园区同期排放，两个结果不能相加。</view>
+    <button class="to-next" data-key="{{moduleKey==='foot'?'report':'foot'}}" bindtap="openModule">{{moduleKey==='foot'?'阅读本批碳报告':'查看碳足迹构成'}}　→</button>
+    </block>
+  </block>
+  </block>
+</view>
