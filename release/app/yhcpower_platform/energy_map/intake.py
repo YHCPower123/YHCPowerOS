@@ -214,6 +214,6 @@ def read(raw: bytes) -> list[dict]:
 
 def template(kind: str) -> tuple[str, bytes]:
     sheet = SHEETS[kind]
-    return f"新能源地图-{sheet.title}.xlsx", workbook.write(sheet, [])
+    return f"电力地图-{sheet.title}.xlsx", workbook.write(sheet, [])
 
 
