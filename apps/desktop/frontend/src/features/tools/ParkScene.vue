@@ -20,7 +20,7 @@ const center=computed(()=>props.focus<0?"":"translate(380 244) scale("+(props.fo
   <div class="campus" :class="{single:focus>=0}">
     <svg viewBox="0 0 760 390" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
-        <linearGradient id="plinth" x2=".6" y2="1"><stop stop-color="#1a5776"/><stop offset="1" stop-color="#082a45"/></linearGradient>
+        <linearGradient id="plinth" x2=".6" y2="1"><stop stop-color="#e6eef4"/><stop offset="1" stop-color="#c3d2df"/></linearGradient>
         <linearGradient id="powder" x2=".3" y2="1"><stop stop-color="#e0fbff"/><stop offset="1" stop-color="#639bbd"/></linearGradient>
         <linearGradient id="shade"><stop stop-color="#18547c"/><stop offset="1" stop-color="#4587a1"/></linearGradient>
         <linearGradient id="glass" x2=".2" y2="1"><stop stop-color="#48c7ff"/><stop offset="1" stop-color="#144e9c"/></linearGradient>
@@ -105,15 +105,15 @@ const center=computed(()=>props.focus<0?"":"translate(380 244) scale("+(props.fo
           <use v-if="i===7" href="#tank" transform="translate(42 4) scale(.78)"/>
           <path d="M8 -70v-16l-40 18v13M9 0v13l-6 3v9l30 13" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
         </g>
-        <g id="tree"><ellipse rx="8" ry="3" fill="#0c293b"/><path d="M-6 -4L0 -24L7 -4L1 0Z" fill="#2fb0a2"/><path d="M0 -24L7 -4L1 0Z" fill="#116a71"/></g>
+        <g id="tree"><ellipse rx="8" ry="3" fill="#9db0bf"/><path d="M-6 -4L0 -24L7 -4L1 0Z" fill="#2fb0a2"/><path d="M0 -24L7 -4L1 0Z" fill="#116a71"/></g>
       </defs>
       <ellipse cx="380" cy="216" rx="375" ry="170" fill="url(#halo)"/>
       <g v-if="focus<0">
-        <path d="M22 188L373 38L735 188V200L383 371L22 201Z" fill="#103453" stroke="#459abb" stroke-width="1.6"/>
-        <path d="M22 188L373 28L735 188L383 357Z" fill="url(#plinth)" stroke="#60b7d0" stroke-width="2"/>
-        <path d="M48 187L375 43L704 189L383 343Z" fill="none" stroke="#365e7a" stroke-width="10"/>
-        <path d="M48 187L375 43L704 189L383 343ZM150 243L481 90M278 99L604 240M249 287L577 132M203 118L545 273" fill="none" stroke="#25405a" stroke-width="14"/>
-        <path d="M48 187L375 43L704 189L383 343ZM150 243L481 90M278 99L604 240M249 287L577 132M203 118L545 273" fill="none" stroke="#7d9fb6" stroke-width="1" stroke-dasharray="6 5"/>
+        <path d="M22 188L373 38L735 188V200L383 371L22 201Z" fill="#b3c5d4" stroke="#8fb0c8" stroke-width="1.6"/>
+        <path d="M22 188L373 28L735 188L383 357Z" fill="url(#plinth)" stroke="#8fb0c8" stroke-width="2"/>
+        <path d="M48 187L375 43L704 189L383 343Z" fill="none" stroke="#b5c4d1" stroke-width="10"/>
+        <path d="M48 187L375 43L704 189L383 343ZM150 243L481 90M278 99L604 240M249 287L577 132M203 118L545 273" fill="none" stroke="#a3b4c3" stroke-width="14"/>
+        <path d="M48 187L375 43L704 189L383 343ZM150 243L481 90M278 99L604 240M249 287L577 132M203 118L545 273" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="6 5"/>
         <g v-for="a in [[67,193],[239,120],[278,110],[452,102],[585,165],[637,202],[259,286],[464,285],[516,204],[290,201],[192,211],[405,152]]" :key="a[0]">
           <use v-for="j in 3" :key="j" href="#tree" :transform="'translate('+(a[0]!+j*11)+' '+(a[1]!+j*5)+') scale(.73)'"/>
         </g>
@@ -121,7 +121,7 @@ const center=computed(()=>props.focus<0?"":"translate(380 244) scale("+(props.fo
         <use href="#factory" transform="translate(255 158) scale(.72)"/>
         <use href="#tank" transform="translate(473 151) scale(.63)" color="#71d1e8"/>
         <use href="#pt1" transform="translate(359 162) scale(1.07)"/>
-        <g v-for="pin of pins" :key="pin.i" :stroke="animate(pin.i)?palette[pin.i]:'#66869e'" fill="none">
+        <g v-for="pin of pins" :key="pin.i" :stroke="animate(pin.i)?palette[pin.i]:'#9db0c0'" fill="none">
           <path :d="pin.d" stroke-width="7" opacity=".18"/>
           <path :d="pin.d" stroke-width="1.4"/>
           <path v-if="animate(pin.i)" :d="pin.d" class="stream" :class="{reverse:pin.i===3&&powers[3]!<0}" stroke-dasharray="4 22" stroke-linecap="round" stroke-width="3.4"/>
@@ -132,13 +132,13 @@ const center=computed(()=>props.focus<0?"":"translate(380 244) scale("+(props.fo
         <g class="hotspots" fill="transparent">
           <ellipse v-for="(pt,i) in [[149,155,64,45],[359,136,92,62],[211,248,89,46],[564,237,70,50],[393,291,83,37],[552,101,60,70]]" :key="i" :cx="pt[0]" :cy="pt[1]" :rx="pt[2]" :ry="pt[3]" @click="$emit('open',i)"/>
         </g>
-        <ellipse cx="380" cy="232" rx="27" ry="14" fill="#085278" stroke="#53e6ff"/>
-        <ellipse cx="380" cy="228" rx="21" ry="10" fill="#2ac6de" stroke="#aaffff"/>
+        <ellipse cx="380" cy="232" rx="27" ry="14" fill="#cfe3f5" stroke="#0d64b8"/>
+        <ellipse cx="380" cy="228" rx="21" ry="10" fill="#0d64b8" stroke="#ffffff"/>
         <path d="M382 217L370 229H379L377 236L390 224H381Z" fill="white"/>
       </g>
       <g v-else>
         <ellipse v-for="j in 6" :key="j" cx="380" cy="251" :rx="j*51" :ry="j*22" fill="none" :stroke="palette[focus]" :stroke-opacity=".5-j*.057" :stroke-dasharray="j===5?'6 12':'none'"/>
-        <path d="M165 243L380 143L595 243V261L380 362L165 261Z" fill="#09283f" :stroke="palette[focus]"/>
+        <path d="M165 243L380 143L595 243V261L380 362L165 261Z" fill="#d6e2ec" :stroke="palette[focus]"/>
         <path d="M165 243L380 143L595 243L380 344Z" fill="url(#plinth)" :stroke="palette[focus]" stroke-width="3"/>
         <path d="M204 243L380 161L556 243L380 325Z" fill="none" :stroke="palette[focus]" stroke-dasharray="6 8" stroke-width="2"/>
         <use :href="'#pt'+focus" :transform="center"/>
@@ -155,11 +155,11 @@ const center=computed(()=>props.focus<0?"":"translate(380 244) scale("+(props.fo
 <style scoped>
 .campus{position:relative;aspect-ratio:760/390;max-width:100%;max-height:100%;width:auto;height:auto;flex:0 1 auto}
 .campus>svg{display:block;width:100%;height:100%;overflow:visible}
-.campus button{position:absolute;transform:translate(-50%,-50%);background:linear-gradient(115deg,#09223afc,#0b2741e8);color:#ecfaff;border-radius:5px;line-height:1.27;padding:.25em .6em;border:1px solid #40617b;box-shadow:0 4px 14px #01091b70;border-left:3px solid var(--tone);min-width:6em;cursor:pointer;text-align:left;white-space:nowrap;font:inherit;font-size:clamp(11px,.83cqw,15px)}
-.campus button:hover,.campus button:focus-visible{border-color:var(--tone);box-shadow:0 0 14px #55dfff70}
+.campus button{position:absolute;transform:translate(-50%,-50%);background:linear-gradient(115deg,#ffffff,#ffffff);color:#102a43;border-radius:5px;line-height:1.27;padding:.25em .6em;border:1px solid #b9cadb;box-shadow:0 4px 14px #102a4322;border-left:3px solid var(--tone);min-width:6em;cursor:pointer;text-align:left;white-space:nowrap;font:inherit;font-size:clamp(11px,.83cqw,15px)}
+.campus button:hover,.campus button:focus-visible{border-color:var(--tone);box-shadow:0 0 14px #102a4322}
 .campus strong{display:block;color:var(--tone);font:650 1.17em/1.2 'Segoe UI',sans-serif}
 .campus small{font-size:.73em}.campus b{float:right;margin-left:6px}
-.hotspots{cursor:pointer}.hotspots ellipse:hover{fill:#5fdfff17}.spin{transform-origin:0 0;animation:turn 8s linear infinite}.stream{animation:run 1.3s linear infinite}
+.hotspots{cursor:pointer}.hotspots ellipse:hover{fill:#028faa17}.spin{transform-origin:0 0;animation:turn 8s linear infinite}.stream{animation:run 1.3s linear infinite}
 .stream.reverse{animation-direction:reverse}
 @keyframes turn{to{transform:rotate(360deg)}}@keyframes run{to{stroke-dashoffset:-26}}
 @media (prefers-reduced-motion:reduce){.stream,.spin{animation:none}}

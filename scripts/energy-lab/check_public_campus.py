@@ -1,4 +1,4 @@
-"""Run at checkout root. Argument: path to the two approved demo assets outside Git."""
+"""Run at checkout root. Argument: path to the three approved demo assets outside Git."""
 from pathlib import Path
 import sys, sqlite3, time
 base=Path('services/platform-api/src').resolve()
@@ -7,9 +7,9 @@ assets=Path(sys.argv[1]).resolve(strict=True)
 sandbox=tempfile.TemporaryDirectory()
 pkg=Path(sandbox.name)/'energy_fleet'
 pkg.mkdir()
-for name in ['public_campus.py','__init__.py','model.py','receiver.py','facility.py']:
+for name in ['public_campus.py','sample_sites.py','__init__.py','model.py','receiver.py','facility.py']:
     shutil.copyfile(base/'yhcpower_platform/energy_fleet'/name,pkg/name)
-for name in ['reference.gz','public-4.dat.gz']:
+for name in ['reference.gz','public-4.dat.gz','sites.gz']:
     shutil.copyfile(assets/name,pkg/name)
 sys.path[:0]=[sandbox.name,str(Path('scripts/energy-lab').resolve())]
 from energy_fleet import public_campus as campus
@@ -45,14 +45,14 @@ for step in (0,1,4,6,90,121):
  n=now+step
  pos=','.join(f'{k}={now-1}' for k in (campus.FOUR,campus.ZS)) if step else ''
  doc=campus.window(n,pos)
- agent.public_projection(doc)
+ agent.public_projection(doc,campus.directory())
  view=win.accept(doc,n)
  assert view is not None
- assert len(doc['sites'])==2
+ assert len(doc['sites'])==14
 print('count',db.execute('select count(*) from plant_catalog').fetchone(),db.execute('select count(*) from point_bins').fetchone())
 bad=campus.window(now)
 bad['sites'][0]['id']='plant-'+32*'0'
-try:agent.public_projection(bad)
+try:agent.public_projection(bad,campus.directory())
 except ValueError:pass
 else:raise RuntimeError('bad receiver')
 print('public contract PASS')

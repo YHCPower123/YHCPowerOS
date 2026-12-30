@@ -63,23 +63,23 @@ const fmt=(i:number)=>{
 .city{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .camera,.hint,.note,.mode{position:absolute;z-index:3;font-size:clamp(11px,.83cqw,15px)}
 .camera{right:2px;top:0;display:flex;gap:4px}
-.camera button{padding:4px 9px;border-radius:5px;border:1px solid #37627a;background:#112f45;color:#caeafa}
-.hint,.mode{top:4px;left:4px;color:#a2c8df;pointer-events:none}
-.hint.active{color:#7cffff;background:#08172cee;padding:.3em .7em}
-.note{bottom:0;left:50%;width:99%;transform:translateX(-50%);text-align:center;color:#abc1d5;pointer-events:none}
+.camera button{padding:4px 9px;border-radius:5px;border:1px solid #b9cadb;background:#f3f6fa;color:#2b465f}
+.hint,.mode{top:4px;left:4px;color:#566f86;pointer-events:none}
+.hint.active{color:#1762b6;background:#ffffff;padding:.3em .7em}
+.note{bottom:0;left:50%;width:99%;transform:translateX(-50%);text-align:center;color:#566f86;pointer-events:none}
 .bank{position:absolute;top:8%;bottom:7%;left:.35%;width:min(13%,206px);display:grid;grid-template-rows:repeat(6,minmax(0,1fr));gap:1.25cqh;z-index:2}
 .east{left:auto;right:.35%}
-.bank button{display:grid;align-content:center;gap:.12em;padding-left:1.3cqw;border-radius:6px;border:1px solid #29475f;border-left:3px solid var(--c);background:linear-gradient(100deg,#102c42f2,#081b2dd6);font-size:clamp(12px,1.02cqw,19px)}
-.bank button.selected{border-color:var(--c);background:#163b50}
+.bank button{display:grid;align-content:center;gap:.12em;padding-left:1.3cqw;border-radius:6px;border:1px solid #dbe5ee;border-left:3px solid var(--c);background:linear-gradient(100deg,#f3f6fa,#ffffff);font-size:clamp(12px,1.02cqw,19px)}
+.bank button.selected{border-color:var(--c);background:#e4edf6}
 .bank button span{color:var(--c)}
 .bank button b{font-size:1.26em;font-weight:600;white-space:nowrap}
-.bank button em,.bank button small{font:normal .66em 'Segoe UI';color:#b9d0e1}
+.bank button em,.bank button small{font:normal .66em 'Segoe UI';color:#2b465f}
 .bank button em{font-size:.87em;margin-left:.7em}
-.pin3d{background:transparent!important;padding:0!important;min-width:0!important;min-height:0!important;box-shadow:none!important;border:none!important;position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 2px 4px #081827);z-index:1}
-.pin3d span{background:#041626ed;font:500 clamp(11px,1cqw,17px) 'Microsoft YaHei';color:var(--c);border:1px solid var(--c);padding:.15em .5em;border-radius:5px;white-space:nowrap}
+.pin3d{background:transparent!important;padding:0!important;min-width:0!important;min-height:0!important;box-shadow:none!important;border:none!important;position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 2px 4px #102a4322);z-index:1}
+.pin3d span{background:#eef2f7;font:500 clamp(11px,1cqw,17px) 'Microsoft YaHei';color:var(--c);border:1px solid var(--c);padding:.15em .5em;border-radius:5px;white-space:nowrap}
 .pin3d:after{content:"";height:clamp(9px,2.1cqh,23px);width:2px;background:var(--c)}
 .pin3d.chosen{z-index:2}
-.pin3d.chosen span{background:var(--c);color:#082338}
+.pin3d.chosen span{background:var(--c);color:#fff}
 @container (max-width:860px){.bank{display:none}}
 @container (max-width:540px){.hint{display:none}.pin3d span{padding:2px}.note{font-size:10px}}
 </style>

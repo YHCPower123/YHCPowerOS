@@ -11,18 +11,22 @@ export type Plant={pvKw?:number;pvYearKwh?:number;storageKw?:number;storageKwh?:
 export type Prices={buy?:number;peak?:number;valley?:number;service?:number}
 export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting;mode?:Mode;plant?:Plant;prices?:Prices}
 export type Campus={id:string;name:string;members:string[];sample?:boolean}
-/** `examples` holds only this account's own calculation settings for the two sample projects. */
+/** `examples` holds only this account's own calculation settings for the sample projects. */
 export type Directory={companies:Enterprise[];parks:Campus[];removed:string[];examples?:Enterprise[]}
 export const directoryKey='yhcpower.energy.directory.v1'
-// The two projects that everyone sees as an example. They are never among an account's own enterprises.
-const sampleNames:Record<string,string>={'plant-90a65aad47324fb9aa150d4938e1b529':'某大型汽车零部件生产厂','plant-27b528982bae4815b4c9c4fc05f50469':'中山光储项目'}
+// The projects that everyone sees as an example (names as in sample_sites.py). They are never among an account's own enterprises.
+const sampleNames:Record<string,string>={'plant-90a65aad47324fb9aa150d4938e1b529':'某大型汽车零部件生产厂','plant-27b528982bae4815b4c9c4fc05f50469':'中山光储项目',
+ 'plant-c5b87ce1a9604e0f8d3a6b7214f0e001':'工厂光储充综合示例',
+ ...Object.fromEntries([...[1,2,3,4,5].map(n=>['1'+n,'分布式光伏示例 0'+n]),...[1,2,3,4,5].map(n=>['2'+n,'工商业储能示例 0'+n]),['31','公共充电站示例 01']].map(([no,name])=>['plant-c5b87ce1a9604e0f8d3a6b7214f0e0'+no,name]))}
 export const sampleKeys:readonly string[]=Object.keys(sampleNames)
+/** The examples that are only a power station: no factory behind the meter, so nothing to balance or to account carbon for. */
+export const isPlantOnly=(source:string)=>sampleKeys.indexOf(source)>2
 const examplesOf=(kept:Enterprise[]=[]):Enterprise[]=>sampleKeys.map(source=>
  ({...kept.find(c=>c.source===source),id:'sample:'+source,name:sampleNames[source]!,source,sample:true}))
 export const isSample=(s:Station)=>sampleKeys.includes(s.siteKey??'')
 export const factoryId=(s:Station)=>s.siteKey||'plan:'+s.plan
 /** Projects from before the modes existed are energy and carbon projects. */
-export const modeOf=(c:Pick<Enterprise,'mode'>|undefined):Mode=>c?.mode==='operations'?'operations':'carbon'
+export const modeOf=(c:Pick<Enterprise,'mode'>&{source?:string}|undefined):Mode=>c?.mode==='operations'||isPlantOnly(c?.source??'')?'operations':'carbon'
 const figures=(v:object|undefined)=>v===undefined||!!v&&Object.entries(v).every(([k,n])=>k==='from'||typeof n==='number'&&Number.isFinite(n)&&n>=0)
 export const emptyBook=():Directory=>({companies:[],parks:[],removed:[]})
 export const saved=shallowRef<Directory>(emptyBook())
@@ -101,10 +105,11 @@ export function removePark(id:string){
 /** Devices that belong to a park itself, such as its main meter. They never count into the sum of its projects. */
 export const parkOwner=(id:string)=>'park:'+id
 watch(owner,loadDirectory,{flush:'sync'})
-/** The samples as enterprises of one example park. */
+/** The sample factories as enterprises of one example park. The power stations stand on their own: summed up they mean nothing. */
 export function samplesOf(d:Directory,sites:Station[]):Directory{
  const companies=examplesOf(d.examples).filter(c=>sites.some(s=>factoryId(s)===c.source))
- return {companies,removed:[],parks:companies.length?[{id:'samples',name:'制造业示范园区',members:companies.map(c=>c.id),sample:true}]:[]}
+ const members=companies.filter(c=>!isPlantOnly(c.source)).map(c=>c.id)
+ return {companies,removed:[],parks:members.length?[{id:'samples',name:'制造业示范园区',members,sample:true}]:[]}
 }
 /** Own enterprises first, then the samples. For display only. */
 export function withSamples(d:Directory,sites:Station[]):Directory{
@@ -144,7 +149,7 @@ export function membersOf(campus:Campus,list:ReturnType<typeof listings>){
 }
 export function combined(park:Campus,sites:Station[],index:number):Station{
  const labels=sites.flatMap((s,i)=>s.labels.map(label=>(i+1)+' · '+label))
- const capacities=sites.flatMap(s=>s.labels.map((_,i)=>s.cloudProject?300:[240,320,360,280][i%4]!))
+ const capacities=sites.flatMap(s=>s.labels.map((_,i)=>s.cloudProject?300:(s.spec as {storage?:{kwh:number}[]}|undefined)?.storage?.[i]?.kwh??[240,320,360,280][i%4]!))
  const plan=1_000_000+index
  const shell:Station={plan,streamPlan:plan,park:'零碳园区',name:park.name,labels,capacities,state:'running',frames:[],campus:true}
  if(!sites.length||sites.length!==park.members.length||sites.some(s=>!s.live||s.state!=='running'||s.streamPlan==null))return shell

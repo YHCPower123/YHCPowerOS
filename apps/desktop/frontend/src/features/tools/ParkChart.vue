@@ -45,8 +45,8 @@ function inspect(e:PointerEvent){
       <div v-if="!small" class="scale"><span v-for="(t,i) in ticks" :key="i">{{t}}</span></div>
       <div class="plot" @pointermove="!small&&inspect($event)" @pointerleave="over=undefined">
         <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
-          <path v-if="!small" d="M0 0H1000M0 50H1000M0 100H1000M0 150H1000M0 200H1000" stroke="#355571" stroke-dasharray="3 5"/>
-          <path v-if="!small&&bounds.low<0&&bounds.high>0" :d="'M0 '+y(0)+'H1000'" stroke="#769bb3"/>
+          <path v-if="!small" d="M0 0H1000M0 50H1000M0 100H1000M0 150H1000M0 200H1000" stroke="#dbe5ee" stroke-dasharray="3 5"/>
+          <path v-if="!small&&bounds.low<0&&bounds.high>0" :d="'M0 '+y(0)+'H1000'" stroke="#b9cadb"/>
           <g v-for="(line,i) of curves" :key="i">
             <defs><linearGradient :id="id+'g'+i" x1="0" x2="0" y1="0" y2="1">
               <stop :stop-color="line.color" stop-opacity=".25"/><stop offset="1" :stop-color="line.color" stop-opacity=".01"/>
@@ -72,7 +72,7 @@ function inspect(e:PointerEvent){
   </div>
 </template>
 <style scoped>
-.trace{display:flex;flex:1;min-height:60px;align-items:stretch;gap:9px;color:#88a9c4;font:12px/1.2 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;padding:8px 8px 21px 0}
+.trace{display:flex;flex:1;min-height:60px;align-items:stretch;gap:9px;color:#48658b;font:12px/1.2 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;padding:8px 8px 21px 0}
 .trace.micro{padding:0;min-height:0;height:35px;flex:0 1 32%;pointer-events:none}
 .plot{position:relative;min-width:0;flex:1}
 svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}
@@ -82,6 +82,6 @@ path{vector-effect:non-scaling-stroke}.micro path{stroke-width:1.4}
 .time{position:absolute;inset:calc(100% + 6px) 0 auto}
 .plot i{position:absolute;right:-3px;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 .probe{pointer-events:none;position:absolute;top:0;bottom:0;border-left:1px dashed #b5dbe9;z-index:3}
-.probe>div{position:absolute;top:0;left:5px;background:#06172bf5;border:1px solid #2b536f;color:white;padding:7px 10px;white-space:nowrap;line-height:1.7;border-radius:5px}
+.probe>div{position:absolute;top:0;left:5px;background:#ffffff;border:1px solid #b9cadb;color:#102a43;padding:7px 10px;white-space:nowrap;line-height:1.7;border-radius:5px}
 .probe>div.flip{right:6px;left:auto}.empty{margin:auto}
 </style>

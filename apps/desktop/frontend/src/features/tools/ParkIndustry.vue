@@ -46,11 +46,11 @@ const accumulated=computed(()=>props.id===13?[PurchasedCarbon,9]:[primary.value]
 </template>
 <style scoped>
 .energy-sector{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:clamp(13px,1cqw,19px)}
-article,.summary{background:linear-gradient(120deg,#0e2941,#0d1d31);padding:16px;border:1px solid #244761;border-radius:10px;min-width:0}
+article,.summary{background:linear-gradient(120deg,#ffffff,#ffffff);padding:16px;border:1px solid #dbe5ee;border-radius:10px;min-width:0}
 article{display:flex;flex-direction:column;gap:12px;min-height:225px}
 .summary{display:flex;flex-wrap:wrap;align-items:center;gap:18px 4cqw;grid-column:1/-1}
 .summary strong{display:block;font-size:1.6em;margin-top:6px}
-.summary small,.summary span,footer,p{color:#a9c5d7;font-size:.9em}
+.summary small,.summary span,footer,p{color:#566f86;font-size:.9em}
 .summary small{font-size:.55em}
 header{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
 p{margin:0 0 0 auto}

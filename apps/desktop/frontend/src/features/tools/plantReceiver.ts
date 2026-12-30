@@ -1,6 +1,7 @@
 import type {Live} from './plantStream'
 export type Reading={seq:number,kw:number[],quality:string,at:number,received:number,broadcastAt:string,interval:string}
-export type Station={collecting?:boolean;stoppedAt?:number|null;siteKey?:string;cloudProject?:boolean;campus?:boolean;capacities?:number[];plan:number;period?:number|null;live?:Live|null;last?:Live|null;streamPlan?:number|null;widths?:number[];park:string,name:string,labels:string[],state:string,frames:Reading[]}
+/** `spec`: the equipment of an example station (operations.ts). */
+export type Station={spec?:unknown;collecting?:boolean;stoppedAt?:number|null;siteKey?:string;cloudProject?:boolean;campus?:boolean;capacities?:number[];plan:number;period?:number|null;live?:Live|null;last?:Live|null;streamPlan?:number|null;widths?:number[];park:string,name:string,labels:string[],state:string,frames:Reading[]}
 export type Receiver={sample?:boolean;revision?:number;sourceAt?:number|null;receivedAt?:number|null|undefined;enabled:boolean,status:string,pulse:number,healthy:number,expires:number,receiver:string,sites:Station[]}
 const state:Record<string,string>={pending:"等待关联工厂",connecting:"正在连接",offline:"网络中断，正在重连",expired:"等待已超时",storage:"暂时无法保存",invalid:"读数异常",off:"已停止接收"}
 export const quality:Record<string,string>={S:"同期读数",I:"估算值",R:"估算值",M:"估算值"}

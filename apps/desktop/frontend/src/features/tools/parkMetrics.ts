@@ -2,7 +2,7 @@ import type { Frame } from "./energyLab";
 
 // Simulation only. Incoming power is positive, EMS discharge is positive.
 // Grid is the sole purchase boundary. EV and workshop are observations within demand.
-export const palette = ["#64caff","#a5acff","#ffcb65","#57e3c1","#b49bff","#57e9f8","#54aeff","#83def8","#ff927c"];
+export const palette = ["#077ba9","#6669c2","#936b06","#0f816a","#7e5ec9","#107f89","#0076c7","#0e7c93","#c24c36"];
 export const gridFactor = 0.5; // illustrative kg CO₂/kWh, same assumption as the sample report
 type Value = number|null;
 export const precision=(n:number)=>Math.round(n*1e6)/1e6;

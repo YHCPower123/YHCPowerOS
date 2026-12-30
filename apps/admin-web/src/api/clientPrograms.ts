@@ -49,7 +49,7 @@ export type DesktopPrograms = Readonly<{
     /** Newer versions reach the download page by themselves; WAITING: from the next publication by hand on. */
     automatic: 'ON' | 'OFF' | 'WAITING';
     /** Saved for the next installer; new versions that are made by themselves use them too. */
-    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean; examplesReady: boolean;
+    options: DesktopOptions; countries: readonly DesktopCountry[]; languages: readonly Readonly<{ code: string; name: string; ready: boolean }>[]; sampleReady: boolean; stationsReady?: boolean; examplesReady: boolean;
     /** Comes along with base data: product pictures, 3D files, lessons. `advanced` is for ALL only. */
     contents: readonly Readonly<{ name: string; ready: boolean; sizeBytes: number }>[]; advanced: readonly Readonly<{ code: string; name: string; ready: boolean }>[] }>;
 
@@ -118,7 +118,7 @@ export const clientPrograms = {
   options: (options: DesktopOptions) => request('/desktop/options', options),
   async addSample(file: File, progress: (sent: number) => void, signal: AbortSignal): Promise<ClientPrograms> {
     const name = file.name.endsWith('.sqlite3') ? 'projects.sqlite3' : file.name;
-    if (!['public-4.dat.gz', 'reference.gz', 'projects.sqlite3'].includes(name) || file.size > 1 << 25) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));
+    if (!['public-4.dat.gz', 'reference.gz', 'sites.gz', 'projects.sqlite3'].includes(name) || file.size > 1 << 25) throw new Error(reason('DESKTOP_SAMPLE_INVALID'));
     const response = await send(`/desktop/sample/${name}`, { method: 'PUT', body: file, signal }, uploadTransport(progress));
     if (!response.ok) throw await refused(response);
     return await response.json() as ClientPrograms;

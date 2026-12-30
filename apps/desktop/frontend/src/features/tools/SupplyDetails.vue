@@ -35,17 +35,17 @@ const share=(kg:number|null)=>kg!=null&&subtotal.value?kg*100/subtotal.value:nul
  </article>
 </template>
 <style scoped>
-.breakdown{--t:#78caff;flex:1;min-height:240px!important}
-.breakdown.transport{--t:#ffc77b}
-.breakdown h3{display:flex;align-items:center;flex-wrap:wrap;gap:.6em;font-size:1.08em;color:white;margin:0}
+.breakdown{--t:#1d63b2;flex:1;min-height:240px!important}
+.breakdown.transport{--t:#7b5105}
+.breakdown h3{display:flex;align-items:center;flex-wrap:wrap;gap:.6em;font-size:1.08em;color:#102a43;margin:0}
 .breakdown h3:before{content:'';height:1em;width:4px;background:var(--t);transform:skew(-15deg)}
 .breakdown h3 small{margin-left:auto}
 .lines{min-height:138px;flex:1;overflow:auto;scrollbar-width:thin}
-.item{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr 1fr;align-items:center;text-align:right;min-width:725px;gap:1em;padding:1.05em 1.3em;border-bottom:1px solid #27415a;font-variant-numeric:tabular-nums}
+.item{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr 1fr;align-items:center;text-align:right;min-width:725px;gap:1em;padding:1.05em 1.3em;border-bottom:1px solid #dbe5ee;font-variant-numeric:tabular-nums}
 .item>*{min-width:0;overflow-wrap:anywhere}.item>:first-child{text-align:left}
 .item small{display:block;margin-top:.25em}.item>b,.explain b{color:var(--t);font-size:1.15em}
-.head{position:sticky;top:0;background:#102c46;color:#bbd3e5;font-size:.9em;padding-block:.6em}
-.track{height:5px;margin-top:.35em;border-radius:4px;background:#23445e;overflow:hidden}.track i{display:block;height:100%;background:var(--t)}
-.explain{margin-top:auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#b0cce1}
+.head{position:sticky;top:0;background:#f3f6fa;color:#2b465f;font-size:.9em;padding-block:.6em}
+.track{height:5px;margin-top:.35em;border-radius:4px;background:#e4edf6;overflow:hidden}.track i{display:block;height:100%;background:var(--t)}
+.explain{margin-top:auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#566f86}
 @container(max-width:1000px){.lines{max-height:400px}}
 </style>

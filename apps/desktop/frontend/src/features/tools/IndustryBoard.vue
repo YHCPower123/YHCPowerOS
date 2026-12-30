@@ -19,7 +19,7 @@ const selected=computed(()=>m.value.factory?.selected);
 const goal=computed(()=>selected.value?.displayTarget??p.target);
 const unit=computed(()=>selected.value?.unit??'件');
 const last=computed(()=>p.frames.at(-1));
-const ink=['#ffbe68','#5aedce','#ff9fbc','#91bbff','#64efb4'];
+const ink=['#9d670a','#09816c','#ba4c73','#3972c8','#1f8343'];
 const yellow=ink[0]!,mint=ink[1]!,pink=ink[2]!,blue=ink[3]!;
 const val=(k:keyof Process)=>sample(last.value,k);
 const totalRate=(f:Frame)=>plus(mul(f.v[0],gridFactor),mul(sample(f,'gas'),f.process?.factor??0));

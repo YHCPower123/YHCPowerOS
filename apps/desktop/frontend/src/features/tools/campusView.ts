@@ -117,7 +117,7 @@ export async function campusView(canvas:HTMLCanvasElement,state:()=>ViewState,op
   for(const {id,tube,tips,path,length,color} of tracks){
    const n=s.data[id]??null;
    const dir=flowDirection(id,n,s.live);
-   tube.material.color.set(n==null?'#455c74':mark===id?'#ffffff':color);
+   tube.material.color.set(n==null?'#a9b9c8':mark===id?'#102a43':color);
    tips.visible=!!dir;
    if(!dir)continue;
    for(let i=0;i<tips.count;i++){

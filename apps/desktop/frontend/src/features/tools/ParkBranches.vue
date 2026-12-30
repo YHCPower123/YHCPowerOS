@@ -17,5 +17,5 @@ const item=computed(()=>columns[props.metric]!)
 </template>
 <style scoped>
 .branches{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:155px;height:100%}
-.legend{display:flex;gap:4px 14px;flex-wrap:wrap;color:#d0e8ff;font-size:clamp(12px,.85cqw,18px);align-items:center}
+.legend{display:flex;gap:4px 14px;flex-wrap:wrap;color:#2b465f;font-size:clamp(12px,.85cqw,18px);align-items:center}
 </style>

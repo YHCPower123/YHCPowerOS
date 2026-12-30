@@ -22,8 +22,8 @@ const branches=computed(()=>{
 <template>
  <div class="diagram" :class="{live}" aria-label="配电单线图，仅表示功率平衡">
   <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
-   <path d="M80 150H920" stroke="#83c9fd" stroke-width="4"/>
-   <g v-for="b in branches" :key="b.id" :style="{color:palette[b.id]||'#adc4df'}">
+   <path d="M80 150H920" stroke="#1e79b0" stroke-width="4"/>
+   <g v-for="b in branches" :key="b.id" :style="{color:palette[b.id]||'#5e7588'}">
     <path :d="'M'+b.x*10+' '+b.y*3+'V150'" stroke="currentColor" opacity=".5"/>
     <path v-if="b.p" :d="'M'+b.x*10+' '+b.y*3+'V150'" stroke="currentColor" class="flow" :class="{reverse:b.y>50||b.p<0}"/>
     <rect :x="b.x*10-6" y="144" width="12" height="12" fill="currentColor"/>
@@ -31,7 +31,7 @@ const branches=computed(()=>{
   </svg>
   <div class="bus">终端负荷　<b>{{format(balance(frame).load)}}</b> {{mw?'MW':'kW'}}</div>
   <component v-for="b in branches" :key="b.id" :is="b.id<=0?'div':'button'" class="node"
-    :data-branch="b.id" :style="{left:b.x+'%',top:b.y+'%','--line':palette[b.id]||'#adc4df'}"
+    :data-branch="b.id" :style="{left:b.x+'%',top:b.y+'%','--line':palette[b.id]||'#5e7588'}"
     @click="b.id>0 && $emit('open',b.id)">
     <span>{{b.label}} {{b.id>0?'›':''}}</span>
     <b>{{format(b.p)}} <small>{{mw?'MW':'kW'}}</small></b>
@@ -46,11 +46,11 @@ path{vector-effect:non-scaling-stroke;stroke-linecap:round;fill:none}
 .live .flow{animation:current 1.3s linear infinite}.live .reverse{animation-direction:reverse}
 @keyframes current{to{stroke-dashoffset:-34}}
 @media(prefers-reduced-motion:reduce){.live .flow{animation:none}}
-.bus,.diagram .node{position:absolute;transform:translate(-50%,-50%);text-align:center;background:#0c2541;border:1px solid #355776;border-radius:5px;font-size:.92em;line-height:1.34}
+.bus,.diagram .node{position:absolute;transform:translate(-50%,-50%);text-align:center;background:#ffffff;border:1px solid #b9cadb;border-radius:5px;font-size:.92em;line-height:1.34}
 .diagram .node{width:22%;padding:.3em .1em;box-shadow:inset 0 2px var(--line)}
 .node b{display:block;color:var(--line);font:600 1.19em 'Segoe UI',sans-serif}
-.node small{font-size:.76em}.node:is(button):hover{background:#19446a}
-.bus{left:50%;top:50%;padding:.43em .7em;background:#163c66;white-space:nowrap}
+.node small{font-size:.76em}.node:is(button):hover{background:#e4edf6}
+.bus{left:50%;top:50%;padding:.43em .7em;background:#e4edf6;white-space:nowrap}
 .bus b{font-size:1.2em}
 @container(max-width:640px){.diagram{min-height:300px}.diagram .node{font-size:11px}.node small{display:block}}
 </style>

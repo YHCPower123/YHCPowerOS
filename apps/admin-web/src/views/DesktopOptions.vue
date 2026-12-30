@@ -82,8 +82,8 @@ function add(kind: UploadState['kind'], event: Event) {
     <label><input type="radio" name="desktop-simulator" :checked="!choice.simulator" data-simulator="off" @change="change({ simulator: false })" /><span><b>不带</b></span></label>
     <label :class="{ off: !desktop.sampleReady }"><input type="radio" name="desktop-simulator" :checked="choice.simulator" :disabled="!desktop.sampleReady" data-simulator="on" @change="change({ simulator: true })" />
       <span><b>带仿真机（含样例仿真数据）</b> 几乎不增加大小。<small v-if="!desktop.sampleReady">（服务器上还没有样例仿真数据）</small></span></label>
-    <div v-if="!desktop.sampleReady" class="inner">
-      <label class="file"><span>添加样例仿真数据，只需一次。请同时选择 public-4.dat.gz 和 reference.gz 两个文件。</span><input type="file" accept=".gz" multiple data-samples :disabled="upload?.running" @change="add('samples', $event)" /></label>
+    <div v-if="!desktop.sampleReady || desktop.stationsReady === false" class="inner">
+      <label class="file"><span v-if="!desktop.sampleReady">添加样例仿真数据，只需一次。请同时选择 public-4.dat.gz、reference.gz 和 sites.gz 三个文件。</span><span v-else>还可以添加示例电站数据：有 sites.gz 文件时请选择它，没有就不用管，其他功能不受影响。</span><input type="file" accept=".gz" multiple data-samples :disabled="upload?.running" @change="add('samples', $event)" /></label>
     </div>
     <div v-if="upload?.kind === 'samples'" class="inner" data-upload>
       <template v-if="upload.running">

@@ -29,12 +29,12 @@ onBeforeUnmount(()=>document.removeEventListener('pointerdown',outside))
 </template>
 <style scoped>
 .modes{position:relative;margin-left:1em;flex:none}
-button.current.current{font:inherit;cursor:pointer;display:flex;align-items:center;gap:.6em;padding:.45em .9em;border:1px solid #396480;border-radius:6px;background:#134663;color:#eaf7ff;font-weight:600;white-space:nowrap}
+button.current.current{font:inherit;cursor:pointer;display:flex;align-items:center;gap:.6em;padding:.45em .9em;border:1px solid #b9cadb;border-radius:6px;background:#e4edf6;color:#102a43;font-weight:600;white-space:nowrap}
 .current[aria-expanded=true] svg{transform:rotate(180deg)}
-.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:19em;padding:6px;background:#0f2b45;border:1px solid #396480;border-radius:8px;box-shadow:0 14px 34px #000a}
-.menu button{display:block;width:100%;margin:0 0 4px;padding:.6em .8em;border:0;border-radius:6px;background:none;color:#eaf7ff;font:inherit;text-align:left;cursor:pointer}
-.menu button:hover,.menu button:focus-visible{background:#214563}
-.menu button[aria-checked=true]{background:#1b5a83}
-.menu b,.menu small{display:block}.menu small,.menu p{color:#a9c3d6;font-size:.9em}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:19em;padding:6px;background:#fff;border:1px solid #b9cadb;border-radius:8px;box-shadow:0 14px 34px #102a4322}
+.menu button{display:block;width:100%;margin:0 0 4px;padding:.6em .8em;border:0;border-radius:6px;background:none;color:#102a43;font:inherit;text-align:left;cursor:pointer}
+.menu button:hover,.menu button:focus-visible{background:#e4edf6}
+.menu button[aria-checked=true]{background:#e3effb;color:#0d64b8}
+.menu b,.menu small{display:block}.menu small,.menu p{color:#566f86;font-size:.9em}
 .menu p{margin:0;padding:.4em .8em .3em;line-height:1.5}
 </style>

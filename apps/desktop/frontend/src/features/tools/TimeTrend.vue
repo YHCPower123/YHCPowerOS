@@ -53,14 +53,14 @@ const tip=computed(()=>cursor.value===undefined?null:props.result.rows[cursor.va
    <div class="labels"><span v-for="(y,i) in plot.labels" :key="i">{{y}}</span></div>
    <div class="surface" @pointermove="hover" @pointerleave="cursor=undefined">
     <svg viewBox="0 0 1000 152" preserveAspectRatio="none" role="img" aria-label="同一点位跨期趋势对比">
-     <path stroke="#345169" stroke-dasharray="4 5" fill="none" d="M0 0H1000 M0 38H1000 M0 76H1000 M0 114H1000 M0 152H1000"/>
+     <path stroke="#dbe5ee" stroke-dasharray="4 5" fill="none" d="M0 0H1000 M0 38H1000 M0 76H1000 M0 114H1000 M0 152H1000"/>
      <g v-for="(s,i) in plot.series" :key="s.name" :color="s.color">
       <template v-if="bars">
        <rect v-for="(m,j) in s.marks" :key="j" :x="m.bar" :y="Math.min(m.y,m.y+m.h)" :height="Math.max(.8,Math.abs(m.h))" :width="plot.width*.9" rx="2" fill="currentColor" :opacity="m.partial ? .6 : 1"/>
       </template>
       <template v-else>
        <path :d="s.d" fill="none" stroke="currentColor" :stroke-width="i?2:2.5" :stroke-dasharray="i===2?'6 4':undefined" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-       <circle v-for="(m,j) in s.marks" :key="j" :cx="m.x" :cy="m.y" :r="cursor!==undefined&&plot.x(cursor)===m.x?5:3" stroke="currentColor" stroke-width="1.6" :fill="m.partial?'#0a2036':'currentColor'"/>
+       <circle v-for="(m,j) in s.marks" :key="j" :cx="m.x" :cy="m.y" :r="cursor!==undefined&&plot.x(cursor)===m.x?5:3" stroke="currentColor" stroke-width="1.6" :fill="m.partial?'#dbe5ee':'currentColor'"/>
       </template>
      </g>
     </svg>
@@ -80,17 +80,17 @@ const tip=computed(()=>cursor.value===undefined?null:props.result.rows[cursor.va
  </section>
 </template>
 <style scoped>
-.plot-card{border:1px solid #284059;border-radius:11px;background:linear-gradient(105deg,#0c263b,#0b1d32);padding:10px 18px 12px}
+.plot-card{border:1px solid #dbe5ee;border-radius:11px;background:linear-gradient(105deg,#ffffff,#ffffff);padding:10px 18px 12px}
 .heading,.legend,.style{display:flex;align-items:center;gap:7px}.heading{gap:22px;flex-wrap:wrap;margin-bottom:16px}
-strong{font-size:15px}small,.labels,.tick,p{font-weight:400;color:#a3bed3;font-size:12px}
+strong{font-size:15px}small,.labels,.tick,p{font-weight:400;color:#566f86;font-size:12px}
 .legend{font-size:13px}.legend i{width:8px;height:8px;border-radius:50%;background:currentColor}.style{margin-left:auto;gap:2px}
-button{background:transparent;border:1px solid transparent;color:#b5cde3;border-radius:6px;cursor:pointer;padding:4px 12px;font-size:13px}
-button[aria-pressed=true]{color:#80f3d9;border-color:#295b64;background:#123a48}
+button{background:transparent;border:1px solid transparent;color:#566f86;border-radius:6px;cursor:pointer;padding:4px 12px;font-size:13px}
+button[aria-pressed=true]{color:#037462;border-color:#b9cadb;background:#f3f6fa}
 .layout{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;margin-right:4px;padding-bottom:24px}
 .labels{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;margin:-9px 0;line-height:18px}
 .surface{position:relative;cursor:crosshair;height:clamp(124px,17vh,230px)}svg{width:100%;height:100%;display:block;overflow:visible}
 .tick{position:absolute;top:calc(100% + 8px);white-space:nowrap}.guide{pointer-events:none;position:absolute;top:0;bottom:0;border-left:1px dashed #bddde6}
-.tip{position:absolute;z-index:3;left:12px;top:0;padding:9px 13px;border:1px solid #395c79;border-radius:8px;width:max-content;background:#041524f7;box-shadow:0 7px 12px #08122077;font-size:13px}
+.tip{position:absolute;z-index:3;left:12px;top:0;padding:9px 13px;border:1px solid #b9cadb;border-radius:8px;width:max-content;background:#eef2f7;box-shadow:0 7px 12px #102a4322;font-size:13px}
 .flip{left:auto;right:12px}small{display:block}.heading small{display:inline}.tip>div+div{margin-top:6px}p{text-align:center;padding:25px}
 @media(max-width:820px){.heading{gap:8px}.tick:nth-of-type(even){display:none}.tip{max-width:168px}}
 </style>

@@ -36,22 +36,22 @@ const grid=computed(()=>raw(0));
 const green=computed(()=>summary.value.powers.map(m=>m.green));
 const kpis=computed(()=>[
  {title:"电网购电",unit:"kW",color:palette[0]!,values:grid.value},
- {title:meters.value?"光伏出力":"风光出力",unit:"kW",color:"#ffd17a",values:green.value},
- {title:meters.value?"光伏供电占比":"风光瞬时占比",unit:"%",color:"#4bdfde",values:summary.value.powers.map(m=>m.share)},
+ {title:meters.value?"光伏出力":"风光出力",unit:"kW",color:"#936b06",values:green.value},
+ {title:meters.value?"光伏供电占比":"风光瞬时占比",unit:"%",color:"#107f89",values:summary.value.powers.map(m=>m.share)},
  {title:"储能 SOC",unit:"%",color:palette[3]!,values:raw(7)},
- {title:"购电排放速率",unit:"kg CO₂/h",color:"#88edaf",values:co2.value.rate}
+ {title:"购电排放速率",unit:"kg CO₂/h",color:"#1f8343",values:co2.value.rate}
 ]);
 const series=(name:string,color:string,values:Reading[]):Series=>({name,color,values});
 const tracks=computed(()=>{
  switch(trend.value){
    case 1:return meters.value?[1,10,11].map(k=>measureLine(props.frames,k)):[series("光伏",palette[2]!,raw(4)),series("风电",palette[5]!,raw(10)),series("储能净放电",palette[3]!,raw(6))];
    case 2:return meters.value?[8,4,7].map(k=>measureLine(props.frames,k)):[series("车间",palette[1]!,raw(2)),series("充电桩",palette[4]!,raw(8))];
-   default:return [series("终端估算","#7af3dc",summary.value.demand),series("购电",palette[0]!,grid.value),series(meters.value?"光伏":"风光","#ffca6b",green.value)];
+   default:return [series("终端估算","#102a43",summary.value.demand),series("购电",palette[0]!,grid.value),series(meters.value?"光伏":"风光","#936b06",green.value)];
  }
 });
 const emissions=computed(()=>[
- series("全购电对照","#90a9d3",rate.value?co2.value.baseRate:co2.value.basePath),
- series("购电估算","#67f1b6",rate.value?co2.value.rate:co2.value.gridPath)
+ series("全购电对照","#5e7588",rate.value?co2.value.baseRate:co2.value.basePath),
+ series("购电估算","#1f8343",rate.value?co2.value.rate:co2.value.gridPath)
 ]);
 const services=computed(()=>meters.value?[5,6,9].map((k,j)=>({
  i:[6,10,12][j]!,label:columns[k]!.name,color:columns[k]!.color,current:meters.value!.rates[k]!,unit:columns[k]!.unit,
@@ -64,7 +64,7 @@ const parts=computed(()=>{
  if(uses.value)return [
   {i:meters.value?12:1,label:meters.value?"生产工艺":"车间",color:palette[1],n:w.workshop},
   {i:4,label:"充电桩",color:palette[4],n:w.ev},
-  {i:meters.value?10:-1,label:meters.value?"空压机":"其他估算",color:"#50e4b3",n:w.residual}
+  {i:meters.value?10:-1,label:meters.value?"空压机":"其他估算",color:"#0f816a",n:w.residual}
  ];
  return [
   {i:0,label:"进线购电",color:palette[0],n:w.grid},
@@ -75,7 +75,7 @@ const parts=computed(()=>{
 const total=computed(()=>uses.value?span.value.consumed:span.value.supply);
 const conflict=computed(()=>uses.value&&(span.value.residual??0)<0);
 const ring=computed(()=>{
- if(!total.value||conflict.value||parts.value.some(p=>p.n==null))return "#244660";
+ if(!total.value||conflict.value||parts.value.some(p=>p.n==null))return "#cbd8e4";
  let pos=0;
  return "conic-gradient("+parts.value.map(p=>{
    const start=pos;

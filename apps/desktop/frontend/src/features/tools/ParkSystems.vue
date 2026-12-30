@@ -37,12 +37,12 @@ const selected=ref(0);
 const fields=computed(()=>meters.value?meters.value.labels.map((l,i)=>({l,i})).filter(e=>meters.value!.selected<0||e.i===meters.value!.selected):["A 区","B 区","C 区","D 区"].map((l,i)=>({l,i})));
 const zone=computed(()=>fields.value.find(e=>e.i===selected.value)??fields.value[0]!);
 const area=(i:number)=>meters.value?.rows[i]?.[1]??latest.value?.pv?.arrays[i]??null;
-const arraySeries=computed(()=>line(zone.value.l,"#ffd074",props.frames.map((f,i)=>unitValue(f.metering?.rows[zone.value.i]?.[1]??aux.value[i]?.pv?.arrays[zone.value.i]??null))));
-const sun=computed(()=>line("辐照度","#ffad6d",aux.value.map(a=>a.pv?.sun??null)));
+const arraySeries=computed(()=>line(zone.value.l,"#946c00",props.frames.map((f,i)=>unitValue(f.metering?.rows[zone.value.i]?.[1]??aux.value[i]?.pv?.arrays[zone.value.i]??null))));
+const sun=computed(()=>line("辐照度","#af5d00",aux.value.map(a=>a.pv?.sun??null)));
 const hiIndex=computed(()=>p.value.findIndex(x=>x!=null&&x===info.value.peak));
 const hiTime=computed(()=>hiIndex.value<0?"—":timeOf(props.frames[hiIndex.value]!.at));
 const batteryIntegral=computed(()=>storageIntegral(props.frames));
-const soc=computed(()=>line("SOC","#66dfc7",props.frames.map(f=>raw(f,3,1))));
+const soc=computed(()=>line("SOC","#0a816f",props.frames.map(f=>raw(f,3,1))));
 const socChange=computed(()=>{
  const a=soc.value.values;
  return a.length>1&&!a.includes(null)?precision(a.at(-1)!-a[0]!):null;
@@ -52,15 +52,15 @@ const phase=(n:Reading)=>n==null?"缺测":n>0?"放电":n<0?"充电":"待机";
 const powerBand=computed(()=>bins(p.value.map((_v,i)=>raw(props.frames[i])),[15,18,20]));
 const messages=computed(()=>props.frames.map((f,i)=>({at:timeOf(f.at),power:val(raw(f)),total:val(raw(f,4,1)),wh:steps.value[i]??null})).slice(-6).reverse());
 const wind=computed(()=>latest.value?.wind);
-const speed=computed(()=>line("风速","#87baff",aux.value.map(a=>a.wind?.speed??null)));
+const speed=computed(()=>line("风速","#3b73bd",aux.value.map(a=>a.wind?.speed??null)));
 const bearings=["北","东北","东","东南","南","西南","西","西北"];
 const sector=(d:number)=>Math.round(d/45)%8;
 const directions=computed(()=>bearings.map((_,i)=>aux.value.filter(x=>x.wind && sector(x.wind.direction)===i).length));
 const directionName=computed(()=>wind.value?bearings[sector(wind.value.direction)]+"风":"缺测");
 const pf=computed(()=>latest.value?.grid);
-const gridLines=computed(()=>[primary.value,line("终端负荷","#e9be73",props.frames.map(f=>unitValue(balance(f).load)))]);
+const gridLines=computed(()=>[primary.value,line("终端负荷","#966a00",props.frames.map(f=>unitValue(balance(f).load)))]);
 const branchValues=computed(()=>props.frames.map(f=>[raw(f,1),raw(f,4),feeder(f).rest]));
-const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:["车间","充电","其他估算"]).map((name,i)=>line(name,["#809ffc","#d5a6ff","#62e7d1"][i]!,branchValues.value.map(v=>unitValue(v[i]??null)))));
+const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:["车间","充电","其他估算"]).map((name,i)=>line(name,["#4e6cd1","#905bbb","#028171"][i]!,branchValues.value.map(v=>unitValue(v[i]??null)))));
 </script>
 <template>
 <section class="ops" :data-system-board="id" :data-business="business[id]">
@@ -136,13 +136,13 @@ const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:
   <article class="tile exchange">
    <h2>区间充放电估算 <small>{{meters?'':'功率分段积分 · '}}Wh</small></h2>
    <div class="pair">
-    <div>充入 <b style="color:#96afff">{{fixed(batteryIntegral?.inWh??null)}}</b></div>
+    <div>充入 <b style="color:#3f6fd1">{{fixed(batteryIntegral?.inWh??null)}}</b></div>
     <div>放出 <b>{{fixed(batteryIntegral?.outWh??null)}}</b></div>
     <div>净放出 <b>{{fixed(batteryIntegral?batteryIntegral.outWh-batteryIntegral.inWh:null)}}</b></div>
    </div>
   </article>
   <article class="tile">
-   <h2>双向功率 <small><span style="color:#6ce6c8">放电 ＋</span>　<span style="color:#a1b7ff">充电 −</span>　{{val(kw)}} {{unit}}</small></h2>
+   <h2>双向功率 <small><span style="color:#0e8570">放电 ＋</span>　<span style="color:#3f6fd1">充电 −</span>　{{val(kw)}} {{unit}}</small></h2>
    <WindowBars :frames="frames" :values="p" name="充放电" :unit="unit" split/>
   </article>
   <article class="tile">
@@ -159,17 +159,17 @@ const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:
      <span>{{kw==null?'功率缺测':kw===0?'无负荷':live?'正在取电':'采样时取电'}}</span></div>
     <svg viewBox="0 0 300 140" aria-label="单枪充电示意">
      <defs>
-      <linearGradient id="ev-body" x2="0" y2="1"><stop stop-color="#ddeaff"/><stop offset=".54" stop-color="#b69ced"/><stop offset="1" stop-color="#56399d"/></linearGradient>
+      <linearGradient id="ev-body" x2="0" y2="1"><stop stop-color="#102a43"/><stop offset=".54" stop-color="#8162ba"/><stop offset="1" stop-color="#56399d"/></linearGradient>
      </defs>
-     <path d="M10 121H293" stroke="#afa3ff"/>
-     <path d="M33 121V25Q33 17 39 17H65Q71 17 71 25V121Z" fill="#413e81" stroke="#d6d3ff" stroke-width="2"/>
-     <path d="M39 26H65V57H39Z" fill="#0a172c"/><path d="M55 30L43 44H51L48 53L61 39H54Z" fill="#8cf0ea"/>
-     <path d="M72 45C97 45 69 105 109 87" stroke="#886fe1" stroke-width="6" fill="none"/>
-     <path v-if="live&&kw" class="cable" d="M72 45C97 45 69 105 109 87" stroke="#efe7ff" stroke-width="3" stroke-dasharray="9 11" fill="none"/>
-     <path fill="url(#ev-body)" stroke="#cfc3ff" d="M102 106L104 84L117 79L143 56Q151 51 181 51Q204 51 235 76L269 85Q277 88 281 106Z"/>
-     <path fill="#0d2745" d="M129 76L151 57H174V76ZM180 57Q199 54 226 76H180Z"/>
-     <path d="M178 80V101M107 87H122M260 88H272" stroke="#eefaff" stroke-width="2"/>
-     <g v-for="x of [140,245]" :key="x"><circle :cx="x" cy="105" r="16" fill="#0a1634" stroke="#c7bfff"/><circle :cx="x" cy="105" r="8" fill="#767abc"/></g>
+     <path d="M10 121H293" stroke="#7563c7"/>
+     <path d="M33 121V25Q33 17 39 17H65Q71 17 71 25V121Z" fill="#e4edf6" stroke="#726e9b" stroke-width="2"/>
+     <path d="M39 26H65V57H39Z" fill="#ffffff"/><path d="M55 30L43 44H51L48 53L61 39H54Z" fill="#007f7c"/>
+     <path d="M72 45C97 45 69 105 109 87" stroke="#7a60d0" stroke-width="6" fill="none"/>
+     <path v-if="live&&kw" class="cable" d="M72 45C97 45 69 105 109 87" stroke="#566f86" stroke-width="3" stroke-dasharray="9 11" fill="none"/>
+     <path fill="url(#ev-body)" stroke="#7769a7" d="M102 106L104 84L117 79L143 56Q151 51 181 51Q204 51 235 76L269 85Q277 88 281 106Z"/>
+     <path fill="#ffffff" d="M129 76L151 57H174V76ZM180 57Q199 54 226 76H180Z"/>
+     <path d="M178 80V101M107 87H122M260 88H272" stroke="#566f86" stroke-width="2"/>
+     <g v-for="x of [140,245]" :key="x"><circle :cx="x" cy="105" r="16" fill="#ffffff" stroke="#7469ac"/><circle :cx="x" cy="105" r="8" fill="#696dad"/></g>
     </svg>
    </div>
    <div class="pair"><div v-if="meters">平均功率 <b>{{fmt(info.average)}} <small>kW</small></b></div><div v-else>累计充电 <b>{{val(total)}} <small>{{energy}}</small></b></div><div>区间充电 <b>{{val(delta)}} <small>{{energy}}</small></b></div></div>
@@ -207,16 +207,16 @@ const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:
    <div class="dial">
     <svg viewBox="0 0 300 300" aria-label="风向频次与当前来向">
      <circle v-for="r in [58,86,112,125]" :key="r" cx="150" cy="150" :r="r" stroke="#346280" fill="none" stroke-dasharray="2 4"/>
-     <path v-for="i in 72" :key="i" :transform="'rotate('+i*5+' 150 150)'" :d="i%9?'M150 23V27':'M150 23V33'" stroke="#7c9eb9"/>
+     <path v-for="i in 72" :key="i" :transform="'rotate('+i*5+' 150 150)'" :d="i%9?'M150 23V27':'M150 23V33'" stroke="#b9cadb"/>
      <g v-for="(n,i) in directions" :key="i">
-      <path v-if="n" :transform="'rotate('+i*45+' 150 150)'" :d="'M131 95L116 '+(89-51*n/Math.max(...directions))+'H184L169 95Z'" fill="#44cce7" opacity=".58">
+      <path v-if="n" :transform="'rotate('+i*45+' 150 150)'" :d="'M131 95L116 '+(89-51*n/Math.max(...directions))+'H184L169 95Z'" fill="#007e92" opacity=".58">
         <title>{{bearings[i]}}风　{{n}} 次</title></path>
-      <text :x="150+138*Math.sin(i*Math.PI/4)" :y="154-138*Math.cos(i*Math.PI/4)" fill="#ceefff" text-anchor="middle" font-size="13">{{bearings[i]}}</text>
+      <text :x="150+138*Math.sin(i*Math.PI/4)" :y="154-138*Math.cos(i*Math.PI/4)" fill="#102a43" text-anchor="middle" font-size="13">{{bearings[i]}}</text>
      </g>
-     <path v-if="wind" :transform="'rotate('+wind.direction+' 150 150)'" d="M150 30L159 54L150 49L141 54Z M150 47V91" stroke="#ffe9ae" fill="#ffcc73" stroke-width="2"/>
-     <circle cx="150" cy="150" r="57" fill="#102d43" stroke="#2e7a8f"/>
-     <text x="150" y="145" text-anchor="middle" fill="#6be8fd" font-size="26" font-weight="bold">{{fixed(wind?.speed??null,2)}}</text>
-     <text x="150" y="170" fill="#d9f5ff" font-size="14" text-anchor="middle">m/s · {{directionName}}</text>
+     <path v-if="wind" :transform="'rotate('+wind.direction+' 150 150)'" d="M150 30L159 54L150 49L141 54Z M150 47V91" stroke="#866f2b" fill="#956a03" stroke-width="2"/>
+     <circle cx="150" cy="150" r="57" fill="#f3f6fa" stroke="#2e7a8f"/>
+     <text x="150" y="145" text-anchor="middle" fill="#0d7e8e" font-size="26" font-weight="bold">{{fixed(wind?.speed??null,2)}}</text>
+     <text x="150" y="170" fill="#102a43" font-size="14" text-anchor="middle">m/s · {{directionName}}</text>
     </svg>
    </div>
    <p>金色指针为当前来向，青色扇区为各方向相对频次。</p>
@@ -227,12 +227,12 @@ const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:
     <div><strong>{{val(kw)}} <small>{{unit}}</small></strong>
      <p>转速 · 辅助估算</p><b>{{fixed(wind?.rpm??null)}} rpm</b></div>
     <svg viewBox="0 0 210 180" aria-label="风轮示意">
-     <path d="M1 166Q49 137 105 155T209 139V180H1" fill="#19556a"/>
-     <path d="M1 172Q62 178 148 146T210 156V180H1" fill="#1e425f"/>
-     <path d="M101 70L99 163L111 163L107 70Z" fill="#92d2e6"/>
+     <path d="M1 166Q49 137 105 155T209 139V180H1" fill="#e4edf6"/>
+     <path d="M1 172Q62 178 148 146T210 156V180H1" fill="#e4edf6"/>
+     <path d="M101 70L99 163L111 163L107 70Z" fill="#2e7b90"/>
      <g class="rotor" :style="{animationDuration:wind?60/wind.rpm+'s':'0s',animationPlayState:wind&&live?'running':'paused'}">
-      <path v-for="i in 3" :key="i" :transform="'rotate('+120*i+' 105 70)'" d="M102 69L99 52L105 3Q109 1 108 40L107 68Z" fill="#c7f5ff"/>
-     </g><circle cx="105" cy="70" r="6" fill="#44dce9" stroke="#eaffff" stroke-width="3"/>
+      <path v-for="i in 3" :key="i" :transform="'rotate('+120*i+' 105 70)'" d="M102 69L99 52L105 3Q109 1 108 40L107 68Z" fill="#102a43"/>
+     </g><circle cx="105" cy="70" r="6" fill="#0e7f88" stroke="#566f86" stroke-width="3"/>
     </svg>
    </div>
    <div class="pair">
@@ -271,7 +271,7 @@ const branches=computed(()=>(meters.value?["工艺用电","充电","空压机"]:
    <ParkBranches v-if="meters" :frames="frames" :metric="0"/>
    <template v-else><h3>三相运行 <small>辅助估算 · 相电压</small></h3>
    <div class="phases">
-    <div v-for="(tag,i) in ['A','B','C']" :key="tag" :style="{'--phase':['#ffcc72','#70efc0','#ff907e'][i]}">
+    <div v-for="(tag,i) in ['A','B','C']" :key="tag" :style="{'--phase':['#966a04','#008360','#c34b3a'][i]}">
       <b>{{tag}}</b><span>{{fixed(pf?.phases[i]?.v??null)}} V</span>
       <span class="amp"><i v-if="pf" :style="{width:100*pf.phases[i]!.amps/Math.max(1,...pf.phases.map(x=>x.amps))+'%'}"/></span>
       <span>{{fixed(pf?.phases[i]?.amps??null)}} A</span>

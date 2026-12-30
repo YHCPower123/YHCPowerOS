@@ -250,23 +250,23 @@ function remove(kind:'plant'|'product'|'stage'){
 .line label{flex:1 1 225px;max-width:340px}
 .line input,.line select,.recipe header input{flex:1;min-width:74px;width:120px}
 .line label:nth-child(2){margin-left:7px}
-.recipe input,.recipe select{background:#fff;color:#173753;border:1px solid #bfd2e2;font:inherit;height:34px;border-radius:6px;padding:5px 8px;min-width:0}
+.recipe input,.recipe select{background:#fff;color:#173753;border:1px solid #b9cadb;font:inherit;height:34px;border-radius:6px;padding:5px 8px;min-width:0}
 .recipe select{cursor:pointer}
 .recipe input:focus,.recipe select:focus{outline:2px solid #147dba;outline-offset:1px}
 .recipe button{cursor:pointer;padding:6px 10px;border:1px solid #bfd7ec;border-radius:6px;color:#0666a3;background:#f5faff;font:inherit;min-height:32px}
 .recipe button:disabled{cursor:default;opacity:.38}
 .recipe button:enabled:hover{background:#def1ff}
 .recipe button.minor{background:transparent;color:#8f5151;border-color:transparent;font-size:13px}
-.recipe .warn{padding:10px;color:#8f4604;background:#fff1d5;border-radius:8px;margin-top:12px}
+.recipe .warn{padding:10px;color:#8f4604;background:#fff6e5;border-radius:8px;margin-top:12px}
 .supply-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
 .recipe .supply-tabs button[aria-pressed=true]{background:#075d99;color:white;border-color:#075d99}
 .builder{display:grid;grid-template-columns:210px minmax(0,1fr)}
 .recipe aside,.detail{min-width:0;padding:18px}
 .recipe aside{background:#f2f7fc;border-right:1px solid #dce6ee}
 .recipe aside button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border-color:transparent;color:#23405e;margin-bottom:6px;padding:9px}
-.recipe aside button[aria-pressed=true]{background:white;border-color:#9dc6e8;color:#07559a;box-shadow:0 2px 6px #172e4b0d}
+.recipe aside button[aria-pressed=true]{background:white;border-color:#b9cadb;color:#07559a;box-shadow:0 2px 6px #102a4322}
 .recipe i{font:600 13px 'Segoe UI';color:white;background:#2278b9;border-radius:50%;padding:4px;min-width:26px;text-align:center}
-.recipe aside button:last-of-type{color:#086bb2;justify-content:center;border:1px dashed #8abfdf}
+.recipe aside button:last-of-type{color:#086bb2;justify-content:center;border:1px dashed #b9cadb}
 .recipe aside span{overflow-wrap:anywhere}
 .recipe aside small{display:block;margin-top:3px}
 .recipe h3{margin:0 auto 0 0;font-size:16px}
@@ -282,14 +282,14 @@ function remove(kind:'plant'|'product'|'stage'){
 .binding input,.binding select{width:100%}
 .recipe .binding p{margin:0;overflow-wrap:anywhere}
 .energy-header{background:#f0f9f6;border-color:#cae4db;color:#135d50}
-.recipe .energy-header button{background:#087466;border-color:#087466}
+.recipe .energy-header button{background:#087466;border-color:#087466;color:#fff}
 @container(max-width:830px){.bind-row,.rule-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:440px){.bind-row,.rule-row{grid-template-columns:1fr}}
 .counter-header,.counter-box{background:#eff8fb;border:1px solid #c6e2ef;color:#1b546c;border-radius:9px;padding:12px 15px;margin:10px 0}
 .counter-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .recipe .counter-header p,.recipe .counter-box p{margin:4px 0 0}
 .recipe .counter-header button{background:#08658a;color:white;border-color:#08658a}
-.recipe .counter-header button:enabled:hover{background:#084e73}
+.recipe .counter-header button:enabled:hover{background:#e4edf6}
 .counter-box label{display:grid;gap:6px;font-size:13px}
 .metrics.linked{grid-template-columns:repeat(2,minmax(0,1fr))}
 .machine{background:#f4f8fb;border:1px solid #d9e6ef;border-radius:9px;padding:12px;margin:12px 0}

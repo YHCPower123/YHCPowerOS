@@ -152,12 +152,12 @@ async function save(kind:'pdf'|'docx'){
  </dialog>
 </template>
 <style scoped>
-.report{border:0;border-radius:15px;width:min(1150px,96vw);max-width:96vw;height:94vh;max-height:94vh;background:#fff;color:#183750;padding:0;margin:auto;font:14px/1.55 'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 25px 100px #0115287a}
-.report::backdrop{background:#031426c9}
+.report{border:0;border-radius:15px;width:min(1150px,96vw);max-width:96vw;height:94vh;max-height:94vh;background:#fff;color:#183750;padding:0;margin:auto;font:14px/1.55 'Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 25px 100px #102a4322}
+.report::backdrop{background:#eef2f7}
 .report[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
 .report header,.report footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 26px}
-.report header{background:#0b2c47;color:white}.report header small{color:#88ded5}.report h2{font-size:21px;letter-spacing:.04em;margin:1px 0 0}
-.report button,.report select{font:inherit;height:36px;color:#143d58;background:white;border:1px solid #c0cfdb;border-radius:6px;padding:0 11px;text-align:left;white-space:nowrap;cursor:pointer}
+.report header{background:#f3f6fa;color:#102a43}.report header small{color:#09736b}.report h2{font-size:21px;letter-spacing:.04em;margin:1px 0 0}
+.report button,.report select{font:inherit;height:36px;color:#143d58;background:white;border:1px solid #b9cadb;border-radius:6px;padding:0 11px;text-align:left;white-space:nowrap;cursor:pointer}
 .report button:hover{background:#edf6fa}.report .primary,.report .primary:hover{background:#007965;color:white;border-color:#007965}
 .report button:disabled{opacity:.45;cursor:default}
 .report fieldset{min-width:0;margin:0;border:0;border-bottom:1px solid #dce5ee;padding:12px 26px;display:grid;grid-template-columns:1.1fr 1fr 2.8fr 1.25fr auto;align-items:end;gap:8px;max-height:26vh;overflow:auto;background:#f4f8fa}
@@ -187,7 +187,7 @@ async function save(kind:'pdf'|'docx'){
 .retention{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:2px 18px;color:#456479;font-size:12px}
 .retention strong{color:#95460e}
 .timeframe{grid-column:1/-1;display:flex;align-items:flex-end;gap:14px;font-size:13px;color:#456479;flex-wrap:wrap}
-.timeframe input{height:36px;padding:3px 7px;min-width:165px;border-radius:6px;border:1px solid #c0cfdb;color:#143d58;background:#fff;font:inherit;box-sizing:border-box}
+.timeframe input{height:36px;padding:3px 7px;min-width:165px;border-radius:6px;border:1px solid #b9cadb;color:#143d58;background:#fff;font:inherit;box-sizing:border-box}
 .timeframe small{font-size:12px;align-self:end;padding:7px;margin-left:auto}
 .modes{display:flex;margin-top:3px}
 .modes button{border-radius:0;text-align:center;min-width:48px;margin-left:-1px}

@@ -114,10 +114,10 @@ const units=(alternate:boolean)=>[0,1].map(j=>pointValue(undefined,index.value,j
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));background:#f3f7fa;padding:12px 14px;gap:12px;border-radius:8px;margin:14px 0 8px}
 .stats small,.stats strong{display:block}.stats small{color:#526b80}.stats strong{margin-top:5px;font-size:.91rem;font-variant-numeric:tabular-nums;color:#173650}
 .auto b{display:inline-block;margin-left:9px;font-weight:600}
-.auto[aria-checked=true]{background:#e6f6f0;color:#05634b;border-color:#acdccc}
+.auto[aria-checked=true]{background:#e6f6f0;color:#05634b;border-color:#a1d0c0}
 .collector [role=alert]{color:#a03a19}
 .aux{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;padding:14px;border:1px solid #cedeeb;border-radius:10px;margin:14px 0 8px;font-size:13px}
-.aux input[type=number]{width:85px;padding:6px;border:1px solid #b6cada;border-radius:5px}
+.aux input[type=number]{width:85px;padding:6px;border:1px solid #b9cadb;border-radius:5px}
 .aux p{flex-basis:100%;margin:0;color:#50697e}
 .setup{container-type:inline-size;font-size:.92rem;line-height:1.55;color:#183751}
 .source,.grid{background:white;border:1px solid #d9e5f1;border-radius:12px;overflow:hidden}
@@ -131,7 +131,7 @@ p{font-size:.87rem;color:#506b82;margin:9px 0 0;overflow-wrap:anywhere}
 .feedback{flex-basis:100%;margin:0;color:#165d93}
 button,input,select{font:inherit;color:inherit;background:white;border:1px solid #c8d8e5;border-radius:7px;padding:8px;min-width:0;max-width:100%;box-sizing:border-box}
 button{cursor:pointer}button:hover:enabled,.devices button[aria-pressed=true]{background:#e9f4ff;color:#075aab}
-button:disabled{opacity:.53;cursor:default}button.go{background:#0964ae;color:white}button.go:hover:enabled{background:#075493;color:white}
+button:disabled{opacity:.53;cursor:default}button.go{background:#0964ae;color:white}button.go:hover:enabled{background:#e4edf6;color:#102a43}
 .grid{display:grid;grid-template-columns: minmax(155px,28%) minmax(0,1fr)}
 .devices,.spec{padding:20px;min-width:0}.devices{border-right:1px solid #dce5ed;background:#fbfdff;padding:20px 12px}
 .devices button{width:100%;background:none;border:0;border-radius:6px;margin-top:3px}

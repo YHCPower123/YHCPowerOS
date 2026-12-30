@@ -10,12 +10,12 @@ import {gridFactor, type Series} from './parkMetrics'
 // first one in the window. Delivery and disk batch lengths are independent.
 export const Charge=10, Discharge=11, PurchasedCarbon=12
 export const columns=[...groups.map((c,i)=>({...c,name:i===2?'储能净放电':c.name})),
- {name:'储能充电',color:'#94baff',unit:'kW'},
- {name:'储能放电',color:'#55e1bd',unit:'kW'},
- {name:'购电排放',color:'#70e5ac',unit:'kgCO₂/h'}]
+ {name:'储能充电',color:'#4971bb',unit:'kW'},
+ {name:'储能放电',color:'#108169',unit:'kW'},
+ {name:'购电排放',color:'#028254',unit:'kgCO₂/h'}]
 export const volume=(key:number)=>key===3?'%':columns[key]!.unit==='kW'?'kWh':columns[key]!.unit.replace('/h','')
 export const plantTabs=[0,1,2,3,4,6,10,12,13]
-export const pointColors=['#6de8d0','#ffc16a','#5abfff','#bf9bff','#ff9caa']
+export const pointColors=['#03816f','#9d6802','#0779b1','#865dc7','#b95063']
 export type MeterFrame={
  factors?:Factor[], labels:string[], selected:number, rows:number[][], rates:number[], amounts:number[], all:number[], totals:number[], pointAmounts:number[][]
 }

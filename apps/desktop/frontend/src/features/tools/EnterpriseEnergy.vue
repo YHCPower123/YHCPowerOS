@@ -224,9 +224,9 @@ const preview=computed(()=>{
 </section>
 </template>
 <style scoped>
-.profile{color:#183754;min-width:0}.links section{margin-top:10px}.links section button{display:grid;grid-template-columns:minmax(0,2fr) 1fr 2fr;gap:10px;width:100%;margin-top:6px;text-align:left;align-items:center}.links button[aria-pressed=true] small{color:#dcefff}.profile header,.heading,.reading,.sample,.local{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-.profile header{background:#103959;color:white;padding:20px 22px;border-radius:14px 14px 0 0}
-.profile h2,.profile h3{margin:0 0 6px;font-size:18px;overflow-wrap:anywhere}.profile h2{font-size:21px}.profile small{font-size:13px;color:#597087}.profile header small{color:#c8e8fa}
+.profile{color:#183754;min-width:0}.links section{margin-top:10px}.links section button{display:grid;grid-template-columns:minmax(0,2fr) 1fr 2fr;gap:10px;width:100%;margin-top:6px;text-align:left;align-items:center}.links button[aria-pressed=true] small{color:#102a43}.profile header,.heading,.reading,.sample,.local{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.profile header{background:#e4edf6;color:#102a43;padding:20px 22px;border-radius:14px 14px 0 0}
+.profile h2,.profile h3{margin:0 0 6px;font-size:18px;overflow-wrap:anywhere}.profile h2{font-size:21px}.profile small{font-size:13px;color:#597087}.profile header small{color:#2b465f}
 .profile button,.profile input,.profile select{border:1px solid #caddea;border-radius:8px;min-height:36px;background:white;color:#115c99;font:inherit;padding:7px 13px;max-width:100%}
 .profile button{cursor:pointer}.profile button[aria-pressed=true]{background:#1168aa;color:white}
 .profile nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;background:#e8f2fa;padding:9px;border-radius:0 0 12px 12px}

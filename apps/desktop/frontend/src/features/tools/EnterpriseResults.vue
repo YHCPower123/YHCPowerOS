@@ -81,14 +81,14 @@ async function save(kind:'pdf'|'docx'){
  </section>
 </template>
 <style scoped>
-.org-box{border:1px solid #28526b;border-radius:9px;background:#102841;color:#aecade;padding:14px 18px;font-size:13px;margin:10px 0}
-.org-box article{border-top:1px solid #32516a;margin-top:10px;padding:10px 0}
-.org-box strong,.org-box b{color:#edf8ff;font-size:15px}
+.org-box{border:1px solid #b9cadb;border-radius:9px;background:#ffffff;color:#566f86;padding:14px 18px;font-size:13px;margin:10px 0}
+.org-box article{border-top:1px solid #b9cadb;margin-top:10px;padding:10px 0}
+.org-box strong,.org-box b{color:#102a43;font-size:15px}
 .org-line,.org-stats{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
 .org-line>:first-child{margin-right:auto}
-.org-box button{background:#135071;border:1px solid #287995;color:#a9f9ef;padding:5px 12px;border-radius:5px;cursor:pointer}
+.org-box button{background:#e4edf6;border:1px solid #287995;color:#00736b;padding:5px 12px;border-radius:5px;cursor:pointer}
 .org-stats{margin:10px 0;justify-content:space-between}
-.org-stats b{display:block;color:#55e4cb;font-variant-numeric:tabular-nums;margin-top:4px}
-.org-box small{font-size:12px;color:#ffce82}
-.org-box .org-doc{padding:12px 18px;background:#0b2034;line-height:1.6}
+.org-stats b{display:block;color:#067464;font-variant-numeric:tabular-nums;margin-top:4px}
+.org-box small{font-size:12px;color:#795200}
+.org-box .org-doc{padding:12px 18px;background:#ffffff;line-height:1.6}
 </style>

@@ -11,23 +11,27 @@ const SAMPLE:&[(&str,&[u8])]=&[
     ("model.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/model.py")),
     ("facility.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/facility.py")),
     ("receiver.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/receiver.py")),
+    ("sample_sites.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/sample_sites.py")),
     ("public_campus.py",include_bytes!("../../../../../services/platform-api/src/yhcpower_platform/energy_fleet/public_campus.py")),
     ("public-4.dat.gz",include_bytes!(concat!(env!("OUT_DIR"),"/energy-sample-public-4.dat.gz"))),
     ("reference.gz",include_bytes!(concat!(env!("OUT_DIR"),"/energy-sample-reference.gz"))),
+    ("sites.gz",include_bytes!(concat!(env!("OUT_DIR"),"/energy-sample-sites.gz"))),
 ];
 
 #[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
-const CURVES:[(&str,&str);2]=[
+const CURVES:[(&str,&str);3]=[
     ("public-4.dat.gz","e0e57aa21f3995dd080c139d83202f78afc64cdfd99557e53c707760db28b3aa"),
     ("reference.gz","0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a"),
+    ("sites.gz","b7da9fcaa0c6fe1fd1e080983fc083c7317fafb46fd618bdff2c942c0377c190"),
 ];
 
 // A self-hosted website decides whether its installer carries the curves (site.rs).
+// One that has not added the example stations yet (sites.gz) keeps the first two examples.
 #[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
 fn site_sample()->Option<Vec<(&'static str,Vec<u8>)>>{
     let folder=crate::site::data("energy-sample")?;
     CURVES.iter().map(|(name,digest)|{
-        let bytes=fs::read(folder.join(name)).ok()?;
+        let bytes=match fs::read(folder.join(name)){Err(_) if *name=="sites.gz"=>return Some((*name,Vec::new())),read=>read.ok()?};
         (format!("{:x}",Sha256::digest(&bytes))==*digest).then_some((*name,bytes))
     }).collect()
 }
@@ -36,6 +40,25 @@ fn site_sample()->Option<Vec<(&'static str,Vec<u8>)>>{
 fn has_sample()->bool{SAMPLE.iter().all(|(_,bytes)|!bytes.is_empty())||site_sample().is_some()}
 #[cfg(not(all(feature="product-https",not(feature="local-daily-designs"))))]
 fn has_sample()->bool{true}
+
+// The equipment of the example stations comes with their curves, so a copy without sites.gz knows nothing about them.
+#[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
+fn station_specs()->&'static std::collections::BTreeMap<String,Value>{
+    #[derive(serde::Deserialize)]
+    struct Stations{#[serde(default)]specs:std::collections::BTreeMap<String,Value>}
+    static SPECS:std::sync::OnceLock<std::collections::BTreeMap<String,Value>>=std::sync::OnceLock::new();
+    SPECS.get_or_init(||{
+        let compiled=SAMPLE.iter().find(|(name,_)|*name=="sites.gz").map_or(&[][..],|(_,bytes)|*bytes).to_vec();
+        let bytes=if compiled.is_empty(){site_sample().and_then(|files|files.into_iter().find(|(name,_)|*name=="sites.gz")).map(|(_,bytes)|bytes).unwrap_or_default()}else{compiled};
+        if bytes.is_empty(){return Default::default()}
+        serde_json::from_reader::<_,Stations>(std::io::BufReader::new(flate2::read::GzDecoder::new(bytes.as_slice()))).map(|v|v.specs).unwrap_or_default()
+    })
+}
+#[cfg(not(all(feature="product-https",not(feature="local-daily-designs"))))]
+fn station_specs()->&'static std::collections::BTreeMap<String,Value>{
+    static NONE:std::collections::BTreeMap<String,Value>=std::collections::BTreeMap::new();
+    &NONE
+}
 
 #[cfg(all(feature="product-https",not(feature="local-daily-designs")))]
 fn stage_sample(folder:&Path)->Result<()>{
@@ -343,6 +366,7 @@ pub(super) fn handle(lab:&Lab,op:&str,arg:&Value)->Result<Value>{
         sites.push(json!({"plan":plan,"period":period,"streamPlan":current,"park":r.get::<_,String>(1)?,"name":r.get::<_,String>(2)?,
             "labels":labels,"state":r.get::<_,String>(4)?}));
         let entry=sites.last_mut().ok_or("catalog")?;
+        if let Some(spec)=station_specs().get(&key){entry["spec"]=spec.clone();}
         entry["siteKey"]=json!(key);
         entry["collecting"]=json!(collecting);
         entry["stoppedAt"]=json!(halted);

@@ -81,21 +81,21 @@ function range(l:TimeReport['lines'][number]){
 <style scoped>
 .matrix{display:flex;flex-direction:column;gap:9px;min-width:0;flex:1}
 .caption,.times,.modes{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-strong{font-size:15px}.caption span,small,.times{font-size:12px;color:#a7c2d7}
-.caption .alert,.alert,.up{color:#ffbe79}.caption .alert,.modes,.drill button{margin-left:auto}.down{color:#66dfc8}
-.scroll{overflow:auto;border:1px solid #29455d;border-radius:10px;max-height:clamp(171px,27vh,340px);scrollbar-color:#41627c transparent;scrollbar-width:thin}
-table{width:100%;border-spacing:0;text-align:right;white-space:nowrap;background:#0b2034;font-size:13px}
-th,td{padding:6px 10px;border-bottom:1px solid #1d3850}td:nth-child(3n){border-left:1px solid #244058}
-th{position:sticky;top:0;background:#143550;font-weight:500;color:#d0e5f5;z-index:1}
-td:first-child,th:first-child{position:sticky;left:0;text-align:left}td:first-child{background:#0e263d}th:first-child{z-index:2}
-tr:hover td,tr.selected td{background-color:#11384b}tbody tr:last-child td{border-bottom:none}
+strong{font-size:15px}.caption span,small,.times{font-size:12px;color:#566f86}
+.caption .alert,.alert,.up{color:#814d01}.caption .alert,.modes,.drill button{margin-left:auto}.down{color:#0a7364}
+.scroll{overflow:auto;border:1px solid #dbe5ee;border-radius:10px;max-height:clamp(171px,27vh,340px);scrollbar-color:#41627c transparent;scrollbar-width:thin}
+table{width:100%;border-spacing:0;text-align:right;white-space:nowrap;background:#ffffff;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid #dbe5ee}td:nth-child(3n){border-left:1px solid #dbe5ee}
+th{position:sticky;top:0;background:#f3f6fa;font-weight:500;color:#2b465f;z-index:1}
+td:first-child,th:first-child{position:sticky;left:0;text-align:left}td:first-child{background:#ffffff}th:first-child{z-index:2}
+tr:hover td,tr.selected td{background-color:#f3f6fa}tbody tr:last-child td{border-bottom:none}
 td small{display:block;line-height:1.5}td b{font-weight:600;font-size:14px}
-button,select{color:#c7dfef;font:inherit;font-size:13px;background:#102941;border-radius:7px;border:1px solid #2c4b64;padding:5px 10px;cursor:pointer}
-button:hover,select:hover,button[aria-pressed=true]{background:#133f49;color:#7cf3dd;border-color:#367f7e}
+button,select{color:#2b465f;font:inherit;font-size:13px;background:#ffffff;border-radius:7px;border:1px solid #b9cadb;padding:5px 10px;cursor:pointer}
+button:hover,select:hover,button[aria-pressed=true]{background:#e4edf6;color:#0c7365;border-color:#8bd3d2}
 .name{display:block;padding:0 5px 0 9px;white-space:normal;overflow-wrap:anywhere;min-width:165px;text-align:left;border:0;border-left:3px solid var(--tone);border-radius:0;color:var(--tone);background:transparent}
 .name:hover b{text-decoration:underline}.name small{margin-top:1px}
-.times{justify-content:space-between;gap:4px 9px}.times b{font-weight:500;color:#e1f1fb;margin-right:3px}
-.drill,.graph{margin-top:3px}.graph{border:1px solid #27435d;background:linear-gradient(115deg,#0e2a42,#0a1c31);border-radius:11px;padding:10px 16px}
+.times{justify-content:space-between;gap:4px 9px}.times b{font-weight:500;color:#102a43;margin-right:3px}
+.drill,.graph{margin-top:3px}.graph{border:1px solid #dbe5ee;background:linear-gradient(115deg,#f3f6fa,#ffffff);border-radius:11px;padding:10px 16px}
 .graph .caption,.drill .caption{margin-bottom:9px}.modes{gap:4px}.note{line-height:1.5}
 @media(max-height:850px){.graph :deep(.plot){height:132px}.matrix{gap:7px}.graph{padding-block:7px}}
 </style>

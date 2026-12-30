@@ -18,7 +18,7 @@ const lines=computed(()=>{
   <div class="rail">
    <div class="choices">
     <button v-for="l in lines" type="button" :key="l.i" :data-pick="l.i" :aria-pressed="l.i===sample.selected" @click="emit('pick',l.i)">
-     <i :style="{background:l.i<0?'#63ffda':pointColors[l.i%pointColors.length]}"/>{{l.label}}
+     <i :style="{background:l.i<0?'#0c957c':pointColors[l.i%pointColors.length]}"/>{{l.label}}
     </button>
    </div>
    <div class="actions">
@@ -44,29 +44,29 @@ const lines=computed(()=>{
  </div>
 </template>
 <style scoped>
-.meter-rollup{min-width:0;border:1px solid #284762;border-radius:10px;background:linear-gradient(100deg,#0e2a42,#0b1a30);overflow:hidden;color:#c0d6e8;font-size:clamp(12px,.86cqw,16px)}
+.meter-rollup{min-width:0;border:1px solid #dbe5ee;border-radius:10px;background:linear-gradient(100deg,#f3f6fa,#ffffff);overflow:hidden;color:#2b465f;font-size:clamp(12px,.86cqw,16px)}
 .rail,.choices,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-.rail{justify-content:space-between;padding:6px 10px;border-bottom:1px solid #2b455b}
+.rail{justify-content:space-between;padding:6px 10px;border-bottom:1px solid #dbe5ee}
 .meter-rollup button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;white-space:nowrap;padding:0}
 .rail button{padding:4px 10px;border-radius:5px}
-.rail button[aria-pressed=true]{background:#15465b;color:#9cfff0;box-shadow:inset 0 0 0 1px #227a81}
-.rail button:hover,tbody tr:hover{background:#16435d}
+.rail button[aria-pressed=true]{background:#e4edf6;color:#077368;box-shadow:inset 0 0 0 1px #227a81}
+.rail button:hover,tbody tr:hover{background:#e4edf6}
 .choices i{display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 2px 0}
 .scroll{overflow:auto;max-height:280px;scrollbar-width:thin;scrollbar-gutter:stable}
 .name-col{width:8.4em}
 table{table-layout:fixed;min-width:82em;border-collapse:separate;border-spacing:0;width:100%;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.32}
 td{font-family:Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums;letter-spacing:0}
-td,th{padding:.28em .42em;border-bottom:1px solid #203b51;font-weight:500}
-th:first-child{position:sticky;z-index:1;left:0;background:#0d253d;text-align:left;padding-left:14px}
-thead th{font-size:.93em;color:#b3cde1}
+td,th{padding:.28em .42em;border-bottom:1px solid #dbe5ee;font-weight:500}
+th:first-child{position:sticky;z-index:1;left:0;background:#ffffff;text-align:left;padding-left:14px}
+thead th{font-size:.93em;color:#566f86}
 thead th button{width:100%;text-align:right}
 tbody th button{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-thead th button:hover{color:#fff}
-thead small{display:block;font-size:.94em;color:#92b4cf}
+thead th button:hover{color:#102a43}
+thead small{display:block;font-size:.94em;color:#48658b}
 tbody tr{cursor:pointer}
 tbody tr:last-child>*{border-bottom:0}
-.total>*{background:#12394c!important;color:#7af5e3;font-weight:700;font-size:1.08em}
-.chosen:not(.total)>*{color:white;background:#19354c}
-.chosen th{box-shadow:inset 3px 0 #61e8d2}
-.hot{background:#2e70962b;color:#ffdb91!important}
+.total>*{background:#f3f6fa!important;color:#017368;font-weight:700;font-size:1.08em}
+.chosen:not(.total)>*{color:#102a43;background:#f3f6fa}
+.chosen th{box-shadow:inset 3px 0 #0d64b8}
+.hot{background:#e3effb;color:#0d64b8!important}
 </style>

@@ -31,8 +31,8 @@ fn basic_knowledge_bundle(){
  fs::write(std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("knowledge-basic-media.zip"),media).expect("Stage protected basic media");
 }
 
-// Curves of the two example sites on the energy page. Base data, kept out of Git:
-// YHC_ENERGY_SAMPLE_DIR names the folder that holds both files.
+// Curves of the example sites on the energy page. Base data, kept out of Git:
+// YHC_ENERGY_SAMPLE_DIR names the folder that holds the three files.
 fn energy_sample(){
  println!("cargo:rerun-if-env-changed=YHC_ENERGY_SAMPLE_DIR");
  let folder=std::env::var_os("YHC_ENERGY_SAMPLE_DIR").map(std::path::PathBuf::from);
@@ -42,7 +42,8 @@ fn energy_sample(){
   println!("cargo:warning=YHC_ENERGY_SAMPLE_DIR is not set: the energy page will have no example readings");
  }
  for (name,digest) in [("public-4.dat.gz","e0e57aa21f3995dd080c139d83202f78afc64cdfd99557e53c707760db28b3aa"),
-  ("reference.gz","0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a")]{
+  ("reference.gz","0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a"),
+  ("sites.gz","b7da9fcaa0c6fe1fd1e080983fc083c7317fafb46fd618bdff2c942c0377c190")]{
   let bytes=folder.as_ref().map(|dir|{
    let path=dir.join(name);let bytes=fs::read(&path).unwrap_or_else(|e|panic!("read {}: {e}",path.display()));
    assert_eq!(sha(&bytes),digest,"example energy data changed: {name}");println!("cargo:rerun-if-changed={}",path.display());bytes

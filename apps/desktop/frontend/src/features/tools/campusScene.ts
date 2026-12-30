@@ -15,7 +15,7 @@ export function campusScene(T:any,parts:DeviceParts){
  const sun=new T.DirectionalLight(0xfff4e5,2.45);
  sun.position.set(24,68,42);
  const rim=new T.DirectionalLight(0x79d6ff,1.6);rim.position.set(-25,16,-40);
- scene.add(objects,new T.HemisphereLight(0xd6f3ff,0x687c9d,1.79),sun,rim);
+ scene.add(objects,new T.HemisphereLight(0xd6f3ff,0xa9b8c8,1.9),sun,rim);
  const shapes:Record<string,any>={box:new T.BoxGeometry(),tank:new T.CylinderGeometry(.5,.5,1,20),pine:new T.ConeGeometry(.5,1,7)};
  const batches=new Map<string,Placement[]>(), ids=new Map<any,number[]>();
  function part(id:number,color:string,p:XYZ,size:XYZ,shape='box',rotation=0){
@@ -25,14 +25,14 @@ export function campusScene(T:any,parts:DeviceParts){
  }
  const box=(id:number,c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>part(id,c,[x,y,z],[w,h,d]);
  const light='#d3e4e9',glass='#1a587e',navy='#1b324b',steel='#849cb0';
- box(-1,'#0d253e',0,-2,0,106,2.8,56);
- box(-1,'!#227389',0,-.7,0,105.6,.22,55.6);
- box(-1,'#355267',0,-.34,0,105,.64,55);
- box(-1,'#203248',0,0,1,105,.05,8);
+ box(-1,'#c3d2df',0,-2,0,106,2.8,56);
+ box(-1,'!#5aa3d6',0,-.7,0,105.6,.22,55.6);
+ box(-1,'#cfdde3',0,-.34,0,105,.64,55);
+ box(-1,'#8b9cac',0,0,1,105,.05,8);
  for(let i=-50;i<=50;i+=4)box(-1,steel,i,.05,2.7,2,.03,.13);
- for(const z of [-3,5,-25,25])box(-1,'#86acbc',0,.06,z,104,.1,.2);
+ for(const z of [-3,5,-25,25])box(-1,'#ffffff',0,.06,z,104,.1,.2);
  for(const x of [-50,-23,8,25,41]){
-  box(-1,'#203248',x,.01,0,3,.05,50);
+  box(-1,'#8b9cac',x,.01,0,3,.05,50);
   for(let j=-24;j<=24;j+=4)box(-1,steel,x,.05,j,.08,.04,1.3);
  }
  for(let i=-49;i<=49;i+=3.3){
@@ -129,12 +129,12 @@ export function campusScene(T:any,parts:DeviceParts){
   const tube=new T.Mesh(new T.TubeGeometry(path,Math.ceil(length*2),.155,6,false),new T.MeshBasicMaterial({color}));
   scene.add(tube);
   const count=Math.max(1,Math.ceil(length/7));
-  const tips=new T.InstancedMesh(new T.ConeGeometry(.53,1.55,8),new T.MeshBasicMaterial({color:0xf0ffff}),count);
+  const tips=new T.InstancedMesh(new T.ConeGeometry(.53,1.55,8),new T.MeshBasicMaterial({color:0xffffff}),count);
   tips.frustumCulled=false;scene.add(tips);
   tracks.push({id,path,length,tube,tips,color});
  }
  for(const r of [1.1,1.6,2.15]){
-  const ring=new T.Mesh(new T.TorusGeometry(r,.09,6,36),new T.MeshBasicMaterial({color:0x6fffee}));
+  const ring=new T.Mesh(new T.TorusGeometry(r,.09,6,36),new T.MeshBasicMaterial({color:0x0d64b8}));
   ring.rotation.x=Math.PI/2;ring.position.set(0,.84,1);scene.add(ring);
  }
  for(const [k,items] of batches){
@@ -144,7 +144,7 @@ export function campusScene(T:any,parts:DeviceParts){
   items.forEach(({p,size,rotation},i)=>{tmp.position.set(...p);tmp.scale.set(...size);tmp.rotation.y=rotation;tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix)});
   ids.set(mesh,items.map(x=>x.id));objects.add(mesh);
  }
- const ground=new T.GridHelper(500,120,0x285072,0x244963);
+ const ground=new T.GridHelper(500,120,0xb9cadb,0xcbd8e4);
  ground.position.y=-3.3;ground.material.transparent=true;ground.material.opacity=.34;scene.add(ground);
  return {scene,objects,ids,tracks,rotors};
 }

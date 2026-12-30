@@ -54,10 +54,12 @@ UPDATE = "/api/v2/desktop-update"
 STARTER, WHOLE = "/api/v2/desktop-setup", "/api/v2/desktop-package"  # SiteStarter.cs asks for the second
 WITH_DATA = (0, 1, 99)  # Older programs refuse a package with data,
 WITH_BRANDS = (0, 2, 23)  # and older ones example projects and the key for OEM brands.
-# The curves behind the two example sites on the energy page. They are not part of the public program: the owner adds
+# The curves behind the example sites on the energy page. They are not part of the public program: the owner adds
 # them once. The desktop checks the same values (build.rs).
 SAMPLE = {"public-4.dat.gz": "e0e57aa21f3995dd080c139d83202f78afc64cdfd99557e53c707760db28b3aa",
           "reference.gz": "0cec958d370e34a4d322da4017a9b25f1170bf405488db6aceb610f6f3370c6a"}
+# The curves of the example stations came later: a site without them packs the first two examples only.
+STATIONS = {"sites.gz": "b7da9fcaa0c6fe1fd1e080983fc083c7317fafb46fd618bdff2c942c0377c190"}
 # The four example projects, added once like the curves. The desktop checks the same value (bundled_projects.rs).
 EXAMPLES = {"projects.sqlite3": "ef4aa2d17767afee7e6aff2cab52a1de01b4015322066068f1e43faa58e5745f"}
 LANGUAGES = ({"code": "zh-CN", "name": "中文", "ready": True}, {"code": "en", "name": "英文", "ready": False},
@@ -288,10 +290,15 @@ class DesktopPackages:
 
     def sample(self) -> dict[str, Path] | None:
         files = {name: self.base / "sample" / name for name in SAMPLE} if self.base else {}
-        return files if files and all(path.is_file() for path in files.values()) else None
+        if not files or not all(path.is_file() for path in files.values()):
+            return None
+        return {**files, **{name: self.base / "sample" / name for name in STATIONS if self.stations()}}
+
+    def stations(self) -> bool:
+        return bool(self.base) and all((self.base / "sample" / name).is_file() for name in STATIONS)
 
     def add_sample(self, name: str, content: bytes) -> None:
-        if hashlib.sha256(content).hexdigest() != {**SAMPLE, **EXAMPLES}[name]:
+        if hashlib.sha256(content).hexdigest() != {**SAMPLE, **STATIONS, **EXAMPLES}[name]:
             raise HTTPException(422, "DESKTOP_SAMPLE_INVALID")
         folder = self.base / "sample"
         folder.mkdir(exist_ok=True)
@@ -649,7 +656,7 @@ class DesktopWork:
                     "previous": show(self.packages.find(state, published.get("previous"))), "job": job,
                     "starter": self._shown_starter(),
                     "packages": [show(row) for row in state["packages"] if self.packages.find(state, row["id"])], "keep": state["keep"], "space": self.packages.space(state),
-                    "signing": signing, "options": state["options"], "sampleReady": self.packages.sample() is not None, "examplesReady": self.packages.examples() is not None,
+                    "signing": signing, "options": state["options"], "sampleReady": self.packages.sample() is not None, "stationsReady": self.packages.stations(), "examplesReady": self.packages.examples() is not None,
                     "automatic": "OFF" if not state["automatic"] else "ON" if published.get("userId") and not published.get("held") else "WAITING"}}
 
 
@@ -792,7 +799,7 @@ def create_client_programs_router(updater_folder: str | None, desktop_folder: st
         return await whole()
 
     @router.put("/desktop/sample/{name}")
-    async def add_sample(request: Request, name: Literal[(*SAMPLE, *EXAMPLES)]):
+    async def add_sample(request: Request, name: Literal[(*SAMPLE, *STATIONS, *EXAMPLES)]):
         person_of(request)
         if packages.base is None:
             raise HTTPException(503, "DESKTOP_NOT_AVAILABLE_HERE")

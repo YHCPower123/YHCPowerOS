@@ -34,6 +34,7 @@ import {owner} from './energyOwner'
 import {devicesOf,summary,targetOf,type Summary} from './projectState'
 import CollectSwitch from './CollectSwitch.vue'
 import ModeMenu from './ModeMenu.vue'
+import {hasLoad,learnSamples} from './operations'
 import {discover,changeProject,parkOwner,modeOf,withSamples,type Mode, listings, saved, membersOf, combined} from './campusDirectory'
 import type {Station} from './plantReceiver'
 import {parkNavigationHost} from './parkNavigation'
@@ -116,6 +117,7 @@ async function poll(){
  try{
   const result=await invoke<Receiver>('energy_collector_control',{op:'plant_status',arg:afterPreview(receiver.value)})
   if(!disposed&&!local.value&&key===turn){
+   learnSamples(result?.sites??[])
    receiver.value=result?.sites?keepLast(receiver.value,joinPreview(receiver.value,observeReceipt(receiver.value,result,Date.now()/1000))):undefined
    fault.value=false
    // A project that a reader found becomes one that can be named, put into a park and removed.
@@ -206,6 +208,11 @@ function history(){
   requested.value={deviceIds}
   historyVisible.value=true
  }else openFactoryHistory()
+}
+/** From one device: its own points, or the metering point that a sample device belongs to. */
+function deviceHistory(meter:number|undefined,device:string){
+ if(meter!=null&&site.value?.streamPlan!=null)openFactoryHistory(site.value.streamPlan,meter)
+ else{requested.value={deviceIds:[device]};historyVisible.value=true}
 }
 const productIndex=ref(0);
 watch(()=>config.value.production,(next,prev)=>{
@@ -337,12 +344,12 @@ function toggle(){
   <Teleport v-if="parkHost" :to="parkHost">
     <ParkNavigation :sites="menu" :campuses="directory.parks" :campus="campusId" :all="page==='all'||page==='new'" :current="site?.plan" :local-name="localName" @all="home" @switch="enter" @select="choose($event)" @create="create"/>
   </Teleport>
-  <div class="board" :style="{'--accent':palette[focus]||'#53e0dc'}">
+  <div class="board" :style="{'--accent':palette[focus]||'#0b9390'}">
     <header class="mast">
-     <div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path d="M18 2L33 10V26L18 34L3 26V10Z" stroke="#56dcfb" fill="#124667" stroke-width="2"/><path d="M20 4L9 21H17L15 32L28 14H19Z" fill="#62f4d5"/></svg>
+     <div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><path d="M18 2L33 10V26L18 34L3 26V10Z" stroke="#118fa7" fill="#e4edf6" stroke-width="2"/><path d="M20 4L9 21H17L15 32L28 14H19Z" fill="#00967e"/></svg>
        <div v-if="!site&&!outside"><b>{{ productName() }}</b><small>园区 01</small></div>
        <h1 v-else class="own" data-project-name>{{page==='all'?'全部项目':page==='new'?'新建':site!.name}}<small v-if="inside">{{sampled?'示例':campus?everyone.length+' 个项目':site!.cloudProject?'云端同步':'仅本机'}}</small></h1>
-       <ModeMenu v-if="project&&inside" :key="project.id" :mode="modeOf(project)" @pick="setMode"/></div>
+       <ModeMenu v-if="project&&inside&&hasLoad(project)" :key="project.id" :mode="modeOf(project)" @pick="setMode"/></div>
      <h1 v-if="viewing&&(!site||full)">{{operating?'新能源运维中心':focus<0?'园区能碳管理中心':(site?factoryLabels[focus]:titles[focus])+'运行大屏'}}</h1>
      <div class="signal"><CollectSwitch v-if="inside&&switches.length" :key="site!.plan" :targets="switches" :park="campus?.name" :label="campus?`${everyone.length} 个项目，${switches.filter(s=>s.on).length} 个在采集`:signal.label" :detail="signal.detail" :live="live" :error="signal.error" @changed="recheck"/>
        <span v-else-if="!outside" role="status" :class="{ok:live,error:signal.error}" :title="signal.detail"><i aria-hidden="true"/>{{signal.label}}</span>
@@ -376,7 +383,7 @@ function toggle(){
      <ProjectSetup v-if="project&&!operating" ref="form" part="accounting" :org="project" :receiver="receiver" @updated="receiver=keepLast(receiver,$event)"/></ProjectSettings>
     <template v-else-if="site&&operating&&project">
      <p v-if="frozen!==undefined" class="campus-blank" role="status" data-frozen>{{notice}}</p>
-     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="frozen||clock" :frozen="frozen||undefined" @configure="open('devices')" @setup="open('setup')"/>
+     <OperationsBoard :key="project.id" :org="project" :site="site" :live="live" :now="frozen||clock" :frozen="frozen||undefined" @configure="open('devices')" @setup="open('setup')" @history="deviceHistory"/>
     </template>
     <template v-else-if="site">
      <div class="scopebar factory" data-factory-scope>
@@ -445,20 +452,20 @@ function toggle(){
 <style scoped>
 @container(max-width:1000px){.signal time{display:none}}
 @container(max-width:590px){.mast .brand{display:flex}.brand>svg{display:none}}
-.campus-members{background:#0b223a;border:1px solid #224764;border-radius:9px;padding:4px 16px}
-.campus-members>div{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1.2fr 1.2fr auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #1d3b57}.campus-members>div:first-child{border-top:0}
-.board .campus-members .name{color:#eaf7ff;font-weight:600;justify-self:start}.campus-members i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.6em;background:#6d8698}
+.campus-members{background:#ffffff;border:1px solid #dbe5ee;border-radius:9px;padding:4px 16px}
+.campus-members>div{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1.2fr 1.2fr auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #dbe5ee}.campus-members>div:first-child{border-top:0}
+.board .campus-members .name{color:#102a43;font-weight:600;justify-self:start}.campus-members i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.6em;background:#6d8698}
 .campus-members i.on{background:#2fbf7f}.campus-members i.warn{background:#fab219}
 .brand .own{position:static;transform:none;font-size:clamp(18px,1.6cqw,32px);letter-spacing:.03em;display:flex;align-items:baseline;gap:.6em}.brand .own:before,.brand .own:after{display:none}.brand .own small{font-size:.6em;font-weight:400;letter-spacing:0;text-shadow:none}
-.pages{display:flex;flex-wrap:wrap;gap:.2em 1.4em;border-bottom:1px solid #213954}
-.board .pages button{padding:.6em .2em;color:#a9c3d6;border-radius:0;border-bottom:2px solid transparent;font-size:1.06em}.board .pages button:hover{background:none;color:#fff}
-.board .pages [aria-current]{color:#fff;font-weight:600;border-color:#51d0ee}.pages b{margin-left:.5em;padding:.05em .55em;border-radius:1em;background:#8d4a1e;font-size:.8em}
-.missing.missing{color:#ffdf9f!important}.board .campus-blank button{margin-left:1em;padding:.45em 1em;border:1px solid #4d7694;background:#14618f}
-.leave{padding:1.4em 1.6em;border:1px solid #2f5f82;border-radius:12px;background:#0f2b45;color:#eaf7ff}.leave::backdrop{background:#030b17b0}.leave div{display:flex;gap:.8em;margin-top:1.4em}
-.board .leave button{border:1px solid #4d7694;border-radius:6px;padding:.5em 1.1em}.board .leave .go{background:#14618f}
+.pages{display:flex;flex-wrap:wrap;gap:.2em 1.4em;border-bottom:1px solid #dbe5ee}
+.board .pages button{padding:.6em .2em;color:#566f86;border-radius:0;border-bottom:2px solid transparent;font-size:1.06em}.board .pages button:hover{background:none;color:#102a43}
+.board .pages [aria-current]{color:#102a43;font-weight:600;border-color:#3072c2}.pages b{margin-left:.5em;padding:.05em .55em;border-radius:1em;background:#8d4a1e;font-size:.8em;color:#fff}
+.missing.missing{color:#755500!important}.board .campus-blank button{margin-left:1em;padding:.45em 1em;border:1px solid #b9cadb;background:#0d64b8;color:#fff}
+.leave{padding:1.4em 1.6em;border:1px solid #2f5f82;border-radius:12px;background:#f3f6fa;color:#102a43}.leave::backdrop{background:#102a4358}.leave div{display:flex;gap:.8em;margin-top:1.4em}
+.board .leave button{border:1px solid #b9cadb;border-radius:6px;padding:.5em 1.1em}.board .leave .go{background:#0d64b8;color:#fff}
 @container(max-width:760px){.campus-members>div{grid-template-columns:1fr auto}.campus-members>div>:last-child{justify-self:start}}
-.board p.campus-blank{margin:0;padding:.7em 1em;font-size:1em;color:#ffdf9f;background:#2b2a24;border:1px solid #6b5a3a;border-radius:8px;overflow-wrap:anywhere}
-.factory>div{min-width:0;max-width:100%}.factory select{max-width:100%}.factory strong{overflow-wrap:anywhere;font-size:1.1em;color:#e3f7ff;margin-right:15px}.factory select{background:#14314a;border:1px solid #32607b;color:#d5efff;padding:5px}.factory>div:first-child span{color:#80e1d2}
-.origin{display:flex;align-items:center;gap:8px 19px;flex-wrap:wrap;padding:8px 14px;font-size:clamp(12px,.85cqw,16px);color:#b6cede;background:#0b223a;border:1px solid #224764;border-radius:8px}
-.origin b{color:#f2faff}.origin .key{color:#6ff0d0;font-weight:600}.origin .rev{margin-left:auto}
+.board p.campus-blank{margin:0;padding:.7em 1em;font-size:1em;color:#755500;background:#f3f6fa;border:1px solid #d5c29e;border-radius:8px;overflow-wrap:anywhere}
+.factory>div{min-width:0;max-width:100%}.factory select{max-width:100%}.factory strong{overflow-wrap:anywhere;font-size:1.1em;color:#102a43;margin-right:15px}.factory select{background:#f3f6fa;border:1px solid #b9cadb;color:#102a43;padding:5px}.factory>div:first-child span{color:#0d7368}
+.origin{display:flex;align-items:center;gap:8px 19px;flex-wrap:wrap;padding:8px 14px;font-size:clamp(12px,.85cqw,16px);color:#566f86;background:#ffffff;border:1px solid #dbe5ee;border-radius:8px}
+.origin b{color:#102a43}.origin .key{color:#007460;font-weight:600}.origin .rev{margin-left:auto}
 </style>

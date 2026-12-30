@@ -72,7 +72,7 @@ export function comparison(selected:Selection[],grain:Grain,pages:ComparedPage[]
 }
 export type Comparison=ReturnType<typeof comparison>;
 export type CompareLine=Comparison['series'][number];
-export const seriesColor=(i:number)=>['#53e2c2','#ffb662','#71baff','#e6a5fa','#f18192','#b5e771','#82def8','#f5dc66'][i]??'hsl('+i*137.508%360+' 78% 73%)';
+export const seriesColor=(i:number)=>['#09816c','#a26400','#1376bf','#9d55b1','#c34861','#577d0c','#117d95','#847106'][i]??'hsl('+i*137.508%360+' 55% 42%)';
 export function scaleFor(series:CompareLine[],stats:boolean){
  const units=new Set(series.map(r=>stats?r.unit:r.sel.point.unit)),relative=units.size>1;
  const bounds=series.map(r=>{

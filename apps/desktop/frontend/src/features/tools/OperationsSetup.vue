@@ -44,13 +44,13 @@ function save(){
  </form>
 </template>
 <style scoped>
-.setup{background:#0f2b45;border:1px solid #2f5f82;border-radius:9px;padding:16px 20px;display:grid;gap:12px}
+.setup{background:#f3f6fa;border:1px solid #2f5f82;border-radius:9px;padding:16px 20px;display:grid;gap:12px}
 .setup h2{font-size:1.15em;margin:0}.setup p{margin:0}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 18px}
-.fields label{display:grid;gap:4px;color:#bfd6e6}.fields span{color:#93b0c5;white-space:nowrap}
-.setup input,.setup select{background:#081a2d;border:1px solid #38627f;border-radius:5px;color:#eaf7ff;font:inherit;padding:6px 9px;max-width:260px}
+.fields label{display:grid;gap:4px;color:#2b465f}.fields span{color:#566f86;white-space:nowrap}
+.setup input,.setup select{background:#ffffff;border:1px solid #b9cadb;border-radius:5px;color:#102a43;font:inherit;padding:6px 9px;max-width:260px}
 .setup input{width:120px}
 .setup .from,.end{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.setup button{border:1px solid #4d7694;border-radius:5px;padding:6px 14px;background:none;color:inherit;font:inherit;cursor:pointer}
-.setup button.main{background:#14618f}.setup button:disabled{opacity:.5;cursor:default}
+.setup button{border:1px solid #b9cadb;border-radius:5px;padding:6px 14px;background:none;color:inherit;font:inherit;cursor:pointer}
+.setup button.main{background:#0d64b8;color:#fff}.setup button:disabled{opacity:.5;cursor:default}
 </style>

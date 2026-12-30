@@ -6,10 +6,10 @@ export const carriers={
  heat:{name:'外购热力',unit:'GJ',factor:65}
 };
 export const treatments={
- recycle:{name:'材料再生',factor:.32,color:'#44dab9'},
- reuse:{name:'翻新再用',factor:.12,color:'#7ebaff'},
- burn:{name:'焚烧处理',factor:1.1,color:'#ffab68'},
- landfill:{name:'填埋处置',factor:.08,color:'#bf9aff'}
+ recycle:{name:'材料再生',factor:.32,color:'#0e957d'},
+ reuse:{name:'翻新再用',factor:.12,color:'#2a85d0'},
+ burn:{name:'焚烧处理',factor:1.1,color:'#c17932'},
+ landfill:{name:'填埋处置',factor:.08,color:'#8869d5'}
 };
 export type Energy={name:string;kind:keyof typeof carriers;annual:number;factor:number};
 export type EndPath={kind:keyof typeof treatments;share:number;factor:number};

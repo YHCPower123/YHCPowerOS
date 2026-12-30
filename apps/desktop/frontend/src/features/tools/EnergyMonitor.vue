@@ -95,7 +95,7 @@ function configure(){full.value=false;emit("configure");}
         <h3>采样趋势 <small>{{point(index,metric)[1]}} · {{range.length}} 次读数</small></h3>
         <div v-if="paths" class="plot">
           <svg viewBox="0 0 640 154" preserveAspectRatio="none" role="img" :aria-label="dev.label+' · '+pointName(metric)+'采样趋势'">
-            <path v-for="y in [16,77,138]" :key="y" :d="'M0 '+y+'H640'" stroke="#27465f" stroke-dasharray="5 4"/>
+            <path v-for="y in [16,77,138]" :key="y" :d="'M0 '+y+'H640'" stroke="#dbe5ee" stroke-dasharray="5 4"/>
             <g v-for="(group,j) in paths" :key="j">
               <polyline :points="group.map(p=>p.x+','+p.y).join(' ')" stroke="currentColor" fill="none" stroke-width="2.6" vector-effect="non-scaling-stroke"/>
               <circle v-for="p in group" :key="p.x" :cx="p.x" :cy="p.y" r="3" fill="currentColor"/>
@@ -115,28 +115,28 @@ function configure(){full.value=false;emit("configure");}
   </section>
 </template>
 <style scoped>
-.monitor{container-type:inline-size;min-height:100%;padding:clamp(14px,1.6vw,26px);border-radius:16px;outline:none;background:radial-gradient(ellipse at top left,#163e5e,transparent 55%),#09192a;color:#f1f8ff;font-variant-numeric:tabular-nums;line-height:1.45}
+.monitor{container-type:inline-size;min-height:100%;padding:clamp(14px,1.6vw,26px);border-radius:16px;outline:none;background:radial-gradient(ellipse at top left,#e4edf6,transparent 55%),#ffffff;color:#102a43;font-variant-numeric:tabular-nums;line-height:1.45}
 .full{position:fixed;inset:0;z-index:2000;overflow:auto;border-radius:0}
 header,h2,.actions,.plot p,.list button,.list span{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
-h1,h2,h3,strong{margin:0;color:#f0f7fc;line-height:1.3;overflow-wrap:anywhere}
+h1,h2,h3,strong{margin:0;color:#102a43;line-height:1.3;overflow-wrap:anywhere}
 h1{font-size:1.45rem}h2{font-size:1.05rem;margin-bottom:12px}h3{font-size:.92rem;margin-top:18px}
-small,p,.strip span,summary{color:#a9c4d9;font-size:.84rem;font-weight:400}
-p{margin:5px 0 0}h1 small{font-size:1rem;margin-left:.5em;color:#71dcfa}button,select{color:#d5e6f3;font:inherit;font-size:.89rem;background:#132d44;border:1px solid #35516a;padding:8px 11px;border-radius:8px;cursor:pointer;min-width:0}
-button:hover,button[aria-pressed=true]{background:#194568;border-color:#5dcdf4;color:#f6fcff}
-button[data-configure-devices]{background:#92def9;border-color:#92def9;color:#0a3352;font-weight:650}
+small,p,.strip span,summary{color:#566f86;font-size:.84rem;font-weight:400}
+p{margin:5px 0 0}h1 small{font-size:1rem;margin-left:.5em;color:#2163b0}button,select{color:#2b465f;font:inherit;font-size:.89rem;background:#f3f6fa;border:1px solid #b9cadb;padding:8px 11px;border-radius:8px;cursor:pointer;min-width:0}
+button:hover,button[aria-pressed=true]{background:#e4edf6;border-color:#3272c0;color:#102a43}
+button[data-configure-devices]{background:#0d64b8;border-color:#4773ab;color:#fff;font-weight:650}
 .strip,.body,.points{display:grid;gap:14px;margin-top:16px}
 .strip{grid-template-columns:1fr 1fr 1.4fr}
 .body{grid-template-columns:minmax(230px,33%) minmax(0,1fr)}
-.strip>div,article{padding:16px;background:#0e263b;border-radius:12px;border:1px solid #284861;min-width:0}
+.strip>div,article{padding:16px;background:#ffffff;border-radius:12px;border:1px solid #dbe5ee;min-width:0}
 .strip>div{display:flex;flex-direction:column;justify-content:center}
-.total strong{margin-top:5px;font-size:clamp(1.25rem,2.8cqw,2.12rem);color:#9be7ff}.total:nth-child(2) strong,.live{color:#60dfba}
-.signal b{font-size:.9rem;color:#fbce79}.signal b.live{color:#60dfba}
+.total strong{margin-top:5px;font-size:clamp(1.25rem,2.8cqw,2.12rem);color:#36649e}.total:nth-child(2) strong,.live{color:#0d745c}
+.signal b{font-size:.9rem;color:#765400}.signal b.live{color:#0d745c}
 .list{display:grid;gap:6px}.list button{text-align:left;min-height:40px;padding:9px}.list span small{font-size:.74rem}
 .list strong{font-size:.88rem}.points{grid-template-columns:1fr 1fr;gap:9px}.points button{text-align:left}.points strong{display:block;font-size:1.12rem;margin-top:6px}
-.plot,.empty{background:#0a2032;border-radius:8px;padding:10px;margin:10px 0 15px;color:#65d7ff}
+.plot,.empty{background:#ffffff;border-radius:8px;padding:10px;margin:10px 0 15px;color:#1762b6}
 .plot svg{width:100%;height:clamp(122px,15cqw,190px);display:block}.plot p{font-size:.75rem}
-.empty{height:165px;display:grid;place-items:center;color:#9db9ce}details{overflow-x:auto}summary{cursor:pointer;color:#82d7fb}
-table{font-size:.83rem;width:100%;text-align:left;border-collapse:collapse;margin-top:10px;color:#d1e6f6}td,th{padding:8px 4px;border-top:1px solid #284861}.note{margin-top:12px}
+.empty{height:165px;display:grid;place-items:center;color:#566f86}details{overflow-x:auto}summary{cursor:pointer;color:#2b64a9}
+table{font-size:.83rem;width:100%;text-align:left;border-collapse:collapse;margin-top:10px;color:#2b465f}td,th{padding:8px 4px;border-top:1px solid #dbe5ee}.note{margin-top:12px}
 @container(max-width:825px){.body{grid-template-columns:1fr}.list{grid-template-columns:repeat(3,minmax(0,1fr))}.list button{align-content:center}.strip{grid-template-columns:1fr 1fr}.signal{grid-column:1/-1}}
 @container(max-width:535px){.list{grid-template-columns:1fr 1fr}.strip,.body{gap:8px}.strip>div,article{padding:10px}.points,.strip{grid-template-columns:1fr}.actions{justify-content:flex-start}.list button{padding:6px;flex-direction:column;align-items:start}}
 </style>

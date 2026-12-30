@@ -54,7 +54,7 @@ const total=computed(()=>rows.value.reduce((n,r)=>n+r.points.length,0));
      <div v-for="p in (open?points:points.slice(0,2))" :key="p.id" class="channel">
       <div class="value"><span>{{p.name}}</span><div><em :class="{muted:p.status!=='实时'}">{{number(p.value)}}</em> {{p.unit}}</div></div>
       <svg v-if="p.line" viewBox="0 0 100 30" preserveAspectRatio="none" aria-label="最近连续采样趋势">
-       <path d="M0 28H100" stroke="#325571"/><polyline :points="p.line" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.7"/>
+       <path d="M0 28H100" stroke="#dbe5ee"/><polyline :points="p.line" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.7"/>
       </svg>
       <span class="rule">{{p.at?clockText(p.at):'—'}} · {{p.status}} · 采集 {{p.sampleSeconds}} 秒 / 保存 {{durationLabel(p.archiveSeconds)}}</span>
       <span v-if="open" class="rule">{{readingNames[p.mode]}} · <template v-if="p.sample">近 {{p.sample.covered}} 秒{{p.mode==='gauge'?'加权均值':'用量'}} {{number(p.sample.value)}} {{p.sample.unit}} {{p.sample.breaks?'· 已排除断点':''}}</template><template v-else>等待连续读数</template></span>
@@ -71,18 +71,18 @@ const total=computed(()=>rows.value.reduce((n,r)=>n+r.points.length,0));
 </template>
 
 <style scoped>
-.connections{min-width:0;background:#0b2137;border:1px solid #22445b;border-radius:10px;color:#abc9dd;font:12px/1.4 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.connections{min-width:0;background:#ffffff;border:1px solid #dbe5ee;border-radius:10px;color:#566f86;font:12px/1.4 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
 .feedhead,.identity,.channel{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.feedhead{padding:7px 13px}.feedhead b,.identity b{font-size:14px;color:#eaf8ff;overflow-wrap:anywhere}
+.feedhead{padding:7px 13px}.feedhead b,.identity b{font-size:14px;color:#102a43;overflow-wrap:anywhere}
 .feedhead span:nth-of-type(2){margin-right:auto}
-.feedhead button{font:inherit;border-radius:5px;cursor:pointer;padding:4px 10px;border:1px solid #335b78;color:#bdeaff;background:#113451}
-.feedhead button:hover{color:white;background:#215471}.signal-count,.good{color:#61e5c0}
-.instruments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:1px;max-height:clamp(183px,32vh,420px);overflow:auto;background:#244661;border-radius:0 0 10px 10px;border-top:1px solid #244661}
-.instruments article{padding:10px 14px;background:linear-gradient(115deg,#0c2b45,#0c1f33);min-width:0}
-.identity span:first-of-type{margin-right:auto;color:#85bbda}.identity time{color:#cadfea}.dim{color:#ffd093}
+.feedhead button{font:inherit;border-radius:5px;cursor:pointer;padding:4px 10px;border:1px solid #b9cadb;color:#47658b;background:#f3f6fa}
+.feedhead button:hover{color:#102a43;background:#e4edf6}.signal-count,.good{color:#0b745d}
+.instruments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:1px;max-height:clamp(183px,32vh,420px);overflow:auto;background:#e4edf6;border-radius:0 0 10px 10px;border-top:1px solid #dbe5ee}
+.instruments article{padding:10px 14px;background:linear-gradient(115deg,#f3f6fa,#ffffff);min-width:0}
+.identity span:first-of-type{margin-right:auto;color:#3d6597}.identity time{color:#2b465f}.dim{color:#7c5101}
 .channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(168px,100%),1fr));gap:10px;margin-top:7px}
 .channels.details{grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
-.channel{gap:4px;min-width:0;color:#62e3c7}.channel:nth-child(even){color:#64c5ff}
-.value{min-width:0;color:#9dbed6;overflow-wrap:anywhere}.value em{font:600 20px/1.25 "Segoe UI",sans-serif;color:#effbff}.value .muted{color:#aac0d2}
-.channel svg{width:55px;height:28px;flex:1;max-width:135px;margin-left:auto}.rule,.detail{width:100%;color:#9cb9d2;overflow-wrap:anywhere}.detail{margin-top:8px;border-top:1px solid #27506a;padding-top:7px}
+.channel{gap:4px;min-width:0;color:#007462}.channel:nth-child(even){color:#1762b6}
+.value{min-width:0;color:#566f86;overflow-wrap:anywhere}.value em{font:600 20px/1.25 "Segoe UI",sans-serif;color:#102a43}.value .muted{color:#566f86}
+.channel svg{width:55px;height:28px;flex:1;max-width:135px;margin-left:auto}.rule,.detail{width:100%;color:#566f86;overflow-wrap:anywhere}.detail{margin-top:8px;border-top:1px solid #b9cadb;padding-top:7px}
 </style>

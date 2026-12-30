@@ -34,7 +34,7 @@ const factor=(v:Reading)=>v==null?"缺测":fmt(v)+"%";
 const sign=(v:Reading)=>v==null?"缺测":(v>0?"+":"")+fmt(v);
 const label=computed(()=>["","用电","","","","","用水","供冷","供热"][props.id]);
 const tempLines=computed<Series[]>(()=>{
- const supply=props.id===7?"#63e5fb":"#ff9767", back=props.id===7?"#99a7ff":"#8ccafd";
+ const supply=props.id===7?"#0090a3":"#cb5a1a", back=props.id===7?"#6a75d6":"#3e86bd";
  const values=(key:"supply"|"back"|"lift"|"flow")=>thermal.value.map(p=>p?.[key]??null);
  if(tempMode.value==="both")return [{name:"供水",color:supply,values:values("supply")},{name:"回水",color:back,values:values("back")}];
  return [{name:tempMode.value==="lift"?"供回温差":"循环流量",color:supply,values:values(tempMode.value)}];
@@ -74,11 +74,11 @@ const arc=computed(()=>electric.value.share==null?undefined:electric.value.share
      <template v-if="id===1">
        <ParkBranches v-if="plant" :frames="frames" :metric="0"/><div v-else class="gauge">
         <svg viewBox="0 0 260 198" role="img" aria-label="车间用电占园区终端负荷比例">
-         <path d="M49 175A105 105 0 1 1 211 175" stroke="#233f61" pathLength="100"/>
+         <path d="M49 175A105 105 0 1 1 211 175" stroke="#dbe5ee" pathLength="100"/>
          <path v-if="arc" d="M49 175A105 105 0 1 1 211 175" stroke="var(--accent)" pathLength="100" :stroke-dasharray="arc"/>
-         <path d="M62 164A88 88 0 1 1 198 164" stroke="#82a1c8" stroke-width="7" stroke-dasharray=".33 2.15" pathLength="100"/>
+         <path d="M62 164A88 88 0 1 1 198 164" stroke="#6083ae" stroke-width="7" stroke-dasharray=".33 2.15" pathLength="100"/>
          <path d="M134 53l-18 24h13l-3 15 18-23h-13Z" fill="var(--accent)" stroke="none"/>
-         <text x="130" y="127" font-size="30" fill="#fff">{{factor(electric.share)}}</text>
+         <text x="130" y="127" font-size="30" fill="#102a43">{{factor(electric.share)}}</text>
          <text x="130" y="153" font-size="13">终端负荷占比</text><text x="48" y="196">0%</text><text x="212" y="196">100%</text>
         </svg>
        </div>
@@ -90,18 +90,18 @@ const arc=computed(()=>electric.value.share==null?undefined:electric.value.share
        <div class="pipe">
         <svg viewBox="0 0 560 122" role="img" aria-label="水表流向示意">
          <path d="M0 61H560" stroke="#2c6c9a" stroke-width="54"/>
-         <path d="M0 61H560" stroke="#092943" stroke-width="44"/>
-         <path d="M0 61H560" stroke="#134f81" stroke-width="24"/>
-         <path class="jet" d="M0 61H560" stroke="#70deff" stroke-width="4" stroke-dasharray="18 14"/>
+         <path d="M0 61H560" stroke="#dbe5ee" stroke-width="44"/>
+         <path d="M0 61H560" stroke="#dbe5ee" stroke-width="24"/>
+         <path class="jet" d="M0 61H560" stroke="#028fad" stroke-width="4" stroke-dasharray="18 14"/>
          <g v-for="x in [120,440]" :key="x" :transform="'translate('+x+',61)'">
-          <path d="M-10 -10L3 0 -10 10M6 -10L19 0 6 10" stroke="#afeaff" fill="none" stroke-width="3"/>
+          <path d="M-10 -10L3 0 -10 10M6 -10L19 0 6 10" stroke="#478ba1" fill="none" stroke-width="3"/>
          </g>
-         <g v-for="x in [186,374]" :key="x"><rect :x="x-10" y="26" width="20" height="70" rx="3" fill="#21577c" stroke="#70bde5"/><path :d="'M'+x+' 28v66'" stroke="#b3e5ff"/></g>
+         <g v-for="x in [186,374]" :key="x"><rect :x="x-10" y="26" width="20" height="70" rx="3" fill="#e4edf6" stroke="#288bb7"/><path :d="'M'+x+' 28v66'" stroke="#5188a4"/></g>
          <g transform="translate(280 61)">
-          <circle r="57" fill="#103757" stroke="#529ece" stroke-width="4"/>
-          <circle r="47" fill="#081a32" stroke="#57dbfc" stroke-width="4" stroke-dasharray="1 6"/>
-          <g class="impeller"><path v-for="i in 8" :key="i" :transform="'rotate('+45*i+')'" d="M0 0Q-21 -21 -9 -40L6 -39Q-3 -16 0 0Z" fill="#66d2fb"/></g>
-          <circle r="9" fill="#b8eeff"/>
+          <circle r="57" fill="#f3f6fa" stroke="#529ece" stroke-width="4"/>
+          <circle r="47" fill="#ffffff" stroke="#158fa9" stroke-width="4" stroke-dasharray="1 6"/>
+          <g class="impeller"><path v-for="i in 8" :key="i" :transform="'rotate('+45*i+')'" d="M0 0Q-21 -21 -9 -40L6 -39Q-3 -16 0 0Z" fill="#098db3"/></g>
+          <circle r="9" fill="#566f86"/>
          </g>
         </svg>
        </div>

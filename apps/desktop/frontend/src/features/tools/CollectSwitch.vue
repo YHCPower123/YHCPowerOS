@@ -49,20 +49,20 @@ async function confirm(){
 </template>
 <style scoped>
 .group{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;width:auto}
-.state{display:flex;align-items:center;gap:.5em;width:auto;color:#ffcf85;white-space:nowrap}.state.ok{color:#5eebc1}.state.error{color:#ffa698}
-button.collect.collect{background:#113452;border-radius:6px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:.55em;padding:.45em .85em;border:1px solid #396480;color:#dceefa;white-space:nowrap}
-button.collect.one{border-color:#6b5a3a;color:#ffcf85}
-button.collect.ok{color:#5eebc1;border-color:#2c6a60}button.collect.error{color:#ffa698;border-color:#7d4a46}
-button.collect.go.go{background:#14618f;border-color:#2b85bb}button.collect.small.small{padding:.25em .8em}
+.state{display:flex;align-items:center;gap:.5em;width:auto;color:#795303;white-space:nowrap}.state.ok{color:#00755b}.state.error{color:#a43c30}
+button.collect.collect{background:#f3f6fa;border-radius:6px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:.55em;padding:.45em .85em;border:1px solid #b9cadb;color:#102a43;white-space:nowrap}
+button.collect.one{border-color:#d5c29e;color:#795303}
+button.collect.ok{color:#00755b;border-color:#94d3c7}button.collect.error{color:#a43c30;border-color:#efb3ad}
+button.collect.go.go{background:#0d64b8;border-color:#2b85bb;color:#fff}button.collect.small.small{padding:.25em .8em}
 button.collect:disabled{opacity:.45;cursor:default}
 i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;flex:none}
 .collect span{width:auto}
-.collect b{padding-left:.65em;border-left:1px solid currentColor;color:#eaf7ff}
-.ask{width:min(29em,calc(100vw - 2rem));padding:1.4em 1.6em;border:1px solid #2f5f82;border-radius:12px;background:#0f2b45;color:#eaf7ff;box-shadow:0 18px 48px #0008;font-size:15px;white-space:normal;text-align:left}
-.ask::backdrop{background:#030b17b0}
-.ask h2{margin:0 0 .6em;font-size:1.2em}.ask p{font-size:1em;line-height:1.7;color:#c9dcea;margin:0 0 .6em}.ask [role=alert]{color:#ffa698}
+.collect b{padding-left:.65em;border-left:1px solid currentColor;color:#102a43}
+.ask{width:min(29em,calc(100vw - 2rem));padding:1.4em 1.6em;border:1px solid #2f5f82;border-radius:12px;background:#f3f6fa;color:#102a43;box-shadow:0 18px 48px #102a4322;font-size:15px;white-space:normal;text-align:left}
+.ask::backdrop{background:#102a4358}
+.ask h2{margin:0 0 .6em;font-size:1.2em}.ask p{font-size:1em;line-height:1.7;color:#2b465f;margin:0 0 .6em}.ask [role=alert]{color:#a43c30}
 .ask label{display:flex;align-items:center;gap:.7em;padding:.4em 0}.ask input{width:17px;height:17px;accent-color:#2b85bb}
 .ask>div{display:flex;justify-content:flex-end;gap:.8em;margin-top:1.2em}
-.ask button{border:1px solid #4d7694;border-radius:6px;padding:.5em 1.2em;background:none;color:inherit;font:inherit;cursor:pointer}.ask button.go{background:#14618f}
+.ask button{border:1px solid #b9cadb;border-radius:6px;padding:.5em 1.2em;background:none;color:inherit;font:inherit;cursor:pointer}.ask button.go{background:#0d64b8;color:#fff}
 .ask button:disabled{opacity:.5}
 </style>

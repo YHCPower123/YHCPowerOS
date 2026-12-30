@@ -70,17 +70,17 @@ async function submit(type:Action['type']){
  </dialog>
 </template>
 <style scoped>
-.record{padding:22px;width:min(560px,94vw);max-height:88vh;overflow:auto;border:1px solid #315877;border-radius:14px;background:#0a1e33;color:#e4f4ff;font:14px/1.55 "Microsoft YaHei UI",sans-serif;margin:auto;color-scheme:dark}
-.record::backdrop{background:#000a16ad}
+.record{padding:22px;width:min(560px,94vw);max-height:88vh;overflow:auto;border:1px solid #b9cadb;border-radius:14px;background:#ffffff;color:#102a43;font:14px/1.55 "Microsoft YaHei UI",sans-serif;margin:auto;color-scheme:light}
+.record::backdrop{background:#102a4356}
 .record header,.record article>div,.evidence div,.record footer{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
-.record header{font-size:18px}.record h3{font-size:15px;margin:18px 0 8px}.record p{font-size:14px;margin:5px 0;color:#d4e6f6;overflow-wrap:anywhere;white-space:pre-wrap}
-.record .hint,.record small,.record time{color:#94b3cf;font-size:12px}.record footer{justify-content:flex-end;margin-top:16px}
-.evidence{margin-top:15px;padding:13px;background:#112f48;border-radius:9px}
-.evidence span{color:#ffcd83}.record label{display:block;margin:12px 0 6px}
-.record input,.record textarea,.record button{color:#e5f4ff;background:#112d48;border:1px solid #355571;border-radius:6px;font:inherit;padding:7px 12px;cursor:pointer}
-.record input,.record textarea{width:100%;display:block;margin-top:6px;resize:vertical;background:#081828;cursor:text;box-sizing:border-box}
-.record button.primary{background:#63e1c8;color:#072934;font-weight:700}.record button:hover{border-color:#65e6d5}
-.record button:disabled{opacity:.6}.record header button{padding:3px 10px}.record [role=alert]{color:#ffb29c}
-.trail{max-height:22vh;overflow:auto}.record article{border-left:2px solid #3eb4bb;padding:5px 12px;margin:7px 0;background:#0c263e}
-.record article b{color:#8ce5df;overflow-wrap:anywhere}
+.record header{font-size:18px}.record h3{font-size:15px;margin:18px 0 8px}.record p{font-size:14px;margin:5px 0;color:#2b465f;overflow-wrap:anywhere;white-space:pre-wrap}
+.record .hint,.record small,.record time{color:#48658a;font-size:12px}.record footer{justify-content:flex-end;margin-top:16px}
+.evidence{margin-top:15px;padding:13px;background:#f3f6fa;border-radius:9px}
+.evidence span{color:#7a5202}.record label{display:block;margin:12px 0 6px}
+.record input,.record textarea,.record button{color:#102a43;background:#f3f6fa;border:1px solid #b9cadb;border-radius:6px;font:inherit;padding:7px 12px;cursor:pointer}
+.record input,.record textarea{width:100%;display:block;margin-top:6px;resize:vertical;background:#ffffff;cursor:text;box-sizing:border-box}
+.record button.primary{background:#0d64b8;color:#fff;font-weight:700}.record button:hover{border-color:#0d64b8}
+.record button:disabled{opacity:.6}.record header button{padding:3px 10px}.record [role=alert]{color:#9d442b}
+.trail{max-height:22vh;overflow:auto}.record article{border-left:2px solid #3b73b8;padding:5px 12px;margin:7px 0;background:#ffffff}
+.record article b{color:#00736e;overflow-wrap:anywhere}
 </style>

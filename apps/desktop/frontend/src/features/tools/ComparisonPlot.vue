@@ -82,7 +82,7 @@ const align=(x:number)=>x<.08?'0':x>.92?'-100%':'-50%';
    <div class="labels"><span v-for="(t,k) in graph.axis" :key="k">{{t}}{{graph.scale.relative?'%':''}}</span></div>
    <div class="plot" @pointermove="inspect" @pointerleave="pointer=undefined">
     <svg viewBox="0 0 1000 160" preserveAspectRatio="none" role="img" :aria-label="result.series.length+' 个点位'+(stats?'分时统计':'读数趋势')+'对比'">
-     <path fill="none" d="M0 0H1000 M0 40H1000 M0 80H1000 M0 120H1000 M0 160H1000" stroke="#345066" stroke-width="1" stroke-dasharray="4 5"/>
+     <path fill="none" d="M0 0H1000 M0 40H1000 M0 80H1000 M0 120H1000 M0 160H1000" stroke="#dbe5ee" stroke-width="1" stroke-dasharray="4 5"/>
      <g v-for="(s,i) in graph.lines" :key="i" :color="s.color">
       <path v-if="s.d" :d="s.d" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/>
       <circle v-for="(dot,j) in s.dots" :key="'d'+j" :cx="dot.x" :cy="dot.y" r="3.8" fill="currentColor"/>
@@ -105,12 +105,12 @@ const align=(x:number)=>x<.08?'0':x>.92?'-100%':'-50%';
  <div v-else class="blank">所选时段没有可绘制的{{stats?'有效区间':'末次读数'}}，请调整时间范围。</div>
 </template>
 <style scoped>
-.viz{font-size:12px;color:#a6c1d8;min-width:0}.axis-name{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#96b7cf;margin:0 0 15px}
+.viz{font-size:12px;color:#566f86;min-width:0}.axis-name{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#566f86;margin:0 0 15px}
 .content{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;margin-right:3px;padding-bottom:23px}
 .labels{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;margin:-9px 0;line-height:18px}
 .plot{height:clamp(136px,19.8vh,250px);position:relative;cursor:crosshair;min-width:0}svg{width:100%;height:100%;display:block;overflow:visible}
-.tick{position:absolute;top:calc(100% + 8px);white-space:nowrap}.pin{position:absolute;top:0;bottom:0;border-left:1px dashed #aec9d9;pointer-events:none}
-.tooltip{position:absolute;top:1px;left:10px;z-index:4;width:max-content;max-width:330px;padding:9px 14px;color:#f0fbff;background:#051627f7;border:1px solid #3f6684;box-shadow:0 5px 25px #04101dc0;border-radius:8px}
-.tooltip.left{left:auto;right:10px}.tooltip>div+div{margin-top:6px}.tooltip span{display:block}.blank{text-align:center;color:#a9c0d5;padding:53px 0}
+.tick{position:absolute;top:calc(100% + 8px);white-space:nowrap}.pin{position:absolute;top:0;bottom:0;border-left:1px dashed #b9cadb;pointer-events:none}
+.tooltip{position:absolute;top:1px;left:10px;z-index:4;width:max-content;max-width:330px;padding:9px 14px;color:#102a43;background:#eef2f7;border:1px solid #b9cadb;box-shadow:0 5px 25px #102a4322;border-radius:8px}
+.tooltip.left{left:auto;right:10px}.tooltip>div+div{margin-top:6px}.tooltip span{display:block}.blank{text-align:center;color:#566f86;padding:53px 0}
 @media(max-width:925px){.tick:nth-child(odd){display:none}.tooltip{max-width:185px}}
 </style>

@@ -34,7 +34,7 @@ const y=(v:number)=>160-v*152/ceiling.value;
 const path=(xs:number[])=>xs.map((v,i)=>x(i)+","+y(v)).join(" ");
 const zones=["生产一车间","生产二车间","动力站房","综合办公"];
 const bands=["尖","峰","平","谷"];
-const colors=["#fc9370","#fbca64","#4fc7ed","#5ad7ae"];
+const colors=["#cb582f","#b18407","#038eb0","#0b9673"];
 const ring=computed(()=>{
   let at=0;
   return "conic-gradient("+sample.value.periods.map((v,i)=>colors[i]+" "+at+"% "+(at+=v)+"%").join(",")+")";
@@ -74,13 +74,13 @@ function expand(){full.value=!full.value;root.value?.focus();}
         <div class="plot">
           <div class="ys"><small v-for="i in [4,3,2,1,0]" :key="i">{{ceiling*i/4}}</small></div>
           <svg viewBox="0 0 600 166" preserveAspectRatio="none" role="img" :aria-label="'园区用电趋势，最高 '+Math.max(...series)+' 千瓦时'" @pointermove="trace" @pointerleave="selected=null">
-            <defs><linearGradient id="park-load" x2="0" y2="1"><stop stop-color="#36c7ff" stop-opacity=".35"/><stop offset="1" stop-color="#36c7ff" stop-opacity=".02"/></linearGradient></defs>
-            <path v-for="i in [4,3,2,1,0]" :key="i" :d="'M0 '+(160-i*38)+'H600'" stroke="#36506a" stroke-dasharray="4 4"/>
+            <defs><linearGradient id="park-load" x2="0" y2="1"><stop stop-color="#008cb9" stop-opacity=".35"/><stop offset="1" stop-color="#008cb9" stop-opacity=".02"/></linearGradient></defs>
+            <path v-for="i in [4,3,2,1,0]" :key="i" :d="'M0 '+(160-i*38)+'H600'" stroke="#dbe5ee" stroke-dasharray="4 4"/>
             <polygon :points="'0,160 '+path(series)+' 600,160'" fill="url(#park-load)"/>
-            <polyline :points="path(series)" fill="none" stroke="#61d2ff" stroke-width="2.5"/>
-            <polyline :points="path(sample.solar)" fill="none" stroke="#55e1bd" stroke-width="2.5"/>
-            <path :d="'M'+x(cursor)+' 6V160'" stroke="#c3d6e3" stroke-dasharray="4 4"/>
-            <circle :cx="x(cursor)" :cy="y(series[cursor]!)" r="4" fill="#f1fbff"/>
+            <polyline :points="path(series)" fill="none" stroke="#128db4" stroke-width="2.5"/>
+            <polyline :points="path(sample.solar)" fill="none" stroke="#15957a" stroke-width="2.5"/>
+            <path :d="'M'+x(cursor)+' 6V160'" stroke="#566f86" stroke-dasharray="4 4"/>
+            <circle :cx="x(cursor)" :cy="y(series[cursor]!)" r="4" fill="#102a43"/>
           </svg>
           <div class="xs"><small v-for="label in sample.labels.filter((_,i)=>period==='week'||i%4===0||i===23)" :key="label">{{label}}</small></div>
         </div>
@@ -99,31 +99,31 @@ function expand(){full.value=!full.value;root.value?.focus();}
   </section>
 </template>
 <style scoped>
-.energy{--text:#ecf6fe;--muted:#afc6da;--edge:#2b475f;--blue:#72d4ff;background:radial-gradient(ellipse at 12% 0,#123554,transparent 60%),#0a1929;color:var(--text);padding:clamp(14px,1.5vw,24px);border-radius:16px;min-height:100%;container-type:inline-size;font-variant-numeric:tabular-nums;outline:none}
+.energy{--text:#102a43;--muted:#566f86;--edge:#dbe5ee;--blue:#1d63b2;background:radial-gradient(ellipse at 12% 0,#f3f6fa,transparent 60%),#ffffff;color:var(--text);padding:clamp(14px,1.5vw,24px);border-radius:16px;min-height:100%;container-type:inline-size;font-variant-numeric:tabular-nums;outline:none}
 .energy.full{position:fixed;inset:0;z-index:2000;overflow:auto;border-radius:0}
 header,.actions,.readout,h2,.time,.band,.rank,.xs{display:flex;align-items:center;gap:12px}
 header,h2,.xs{justify-content:space-between}header,.readout{flex-wrap:wrap}
 h1,h2,p{margin:0;color:inherit}h1{font-size:1.45rem;font-weight:650;letter-spacing:.04em}
 h1 span{font-size:.92rem;font-weight:500;margin-left:10px;color:var(--blue)}
 h2{font-size:1rem;margin-bottom:16px}p,small,.metrics span,.xs,.ys{color:var(--muted);font-size:.82rem;font-weight:400}p{margin-top:9px;line-height:1.6}
-p b{color:#ffe4a3;background:#473c26;padding:3px 7px;border-radius:5px;margin-right:5px}
-button{border:1px solid var(--edge);color:var(--text);background:#122c44;padding:8px 12px;border-radius:8px;cursor:pointer}
-button:focus-visible,button:hover,button[aria-pressed=true]{color:#b2edff;background:#164666;border-color:#387fa5}
+p b{color:#725700;background:#f1e7d2;padding:3px 7px;border-radius:5px;margin-right:5px}
+button{border:1px solid var(--edge);color:var(--text);background:#f3f6fa;padding:8px 12px;border-radius:8px;cursor:pointer}
+button:focus-visible,button:hover,button[aria-pressed=true]{color:#416592;background:#e4edf6;border-color:#387fa5}
 .actions{gap:6px;flex-wrap:wrap}.metrics,.panels{display:grid;gap:14px;margin-top:16px}
 .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.panels{grid-template-columns:minmax(0,1.75fr) minmax(266px,1fr)}
-article{background:#10263b;border:1px solid var(--edge);border-radius:12px;padding:17px;min-width:0}
+article{background:#ffffff;border:1px solid var(--edge);border-radius:12px;padding:17px;min-width:0}
 .metrics strong{display:block;margin-top:10px;font-size:clamp(1.3rem,2.35cqw,2.25rem);font-weight:600}
-.metrics small{white-space:nowrap}.solar{color:#58e4b8}
+.metrics small{white-space:nowrap}.solar{color:#037559}
 .readout{color:var(--blue);font-size:.85rem}.readout b{color:var(--text)}
 .plot{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin-top:14px}
 .ys{display:flex;flex-direction:column;text-align:right;justify-content:space-between}
 svg{height:160px;width:100%;cursor:crosshair;overflow:visible}.xs{grid-column:2;gap:1px}.xs small,.ys small{font-size:.73rem}
 .time{justify-content:space-evenly;flex-wrap:wrap;min-height:calc(100% - 42px)}
 .donut{width:clamp(112px,15cqw,165px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
-.donut div{width:76%;height:76%;background:#10263b;border-radius:50%;display:grid;align-content:center;text-align:center;gap:3px}
+.donut div{width:76%;height:76%;background:#ffffff;border-radius:50%;display:grid;align-content:center;text-align:center;gap:3px}
 .donut strong{font-size:1.5rem}.band{padding:7px 0;font-size:.88rem}.band b{margin-left:auto}
 .band i{width:9px;height:9px;border-radius:50%}.rank{min-height:35px;font-size:.9rem}
-.rank span{width:6em}.rank div{flex:1;border-radius:6px;background:#203b52}.rank i{display:block;height:8px;background:linear-gradient(to right,#358bdb,#64dfc3);border-radius:6px}.rank b{min-width:3em;text-align:right}
+.rank span{width:6em}.rank div{flex:1;border-radius:6px;background:#e4edf6}.rank i{display:block;height:8px;background:linear-gradient(to right,#358bdb,#64dfc3);border-radius:6px}.rank b{min-width:3em;text-align:right}
 .panels>article:last-child{grid-column:1/-1}
 @container(max-width:680px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panels{grid-template-columns:1fr}.time{min-height:130px}article{padding:12px}.xs small:nth-child(even){display:none}}
 @container(max-width:340px){.metrics{grid-template-columns:1fr}.rank{gap:4px}.metrics,.panels{gap:8px}.time{justify-content:space-around}}

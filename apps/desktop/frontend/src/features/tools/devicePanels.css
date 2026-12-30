@@ -6,14 +6,14 @@ span{display:inline-block;color:#116058;background:#eaf8f4;padding:3px 9px;borde
 button,input,select{font:inherit;box-sizing:border-box;min-width:0;min-height:38px;border-radius:7px;color:#193650;background:#fff;border:1px solid #c5d5e3;padding:7px 10px;max-width:100%}
 input,select{width:100%}input[readonly],input:disabled{background:#f3f6fa;color:#526780}
 button{cursor:pointer;font-weight:550}button:disabled{opacity:.6;cursor:default}
-button:not(:disabled):hover,button[aria-pressed=true]{background:#edf6ff;color:#085ca4;border-color:#74afe7}
+button:not(:disabled):hover,button[aria-pressed=true]{background:#edf6ff;color:#085ca4;border-color:#3b73b7}
 button.cta{color:white;background:#0964ae;border-color:#0964ae}
 .hint,.try{padding:12px 15px;background:#f1f6fb;border-radius:9px;margin-top:16px;color:#35546e;font-size:13px}
 fieldset{border:0;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;min-inline-size:0}
 label{display:grid;gap:6px;align-items:center;font-size:13px;color:#3b5671;font-weight:500}
 label.tick{display:flex;align-items:center;align-self:center;gap:8px;font-size:14px}
 input[type=checkbox]{width:17px;height:17px;min-height:0;accent-color:#0964ae;flex:none}
-.wide{grid-column:span 2}.problem{color:#9e3e07;background:#fff5e8;border-radius:6px;margin-top:14px;padding:10px}
+.wide{grid-column:span 2}.problem{color:#9e3e07;background:#fff6e5;border-radius:6px;margin-top:14px;padding:10px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;max-height:144px;overflow:auto;margin:12px 0}
 .tags button{font-size:13px;overflow-wrap:anywhere}
 .sim{display:grid;grid-template-columns:minmax(170px,1.3fr) minmax(120px,1fr) minmax(100px,1fr) minmax(90px,.7fr) auto;gap:12px;align-items:center;border-bottom:1px solid #deebf3;padding:18px 0}

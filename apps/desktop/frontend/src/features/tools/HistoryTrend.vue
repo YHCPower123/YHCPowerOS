@@ -64,7 +64,7 @@ const mark=computed(()=>{
   <div class="plot" @pointermove="inspect" @pointerleave="hover=undefined">
    <svg preserveAspectRatio="none" viewBox="0 0 1000 148" role="img" :aria-label="snapshot.selection.point.name+(quantity?snapshot.label:'末次读数')+'变化趋势'">
     <defs><linearGradient id="history-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
-    <path d="M0 0H1000 M0 37H1000 M0 74H1000 M0 111H1000 M0 148H1000" fill="none" stroke="#2d4960" stroke-dasharray="4 4"/>
+    <path d="M0 0H1000 M0 37H1000 M0 74H1000 M0 111H1000 M0 148H1000" fill="none" stroke="#dbe5ee" stroke-dasharray="4 4"/>
     <path :d="chart.area" fill="url(#history-gradient)"/>
     <path :d="chart.line" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
    </svg>
@@ -76,15 +76,15 @@ const mark=computed(()=>{
 </section>
 </template>
 <style scoped>
-.graph{--ink:#4ce0c4;padding:13px 20px 16px;border:1px solid #27445e;background:#0b1e32;border-radius:12px;color:#a7bfd4;font-size:13px}
-.amount{--ink:#74bcff}.legend,.pick,.times{display:flex;align-items:center}.legend{gap:14px;flex-wrap:wrap;margin-bottom:16px}
-h3{margin:0;color:#eaf6ff;font-size:16px}h3 span{font-size:13px;margin-left:7px;color:var(--ink)}.value{color:var(--ink);font-weight:600}
-.pick{margin-left:auto;background:#061525;padding:3px;border-radius:8px;gap:4px}.pick button{cursor:pointer;border:0;padding:5px 14px;background:transparent;color:#b4cde1;border-radius:6px;font:inherit}
-.pick button[aria-pressed=true]{background:#1d4157;color:var(--ink);font-weight:600}.pick button:hover{color:white}
+.graph{--ink:#0a7463;padding:13px 20px 16px;border:1px solid #dbe5ee;background:#ffffff;border-radius:12px;color:#566f86;font-size:13px}
+.amount{--ink:#1762b6}.legend,.pick,.times{display:flex;align-items:center}.legend{gap:14px;flex-wrap:wrap;margin-bottom:16px}
+h3{margin:0;color:#102a43;font-size:16px}h3 span{font-size:13px;margin-left:7px;color:var(--ink)}.value{color:var(--ink);font-weight:600}
+.pick{margin-left:auto;background:#eef2f7;padding:3px;border-radius:8px;gap:4px}.pick button{cursor:pointer;border:0;padding:5px 14px;background:transparent;color:#566f86;border-radius:6px;font:inherit}
+.pick button[aria-pressed=true]{background:#e4edf6;color:var(--ink);font-weight:600}.pick button:hover{color:#102a43}
 .canvas{display:grid;grid-template-columns:auto minmax(0,1fr);gap:15px;padding:3px 6px 24px 0;font-size:12px}
 .axis{display:flex;align-items:end;flex-direction:column;justify-content:space-between;margin:-8px 0}
 .plot{height:clamp(116px,17vh,210px);position:relative;color:var(--ink);cursor:crosshair}
-svg{display:block;width:100%;height:100%;overflow:visible}.times{position:absolute;top:calc(100% + 8px);width:100%;justify-content:space-between;color:#a7bfd4}.single{justify-content:center}
+svg{display:block;width:100%;height:100%;overflow:visible}.times{position:absolute;top:calc(100% + 8px);width:100%;justify-content:space-between;color:#566f86}.single{justify-content:center}
 .pin{position:absolute;top:0;bottom:0;width:1px;pointer-events:none;background:#b7ecec88}.pin i{position:absolute;display:block;border:2px solid white;background:var(--ink);width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%)}
 p{padding:30px 0;text-align:center}
 @media(max-width:850px){.times span:nth-child(even){display:none}.legend{gap:6px}.value{order:3;flex-basis:100%}}

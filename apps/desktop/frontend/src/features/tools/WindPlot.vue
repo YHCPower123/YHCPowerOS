@@ -32,12 +32,12 @@ const y=computed(()=>scale(pairs.value.map(m=>m.p),props.unit==="kW"?2:5));
   </div>
 </template>
 <style scoped>
-.scatter{flex:1;display:flex;gap:11px;padding:8px 8px 22px 0;min-height:80px;font:12px/1.2 'Segoe UI',sans-serif;color:#9ab9ce}
-.field{flex:1;position:relative;border-left:1px solid #5b7a96;border-bottom:1px solid #5b7a96;
-background:linear-gradient(#35537077 1px,transparent 1px),linear-gradient(90deg,#35537077 1px,transparent 1px);background-size:20% 25%}
+.scatter{flex:1;display:flex;gap:11px;padding:8px 8px 22px 0;min-height:80px;font:12px/1.2 'Segoe UI',sans-serif;color:#566f86}
+.field{flex:1;position:relative;border-left:1px solid #b9cadb;border-bottom:1px solid #b9cadb;
+background:linear-gradient(#dbe5ee 1px,transparent 1px),linear-gradient(90deg,#dbe5ee 1px,transparent 1px);background-size:20% 25%}
 .vertical,.horizontal{display:flex;justify-content:space-between}
 .vertical{flex-direction:column-reverse;text-align:right;margin-block:-6px}
 .horizontal{position:absolute;inset:calc(100% + 6px) 0 auto}
-.field i{position:absolute;width:7px;height:7px;background:#45e6f4;transform:translate(-50%,50%);border-radius:50%}
-.field .recent,.field i:hover{width:11px;height:11px;background:#ffd687;box-shadow:0 0 0 4px #ffcd7136,0 0 16px #ffcd7160;z-index:2}
+.field i{position:absolute;width:7px;height:7px;background:#1c8fb8;transform:translate(-50%,50%);border-radius:50%}
+.field .recent,.field i:hover{width:11px;height:11px;background:#c77f00;box-shadow:0 0 0 4px #102a4322,0 0 16px #102a4322;z-index:2}
 </style>

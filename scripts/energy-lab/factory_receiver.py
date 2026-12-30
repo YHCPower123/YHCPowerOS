@@ -20,7 +20,7 @@ else:
     import plant_stream as stream
 
 class Sample:
-    """The two published example sites, computed on this PC by the server's own rules.
+    """The published example sites, computed on this PC by the server's own rules.
 
     The curves never change, so nothing is downloaded and no network is used."""
     def __init__(self,folder):
@@ -28,13 +28,14 @@ class Sample:
         sys.path.insert(0,str(folder))
         from energy_fleet import public_campus
         self.window=public_campus.window
+        self.known=public_campus.directory()
     def live(self,progress):
         doc=self.window(int(time.time()),progress)
-        public_projection(doc)
+        public_projection(doc,self.known)
         return doc
     def page(self,mid,begin,end):
         doc=self.window(int(time.time()),history=f'{mid}={begin}-{end}')
-        public_projection(doc,True)
+        public_projection(doc,self.known,True)
         return doc
     def close(self):pass
 
@@ -78,14 +79,11 @@ def unwatched(root,now):
     try:return abs(now-(root/'plant-viewer').stat().st_mtime)>IDLE
     except FileNotFoundError:return True
 
-def public_projection(doc,history=False):
+def public_projection(doc,known,history=False):
     sites=doc['sites']
-    require(len(sites)==(1 if history else 2))
-    expected={'plant-90a65aad47324fb9aa150d4938e1b529':('某大型汽车零部件生产厂',[f'计量点 {i:02d}' for i in range(1,5)]),
-        'plant-27b528982bae4815b4c9c4fc05f50469':('中山光储项目',['进线总表'])}
+    require(len(sites)==(1 if history else len(known)))
     require(len({s['id'] for s in sites})==len(sites))
-    for s in sites:
-        require(s['park']=='制造业示范园区' and expected.get(s['id'])==(s['factory'],s['meters']))
+    for s in sites:require(known.get(s['id'])==(s['park'],s['factory'],s['meters']))
 IDLE=300
 BJT=dt.timezone(dt.timedelta(hours=8))
 
@@ -274,7 +272,9 @@ def run():
                     if time.monotonic()>=scan and not repairs:
                         repairs=list(windows.holes(doc['now']))
                         scan=time.monotonic()+rescan
-                    if repairs:
+                    # Pages computed here cost no traffic: use half a second for them.
+                    spent=time.monotonic()
+                    while repairs:
                         task=repairs.pop(0)
                         mid,plan,width,begin,end=task
                         try:
@@ -283,6 +283,7 @@ def run():
                         except (OSError,http.client.HTTPException,ValueError,KeyError,TypeError):
                             source.close()
                         if not repairs:scan=time.monotonic()+rescan
+                        if not local or time.monotonic()-spent>.5:break
                 except Exception as ex:
                     source.close()
                     windows.heartbeat=0;scan=0

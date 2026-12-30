@@ -3,6 +3,7 @@ import {computed,nextTick,ref} from 'vue'
 import OperationsSetup from './OperationsSetup.vue'
 import {changeDirectory,changeProject,parkOwner,removePark,removeProject,saved,type Campus,type Enterprise} from './campusDirectory'
 import {devicesOf} from './projectState'
+import {hasLoad} from './operations'
 /** Name, members and removal of one project or park. Saved on the spot. */
 const props=defineProps<{org?:Enterprise|undefined;park?:Campus|undefined;operating?:boolean}>()
 const emit=defineEmits<{removed:[]}>()
@@ -31,7 +32,7 @@ function remove(){const ok=props.park?removePark(props.park.id):removeProject(pr
 </script>
 <template>
  <div class="page" data-project-settings>
-  <template v-if="org?.sample||park?.sample"><section class="panel"><h2>{{word}}设置</h2><p>示例{{word}}的名称和成员不能修改。可以切换管理方式，也可以单独停止采集。</p></section><slot/></template>
+  <template v-if="org?.sample||park?.sample"><section class="panel"><h2>{{word}}设置</h2><p>示例{{word}}的名称和成员不能修改。{{org&&!hasLoad(org)?'可以':'可以切换管理方式，也可以'}}单独停止采集。</p></section><slot/></template>
   <template v-else>
    <form class="panel" @submit.prevent="save">
     <h2>{{word}}设置</h2>
@@ -52,4 +53,4 @@ function remove(){const ok=props.park?removePark(props.park.id):removeProject(pr
 </template>
 <style scoped src="./projectPages.css"></style>
 <style scoped src="./projectForms.css"></style>
-<style scoped>dialog{color:#eaf7ff;width:min(28em,calc(100vw - 2rem))}dialog::backdrop{background:#030b17b0}.where{margin-top:.9em}.end{justify-content:flex-start}</style>
+<style scoped>dialog{color:#102a43;width:min(28em,calc(100vw - 2rem))}dialog::backdrop{background:#102a4358}.where{margin-top:.9em}.end{justify-content:flex-start}</style>

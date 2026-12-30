@@ -18,6 +18,7 @@ import {ref,computed,watch,inject} from 'vue';
 import {devices,energyKey,stamp,formatPoint,type Config} from './energyLab';
 import {invoke} from '@tauri-apps/api/core';
 import {readSimulationPoint,newDevice,newPoint,connectionProblem,formats,orders,width,pointValueFromWords,channelsFor,enabledCount,type Book,type Channel} from './deviceAccess';
+import {addParts,partCount,partLimit,partNames,partOfKind} from './deviceParts';
 import {applyTemplate,templateChoices} from './templateDevice';
 const book=defineModel<Book>({required:true});
 const chosen=defineModel<string>('chosen',{required:true});
@@ -96,6 +97,13 @@ function addTag(){
  const end=d.points.reduce((max,p)=>p.fc===4?Math.max(max,p.address+width(p)):max,0);
  const p=newPoint(end);p.name='点位 '+(d.points.length+1);
  d.points.push(p);item.value=p.id;search.value='';
+}
+const partKind=computed(()=>current.value&&partOfKind(current.value.kind)),parts=ref(1),partsAdded=ref('');
+watch(current,d=>{parts.value=Math.max(1,d?partCount(d):1);partsAdded.value=''},{immediate:true});
+function listParts(){
+ const d=current.value;if(!d||props.locked||!partKind.value)return;
+ const n=addParts(d,parts.value);
+ partsAdded.value=n?`已列出 ${n} 个读数，请逐个填写地址并启用。`:'这些读数已经列出。';
 }
 const diagnostic=ref(''),testing=ref(false);
 let checkId=0;
@@ -190,6 +198,8 @@ const rows=computed(()=>current.value?.points.filter((p,i)=>(p.name+p.unit+' '+f
     <div class="line">
      <label>查找点位<input type="search" v-model="search" placeholder="点名、编码、单位或地址"></label>
      <button class="cta" type="button" data-new-tag :disabled="locked" @click="addTag">＋ 新增点位</button>
+     <template v-if="partKind"><label>{{partNames[partKind]}}数量<input data-parts-count type="number" min="1" :max="partLimit" v-model.number="parts" :disabled="locked"></label>
+      <button type="button" data-add-parts :disabled="locked||!Number.isInteger(parts)||parts<1||parts>partLimit" @click="listParts">列出{{partNames[partKind]}}读数</button><span role="status">{{partsAdded}}</span></template>
     </div>
     <div class="tags">
       <button v-for="p in rows" type="button" :key="p.id" :aria-pressed="point===p" @click="item=p.id">{{p.name}} · {{mqtt?(p.key||'待设置'):(p.fc===4?'IR ':'HR ')+p.address}} {{p.enabled?'':'· 停用'}}</button>

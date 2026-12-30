@@ -44,10 +44,13 @@ def devices(site,widths):
     return devices
 
 ZHONGSHAN='plant-27b528982bae4815b4c9c4fc05f50469'
+# Example stations replayed from their own curves (energy_fleet/sample_sites.py).
+REPLAYED='plant-c5b87ce1a9604e0f8d3a6b7214f0e0'
 
 def verify(s,now,history=None):
-    demo=s['id']==ZHONGSHAN
-    if demo:check(s['meters']==['进线总表'] and not s['frames'] and s['period']==5 and s['factory']=='中山光储项目')
+    demo=s['id']==ZHONGSHAN or s['id'].startswith(REPLAYED)
+    if s['id'].startswith(REPLAYED):check(not s['frames'] and s['period']==5)
+    elif demo:check(s['meters']==['进线总表'] and not s['frames'] and s['period']==5 and s['factory']=='中山光储项目')
 
     samples=s['samples']
     batch='period' in s

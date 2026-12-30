@@ -3,16 +3,16 @@ export const duration=(v:number)=>v===3600?'1 小时':v>=60?v/60+' 分钟':v+' �
 export type Live={at:number;ref:number;rows:number[][];tail?:{at:number;rows:number[][]}[]}
 export type Tick={t:number;values:number[][]}
 export const groups=[
- {name:'电网购电',color:'#59dfc5',unit:'kW',caption:'功率'},
- {name:'光伏发电',color:'#ffc06d',unit:'kW',caption:'出力'},
- {name:'储能',color:'#75b5ff',unit:'kW',caption:'充放电'},
- {name:'荷电状态',color:'#75b5ff',unit:'%',caption:'荷电状态'},
- {name:'充电桩',color:'#b49dff',unit:'kW',caption:'充电功率'},
- {name:'生产用水',color:'#47ccff',unit:'m³/h',caption:'流量'},
- {name:'压缩空气',color:'#7cdeab',unit:'Nm³/h',caption:'流量'},
- {name:'空压机',color:'#7cdeab',unit:'kW',caption:'功率'},
- {name:'工艺用电',color:'#ecaa70',unit:'kW',caption:'功率'},
- {name:'工艺用碳',color:'#ff9a9a',unit:'kgCO₂/h',caption:'排放速率'},
+ {name:'电网购电',color:'#03816e',unit:'kW',caption:'功率'},
+ {name:'光伏发电',color:'#9d680d',unit:'kW',caption:'出力'},
+ {name:'储能',color:'#2874c5',unit:'kW',caption:'充放电'},
+ {name:'荷电状态',color:'#2874c5',unit:'%',caption:'荷电状态'},
+ {name:'充电桩',color:'#7d5ec9',unit:'kW',caption:'充电功率'},
+ {name:'生产用水',color:'#017ca3',unit:'m³/h',caption:'流量'},
+ {name:'压缩空气',color:'#008253',unit:'Nm³/h',caption:'流量'},
+ {name:'空压机',color:'#008253',unit:'kW',caption:'功率'},
+ {name:'工艺用电',color:'#a76111',unit:'kW',caption:'功率'},
+ {name:'工艺用碳',color:'#bc5053',unit:'kgCO₂/h',caption:'排放速率'},
 ] as const
 export function points(data:Tick[],index:number,key:number){
  const end=data.at(-1)?.t??0,cols=data.map(r=>({t:r.t,v:r.values[index]?.[key]}))
