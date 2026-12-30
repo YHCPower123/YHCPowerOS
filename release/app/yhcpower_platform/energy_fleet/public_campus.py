@@ -1,4 +1,4 @@
-"""Two fixed, anonymised energy examples. No account store, input URLs or device control."""
+"""Fixed, anonymised energy examples. No account store, input URLs or device control."""
 import datetime as dt
 from functools import lru_cache
 import gzip, hashlib, http.server, json, os, re, socket, sys, time
@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent))
-from energy_fleet import model, receiver
+from energy_fleet import model, receiver, sample_sites
 FOUR='plant-90a65aad47324fb9aa150d4938e1b529'
 ZS=receiver.ZS
 PATH='/api/v2/system/demo-campus-readings'
@@ -83,7 +83,12 @@ def zhongshan_sample(t,cycle):
     index=calendar_quarter(t//900*900)
     return dict(at=t,ref=seq,rows=[cycle[(index-FIRST_QUARTER)%len(cycle)]])
 
+def directory():
+    """Every example that this copy can show, in order: id to (park, name, meters)."""
+    return {FOUR:(PARK,'某大型汽车零部件生产厂',LABELS),ZS:(PARK,'中山光储项目',['进线总表']),**sample_sites.directory()}
+
 def project(mid,start,end):
+    if mid in sample_sites.directory():return sample_sites.project(mid,start,end)
     common=dict(id=mid,park=PARK,state='running',through=end-1)
     if mid==FOUR:
         frames=[f for slot in range(start//900*900,end,900) if (f:=frame(slot))]
@@ -94,11 +99,11 @@ def project(mid,start,end):
     samples=[zhongshan_sample(t,cycle) for t in range(start,end)]
     return dict(**common,factory='中山光储项目',meters=['进线总表'],period=5,frames=[],samples=samples)
 def window(now,progress='',history=''):
-    sites=[]
+    sites=[];known=directory()
     if history:
         require(not progress)
         m=re.fullmatch(r'(plant-[0-9a-f]{32})=([0-9]{1,10})-([0-9]{1,10})',history)
-        require(m and m[1] in (FOUR,ZS))
+        require(m and m[1] in known)
         start,end=int(m[2]),int(m[3])
         require(now-86400<=start<end<=now and end-start<=3600)
         sites.append(project(m[1],start,end))
@@ -106,9 +111,9 @@ def window(now,progress='',history=''):
         positions={}
         for item in progress.split(',') if progress else []:
             m=re.fullmatch(r'(plant-[0-9a-f]{32})=([0-9]{1,10})',item)
-            require(m and m[1] in (FOUR,ZS) and m[1] not in positions)
+            require(m and m[1] in known and m[1] not in positions)
             positions[m[1]]=int(m[2])
-        for mid in (FOUR,ZS):
+        for mid in known:
             last=positions.get(mid,0)
             start=last+1 if 0<now-last<=1825 else now-1
             sites.append(project(mid,start,now))
