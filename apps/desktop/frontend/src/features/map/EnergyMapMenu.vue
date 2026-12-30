@@ -1,5 +1,6 @@
 <script lang="ts">
 export interface MenuGroup { key: string; title: string; unit: string; rows: readonly { key: string; title: string; colour: string; n: number | null; line: boolean }[] }
+export interface MenuFigure { title: string; value: string; date: string; source: string; parts: readonly { code: string; name: string; value: string }[] }
 export interface MenuItem { id: string; title: string; note: string }
 </script>
 <script setup lang="ts">
@@ -9,7 +10,7 @@ import HelpTip from '../../components/HelpTip.vue';
 
 /** The sidebar of 电力地图: where one is and the way back, the regions below, and what is there, to filter and to open. */
 const props = defineProps<{ here: Region; up: Region | undefined; below: readonly { code: string; name: string; n: number; tag: string }[]; groups: readonly MenuGroup[]; off: ReadonlySet<string>;
-  figures: readonly { title: string; value: string; date: string }[]; unplaced: number; found: readonly { key: string; title: string; type: string; act: () => void }[]; itemsOf: (key: string) => MenuItem[] | null;
+  figures: readonly MenuFigure[]; unplaced: number; found: readonly { key: string; title: string; type: string; act: () => void }[]; itemsOf: (key: string) => MenuItem[] | null;
   canHide: boolean; detailed: boolean; loading: boolean; noBase: boolean }>();
 const words = defineModel<string>('words', { required: true }), only = defineModel<boolean>('only', { required: true });
 const emit = defineEmits<{ go: [code: string]; toggle: [keys: readonly string[], shown: boolean]; show: [id: string] }>();
@@ -54,7 +55,9 @@ function openItem(id: string) { picked.value = id; emit('show', id); }
         <p v-if="unplaced" class="soft" data-unplaced>全省还有 {{ count(unplaced) }} 处内容只知道所在省，没有计入。</p>
       </template></section>
     <section v-if="figures.length" data-figures><button type="button" class="head" :aria-expanded="!open.has('no-figures')" @click="fold('no-figures')">地区合计<i aria-hidden="true">›</i></button>
-      <ul v-if="!open.has('no-figures')"><li v-for="row in figures" :key="row.title" :title="`资料日期 ${row.date}`"><span>{{ row.title }}</span><b>{{ row.value }}</b></li></ul></section>
+      <ul v-if="!open.has('no-figures')"><li v-for="row in figures" :key="row.title" :title="`资料日期 ${row.date}`"><div><span>{{ row.title }}</span><b>{{ row.value }}</b></div>
+        <button v-for="part in row.parts" :key="part.code" type="button" class="row" :data-figure-part="part.code" @click="emit('go', part.code)"><span>{{ part.name }}</span><small>{{ part.value }}</small></button>
+        <small v-if="row.source" class="from">{{ row.source }}，{{ row.date }}</small></li></ul></section>
     <p class="soft source">数据说明<HelpTip label="数据说明">位置为大致位置，只供了解情况和初步选址参考，不能用于施工和接入设计。接入条件以电网企业的批复为准。线路走向来自 OpenStreetMap 贡献者（ODbL 许可），站点和电站主要来自公开的全国输电网数据集，部分资料不完整。电站所在的市和区县按位置推算，靠近边界的可能有出入。{{ noBase ? '底图正在申请，现在只显示各省名称和电网。' : '' }}</HelpTip></p>
   </div>
 </template>
@@ -90,6 +93,6 @@ input[type=checkbox] { flex: none; margin: 0; }
 u { flex: none; width: 9px; height: 9px; border-radius: 50%; } u.line { width: 14px; height: 3px; border-radius: 2px; }
 .items { max-height: 18rem; margin: 2px 0 6px 20px; overflow: auto; border-left: 2px solid #d3e3f3; }
 .items p { margin: 4px 10px; font-size: 13px; color: #5a6b7f; } .more { color: #0d64b8; }
-ul { margin: 0; padding: 0; list-style: none; } [data-figures] li { display: flex; justify-content: space-between; padding: 3px 4px; font-size: 13px; }
+ul { margin: 0; padding: 0; list-style: none; } [data-figures] li { padding: 3px 4px; font-size: 13px; } [data-figures] li > div { display: flex; justify-content: space-between; } .from { display: block; line-height: 1.5; }
 .soft { margin: 6px 4px; font-size: 12px; color: #5a6b7f; } .source { display: flex; gap: 4px; align-items: center; padding-top: 6px; border-top: 1px solid #e1e9f1; }
 </style>

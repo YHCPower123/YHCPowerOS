@@ -120,7 +120,7 @@ def test_files_hold_only_what_their_name_says():
     rows = [known(1, item(name="小站")), known(2, item(name="大站", voltageKv=500)), known(3, models.Item(**LINE)),
             known(4, models.Item(content="PLANT", kind="WIND", name="风电场", region="370102", x=117100, y=36600, source="s", licence="PUBLIC"))]
     from datetime import date
-    figures = [{"region": code, "figure": "POPULATION", "value": 5, "as_of": date(2025, 12, 31)} for code in ("370000", "370100")]
+    figures = [{"region": code, "figure": "POPULATION", "value": 5, "as_of": date(2025, 12, 31), "source": "统计公报"} for code in ("370000", "370100")]
     files = cut.cut(rows, figures, SETTINGS)
     assert set(files) == {"totals", "backbone", "lines-370000", "places-370000", "lines-320000", "places-320000"}
     assert "大站" not in json.dumps(files["backbone"], ensure_ascii=False) and files["backbone"]["stations"] == [[117120, 36650, 500]]
@@ -130,8 +130,8 @@ def test_files_hold_only_what_their_name_says():
     assert files["places-320000"] == {"places": [], "figures": {}}
     assert files["places-370000"]["places"][2] == [4, 117100, 36600, "WIND", 0, "风电场", "370102", 1]
     totals = files["totals"]["provinces"]["370000"]
-    assert totals["stations"] == {"220": 1, "500": 1} and totals["kinds"] == {"WIND": 1} and totals["figures"] == {"POPULATION": [5.0, "2025-12-31"]}
-    assert files["places-370000"]["figures"] == {"370100": {"POPULATION": [5.0, "2025-12-31"]}}
+    assert totals["stations"] == {"220": 1, "500": 1} and totals["kinds"] == {"WIND": 1} and totals["figures"] == {"POPULATION": [5.0, "2025-12-31", "统计公报"]}
+    assert files["places-370000"]["figures"] == {"370100": {"POPULATION": [5.0, "2025-12-31", "统计公报"]}}
     assert cut.pack(files["backbone"]) == cut.pack(json.loads(json.dumps(files["backbone"])))
 
 
@@ -159,6 +159,16 @@ def test_staff_enter_and_the_owner_publishes():
     for path in (PATH, PATH + "/files/totals", PATH + "/files/lines-370000", PATH + "/items/12"):
         assert is_account_consumer_request(request("GET", path)) and ENERGY_MAP.fullmatch(path) and not is_account_consumer_request(request("POST", path))
     assert not ENERGY_MAP.fullmatch(PATH + "/files/../x")
+
+
+def test_nuclear_power_is_only_a_total_and_counties_can_be_switched_off():
+    from datetime import date
+    figures = [{"region": code, "figure": "NUCLEAR_KW", "value": 5, "as_of": date(2025, 12, 31), "source": "国家能源局"} for code in ("330000", "330424")]
+    files = cut.cut([], figures, SETTINGS)
+    assert files["places-330000"]["figures"]["330424"]["NUCLEAR_KW"][0] == 5 and files["places-330000"]["places"] == []
+    files = cut.cut([], figures, {**SETTINGS, "localNuclear": False})
+    assert "330424" not in str(files) and files["totals"]["provinces"]["330000"]["figures"]["NUCLEAR_KW"][0] == 5
+    assert models.MapSettings.model_validate(SETTINGS).localNuclear
 
 
 @pytest.mark.skipif(not os.environ.get("YHC_ENERGY_MAP_PG"), reason="owned PostgreSQL with all migrations, opt-in")

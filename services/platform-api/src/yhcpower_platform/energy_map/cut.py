@@ -7,6 +7,7 @@ import hashlib
 import json
 
 from . import regions
+from .models import NUCLEAR
 
 COARSE = 10     # The national picture drops corners smaller than about a kilometre.
 
@@ -76,7 +77,9 @@ def cut(items, figures, settings: dict, companies=()) -> dict[str, dict]:
                                  item["county"] or item["city"], 1 if item["exact"] else 0])
     for row in figures:
         province = regions.path(row["region"])[0]
-        value = [float(row["value"]), row["as_of"].isoformat()]
+        if row["figure"] in NUCLEAR and row["region"] != province and not settings.get("localNuclear", True):
+            continue
+        value = [float(row["value"]), row["as_of"].isoformat(), row["source"]]
         (totals[province]["figures"] if row["region"] == province else provincial[province].setdefault(row["region"], {}))[row["figure"]] = value
     listed = []
     for row in companies:

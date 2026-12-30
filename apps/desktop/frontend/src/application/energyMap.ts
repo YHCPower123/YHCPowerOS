@@ -5,7 +5,7 @@ import type { PaidTier } from './accountAccess';
 /** What the website lets this person see. `files`: name and digest of every file that is open; nothing else can be read. */
 export interface MapOverview { version: number; publishedAt?: string; view: 'TOTALS' | 'BACKBONE' | 'FULL'; need: PaidTier | null; example?: string; backboneKv?: number;
   files: Readonly<Record<string, string>>; provinces: readonly Readonly<{ code: string; name: string; open: boolean }>[] }
-export type Figure = readonly [value: number, asOf: string];
+export type Figure = readonly [value: number, asOf: string, source?: string];
 export interface Totals { lines: Readonly<Record<string, number>>; stations: Readonly<Record<string, number>>; kinds: Readonly<Record<string, number>>; figures: Readonly<Record<string, Figure>> }
 export interface Place { no: number; at: readonly [number, number]; kind: string; kv: number; name: string; region: string; exact: boolean }
 export interface Company { id: string; name: string; category: string; products: string; region: string; serves: readonly string[]; website: string; phone: string; source: string }
@@ -22,7 +22,10 @@ export const categoryTitles: Readonly<Record<string, string>> = { MAKING: '设�
 export const statusTitles: Readonly<Record<string, string>> = { RUNNING: '运行', BUILDING: '在建', PLANNED: '规划', STOPPED: '停运' };
 export const reliabilityTitles: Readonly<Record<string, string>> = { CHECKED: '已核对', SOURCE: '来自公开资料，未逐条核对', ESTIMATE: '估计' };
 export const figureTitles: Readonly<Record<string, readonly [title: string, unit: string, divide: number]>> = { PV_CI_KW: ['工商业分布式光伏', '万 kW', 1e4], PV_HOME_COUNT: ['户用光伏', '万户', 1e4], PV_HOME_KW: ['户用光伏装机', '万 kW', 1e4],
-  WIND_DISTRIBUTED_KW: ['分散式风电', '万 kW', 1e4], STORAGE_HOME_KWH: ['户用储能', '万 kWh', 1e4], POPULATION: ['常住人口', '万人', 1e4], POWER_USE_KWH: ['全年用电量', '亿 kWh', 1e8], HOME_USE_KWH: ['居民用电量', '亿 kWh', 1e8], CHARGER_COUNT: ['充电桩', '万个', 1e4] };
+  WIND_DISTRIBUTED_KW: ['分散式风电', '万 kW', 1e4], STORAGE_HOME_KWH: ['户用储能', '万 kWh', 1e4], POPULATION: ['常住人口', '万人', 1e4], POWER_USE_KWH: ['全年用电量', '亿 kWh', 1e8], HOME_USE_KWH: ['居民用电量', '亿 kWh', 1e8], CHARGER_COUNT: ['充电桩', '万个', 1e4],
+  NUCLEAR_KW: ['核电（在运）', '万 kW', 1e4], NUCLEAR_PLANNED_KW: ['核电（在建和已核准）', '万 kW', 1e4] };
+/** Nuclear power has no place on the map. Its size stands in the sidebar, by region. */
+export const nuclear = ['NUCLEAR_KW', 'NUCLEAR_PLANNED_KW'] as const;
 /** The switches of the page, each with the kinds behind it. */
 export const groups = [
   { key: 'grid', title: '输电线路', kinds: ['LINE'] }, { key: 'stations', title: '变电站', kinds: ['STATION'] },

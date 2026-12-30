@@ -31,3 +31,9 @@ it('offers no single stations where the province is not open, and no switches wh
   expect(w.find('button[data-list]').exists()).toBe(false);
   expect(w.find('input[type=checkbox]').exists()).toBe(false);
 });
+it('tells in words where nuclear power stands, with its source', async () => {
+  const w = menu({ figures: [{ title: '核电（在运）', value: '670 万 kW', date: '2025-12-31', source: '国家能源局', parts: [{ code: '330424', name: '海盐县', value: '670 万 kW' }] }] });
+  expect(w.get('[data-figures]').text()).toContain('国家能源局，2025-12-31');
+  await w.get('[data-figure-part="330424"]').trigger('click');
+  expect(w.emitted('go')).toEqual([['330424']]);
+});

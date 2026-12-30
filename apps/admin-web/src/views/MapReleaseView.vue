@@ -56,12 +56,12 @@ const withdraw = () => run('apply', async () => { await energyMapApi.withdraw(ba
 const publish = () => run('publish', async () => { publication.value = await energyMapApi.publish(); await reload(); done.value = '已发布。用户下次打开地图时看到新内容。'; });
 
 // What each kind of user sees.
-const place = useMapPlace(), form = reactive({ exampleProvince: '', backboneKv: 500, levels: { VISITOR: 'TOTALS', REGISTERED: 'BACKBONE', OEM: 'FULL', TEAM_OEM: 'FULL' } as Record<keyof MapSettings['levels'], MapView> });
+const place = useMapPlace(), form = reactive({ exampleProvince: '', backboneKv: 500, localNuclear: true, levels: { VISITOR: 'TOTALS', REGISTERED: 'BACKBONE', OEM: 'FULL', TEAM_OEM: 'FULL' } as Record<keyof MapSettings['levels'], MapView> });
 const tiers = { VISITOR: '没有登录的访客', REGISTERED: '注册用户', OEM: 'OEM', TEAM_OEM: '团队 OEM' } as const;
 const views: Readonly<Record<MapView, string>> = { TOTALS: '只看各省合计', BACKBONE: '主干电网、公司和一个示例省', FULL: '全国详细内容' };
-function take(value: SavedMapSettings) { saved.value = value; Object.assign(form, { ...value.content, levels: { ...value.content.levels } }); }
-const altered = computed(() => !!saved.value && JSON.stringify([form.exampleProvince, form.backboneKv, form.levels]) !== JSON.stringify([saved.value.content.exampleProvince, saved.value.content.backboneKv, form.levels && saved.value.content.levels]));
-const save = () => run('save', async () => { take(await energyMapApi.saveSettings(saved.value!.revision, { exampleProvince: form.exampleProvince, backboneKv: form.backboneKv, levels: form.levels })); await reload(); done.value = '已保存。发布地图后生效。'; });
+function take(value: SavedMapSettings) { saved.value = value; Object.assign(form, { localNuclear: true, ...value.content, levels: { ...value.content.levels } }); }
+const altered = computed(() => !!saved.value && JSON.stringify([form.exampleProvince, form.backboneKv, form.localNuclear, form.levels]) !== JSON.stringify([saved.value.content.exampleProvince, saved.value.content.backboneKv, saved.value.content.localNuclear ?? true, form.levels && saved.value.content.levels]));
+const save = () => run('save', async () => { take(await energyMapApi.saveSettings(saved.value!.revision, { exampleProvince: form.exampleProvince, backboneKv: form.backboneKv, localNuclear: form.localNuclear, levels: form.levels })); await reload(); done.value = '已保存。发布地图后生效。'; });
 </script>
 
 <template>
@@ -106,6 +106,8 @@ const save = () => run('save', async () => { take(await energyMapApi.saveSetting
         </div>
         <div class="table-scroll"><table><thead><tr><th>用户</th><th>能看到</th></tr></thead><tbody><tr v-for="(title, tier) in tiers" :key="tier"><td>{{ title }}</td>
           <td><select v-model="form.levels[tier]" :name="`level-${tier}`" :aria-label="title" :disabled="!owner"><option v-for="(text, view) in views" :key="view" :value="view">{{ text }}</option></select></td></tr></tbody></table></div>
+        <label class="check"><input v-model="form.localNuclear" type="checkbox" name="local-nuclear" :disabled="!owner">左侧栏写出市、区县的核电装机</label>
+        <p class="hint">关掉后只写全国和各省的核电装机。地图上始终不标核电站的位置。</p>
         <p class="hint">主干电网不显示变电站名称。没有权限的内容不会发给用户。</p>
         <div class="actions"><button class="primary" :disabled="!!busy || !owner || !altered">保存</button><span v-if="!owner" class="muted">由负责人设置。</span></div></form>
     </PagePart>

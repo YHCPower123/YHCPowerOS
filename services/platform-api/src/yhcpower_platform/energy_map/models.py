@@ -4,14 +4,14 @@ from datetime import date
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
 
 from ..account_access.models import OEM, REGISTERED, TEAM_OEM, TIERS, VISITOR
 from . import regions
 
 MODULE = "energy-map"
 CONTENTS = {"LINE": "输电线路", "STATION": "变电站", "PLANT": "发电站", "STORAGE": "储能", "LOAD": "负荷"}
-# There is no nuclear power here on purpose: a public map may not show where such a plant is, nor may its data hold it.
+# There is no nuclear power here on purpose: a public map may not show where such a plant is, nor may its data hold it. FIGURES has its size by region.
 KINDS = {
     "LINE": {"LINE": "输电线路"}, "STATION": {"STATION": "变电站"},
     "PLANT": {"COAL": "火电", "GAS": "燃气发电", "HYDRO": "水电", "WIND": "风电", "SOLAR": "集中式光伏", "CI_SOLAR": "工商业分布式光伏",
@@ -24,7 +24,8 @@ LICENCES = {"PUBLIC": "公开来源", "OPEN_LINES": "开放线路", "USER": "用
 RELIABILITIES = {"CHECKED": "已核对", "SOURCE": "来自来源，未核对", "ESTIMATE": "估计"}
 FIGURES = {"PV_CI_KW": "工商业分布式光伏装机（kW）", "PV_HOME_COUNT": "户用光伏户数（户）", "PV_HOME_KW": "户用光伏装机（kW）",
            "WIND_DISTRIBUTED_KW": "分散式风电装机（kW）", "STORAGE_HOME_KWH": "户用储能容量（kWh）", "POPULATION": "常住人口（人）",
-           "POWER_USE_KWH": "全年用电量（kWh）", "HOME_USE_KWH": "全年居民用电量（kWh）", "CHARGER_COUNT": "充电桩数量（个）"}
+           "POWER_USE_KWH": "全年用电量（kWh）", "HOME_USE_KWH": "全年居民用电量（kWh）", "CHARGER_COUNT": "充电桩数量（个）", "NUCLEAR_KW": "核电在运装机（kW）", "NUCLEAR_PLANNED_KW": "核电在建和已核准装机（kW）"}
+NUCLEAR = ("NUCLEAR_KW", "NUCLEAR_PLANNED_KW")
 CATEGORIES = {"MAKING": "设备制造", "INVESTING": "开发和投资", "BUILDING": "设计和施工", "SERVICE": "运行服务"}
 FORBIDDEN = re.compile(r"核电|核能|核岛|nuclear|军用|军事|部队|营区|武警|弹药", re.I)
 SIZED = ("STORAGE", "LOAD")
@@ -186,6 +187,8 @@ class MapSettings(Strict):
     exampleProvince: Province
     backboneKv: Literal[330, 500, 750]
     levels: Levels
+    # Off: cities and counties say nothing about nuclear power, only the provinces do.
+    localNuclear: StrictBool = True
 
     @model_validator(mode="after")
     def known(self):

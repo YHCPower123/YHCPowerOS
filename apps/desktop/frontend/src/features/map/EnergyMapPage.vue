@@ -5,12 +5,12 @@ import RegionPath from '../../../../../../packages/ui-components/src/map/RegionP
 import { below, country, isIn, loadRegions, pathTo, regionOf, seen, type Bounds } from '../../../../../../packages/ui-components/src/map/regions';
 import type { MapLayer, MapMark, MapView, Picked } from '../../../../../../packages/ui-components/src/map/types';
 import type { Point } from '../../../../../../packages/ui-components/src/map/coordinates';
-import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, openEnergyMap, partOf, reliabilityTitles, statusTitles, voltageColour, voltages,
+import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, nuclear, openEnergyMap, partOf, reliabilityTitles, statusTitles, voltageColour, voltages,
   type Company, type Detail, type MapOverview, type Place, type Province, type Totals } from '../../application/energyMap';
 import { mapSource, readMapSource } from '../../application/mapSource';
 import { membershipKey } from '../../application/membership';
 import { parkNavigationHost } from '../tools/parkNavigation';
-import EnergyMapMenu, { type MenuGroup, type MenuItem } from './EnergyMapMenu.vue';
+import EnergyMapMenu, { type MenuFigure, type MenuGroup, type MenuItem } from './EnergyMapMenu.vue';
 
 /** 电力地图. The country first; a province is only loaded when somebody goes there and may see it. */
 const props = defineProps<{ epoch: number | null }>();
@@ -199,11 +199,23 @@ function show(id: string) {
   else if (place) { target.value = place.at as Point; void open(place.no); }
 }
 function toggle(keys: readonly string[], shown: boolean) { const next = new Set(off.value); for (const key of keys) if (shown) next.delete(key); else next.add(key); off.value = next; }
+const isNuclear = (key: string) => (nuclear as readonly string[]).includes(key);
+const told = (key: string, value: number) => { const [, unit, divide] = figureTitles[key]!; return `${(value / divide).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} ${unit}`; };
 const figures = computed(() => {
-  const own = inCity.value ? provinces.get(provinceCode.value)!.figures[viewed.value] : provinceCode.value ? totals.value[provinceCode.value]?.figures : undefined;
-  const rows = Object.entries(own ?? {}).flatMap(([key, [value, date]]) => { const known = figureTitles[key]; return known ? [{ title: known[0], value: `${(value / known[2]).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} ${known[1]}`, date }] : []; });
+  const inside = provinces.get(provinceCode.value)?.figures ?? {}, own = inCity.value ? inside[viewed.value] : provinceCode.value ? totals.value[provinceCode.value]?.figures : undefined;
+  const rows: MenuFigure[] = Object.entries(own ?? {}).filter(([key]) => figureTitles[key] && !isNuclear(key)).map(([key, [value, date, source]]) => ({ title: figureTitles[key]![0], value: told(key, value), date, source: source ?? '', parts: [] }));
   const use = own?.HOME_USE_KWH, people = own?.POPULATION;
-  return use && people?.[0] ? [...rows, { title: '人均居民用电', value: `${Math.round(use[0] / people[0]).toLocaleString('zh-CN')} kWh`, date: use[1] }] : rows;
+  if (use && people?.[0]) rows.push({ title: '人均居民用电', value: `${Math.round(use[0] / people[0]).toLocaleString('zh-CN')} kWh`, date: use[1], source: '', parts: [] });
+  // Where nuclear power stands is told in words: the provinces of the country, the counties of a province or city.
+  for (const key of nuclear) {
+    const whole = own?.[key], level = here.value.level, from = level === 'country' ? Object.entries(totals.value).map(([code, row]) => [code, row.figures] as const) : level === 'county' ? [] : Object.entries(inside).filter(([code]) => code !== viewed.value && isIn(code, viewed.value));
+    const parts = from.flatMap(([code, row]) => row[key] ? [{ code, name: regionOf(code)?.name ?? '', n: row[key]![0], figure: row[key]! }] : []);
+    // A city and its county may both have a number: the smaller region says more, and nothing is counted twice.
+    const finest = parts.filter(row => !parts.some(other => other !== row && isIn(other.code, row.code))).sort((a, b) => b.n - a.n), first = whole ?? finest[0]?.figure;
+    if (!first) continue;
+    rows.push({ title: figureTitles[key]![0], value: told(key, whole?.[0] ?? finest.reduce((sum, row) => sum + row.n, 0)), date: first[1], source: first[2] ?? '', parts: finest.map(row => ({ code: row.code, name: row.name, value: told(key, row.n) })) });
+  }
+  return rows;
 });
 function more() {
   if (overview.value?.need === 'REGISTERED') emit('signIn');

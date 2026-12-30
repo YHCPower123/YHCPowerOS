@@ -23,7 +23,7 @@ export type MapOverview = Readonly<{ counts: Readonly<Partial<Record<MapContent,
 export type MapPublication = Readonly<{ provinces: readonly Readonly<{ code: string; name: string; changes: number }>[]; settingsChanged: boolean;
   history: readonly Readonly<{ version: number; at: string; by: string; items: number; changedFiles: number; changedKb: number }>[] }>;
 export type MapView = 'TOTALS' | 'BACKBONE' | 'FULL';
-export type MapSettings = Readonly<{ exampleProvince: string; backboneKv: number; levels: Readonly<Record<'VISITOR' | 'REGISTERED' | 'OEM' | 'TEAM_OEM', MapView>> }>;
+export type MapSettings = Readonly<{ exampleProvince: string; backboneKv: number; levels: Readonly<Record<'VISITOR' | 'REGISTERED' | 'OEM' | 'TEAM_OEM', MapView>>; localNuclear?: boolean }>;
 export type SavedMapSettings = Readonly<{ revision: number; content: MapSettings }>;
 
 const refusals: Names = {
