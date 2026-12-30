@@ -655,19 +655,20 @@ def create_app(
         funds_enabled=funds_enabled, invite_root=invite_root,
         wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True, virtual=virtual_provider,
     )
-    if background_tasks and virtual_provider is not None:
-        payment_task: asyncio.Task | None = None
+    if background_tasks:
+        payment_tasks: list[asyncio.Task] = []
 
         @app.on_event("startup")
-        async def start_mini_payments():
-            nonlocal payment_task
-            payment_task = asyncio.create_task(commerce.watch_virtual_orders())
+        async def start_payment_work():
+            payment_tasks.append(asyncio.create_task(commerce.watch_gifts()))
+            if virtual_provider is not None:
+                payment_tasks.append(asyncio.create_task(commerce.watch_virtual_orders()))
 
         @app.on_event("shutdown")
-        async def stop_mini_payments():
-            if payment_task is not None:
-                payment_task.cancel()
-                await asyncio.gather(payment_task, return_exceptions=True)
+        async def stop_payment_work():
+            for task in payment_tasks:
+                task.cancel()
+            await asyncio.gather(*payment_tasks, return_exceptions=True)
     knowledge.commerce = TrialKnowledgeRights(trial, commerce) if trial else commerce
     app.include_router(create_commerce_router(commerce, account_service, access_gate, web_login=web))
     from .knowledge.delivery import KnowledgeDelivery, create_delivery_router

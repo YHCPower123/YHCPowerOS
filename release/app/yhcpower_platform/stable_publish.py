@@ -104,8 +104,12 @@ class StablePublisher:
             return "PUBLISHED"
         if stable and current.get("builtAt") and stable["builtAt"] > current["builtAt"]:
             return "OLDER"
-        if (desktop.get("loaded") or {}).get("version") == current["version"]:
-            return None
+        loaded = desktop.get("loaded") or {}
+        if loaded.get("version") == current["version"]:
+            # The branch keeps the last few only; a version that is no longer in it cannot be signed again.
+            kept = self.get(github, REPOSITORY + "/commits", params={"sha": "desktop-testing", "per_page": 30}) or []
+            title = f"{loaded['version']} {loaded['release']}"
+            return None if any(row["commit"]["message"].splitlines()[0] == title for row in kept) else "DESKTOP_GONE"
         return "DESKTOP_UNTRIED" if (desktop.get("available") or {}).get("version") == current["version"] else self.desktop_build(github, current["release"])
 
     def look(self, github: httpx.Client) -> tuple[dict, dict]:

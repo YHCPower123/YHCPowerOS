@@ -259,7 +259,7 @@ class CustomerRepository:
                     "notes": [{"id": item["note_id"], "way": item["way"], "content": item["content"], "by": item["by_name"],
                                "at": when(item["created_at"])} for item in notes],
                     "orders": [{"id": str(item["order_id"]), "kind": item["kind"], "amountFen": item["amount_fen"], "state": item["state"],
-                                "createdAt": when(item["created_at"]), "paidAt": when(item["paid_at"])} for item in orders]}
+                                "gift": item["channel"] == "GIFT", "createdAt": when(item["created_at"]), "paidAt": when(item["paid_at"])} for item in orders]}
 
     async def create(self, person, body) -> str:
         async with self._open() as connection, connection.transaction():

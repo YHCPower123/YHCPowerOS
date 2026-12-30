@@ -50,11 +50,13 @@ INSTRUCTIONS = """
 - bandKwh：五个值，依次是尖、峰、平、谷、深谷的结算电量。“尖峰”“尖时”是尖，“高峰”“峰时”是峰，“平段”“平时”是平，“低谷”“谷时”是谷，“深谷”“低谷深谷”是深谷。票面印着 0 就填 "0"，没有这一档填 null。取正向有功，不取无功、反向或上网电量，不取表计起止读数或示数差。一行有几个电量列时，取最后用来计费的那一列（“合计电量”“计费电量”“结算电量”“实用电量”），不取“抄见电量”。换表或分次结算时会有减去上次的负数行，这些行计费电量是 0，不抄。同一档分成几类用电（如大工业加定比照明）各有一行时，这里填 null，每一行写进 charges。
 - charges：电量电费明细，票面一行一项，字段是 kind、band、kwh、rate、amount。电量为 0 的行不抄。单价小数位很多时全部照抄。只列单价、没有电量和金额的价目表（如“代理购电价格”“平段电价”一览）不是明细，把其中的代理购电、输配、线损、系统运行单价写进 listedRates。
   kind：BUNDLED 是已包含各项的到户电价或目录电价，明细里尖、峰、平、谷各只有一行时通常就是它；ENERGY 是电能电费（代理购电、零售、市场化购电的电价）；TRANSMISSION 是输配电费；LINE_LOSS 是上网环节线损；SYSTEM 是系统运行费用；FUND 是政府性基金及附加；OTHER 是其余。
+  “基金及附加费单价”和“基金及附加费”单独印在一栏时（即使和功率因数、调整电费同一行），也写成一行 FUND：band 填 null，rate 填这个单价，amount 填这个金额，kwh 填 null。只在“其中”或电价计算公式里出现的基金附加不写。
   band 填 尖、峰、平、谷、深谷，不分时的行填 null。rate 是元/kWh，amount 是元，可以是负数。容量电费、需量电费、力调电费不抄。
 - maxDemandKw：本期实际最大需量（已乘倍率），kW。票面有“最大需量”或“实际需量”行时用它，换表时取较大的。不用需量示数、合同需量、核定需量、分次结算的计费需量或变压器容量代替。
 - basicChargeMethod：按容量计收基本电费填 CAPACITY，按需量（包括“实际最大需量”）填 DEMAND，没有基本电费或看不出填 null。
 - billingCapacityKva：按容量计收时的计费容量，kVA。
 - listedRates：价目表里不分时段的各项单价，元/kWh，按代理购电、输配、线损、系统运行的顺序写成四个值；没有价目表填 null。
+- customerName：结算户名；没有时用户名、用户名称或客户名称，照抄全称。不是供电公司、电网公司或售电公司的名称。被隐去、带星号或看不清时填 null。
 - region：用电地址开头的省、市、区县，例如“广东省东莞市”。只写到区县，不写街道、园区和门牌。
 
 数值一律写成字符串，不带单位、千分位逗号或指数，小数位照抄。票面用万千瓦时或兆瓦时的，换成 kWh 只移动小数点。
@@ -117,6 +119,7 @@ class Bill(Answer):
     maxDemandKw: Quantity | None = None
     basicChargeMethod: Literal["CAPACITY", "DEMAND"] | None = None
     billingCapacityKva: Quantity | None = None
+    customerName: str | None = None
     region: str | None = None
 
     @field_validator("pages", mode="before")
@@ -152,6 +155,13 @@ class Bill(Answer):
     @classmethod
     def method(cls, value):
         return value if value in ("CAPACITY", "DEMAND") else None
+
+    @field_validator("customerName", mode="before")
+    @classmethod
+    def customer(cls, value):
+        """A name the project can carry: complete, and not the one who sent the bill."""
+        name = re.sub(r"\s+", " ", value).strip(" ：:") if isinstance(value, str) else ""
+        return name if 2 <= len(name) <= 80 and not re.search(r"[*＊×]|隐去|供电(?:公司|局|所)|电网|^null$|^\d+$", name) else None
 
     @field_validator("region", mode="before")
     @classmethod
@@ -338,6 +348,24 @@ def unit_price(bill: Bill, index: int, energy: str | None) -> tuple[str | None, 
     return short(sum(Decimal(row.rate) for row in rows)), None
 
 
+def separate_fund(bill: Bill, total: Decimal | None) -> Decimal | None:
+    """The government fund per kWh that is charged beside the prices of the bands. Our prices are what a kWh costs in
+    all, as the published ones are, so it belongs to them; where the printed price already holds it, there is nothing to add."""
+    if not total:
+        return None
+    if any(row.kind == "BUNDLED" for row in bill.charges):
+        if not bill.listedRates or None in bill.listedRates:
+            return None
+        parts = sum(map(Decimal, bill.listedRates))
+        if not any(row.kind == "BUNDLED" and row.band == "平" and row.rate is not None
+                   and abs(Decimal(row.rate) - parts) <= Decimal("0.0002") for row in bill.charges):
+            return None
+    rows = [row for row in bill.charges if row.kind == "FUND" and row.band is None and row.rate and row.amount]
+    if not rows or any(Decimal(row.rate) <= 0 or not fits(row.model_copy(update={"kwh": format(total, "f")})) for row in rows):
+        return None
+    return sum(Decimal(row.rate) for row in rows)
+
+
 def period(bill: Bill) -> tuple[str | None, str | None, str | None, str | None]:
     """Month, first day, last day, and what is wrong with them."""
     try:
@@ -400,6 +428,9 @@ def reviewed(bill: Bill) -> dict:
                 notes.append(f"{band}段的电价和电费对不上，单价没有采用")
             else:
                 checks.append(f"{band}段的电量、电价和电费对不上")
+    fund = separate_fund(bill, total)
+    if fund is not None:
+        prices = [None if price is None else short(Decimal(price) + fund) for price in prices]
     method, capacity = bill.basicChargeMethod, bill.billingCapacityKva
     if method == "CAPACITY" and None not in (capacity, bill.maxDemandKw) and Decimal(capacity) == Decimal(bill.maxDemandKw):
         # Some bills print the demand that is charged in a column named capacity.
@@ -407,9 +438,10 @@ def reviewed(bill: Bill) -> dict:
     return {
         "meterNumber": bill.meterNumber, "assetNumber": bill.assetNumber, "month": month, "start": start, "end": end,
         "totalKwh": format(total, "f") if total is not None else None, "bandKwh": bands, "bandPrices": prices,
+        "includedFundCnyPerKwh": short(fund) if fund is not None and any(prices) else None,
         "maxDemandKw": bill.maxDemandKw, "basicChargeMethod": method,
         "billingCapacityKva": capacity if method == "CAPACITY" else None,
-        "region": bill.region, "pages": sorted(set(bill.pages)) or [1], "checks": checks, "notes": notes,
+        "customerName": bill.customerName, "region": bill.region, "pages": sorted(set(bill.pages)) or [1], "checks": checks, "notes": notes,
     }
 
 

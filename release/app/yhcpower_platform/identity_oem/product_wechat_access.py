@@ -4,6 +4,8 @@ import json
 import re
 import secrets
 from datetime import datetime, timezone
+from functools import partial
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
@@ -99,16 +101,23 @@ class ProductWechatAccess:
                 pass
             raise HTTPException(422, "WECHAT_LOGIN_INPUT")
 
+        def oem_organization(value):
+            """The package that the client was installed from. It never stops a sign-in."""
+            try:
+                return UUID(value) if isinstance(value, str) else None
+            except ValueError:
+                return None
+
         @router.post(LOGIN + "/start")
         async def start(request: Request, response: Response):
-            await body(request)
+            organization = oem_organization((await body(request)).get("organizationId"))
             if accounts is not None:
                 try:
                     accounts.throttle("wechat-product:" + request_address(request))
                 except AccountError as error:
                     raise HTTPException(error.status, error.code) from None
             response.headers["Cache-Control"] = "no-store"
-            return await self.call(self.official.start)
+            return await self.call(partial(self.official.start, organization=organization))
 
         @router.post(LOGIN + "/poll")
         async def poll(request: Request, response: Response):
