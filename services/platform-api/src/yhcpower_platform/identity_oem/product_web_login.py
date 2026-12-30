@@ -72,7 +72,7 @@ WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
     ("POST", PREFIX + "/start"), ("POST", PREFIX + "/poll"),
-    ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"),
+    ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"), ("GET", "/api/v2/system/map-source"),
     ("GET", "/api/v2/sync/heads"), ("GET", "/api/v2/knowledge/home"),
     ("GET", "/api/v2/account/access"), ("POST", "/api/v2/account/enquiries"),
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),
@@ -394,7 +394,8 @@ class WebLogin:
             return FileResponse(self.client_dir / "index.html", media_type="text/html", headers={
                 **HEADERS,
                 "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
-                "connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; "
+                # The base map comes straight from 天地图.
+                "connect-src 'self' https://*.tianditu.gov.cn; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; "
                 "worker-src 'self' blob:; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'",
             })
 

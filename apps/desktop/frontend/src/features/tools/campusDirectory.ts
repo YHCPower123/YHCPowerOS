@@ -2,14 +2,15 @@ import type {Accounting} from './enterpriseSettings'
 import {shallowRef,watch} from 'vue'
 import type {Station} from './plantReceiver'
 import {accountKey,owner,readOwn,signedOut} from './energyOwner'
+import {isPlace,type Place} from './projectPlaces'
 /** How a project is shown and managed. The devices and their history are the same in both. */
 export type Mode='operations'|'carbon'
 /** What the project was built with, and what its calculation expects. */
 export type Plant={pvKw?:number;pvYearKwh?:number;storageKw?:number;storageKwh?:number;chargeKw?:number;guns?:number;from?:{id:string;name:string}}
 /** Yuan per kWh: average purchase price, the prices while storage discharges and charges, and the charging service fee. */
 export type Prices={buy?:number;peak?:number;valley?:number;service?:number}
-export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting;mode?:Mode;plant?:Plant;prices?:Prices}
-export type Campus={id:string;name:string;members:string[];sample?:boolean}
+export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting;mode?:Mode;plant?:Plant;prices?:Prices;place?:Place}
+export type Campus={id:string;name:string;members:string[];sample?:boolean;place?:Place}
 /** `examples` holds only this account's own calculation settings for the sample projects. */
 export type Directory={companies:Enterprise[];parks:Campus[];removed:string[];examples?:Enterprise[]}
 export const directoryKey='yhcpower.energy.directory.v1'
@@ -36,10 +37,10 @@ export function valid(d:Directory){
  const ids=d.companies.map(c=>c.id)
  if(d.examples!==undefined&&!Array.isArray(d.examples))return false
  return unique(ids)&&unique(d.parks.map(p=>p.id))&&unique(d.companies.map(c=>c.source).filter(Boolean))&&
-  [...d.companies,...d.examples??[]].every(c=>figures(c.plant)&&figures(c.prices)&&clean(c.name)&&typeof c.source==='string'&&typeof c.id==='string'&&!!c.id&&
+  [...d.companies,...d.examples??[]].every(c=>isPlace(c.place)&&figures(c.plant)&&figures(c.prices)&&clean(c.name)&&typeof c.source==='string'&&typeof c.id==='string'&&!!c.id&&
     (c.accounting===undefined||!!c.accounting&&['electricity','gas'].includes(c.accounting.basis)&&
      typeof c.accounting.link==='string'&&Number.isFinite(c.accounting.factor)&&(c.accounting.factor>0||c.accounting.catalog!=null&&c.accounting.factor===0)))&&
-  d.parks.every(p=>!!p.id&&clean(p.name)&&Array.isArray(p.members)&&unique(p.members)&&p.members.every(id=>ids.includes(id)))&&
+  d.parks.every(p=>isPlace(p.place)&&!!p.id&&clean(p.name)&&Array.isArray(p.members)&&unique(p.members)&&p.members.every(id=>ids.includes(id)))&&
   d.removed.every(s=>typeof s==='string')
 }
 // Earlier versions stored the samples as if they were the user's. One with own equipment stays, as an own enterprise.
@@ -76,7 +77,7 @@ export function changeDirectory(change:(d:Directory)=>void){
  return true
 }
 /** Changes one project from its own page. */
-export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'name'|'mode'|'plant'|'prices'>>){
+export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'name'|'mode'|'plant'|'prices'|'place'>>){
  return changeDirectory(d=>{
   const list=project.sample?(d.examples??=[]):d.companies
   const row=list.find(c=>c.id===project.id)

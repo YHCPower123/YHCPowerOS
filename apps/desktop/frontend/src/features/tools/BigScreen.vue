@@ -9,10 +9,14 @@ import {boardsOf,kindNames,pageOfType,type Board,type Kind,type Level,type Page}
 import {expectedToday,stateNames,type Attention,type OpsDevice} from './operations'
 import type {PictureLoad} from './schematic'
 import {hasTwin} from '../twins/twins'
+import {mapSource,readMapSource} from '../../application/mapSource'
+import type {Campus} from './campusDirectory'
+import type {Placed} from './AreaMap.vue'
+const AreaMap=defineAsyncComponent(()=>import('./AreaMap.vue'))
 const TwinStage=defineAsyncComponent(()=>import('../twins/TwinStage.vue'))
 /** The big screen of all projects, a park or one project, for everything together or one kind of equipment. */
-const props=defineProps<{level:Level;place:string;name:string;board:Board;page:Page;load:boolean;kinds:Kind[];companies:Company[];counted:Company[];groups:{id:string;name:string;companies:Company[]}[];day:DaySum|null;now?:number|undefined;word:string}>()
-const emit=defineEmits<{page:[page:Page];device:[plan:number,device:OpsDevice|Attention];company:[plan:number,kind:Kind|null];group:[id:string]}>()
+const props=defineProps<{level:Level;place:string;name:string;board:Board;page:Page;load:boolean;kinds:Kind[];companies:Company[];counted:Company[];parks:Campus[];groups:{id:string;name:string;companies:Company[]}[];day:DaySum|null;now?:number|undefined;word:string}>()
+const emit=defineEmits<{page:[page:Page];device:[plan:number,device:OpsDevice|Attention];company:[plan:number,kind:Kind|null];group:[id:string];place:[id:string]}>()
 const one=computed(()=>props.level==='company'?props.companies[0]:undefined)
 const kind=computed(()=>props.board==='mix'?null:props.board),part=computed(()=>kind.value?props.counted.filter(c=>c.kinds.includes(kind.value!)):props.counted),all=computed(()=>totalsOf(part.value))
 const boards=computed(()=>boardsOf(props)),title=computed(()=>props.name+(kind.value?` ${kindNames[kind.value]}大屏`:' 能源总览'))
@@ -21,12 +25,14 @@ const colours={load:'#16263a',pv:'#c77f00',bat:'#2a78d6',ev:'#d14a7c',grid:'#7d9
 const text=(v:number|null|undefined)=>v==null?'—':Math.abs(v)>=100?countText(v):readingText(v)
 const kw=(v:number|null|undefined)=>text(v)+' kW'
 
-// The picture, remembered for each level: a twin where there is one, the map for places far apart, else the schematic. The invented map only knows the examples.
+// The picture, remembered for each level: a twin where there is one, the map for places far apart, else the schematic. Without a base map of this website there is only the invented town of the examples.
 type Mode='twin'|'draw'|'map'
 const modeNames:Record<Mode,string>={twin:'3D 孪生',draw:'3D 示意',map:'地图'}
 const key='yhcpower.energy.screen-picture.v2',wanted=ref<Partial<Record<Level,Mode>>>((()=>{try{return JSON.parse(localStorage.getItem(key)??'{}')??{}}catch{return {}}})()),broken=ref('')
-const modes=computed<Mode[]>(()=>[...(props.place&&broken.value!==props.place&&hasTwin(props.place)?['twin'] as const:[]),'draw',...(props.companies.length&&props.companies.every(c=>c.org.sample)?['map'] as const:[])])
-const mode=computed<Mode>(()=>[wanted.value[props.level],'twin',...(props.level!=='company'&&(props.level==='all'||!props.load)?['map'] as const:[])].find((m):m is Mode=>!!m&&modes.value.includes(m as Mode))??'draw')
+const mapFault=ref(false),realMap=computed(()=>!!mapSource.value&&!mapFault.value)
+onMounted(()=>void readMapSource())
+const modes=computed<Mode[]>(()=>[...(props.place&&broken.value!==props.place&&hasTwin(props.place)?['twin'] as const:[]),'draw',...(props.companies.length&&(realMap.value||props.companies.every(c=>c.org.sample))?['map'] as const:[])])
+const mode=computed<Mode>(()=>[wanted.value[props.level],'twin',...(props.level!=='company'&&(props.level==='all'||!props.load)&&(props.companies.some(c=>c.org.sample||c.org.place)||props.parks.some(p=>p.place&&p.members.some(id=>props.companies.some(c=>c.id===id))))?['map'] as const:[])].find((m):m is Mode=>!!m&&modes.value.includes(m as Mode))??'draw')
 function pick(m:Mode){wanted.value={...wanted.value,[props.level]:m};try{localStorage.setItem(key,JSON.stringify(wanted.value))}catch{/* Lasts until the page is left. */}}
 const powerOf=(c:{row:Company['row'];load:number|null},k:Kind|null):string=>k==='pv'?'发电 '+kw(c.row.pv):k==='bat'?flowWord(c.row.battery)+' '+kw(c.row.battery==null?null:Math.abs(c.row.battery)):k==='ev'?'充电 '+kw(c.row.ev):c.load!=null?'用电 '+kw(c.load):''
 const mainOf=(list:Company[])=>{const t=totalsOf(list),k=kind.value??(t.load!=null?null:(['pv','bat','ev'] as const).find(k=>list.some(c=>c.kinds.includes(k)))??null);return powerOf(t,k)||'等待读数'}
@@ -74,6 +80,9 @@ function touched(id:string){
 }
 const pins=computed<Pin[]>(()=>part.value.map(c=>({id:'c'+c.plan,source:c.org.source,name:c.name,value:mainOf([c]),bad:troubled(c),icon:kind.value??(c.hasLoad?'load':c.kinds[0]??'load'),group:props.groups.find(g=>g.companies.includes(c))?.id})))
 
+const placed=computed<Placed[]>(()=>part.value.map(c=>({id:c.id,org:c.org,park:props.parks.find(p=>p.members.includes(c.id)),name:c.name,value:mainOf([c]),bad:troubled(c),icon:kind.value??(c.hasLoad?'load':c.kinds[0]??'load')})))
+function enter(id:string){const c=part.value.find(c=>c.id===id);if(c)emit('company',c.plan,kind.value)}
+
 // Panels lie over the picture; it is framed in what they leave free.
 const root=ref<HTMLElement>(),inset=ref([70,300,220,320]),full=ref(false)
 let watcher:ResizeObserver|undefined
@@ -108,7 +117,8 @@ const chartName=computed(()=>props.word+(kind.value==='pv'?'光伏功率':kind.v
 </script>
 <template>
  <section ref="root" class="screen" :class="{full}" :data-screen="board" :aria-label="title">
-  <div class="view"><SampleMap v-if="mode==='map'" :pins="pins" :groups="places.filter(p=>p.id[0]==='g').map(p=>({id:p.id.slice(1),name:p.name,value:p.value}))" :inset="inset" @pick="emit('company',Number($event.slice(1)),kind)" @group="emit('group',$event)"/>
+  <div class="view"><AreaMap v-if="mode==='map'&&realMap" :key="place" :source="mapSource!" :list="placed" :single="!!one" :inset="inset" :sum="ids=>mainOf(part.filter(c=>ids.includes(c.id)))" @pick="enter" @place="emit('place',$event)" @failed="mapFault=true"/>
+   <SampleMap v-else-if="mode==='map'" :pins="pins" :groups="places.filter(p=>p.id[0]==='g').map(p=>({id:p.id.slice(1),name:p.name,value:p.value}))" :inset="inset" @pick="emit('company',Number($event.slice(1)),kind)" @group="emit('group',$event)"/>
    <TwinStage v-else-if="mode==='twin'" class="twin" :project="place" :devices="one?.devices??[]" :companies="twinCompanies" :flows="twinFlows" :focus="kind?names[kind]:''" :inset="inset" @pick="touchedTwin" @failed="broken=place"/>
    <SchematicStage v-else :picture="picture" :marks="marks" :flows="flows" :inset="inset" @pick="touched"/></div>
   <header><h1>{{title}}</h1>

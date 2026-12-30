@@ -2,9 +2,11 @@
 import {computed,inject,ref} from 'vue'
 import {changeDirectory,saved} from './campusDirectory'
 import {builtProjectsKey} from './builtProjects'
+import PlaceForm from './PlaceForm.vue'
+import type {Place} from './projectPlaces'
 /** One step: a name. Everything else can be changed later inside the project or park. */
 const emit=defineEmits<{done:[kind:'project'|'park',id:string];cancel:[]}>()
-const kind=ref<'project'|'park'>('project'),name=ref(''),park=ref(''),from=ref(''),members=ref<string[]>([]),message=ref(''),busy=ref(false)
+const kind=ref<'project'|'park'>('project'),name=ref(''),park=ref(''),from=ref(''),place=ref<Place>(),members=ref<string[]>([]),message=ref(''),busy=ref(false)
 const built=inject(builtProjectsKey,null),calculated=computed(()=>built?.list.value??[]),own=computed(()=>saved.value.companies.filter(c=>!c.hidden))
 function named(){const p=calculated.value.find(p=>p.id===from.value);if(p&&!name.value.trim())name.value=p.name.slice(0,40)}
 async function create(){
@@ -19,8 +21,8 @@ async function create(){
  if(project&&source)try{const read=await built!.read(source.id);facts={plant:{...read.plant,from:{id:source.id,name:source.name}},prices:read.prices}}catch{/* Typed in later. */}
  const id=crypto.randomUUID()
  const ok=changeDirectory(d=>{
-  if(!project){d.parks.push({id,name:text,members:[...members.value]});for(const c of d.companies)if(members.value.includes(c.id))c.standalone=true;return}
-  d.companies.push({id,name:text,source:'',standalone:true,...facts})
+  if(!project){d.parks.push({id,name:text,members:[...members.value],...(place.value?{place:place.value}:{})});for(const c of d.companies)if(members.value.includes(c.id))c.standalone=true;return}
+  d.companies.push({id,name:text,source:'',standalone:true,...facts,...(place.value?{place:place.value}:{})})
   d.parks.find(p=>p.id===park.value)?.members.push(id)
  })
  busy.value=false
@@ -37,6 +39,7 @@ async function create(){
     <button type="button" role="radio" class="act" :class="{main:kind==='park'}" :aria-checked="kind==='park'" data-kind="park" @click="kind='park'">园区</button>
     <p>{{kind==='project'?'一个电站、一座工厂或一栋楼。设备接在项目里。':'把几个项目放在一起看合计，也可以一起开始和停止采集。'}}</p></div>
    <label>名称<input v-model="name" maxlength="40" :aria-label="kind==='project'?'项目名称':'园区名称'" autofocus></label>
+   <PlaceForm v-model="place" :map="false"/>
    <template v-if="kind==='project'">
     <label v-if="saved.parks.length">所属园区<select v-model="park" data-new-park><option value="">单独的项目</option><option v-for="p in saved.parks" :key="p.id" :value="p.id">{{p.name}}</option></select></label>
     <label v-if="calculated.length">测算项目<select v-model="from" data-new-from @change="named"><option value="">不关联</option><option v-for="p in calculated" :key="p.id" :value="p.id">{{p.name}}</option></select></label>

@@ -13,7 +13,7 @@ afterEach(() => { shell.part.value = ''; vi.unstubAllGlobals(); vi.useRealTimers
 const none = { source: 'NONE', values: {}, kept: [] } as const;
 const config = (change: Partial<SiteConfig> = {}): SiteConfig => ({ revision: 0, applied: true, origin: 'https://www.example.com', alipaySandbox: false,
   addresses: { wechatPay: 'https://www.example.com/api/v2/payments/wechat/notify' },
-  sections: { official: none, mini: none, loginCode: none, miniUpload: none, sms: none, wechatPay: { source: 'SERVER', values: {}, kept: [] }, alipay: none, virtualPay: none, voice: none, render: none, storage: none, signing: none, publish: none, filing: none, verification: none }, ...change });
+  sections: { official: none, mini: none, loginCode: none, miniUpload: none, sms: none, wechatPay: { source: 'SERVER', values: {}, kept: [] }, alipay: none, virtualPay: none, voice: none, render: none, storage: none, signing: none, publish: none, filing: none, map: none, verification: none }, ...change });
 
 it('saves one section, never shows its secret again and waits until it is in use', async () => {
   vi.useFakeTimers();

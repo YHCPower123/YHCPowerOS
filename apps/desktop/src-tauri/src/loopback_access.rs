@@ -1348,6 +1348,11 @@ impl LoopbackAccess {
   let url = format!("{}/api/v2/system/desktop-home-info?countryCode={country}", self.profile.origin);
   update_http_json(client.get(url), 16_384).await
  }
+ /// The base map this website set up, or null. The same for everybody.
+ pub(crate) async fn read_map_source(&self) -> Result<Value, String> {
+  let client = Self::anonymous_client()?;
+  update_http_json(client.get(format!("{}/api/v2/system/map-source", self.profile.origin)), 4_096).await
+ }
  /// Counters of everything the admin publishes. They say that something changed, never what it is,
  /// so they need no sign-in; the content itself still goes through each authorized read.
  pub(crate) async fn read_publication_heads(&self) -> Result<Value, String> {
@@ -2149,6 +2154,9 @@ mod load_policy_network_tests {
    }else if raw.starts_with("GET /api/v2/system/desktop-home-info?countryCode=CN "){
     assert!(!raw.to_ascii_lowercase().contains("authorization:"));
     (200,json!({"revision":1,"theme":"公开首页","cards":[]}))
+   }else if raw.starts_with("GET /api/v2/system/map-source "){
+    assert!(!raw.to_ascii_lowercase().contains("authorization:"));
+    (200,json!({"source":null}))
    }else if raw.starts_with("GET /api/v2/knowledge/snapshot "){
     let values=updates.lock().unwrap();
     (values["knowledgeCode"].as_u64().unwrap_or(200) as u16,values.get("knowledgeSnapshot").cloned().unwrap_or_else(||json!({"schemaVersion":1,"revision":11,"categories":[],"cards":[],"retrieval":[]})))
@@ -2419,6 +2427,12 @@ mod load_policy_network_tests {
   assert_eq!(read().unwrap()["theme"], "公开首页");
   access.connect("S".repeat(43)).unwrap();
   assert_eq!(read().unwrap()["theme"], "公开首页");
+ }
+ #[test]
+ fn map_source_is_read_without_a_session() {
+  let server = server();
+  let access = LoopbackAccess::new(server.profile);
+  assert_eq!(tauri::async_runtime::block_on(access.read_map_source()).unwrap(), json!({"source":null}));
  }
  #[test]
  fn publication_heads_are_read_without_a_session() {

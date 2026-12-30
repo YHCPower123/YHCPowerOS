@@ -558,6 +558,8 @@ def create_app(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
         )
     app.include_router(create_home_info_router(HomeInfoService(home_info_repository), access_gate))
+    from .system_settings.map_source import create_map_source_router
+    app.include_router(create_map_source_router())
     app.include_router(create_content_router(
         '/api/v2/admin/system/download-channels', SaveDownloadSettings, download_settings_repository, access_gate))
     from .system_settings.update_notice import UpdateNoticeService, create_update_notice_router

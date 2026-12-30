@@ -200,3 +200,18 @@ def test_the_filing_number_of_the_site(site, tmp_path):
     assert ours.get(PREFIX).json()["sections"]["filing"]["values"] == {"number": "京ICP备12345678号-1"}
     ours.delete(f"{PREFIX}/filing?expectedRevision=1")
     assert ours.get(PREFIX).json()["sections"]["filing"] == {"source": "NONE", "values": {"number": "粤ICP备2025476984号"}, "kept": []}
+
+
+def test_the_base_map_of_the_site(site, tmp_path):
+    from yhcpower_platform.system_settings.map_source import PATH, create_map_source_router
+    client, key = admin(site), "0123456789abcdef" * 2
+    assert save(client, "map", {"key": key, "approval": ""}, 0).json()["detail"] == "SITE_CONFIG_INPUT:approval"
+    assert save(client, "map", {"key": "中" * 32, "approval": "GS(2024)1号"}, 0).json()["detail"] == "SITE_CONFIG_INPUT:key"
+    assert save(client, "map", {"key": key, "approval": "GS（2024） 1234号"}, 0).status_code == 200
+
+    def read(environment):
+        app = FastAPI()
+        app.include_router(create_map_source_router(environment))
+        return TestClient(app).get(PATH).json()
+    assert read(started(site, tmp_path)[1]) == {"source": {"provider": "tianditu", "key": key, "approval": "GS(2024)1234号"}}
+    assert read({"YHCPOWER_MAP_KEY": key}) == {"source": None}
