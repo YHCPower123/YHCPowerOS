@@ -684,6 +684,7 @@ const updateIconBusy = computed(() => updateBusy.value || updateChecking.value |
 const updateFailed = computed(() => Boolean(updateFailure.value || updateWorkflow.value?.lastError || softwareUpdate.lastError));
 const updateIconState = computed(() => updateIconBusy.value ? 'checking'
   : updateFailed.value ? 'failed'
+  : softwareUpdate.downloaded ? 'restart' // downloaded is not installed yet, so never a check mark
   : updateHasPending.value || softwareUpdate.status === 'available' ? 'available'
   : updateRunFinished.value ? 'current' : 'unchecked');
 const softwareDownloadPercent = computed(() => {
@@ -698,8 +699,9 @@ const updateIconLabel = computed(() => {
   if (updateApplying.value) return '正在更新数据';
   if (updateIconBusy.value) return '正在检查更新';
   if (updateIconState.value === 'failed') return '更新遇到问题，点击查看并重试';
+  if (updateIconState.value === 'restart') return '新版本已下载，还没有安装。点击后选“重启升级”';
   if (updateIconState.value === 'current') {
-    return updateAppliedCategories.value.length || softwareUpdate.downloaded ? '更新完成，点击查看结果' : '检查完成，点击查看结果';
+    return updateAppliedCategories.value.length ? '更新完成，点击查看结果' : '检查完成，点击查看结果';
   }
   if (updateIconState.value === 'available') return '有更新，点击开始';
   return '检查并更新';
@@ -708,7 +710,7 @@ const updateDataMessage = computed(() => updateMessage.value || updateWorkflow.v
   || (updateAppliedCategories.value.length ? '数据已更新。' : updateRunFinished.value ? '当前没有可用的数据更新。' : ''));
 function activateCatalogUpdateIcon() {
   if (updateIconBusy.value) return;
-  if (updateIconState.value === 'current' || updateIconState.value === 'failed') {
+  if (['current', 'failed', 'restart'].includes(updateIconState.value)) {
     updatePanelOpen.value = true;
   } else {
     void runUpdates();
@@ -4548,17 +4550,19 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     </template>
     <template #catalog-updates>
       <div v-if="canUpdateCatalog" class="catalog-update-control">
-        <button type="button" class="catalog-update-icon" :class="{ 'show-download-progress': softwareDownloadPercent !== null }"
+        <button type="button" class="catalog-update-icon" :class="{ 'show-download-progress': softwareDownloadPercent !== null || updateIconState === 'restart' }"
           data-action="open-updates" aria-haspopup="dialog" :aria-expanded="updatePanelOpen"
           :data-catalog-update-state="updateIconState" :aria-label="updateIconLabel"
           :aria-busy="updateIconBusy" :disabled="updateIconBusy" @click="activateCatalogUpdateIcon">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <g v-if="updateIconState === 'unchecked' || updateIconState === 'checking'" :class="{ 'update-spin': updateIconState === 'checking' }"><path d="M20 8a8 8 0 0 0-14-2L3 9m0-5v5h5M4 16a8 8 0 0 0 14 2l3-3m0 5v-5h-5" /></g>
             <g v-else-if="updateIconState === 'available'"><path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4" /></g>
+            <g v-else-if="updateIconState === 'restart'"><path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 3.5v5h-5M12 15.5V9m-2.5 2.5L12 9l2.5 2.5" /></g>
             <g v-else-if="updateIconState === 'current'"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></g>
             <g v-else><path d="m12 3 10 18H2L12 3Z" /><path d="M12 9v5m0 3h.01" /></g>
           </svg>
           <span v-if="softwareDownloadPercent !== null" class="catalog-update-progress" aria-hidden="true">{{ softwareDownloadPercent }}%</span>
+          <span v-else-if="updateIconState === 'restart'" class="catalog-update-progress" aria-hidden="true">待重启</span>
         </button>
         <span id="catalog-update-hint" class="catalog-update-hint" role="tooltip">{{ updateIconLabel }}</span>
       </div>
@@ -4737,8 +4741,9 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
 .catalog-update-icon:focus-visible { outline: 2px solid var(--approved-blue); outline-offset: 2px; }
 .catalog-update-icon:disabled { cursor: wait; opacity: .65; }
 .catalog-update-icon.show-download-progress { grid-template-rows: auto auto; align-content: center; gap: 2px; }
-.catalog-update-progress { font-size: .7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.catalog-update-progress { white-space: nowrap; font-size: .7rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .catalog-update-icon[data-catalog-update-state="current"] { color: #107655; }
+.catalog-update-icon[data-catalog-update-state="restart"] { color: #fff; background: var(--approved-blue); }
 .catalog-update-icon[data-catalog-update-state="failed"] { color: #9a5900; }
 .catalog-update-hint { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 20; width: max-content; max-width: min(24rem, 80vw); padding: .5rem .75rem; border: 1px solid var(--approved-line); border-radius: 9px; color: var(--approved-ink); background: var(--product-white, white); box-shadow: 0 4px 10px rgba(11, 52, 87, .18); font-size:var(--desktop-font-body); line-height: 1.5; visibility: hidden; }
 .catalog-update-control:hover .catalog-update-hint, .catalog-update-control:focus-within .catalog-update-hint { visibility: visible; }

@@ -177,7 +177,9 @@ it('checks both channels, shows verified download progress, and restarts directl
   expect(w.find(updateDialog).exists()).toBe(false);
   verifyDownload();
   await flushPromises();
-  expect(w.get(updateIcon).attributes('data-catalog-update-state')).toBe('current');
+  expect(w.get(updateIcon).attributes('data-catalog-update-state')).toBe('restart');
+  expect(w.get(updateIcon).text()).toBe('待重启');
+  expect(w.get(updateIcon).attributes('aria-label')).toContain('还没有安装');
   await w.get(updateIcon).trigger('click');
   const panel=w.get(updateDialog);
   expect(panel.get('[data-updated-categories]').text()).toContain('负荷配置');
