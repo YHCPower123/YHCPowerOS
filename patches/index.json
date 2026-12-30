@@ -1,0 +1,95 @@
+{
+ "format": 1,
+ "patches": [
+  {
+   "name": "YHCPowerOS.exe",
+   "sha256": "81a2e242a67b6a03729b6b384392da9d8186580a5ea4ef269f96521a7a689da4",
+   "packedBytes": 4606674,
+   "from": {
+    "sha256": "a485938a13f6d16e3cf96578f2466369f85f73380a3ba6a224ca717bdfef8e74",
+    "sizeBytes": 45064704,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "ac8fd03239908e6f6deefa72cd1ba5969b868c029b621e488045786fbff6f79d",
+    "sizeBytes": 45179904,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "resources/load-runtime/coupled_kernel.dll",
+   "sha256": "19dae0c0dd26e609094d74f2b7c81b5e8ec499ee995c55b72cff5e29d471a9cc",
+   "packedBytes": 4395,
+   "from": {
+    "sha256": "7a7ceba465b1abb105eaedb3590fa9425dcdd74ad6ec5e7c29a4d1cace5961fd",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "a5c0a6b47b3c393e10cd6b77338a2cc30c4613fda25e388ff504fae559f40bb8",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "YHCPowerOS.exe",
+   "sha256": "4268cdf255790d7c233f6afc143c520a45c93731217271d716d3039a6dee6f41",
+   "packedBytes": 4626973,
+   "from": {
+    "sha256": "2c64a6b9e5afe9eee12e8dcc5156c558fc4f065011a9ce8bdfcea3c4e92fce07",
+    "sizeBytes": 45069824,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "ac8fd03239908e6f6deefa72cd1ba5969b868c029b621e488045786fbff6f79d",
+    "sizeBytes": 45179904,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "resources/load-runtime/coupled_kernel.dll",
+   "sha256": "1c56bc361d36ff39c2b66e51e4e51356000f967d2813da4e7b7a9ded8ef54016",
+   "packedBytes": 4395,
+   "from": {
+    "sha256": "c77e9467fbbba11474075467fa3272a046b521c25854028acbe582f49d23bce7",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "a5c0a6b47b3c393e10cd6b77338a2cc30c4613fda25e388ff504fae559f40bb8",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "YHCPowerOS.exe",
+   "sha256": "16d412b0b884fc628d584d3af78fdacd4efd0fb4fc818fb28224a1b5e988e041",
+   "packedBytes": 4599744,
+   "from": {
+    "sha256": "533b9f57f53c87114dcd57b727f9bc858cc2854420a8d5c096f80fc979633bf0",
+    "sizeBytes": 45046272,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "ac8fd03239908e6f6deefa72cd1ba5969b868c029b621e488045786fbff6f79d",
+    "sizeBytes": 45179904,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "resources/load-runtime/coupled_kernel.dll",
+   "sha256": "8d0eac2a2ab5406332bb5c45a3109919197a4ab88db36b4896cb82e0f549d396",
+   "packedBytes": 4395,
+   "from": {
+    "sha256": "87bd9156477afc714ffffc814559e04d3b10d056780314683a0e3a2140ca6cc5",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "a5c0a6b47b3c393e10cd6b77338a2cc30c4613fda25e388ff504fae559f40bb8",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   }
+  }
+ ]
+}
