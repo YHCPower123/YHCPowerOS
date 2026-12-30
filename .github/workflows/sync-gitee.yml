@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # main 要有全部记录，Gitee 才认得是接着原来的
       - env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           NAME: ${{ inputs.channel == 'stable' && 'desktop' || 'desktop-testing' }}
