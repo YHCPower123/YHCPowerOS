@@ -9,7 +9,7 @@ branches=(main site-speed site-testing site-testing-info site site-info site-run
 # 同样大小的内容，有时几秒传完，有时一个多小时：快慢由连接决定。所以传得久时另开新的连接一起传，先传完的算数，其余的停掉。
 # 三次都很快被拒绝（例如令牌失效）才算失败
 upload() {
-  local state started=0 at bad
+  local state started=0 at bad lines=${4:-${YHC_GITEE_LINES:-8}}
   state=$(mktemp -d)
   touch "$state/bad" "$state/pids"
   # shellcheck disable=SC2064
@@ -17,7 +17,7 @@ upload() {
   while [ ! -e "$state/ok" ]; do
     bad=$(wc -l < "$state/bad")
     [ "$bad" -lt 3 ] || [ "$bad" -lt "$started" ] || return 1 # 还有一条在传就继续等
-    if [ "$started" -lt "${YHC_GITEE_LINES:-8}" ]; then
+    if [ "$started" -lt "$lines" ]; then
       # shellcheck disable=SC2016
       setsid bash -c 'if "$@"; then touch "$0/ok"; else echo >> "$0/bad"; fi' "$state" \
         git --exec-path="$shim" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
@@ -47,6 +47,38 @@ known() {
       fetch -q --depth=31 --filter=blob:none --no-tags --no-write-fetch-head gitee-known "+refs/heads/$name:refs/gitee-known/$name" 2>/dev/null || true
   done
 }
+# 每条连接都慢，断了又要从头传，所以大文件先各自单独传，几个同时进行：每个是一个只装这一个文件的临时分支 piece-<分支>-<文件编号>。
+# 传到的都算数，下次不用再传；最后传分支本身时只剩小文件，再把临时分支删掉。单独传不成的，照旧跟着分支一起传。
+pieces() {
+  local branch=$1 there blob size commit name running=0
+  there=$(timeout 60 git ls-remote "$target" "refs/heads/piece-$branch-*" 2>/dev/null | grep -E "/piece-$branch-[0-9a-f]{16}\$") || there= # 名字更长的分支也会列出来，不要
+  cut -d/ -f3 <<< "$there" > "$shim/old-$branch"
+  git rev-list --objects "refs/gitee/$branch" --stdin < <(cat "$shim/known" 2>/dev/null) | cut -d' ' -f1 |
+    git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize:disk)' | awk -v least="${YHC_GITEE_PIECE:-1000000}" '$1 == "blob" && $3 >= least' > "$shim/large-$branch"
+  # 没有要单独传的，也不碰那边的临时分支：可能是另一个任务正在传的
+  [ "$(wc -l < "$shim/large-$branch")" -gt 1 ] || { : > "$shim/old-$branch"; return 0; }
+  while read -r _ blob size; do
+    # 时间固定，所以同一个文件每次都得出同一个提交
+    commit=$(GIT_AUTHOR_DATE='2026-01-01T00:00:00Z' GIT_COMMITTER_DATE='2026-01-01T00:00:00Z' GIT_AUTHOR_NAME=piece GIT_AUTHOR_EMAIL=piece@localhost \
+      GIT_COMMITTER_NAME=piece GIT_COMMITTER_EMAIL=piece@localhost git commit-tree "$(printf '100644 blob %s\tpiece\n' "$blob" | git mktree)" -m piece)
+    name=piece-$branch-${blob:0:16}
+    if grep -q "^$commit" <<< "$there"; then echo "^$commit" >> "$shim/known"; continue; fi
+    git update-ref "refs/gitee/$name" "$commit"
+    # shellcheck disable=SC2030
+    (upload "refs/gitee/$name" "$name" + "${YHC_GITEE_PIECE_LINES:-4}" && echo "^$commit $name" >> "$shim/arrived-$branch") > /dev/null 2>&1 &
+    running=$((running + 1))
+  done < "$shim/large-$branch"
+  [ "$running" = 0 ] || wait
+  [ ! -e "$shim/arrived-$branch" ] || { cut -d' ' -f1 "$shim/arrived-$branch" >> "$shim/known"; cut -d' ' -f2 "$shim/arrived-$branch" >> "$shim/old-$branch"; }
+  echo "$branch：$(wc -l < "$shim/large-$branch") 个大文件单独传，这次传成 $(cat "$shim/arrived-$branch" 2>/dev/null | wc -l) 个"
+}
+# 分支传好了，临时分支就不需要了。删不掉也不要紧，下次再删
+tidy() {
+  local gone
+  gone=$(sort -u "$shim/old-$1" | sed '/./!d;s/^/:refs\/heads\//')
+  # shellcheck disable=SC2016,SC2086
+  [ -z "$gone" ] || timeout 120 git -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' push -q "$target" $gone 2>/dev/null || true
+}
 # 先从 GitHub 取完整的，再向 Gitee 要目录。反过来时，只有目录的那几版会被当成已经取好，缺的文件就取不来
 ready=()
 for branch in "${branches[@]}"; do
@@ -64,16 +96,20 @@ known
 # 所以打包时由这个 git 把 Gitee 上已有的每一次都告诉它
 shim=$(mktemp -d)
 for name in $(git for-each-ref --format='%(refname)' refs/gitee-known); do git rev-list "$name"; done | sort -u | sed 's/^/^/' > "$shim/known"
-if [ -s "$shim/known" ]; then
-  real=$(git --exec-path)
-  for file in "$real"/*; do ln -s "$file" "$shim/"; done
-  rm -f "$shim/git"
-  printf '#!/bin/bash\nexport GIT_EXEC_PATH=%q\n[ "$1" != pack-objects ] || exec "$GIT_EXEC_PATH/git" "$@" < <(cat %q; cat)\nexec "$GIT_EXEC_PATH/git" "$@"\n' "$real" "$shim/known" > "$shim/git"
-  chmod +x "$shim/git"
-else
-  shim=$(git --exec-path)
-fi
+real=$(git --exec-path)
+for file in "$real"/*; do ln -s "$file" "$shim/"; done
+rm -f "$shim/git"
+# 单独传的文件在那边换了名字，所以不能只按路径找相同的（useSparse）
+printf '#!/bin/bash\nexport GIT_EXEC_PATH=%q\n[ "$1" != pack-objects ] || { shift; exec "$GIT_EXEC_PATH/git" -c pack.useSparse=false pack-objects "$@" < <(cat %q; cat); }\nexec "$GIT_EXEC_PATH/git" "$@"\n' "$real" "$shim/known" > "$shim/git"
+chmod +x "$shim/git"
 for branch in "${ready[@]}"; do
   if [ "$branch" = main ]; then force=; else force=+; fi
-  upload "refs/gitee/$branch" "$branch" "$force"
+  cp "$shim/known" "$shim/before"
+  case $branch in desktop*) pieces "$branch" ;; esac
+  if ! upload "refs/gitee/$branch" "$branch" "$force"; then
+    cmp -s "$shim/known" "$shim/before" && exit 1
+    cp "$shim/before" "$shim/known" # 单独传到的靠不住，就整个传
+    upload "refs/gitee/$branch" "$branch" "$force"
+  fi
+  case $branch in desktop*) tidy "$branch" ;; esac
 done
