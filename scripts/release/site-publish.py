@@ -10,7 +10,8 @@
 YHC_REMOTE 是要推送的仓库，默认 origin。YHC_HOLD=1 时先不推送，提交放在 refs/publish/ 下，由 desktop-release.sh 推送。需要 git、openssl 和 cryptography。
 
 分支：site-testing 和 site 是做好的程序，latest.json 写明版本并签名；site-testing-info 和 site-info 只有这份发布信息、文件清单和版本所在的提交；site-runtime 是运行环境；site-speed 是测速用的 1 MB 文件。
-desktop-testing 和 desktop 是通用桌面程序，也各有一个 -info。
+desktop-testing 和 desktop 是通用桌面程序，也各有一个 -info；另有一个 -small，去掉了能由上一版和差异文件合成的大文件，
+签名和文件清单同完整的一样。服务器先取它，合成后逐个核对，对不上就取完整的。
 """
 import base64
 import hashlib
@@ -18,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,17 +109,37 @@ class Branch:
         return commit
 
 
+def slim(folder, target):
+    """把能由差异合成的文件去掉，其余照搬。没有 small.json 的旧版本返回 False。"""
+    patches = folder / "patches"
+    if not (patches / "small.json").is_file():
+        return False
+    left = {f"patches/{row['sha256']}" for row in json.loads((patches / "small.json").read_text(encoding="utf-8"))["patches"]}
+    for name in {row["name"] for row in json.loads((patches / "index.json").read_text(encoding="utf-8"))["patches"]}:
+        path = folder / "program" / name
+        left.update(part.relative_to(folder).as_posix() for part in (path, *path.parent.glob(path.name + ".part[0-9][0-9]")))
+    shutil.copytree(folder, target, dirs_exist_ok=True, copy_function=os.link,
+                    ignore=lambda place, names: [name for name in names if (Path(place) / name).relative_to(folder).as_posix() in left])
+    return True
+
+
 def publish(branch, folder, value, key):
     text = json.dumps(value, ensure_ascii=False, indent=1).encode() + b"\n"
     (folder / "latest.json").write_bytes(text)
     (folder / "latest.json.sig").write_bytes(key.sign(text, padding.PKCS1v15(), hashes.SHA256()))
     title = f"{value['version']} {value['release']}"
-    commit = branch.push(folder, title)
+    commit, small = branch.push(folder, title), None
+    if branch.name in DESKTOP.values():
+        with tempfile.TemporaryDirectory(dir=folder.parent) as place:
+            if slim(folder, Path(place)):
+                small = Branch(branch.name + "-small", 1).push(Path(place), title, fresh=True)
     # 服务器检查新版本时只取这一份，不用下载整个版本
     with tempfile.TemporaryDirectory() as info:
         for name in ("latest.json", "latest.json.sig", "SHA256SUMS"):  # 有文件清单，更新前就能看到要换哪些文件
             (Path(info) / name).write_bytes((folder / name).read_bytes())
         (Path(info) / "commit").write_text(commit + "\n")
+        if small:
+            (Path(info) / "small").write_text(small + "\n")
         Branch(branch.name + "-info", 1).push(info, title, fresh=True)
 
 

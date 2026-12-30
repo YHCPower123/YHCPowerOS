@@ -14,7 +14,7 @@
 
 仓库里的分支：site-testing（测试服）和 site（正式服）是做好的程序，latest.json 写明版本并签名；
 site-testing-info 和 site-info 只有这份发布信息和文件清单，检查新版本时只取它，几十 KB；site-runtime 是运行环境，很少变化；site-speed 是测速用的 1 MB 文件。
-desktop-testing 和 desktop 是通用的桌面程序，同样各有一个 -info 分支。总后台「多端生成管理」要用时才下载，放进 data/updater/desktop，由网站程序加上本站的网址、名称和 LOGO 做成安装包。
+desktop-testing 和 desktop 是通用的桌面程序，同样各有一个 -info 分支；-small 分支只有和前几版的差异，由服务器上的旧版本合成完整的程序，合成不了时才取完整的。总后台「多端生成管理」要用时才下载，放进 data/updater/desktop，由网站程序加上本站的网址、名称和 LOGO 做成安装包。
 """
 import hashlib
 import json
@@ -24,10 +24,12 @@ import select
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zlib
 
 ROOT = os.environ.get("YHC_ROOT", "/srv/yhcpower")
 HOME = ROOT + "/updater"
@@ -39,6 +41,7 @@ NAMES = {"gitee": "Gitee", "github": "GitHub"}
 BRANCH = {"testing": "site-testing", "stable": "site"}
 DESKTOP = {"testing": "desktop-testing", "stable": "desktop"}
 DESKTOP_PRODUCT = "yhcpoweros-desktop"
+DESKTOP_PART = 40 * 1024 * 1024  # 大文件每段这么大（build-site-desktop.py）
 SPEED_KEPT = 1800
 CHECK_EVERY = 3600
 DESKTOP_EVERY = 600  # 桌面程序比网站晚做好约半小时，所以查得勤一些；没有新版本时只问一下编号
@@ -227,6 +230,85 @@ def sums(text):
     return listed
 
 
+def blocks(data):
+    """差异文件解开后的三段（desktop-patches.py）。"""
+    if data[:8] != b"YHCP\x01\0\0\0":
+        raise ValueError("patch")
+    place, found = 32, []
+    for length in struct.unpack_from("<3Q", data, 8):
+        found.append(zlib.decompress(data[place:place + length], -15))
+        place += length
+    return found
+
+
+def combined(old, data):
+    """旧文件加上差异，得出新文件。结果由调用的地方核对。"""
+    control, added, extra = blocks(data)
+    count, position, taken, copied, output = len(control) // 12, 0, 0, 0, bytearray()
+    numbers = struct.unpack("<%di" % (3 * count), control)
+    for index in range(count):
+        add, copy, move = numbers[index], numbers[count + index], numbers[2 * count + index]
+        if min(add, copy, position) < 0 or position + add > len(old):
+            raise ValueError("patch")
+        for at in range(0, add, 1 << 20):  # 每个字节各自相加，不进位；分段做，少占内存
+            size = min(1 << 20, add - at)
+            low, high = (int.from_bytes(byte * size, "little") for byte in (b"\x7f", b"\x80"))
+            a, b = (int.from_bytes(text[start + at:start + at + size], "little") for text, start in ((old, position), (added, taken)))
+            output += (((a & low) + (b & low)) ^ ((a ^ b) & high)).to_bytes(size, "little")
+        output += extra[copied:copied + copy]
+        taken, copied, position = taken + add, copied + copy, position + add + move
+    return bytes(output)
+
+
+def whole(folder, name):
+    """程序里的一个文件；大文件分成了几段。"""
+    place, base = os.path.split(folder + "/program/" + name)
+    names = sorted(row for row in (os.listdir(place) if os.path.isdir(place) else ()) if row == base or re.fullmatch(re.escape(base) + r"\.part\d\d", row))
+    data = b""
+    for row in names:
+        with open(place + "/" + row, "rb") as file:
+            data += file.read()
+    return data
+
+
+def assemble(folder, old, listed):
+    """把没有下载的文件由旧版本和差异合成。folder 里已有的都核对过，这里合成的由 listed 核对。"""
+    def read(name):
+        with open(folder + "/patches/" + name, "rb") as file:
+            return file.read()
+
+    def keep(name, data):
+        if hashlib.sha256(data).hexdigest() != listed.get(name):
+            raise ValueError("differs")
+        os.makedirs(os.path.dirname(folder + "/" + name), exist_ok=True)
+        with open(folder + "/" + name, "wb") as file:
+            file.write(data)
+    index, small = (json.loads(read(name)) for name in ("index.json", "small.json"))
+    for row in small["patches"]:
+        plain = blocks(read(row["from"]))
+        plain = combined(struct.pack("<3Q", *map(len, plain)) + b"".join(plain), read(row["patch"]))
+        place, packed = 24, []
+        for length in struct.unpack_from("<3Q", plain):
+            maker = zlib.compressobj(9, zlib.DEFLATED, -15)
+            packed.append(maker.compress(plain[place:place + length]) + maker.flush())
+            place += length
+        keep("patches/" + row["sha256"], b"YHCP\x01\0\0\0" + struct.pack("<3Q", *map(len, packed)) + b"".join(packed))
+    for name in {row["name"] for row in index["patches"]}:
+        before = whole(old, name)
+        same = hashlib.sha256(before).hexdigest()
+        row = next((row for row in index["patches"] if row["name"] == name and row["from"]["sha256"] == same), None)
+        if row:
+            data = combined(before, read(row["sha256"]))
+        elif same == next(row["to"]["sha256"] for row in index["patches"] if row["name"] == name):
+            data = before
+        else:
+            raise ValueError("no patch")  # 隔了太多版
+        path = "program/" + name
+        parts = [path] if path in listed else sorted(key for key in listed if re.fullmatch(re.escape(path) + r"\.part\d\d", key))
+        for at, part in enumerate(parts):
+            keep(part, data[at * DESKTOP_PART:(at + 1) * DESKTOP_PART] if len(parts) > 1 else data)
+
+
 def group(name):
     """页面上按这几类显示。"""
     parts = name.split("/")
@@ -247,7 +329,7 @@ class Updater:
         self.heads, self.measured, self.using, self.checking = {}, 0, None, False
         self.next_check = self.next_desktop = 0
         self.listed, self.plan, self.planned = None, None, None
-        self.desktop_heads, self.desktop_head, self.desktop_commit, self.desktop_offer, self.desktop_job = {}, None, None, None, None
+        self.desktop_heads, self.desktop_head, self.desktop_commit, self.desktop_offer, self.desktop_job, self.desktop_small = {}, None, None, None, None, None
         self.kept, self.versions, self.space, self.sized = None, None, None, 0
         self.written, self.status, self.writing = 0, None, threading.Lock()
 
@@ -585,18 +667,58 @@ class Updater:
                 self.fetch(folder, [key for key in keys if self.desktop_heads.get(key) == head], branch, head, limit=30)
                 data, signature, commit = (git("cat-file", "blob", "%s:%s" % (head, name), folder=folder) for name in ("latest.json", "latest.json.sig", "commit"))
                 commit = commit.decode().strip()
+                try:
+                    small = git("cat-file", "blob", head + ":small", folder=folder).decode("ascii", "replace").strip()
+                except Unreachable:
+                    small = ""  # 以前的版本没有
                 if not signed(data, signature) or not COMMIT.match(commit):
                     raise Refused("签名不对")
-                found.append((desktop_descriptor(data, self.channel), head, commit))
+                found.append((desktop_descriptor(data, self.channel), head, commit, small if COMMIT.match(small) else None))
             except (Refused, Unreachable, OSError, ValueError, subprocess.SubprocessError):
                 continue
         if not found:
             return
-        value, head, commit = max(found, key=lambda row: row[0]["publishedAt"])
+        value, head, commit, small = max(found, key=lambda row: row[0]["publishedAt"])
         seen = load(HOME + "/accepted.json", {})
         if value["publishedAt"] >= seen.get(name, ""):
-            self.desktop_offer, self.desktop_head, self.desktop_commit = value, head, commit
+            self.desktop_offer, self.desktop_head, self.desktop_commit, self.desktop_small = value, head, commit, small
             write(HOME + "/accepted.json", json.dumps({**seen, name: value["publishedAt"]}), 0o600)
+
+    def unfold(self, store, commit, folder, offer, old=None):
+        """把取到的版本放进文件夹，和签名里的清单逐个核对。写明旧版本时，缺的文件先由它合成。"""
+        names = contents(store, commit)
+        shutil.rmtree(folder, ignore_errors=True)
+        os.mkdir(folder, 0o700)
+        if os.path.exists(store + "/index"):
+            os.unlink(store + "/index")
+        git("checkout", "-q", "-f", commit, "--", ".", folder=store, tree=folder, limit=600)
+        if digest(folder + "/SHA256SUMS") != offer["files"]:
+            raise Refused("下载的桌面程序和发布的不一样，没有采用。请先点“检查新版本”，再试一次")
+        with open(folder + "/SHA256SUMS", encoding="utf-8") as file:
+            listed = sums(file.read())
+        wrong = lambda rows: any(not os.path.isfile(folder + "/" + name) or digest(folder + "/" + name) != value for name, value in rows.items())
+        strange = set(names) - set(listed) - {"SHA256SUMS", "latest.json", "latest.json.sig"}
+        if old and not strange and not wrong({name: listed[name] for name in names if name in listed}):
+            assemble(folder, old, listed)
+        if strange or wrong(listed):
+            raise Refused("桌面程序没有下载完整，没有采用，请再试一次")
+
+    def from_differences(self, store, keys, folder, progress):
+        """只下载差异，由服务器上的旧版本合成。任何一步不成就返回 False，改为下载完整的文件；已经取到的那里还用得上。"""
+        old, branch = SHARED + "/desktop", DESKTOP[self.channel]
+        if not self.desktop_small or not os.path.isfile(old + "/latest.json"):
+            return False
+        before = {key: dict(row) for key, row in self.lines.items()}
+        try:
+            commit = self.fetch_desktop(store, keys, branch + "-small", self.desktop_small, progress)
+            self.unfold(store, commit, folder, self.desktop_offer, old)
+            git("update-ref", "-d", "refs/heads/" + branch, folder=store)
+            return True
+        except (Refused, Unreachable, OSError, ValueError, KeyError, TypeError, StopIteration, struct.error, zlib.error, MemoryError, subprocess.SubprocessError):
+            return False
+        finally:
+            for key, row in before.items():
+                self.lines[key].update(row)
 
     def load_desktop(self, request):
         """下载桌面程序，逐个文件和签名里的清单核对，再整个换上。以后只下载有变化的文件。"""
@@ -625,6 +747,8 @@ class Updater:
                 # 先走已经有这个版本的线路：另一边可能还没有同步到
                 keys, before = sorted(self.order(), key=lambda key: self.desktop_heads.get(key) != self.desktop_head), {key: dict(row) for key, row in self.lines.items()}
                 try:
+                    if self.from_differences(store, keys, folder, progress):
+                        break
                     commit = self.fetch_desktop(store, keys, branch, wanted, progress)
                 except Unreachable:
                     # 刚好又发布了新版本时，原来那一份已经取不到，改为下载新的
@@ -638,19 +762,9 @@ class Updater:
                         self.lines[key].update(row)
             job.update(percent=None, received=None)
             self.publish()
-            names = contents(store, commit)
-            shutil.rmtree(folder, ignore_errors=True)
-            os.mkdir(folder, 0o700)
-            if os.path.exists(store + "/index"):
-                os.unlink(store + "/index")
-            git("checkout", "-q", "-f", commit, "--", ".", folder=store, tree=folder, limit=600)
-            if digest(folder + "/SHA256SUMS") != offer["files"]:
-                raise Refused("下载的桌面程序和发布的不一样，没有采用。请先点“检查新版本”，再试一次")
-            with open(folder + "/SHA256SUMS", encoding="utf-8") as file:
-                listed = sums(file.read())
-            if set(names) - set(listed) - {"SHA256SUMS", "latest.json", "latest.json.sig"} or any(
-                    not os.path.isfile(folder + "/" + name) or digest(folder + "/" + name) != value for name, value in listed.items()):
-                raise Refused("桌面程序没有下载完整，没有采用，请再试一次")
+            if commit:
+                self.unfold(store, commit, folder, offer)
+                git("update-ref", "-d", "refs/heads/" + branch + "-small", folder=store)
             write(folder + "/latest.json", json.dumps(offer, ensure_ascii=False), 0o644)
             os.chmod(folder, 0o755)
             shutil.rmtree(new, ignore_errors=True)

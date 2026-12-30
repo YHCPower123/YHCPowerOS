@@ -10,6 +10,9 @@
 
 差异文件：YHCP 1，三段压缩后的长度（各 8 字节），然后三段 deflate：
 控制（每列都是 4 字节整数：相加的长度、照抄的长度、旧文件位置的移动）、相加的内容、照抄的内容。整数都是低位在前。
+
+small.json：从不同旧版本来的差异，内容大半相同。这里写明其余几个怎样从第一个得出（两边都先解开三段，再算差异），
+传到 Gitee 的那一份只带第一个（site-publish.py 的 slim），服务器的更新助手把其余的和完整的程序补出来。
 """
 from array import array
 from concurrent.futures import ProcessPoolExecutor
@@ -110,6 +113,35 @@ def apply(old, data, size):
     return bytes(output)
 
 
+def parts(data):
+    """差异文件解开后的三段，前面加上各段的长度。"""
+    lengths, place, found = struct.unpack_from("<3Q", data, 8), 32, []
+    for length in lengths:
+        found.append(zlib.decompress(data[place:place + length], -15))
+        place += length
+    return struct.pack("<3Q", *map(len, found)) + b"".join(found)
+
+
+def join(plain):
+    lengths, place, found = struct.unpack_from("<3Q", plain), 24, []
+    for length in lengths:
+        found.append(pack(plain[place:place + length]))
+        place += length
+    return MAGIC + struct.pack("<3Q", *map(len, found)) + b"".join(found)
+
+
+def derive(work):
+    output, base, name = Path(work[0]), work[1], work[2]
+    wanted = (output / name).read_bytes()
+    old, new = parts((output / base).read_bytes()), parts(wanted)
+    data = patch(old, new)
+    if join(apply(old, data, len(new))) != wanted or len(data) > len(wanted) / 2:
+        return None
+    identity = sha256(data).hexdigest()
+    (output / identity).write_bytes(data)
+    return {"sha256": name, "from": base, "patch": identity, "sizeBytes": len(new)}
+
+
 def describe(content):
     return {"sha256": sha256(content).hexdigest(), "sizeBytes": len(content)}
 
@@ -163,9 +195,17 @@ def main(folder, output):
     output.mkdir(parents=True)
     with ProcessPoolExecutor(min(3, os.cpu_count() or 1)) as pool:  # 每个约用 800 MB 内存
         found = [row for row in pool.map(make, work) if row]
+        base, others = {}, []
+        for row in found:
+            if row["packedBytes"] >= SMALL and base.setdefault(row["name"], row["sha256"]) != row["sha256"]:
+                others.append((str(output), base[row["name"]], row["sha256"]))
+        small = [row for row in pool.map(derive, others) if row]
+    (output / "small.json").write_text(json.dumps({"format": 1, "patches": small}, indent=1), encoding="utf-8")
     (output / "index.json").write_text(json.dumps({"format": 1, "patches": found}, indent=1), encoding="utf-8")
     for row in found:
         print(f"{row['name']} {row['from']['sha256'][:12]}：{row['packedBytes'] / 1e6:.2f} MB")
+    for row in small:
+        print(f"{row['sha256'][:12]} 由 {row['from'][:12]} 得出：{(output / row['patch']).stat().st_size / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":
