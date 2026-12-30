@@ -29,10 +29,13 @@ export function moduleOf(screen: ScreenId): string | null {
   return screen === 'project-workspace' || screen === 'project-ai' || expertScreens.has(screen) ? 'project' : shared[screen] ?? screen;
 }
 
+/** Opened by the owner of a website when its data is ready; until the website says so there is no entry. */
+const opened = new Set<ScreenId>(['energy-map']);
 /** Without an answer nothing changes: desktop pages stay open, the browser shows what it can run. */
 export function accessTo(access: AccountAccess | null, screen: ScreenId): ModuleAccess {
   const module = moduleOf(screen), level = module ? access?.modules[module] : undefined;
   if (level) return { level, need: access!.need[module!] ?? null };
+  if (opened.has(screen)) return { level: 'HIDE', need: null };
   return { level: isWebEdition() && !usableOnWeb(screen) ? 'VIEW' : 'USE', need: null };
 }
 

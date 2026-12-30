@@ -50,6 +50,8 @@ def test_migration_publishes_the_same_rule_the_server_describes():
     first["tiers"]["TEAM_OEM"]["projects"] = 300
     # 000159 opens projects on the web after sign-in.
     first["modules"]["project"]["web"] = "signed-in"
+    # 000183 adds the map, out of sight until the owner opens it.
+    first["modules"]["energy-map"] = {"desktop": "hidden", "web": "hidden"}
     assert first | {"addOn": default_rule()["addOn"]} == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, first) == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, default_rule()) == default_rule()
@@ -109,7 +111,7 @@ def test_several_kinds_of_access_give_the_best_of_each_and_a_newer_module_stays_
         assert both["tier"] == "TEAM_OEM" and both["modules"]["optimization-tool"] == both["modules"]["finance-tool"] == "USE"
         assert both["ownProjects"] == {"projects": 300, "keepDays": None}
         single = await service.current(plain, "desktop")
-        assert single["need"] == {"optimization-tool": "TEAM_OEM", "finance-tool": "OEM"}
+        assert single["need"] == {"energy-map": None, "optimization-tool": "TEAM_OEM", "finance-tool": "OEM"}
         assert single["ownProjects"] == {"projects": 10, "keepDays": 15}
         visitor = await service.current(None, "web")
         assert visitor["tier"] == "VISITOR" and visitor["ownProjects"] is None

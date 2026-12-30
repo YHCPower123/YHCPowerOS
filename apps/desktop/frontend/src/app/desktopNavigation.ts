@@ -13,7 +13,7 @@ export const defaultOrder: readonly ScreenId[] = globalNavigation.filter(adjusta
 const shortcuts: Record<Tool["id"], [string, string]> = {
   "rooftop-visual":["3D资产","▱"], recognition:["账单识别","▤"], optimization:["寻优分析","↗"],
   iot:["能碳管理","⌁"], finance:["财务测算","¥"], coupling:["耦合测算","∞"], esg:["碳与ESG","◉"],
-  climate:["气候资源","☀"], price:["电价库","￥"], load:["负荷模拟","∿"], scene:["应用场景","▦"],
+  "energy-map":["能源地图","◎"], climate:["气候资源","☀"], price:["电价库","￥"], load:["负荷模拟","∿"], scene:["应用场景","▦"],
   pv:["光伏仿真","☼"], storage:["储能仿真","▥"], wind:["风电仿真","✧"], charging:["充电仿真","ϟ"],
   diesel:["柴油仿真","⚙"], cable:["线损仿真","⌇"], proposal:["方案模板","▧"], company:["企业名片","▣"],
 };
@@ -24,7 +24,7 @@ export function availableNavigation(modules: readonly Tool[] = desktopModules): 
   const tools: NavEntry[] = modules.map(tool => ({
     id: moduleScreen(tool), label: tool.title, short: shortcuts[tool.id][0], icon: shortcuts[tool.id][1], tool: true,
   }));
-  const common = globalNavigation.filter(adjustable).filter(item => item.id !== "price-library" && item.id !== "iot-operations")
+  const common = globalNavigation.filter(adjustable).filter(item => !["price-library", "energy-map", "iot-operations"].includes(item.id))
     .map(item => ({...item, short: item.label}));
   return [...common,
     {id:"ai-rules",short:"AI 规则",label:"AI 问答规则",icon:"✦",tool:true}, ...tools.filter(adjustable)];

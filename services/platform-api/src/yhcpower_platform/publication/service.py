@@ -44,10 +44,15 @@ class PostgresPublicationRepository:
             waiting = await connection.fetch("SELECT page,waiting FROM public.admin_waiting_drafts()")
             # Spreadsheets a colleague submitted also wait for the owner.
             imports = await connection.fetch("SELECT page,count(*) AS waiting FROM public.data_import_batch WHERE status='WAITING' GROUP BY page")
-            tally = {}
+            # The map is published as a whole; what waits is counted by its own tables.
+            maps = await connection.fetchrow("SELECT count(*) AS published,max(published_at) AS last FROM public.energy_map_publication")
+            changes = await connection.fetchval("SELECT (SELECT count(*) FROM public.energy_map_item WHERE changed_at>coalesce($1,'-infinity'))+"
+                                                "(SELECT count(*) FROM public.energy_map_company WHERE changed_at>coalesce($1,'-infinity'))", maps["last"])
+            tally = {"map-release": changes} if changes else {}
             for row in (*waiting, *imports):
                 tally[row["page"]] = tally.get(row["page"], 0) + row["waiting"]
-            return ({row["kind"]: (row["published"], row["last_published"]) for row in published}, tally)
+            return ({**{row["kind"]: (row["published"], row["last_published"]) for row in published},
+                     **({"ENERGY_MAP": (min(maps["published"], 1), maps["last"])} if maps["last"] else {})}, tally)
         return await self._run(read)
 
 

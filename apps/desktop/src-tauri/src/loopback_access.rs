@@ -1419,6 +1419,12 @@ impl LoopbackAccess {
   let url = format!("{}/api/v2/account/access?client=desktop", self.profile.origin);
   update_http_json(client.get(url), 65_536).await
  }
+ /// The part of the map that is open to somebody without an account. The caller has checked `tail`.
+ pub(crate) async fn read_visitor_energy_map(&self, tail: &str) -> Result<Value, String> {
+  let client = Self::anonymous_client()?;
+  let url = format!("{}{}{tail}?client=desktop", self.profile.origin, crate::product_account::ENERGY_MAP);
+  update_http_json(client.get(url), crate::product_account::ENERGY_MAP_MAX).await
+ }
  /// The version on the public download page and what is new in it; the same for everybody.
  pub(crate) async fn read_update_notice(&self) -> Result<Value, String> {
   let client = Self::anonymous_client()?;

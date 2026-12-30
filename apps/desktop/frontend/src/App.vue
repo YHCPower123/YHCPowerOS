@@ -230,6 +230,7 @@ desktopBrand.value=startBrand??null;
 /** What the installed program shows without an account brand: that of its OEM package, or none. */
 let installedBrand: DesktopBrand | null = null;
 const desktopBrandName = computed(() => desktopBrand.value?.name.trim() || defaultDesktopBrandName);
+const EnergyMapPage = defineAsyncComponent(() => import("./features/map/EnergyMapPage.vue"));
 const ModelLibraryPage = defineAsyncComponent(() => import("./features/assets3d/ModelLibraryPage.vue"));
 const ScenesPage = defineAsyncComponent(() => import("./features/assets3d/ScenesPage.vue"));
 const RooftopVisualEntry = defineAsyncComponent(() => import("./features/tools/RooftopVisualEntry.vue"));
@@ -4662,6 +4663,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     <RooftopVisualEntry v-else-if="screen === 'rooftop-visual'" :key="productAccountState.epoch" ref="rooftopVisualEntry"
       :account-id="productAccountState.user?.userId" :account-epoch="productAccountState.user ? productAccountState.epoch : undefined"
       @create-project="createProjectFromVisual" @back="navigate('tools')" />
+    <EnergyMapPage v-else-if="screen === 'energy-map'" :key="productAccountState.epoch" :epoch="productAccountState.connected ? productAccountState.epoch : null" @sign-in="requireProjectAccess" />
     <ModelLibraryPage v-else-if="screen === 'models-3d'" />
     <ScenesPage v-else-if="screen === 'scenes-3d'" :account-epoch="productAccountState.epoch" />
     <CouplingWorkspace v-else-if="screen === 'coupling-workspace'" :ports="couplingWorkspacePorts" :parameter-revision="coupledParameterRevision" :countries="priceCountries" :country-code="priceCountryCode" :context-key="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @country-change="changePriceCountry" @back="navigate('tools')" />

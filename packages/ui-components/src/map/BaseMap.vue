@@ -8,20 +8,22 @@ import type { MapLayer, MapLook, MapMark, MapSource, MapView, Picked } from './t
 /**
  * 天地图 as the base, with the layers and marks of the page above it. The pictures of the base map stay as they come,
  * and its approval number stands beside them: both are conditions for showing a map of China.
+ * Without a source there is only a plain ground, no borders and no names: a border may only come from the approved map.
  * `region` or `fit` says what to look at; `inset` what panels cover at the top, right, bottom and left, in pixels.
  */
-const props = withDefaults(defineProps<{ source: MapSource; look?: MapLook; region?: string; fit?: Bounds | Point | null; zoom?: number; layers?: readonly MapLayer[]; marks?: readonly M[]; size?: (mark: M) => readonly [width: number, height: number];
+const props = withDefaults(defineProps<{ source: MapSource | null; look?: MapLook; region?: string; fit?: Bounds | Point | null; zoom?: number; layers?: readonly MapLayer[]; marks?: readonly M[]; size?: (mark: M) => readonly [width: number, height: number];
   inset?: readonly number[]; maxZoom?: number; label?: string }>(), { look: 'plan', region: country, fit: null, zoom: 15.5, layers: () => [], marks: () => [], size: () => [0, 0] as const, inset: () => [0, 0, 0, 0], maxZoom: 18, label: '地图' });
 const emit = defineEmits<{ ready: []; failed: []; view: [view: MapView]; pick: [picked: Picked]; hover: [picked: Picked | null]; press: [at: Point] }>();
 
 /** Where the words of a mark have room: beside it, or nowhere until the pointer is on it. `size` gives what they need. */
 type Side = 'right' | 'left' | 'none';
-const box = ref<HTMLElement>(), map = shallowRef<Drawn>(), spots = shallowRef<Record<string, { x: number; y: number; side: Side }>>({}), waiting = ref(true);
+const box = ref<HTMLElement>(), map = shallowRef<Drawn>(), spots = shallowRef<Record<string, { x: number; y: number; side: Side }>>({}), waiting = ref(!!props.source);
 let gone = false, watcher: ResizeObserver | undefined, seenTile = false, refused = 0;
 const servers = ['0', '1', '2', '3', '4', '5', '6', '7'];
-const tiles = (name: string) => servers.map(n => `https://t${n}.tianditu.gov.cn/${name}_w/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${name}&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=${props.source.key}`);
+const tiles = (name: string) => servers.map(n => `https://t${n}.tianditu.gov.cn/${name}_w/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${name}&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=${props.source!.key}`);
 function style(): Exclude<MapOptions['style'], string | undefined> {
   const names = { plan: ['vec', 'cva'], photo: ['img', 'cia'] };
+  if (!props.source) return { version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#eef3f7' } }] };
   const all = [...names.plan, ...names.photo], on = names[props.look];
   return { version: 8,
     sources: Object.fromEntries(all.map(name => [name, { type: 'raster', tiles: tiles(name), tileSize: 256, minzoom: 1, maxzoom: 18 }])),
@@ -173,7 +175,7 @@ onMounted(async () => {
 onBeforeUnmount(() => { gone = true; watcher?.disconnect(); map.value?.remove(); });
 watch(() => props.layers, () => { if (map.value?.isStyleLoaded()) redraw(); else map.value?.once('idle', redraw); });
 watch(() => props.marks, place);
-watch(() => props.look, () => { for (const [name, on] of [['vec', 'plan'], ['cva', 'plan'], ['img', 'photo'], ['cia', 'photo']] as const) map.value?.setLayoutProperty(name, 'visibility', props.look === on ? 'visible' : 'none'); });
+watch(() => props.look, () => { for (const [name, on] of [['vec', 'plan'], ['cva', 'plan'], ['img', 'photo'], ['cia', 'photo']] as const) if (map.value?.getLayer(name)) map.value.setLayoutProperty(name, 'visibility', props.look === on ? 'visible' : 'none'); });
 watch(() => props.maxZoom, value => map.value?.setMaxZoom(value));
 watch([() => props.region, () => props.fit?.join(), () => props.zoom, () => props.inset.join()], () => look());
 defineExpose({ back: () => look() });
@@ -187,7 +189,7 @@ defineExpose({ back: () => look() });
     <slot />
     <div class="tools" :style="{ right: inset[1] + 'px', bottom: inset[2] + 'px' }"><slot name="legend" />
       <div class="zoom" role="group" aria-label="缩放"><button type="button" data-web-allow aria-label="放大" title="放大" @click="step(1)">＋</button><button type="button" data-web-allow aria-label="缩小" title="缩小" @click="step(-1)">－</button><button type="button" data-web-allow aria-label="回到原来的范围" title="回到原来的范围" @click="look()">⌂</button></div>
-      <small>天地图　审图号：{{ source.approval }}</small></div>
+      <small v-if="source">天地图　审图号：{{ source.approval }}</small></div>
   </div>
 </template>
 <style scoped>

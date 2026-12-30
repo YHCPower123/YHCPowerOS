@@ -33,6 +33,7 @@ CONTENTS: tuple[Content, ...] = (
     Content("weather", "风光资源", "基础数据", ("weather",), ("WEATHER_RESOURCE",)),
     Content("mechanism-prices", "机制电价", "基础数据", ("grid-prices",), ("MECHANISM_PRICE",)),
     Content("market-references", "上网参考价与碳价", "基础数据", ("grid-prices",), ("ESG_MARKET_REFERENCE",)),
+    Content("energy-map", "新能源地图", "新能源地图", ("map-release",), ("ENERGY_MAP",), LIVE),
     Content("carbon", "碳排放因子", "基础数据", ("carbon",), ("PROVINCE_CARBON_REFERENCE",), LIVE),
     Content("storage-revenue", "储能收益参考", "基础数据", ("carbon",), ("STORAGE_REVENUE_REFERENCE",), LIVE),
     Content("rules", "测算规则", "测算规则与参数", ("rule-capacity", "region-rule", "rule-measures", "rule-month-energy"),

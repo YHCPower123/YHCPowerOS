@@ -100,6 +100,8 @@ function isCurrent(id: ScreenId) {
   return props.screen === id;
 }
 /** 3D资产 is one tool with three pages. */
+/** A page without an entry is not a choice in the settings either, and must not count as a change there. */
+const shownOrder = computed(() => navOrder.value.filter(id => shownDestinations.value.some(item => item.id === id)));
 const onAssets = computed(() => assetScreens.includes(props.screen));
 const assetPages = computed(() => shownAssets(access.value));
 const parkSidebar = shallowRef<HTMLElement | null>(null);
@@ -107,7 +109,7 @@ provide(parkNavigationHost, parkSidebar);
 const energyPage = computed(() => props.screen === "iot-operations");
 const normalOpen = ref(true), parkOpen = ref(true);
 const sidebarOpen = computed({
-  get: () => (energyPage.value ? parkOpen : normalOpen).value,
+  get: () => props.screen !== 'energy-map' && (energyPage.value ? parkOpen : normalOpen).value,
   set: (open: boolean) => { (energyPage.value ? parkOpen : normalOpen).value = open; }
 });
 const parkContact = ref<InstanceType<typeof PlatformContactDialog> | null>(null);
@@ -216,7 +218,7 @@ async function selectPriceCountry(event: Event) {
 </script>
 
 <template>
-  <DesktopSettingsPage v-if="inSettings" :key="String(energyOwner)" :initial-devices="initialDevices" :items="shownDestinations" :visible="navOrder" :size="fontSize"
+  <DesktopSettingsPage v-if="inSettings" :key="String(energyOwner)" :initial-devices="initialDevices" :items="shownDestinations" :visible="shownOrder" :size="fontSize"
     @access-needed="askForAccess" @save="saveSettings" @leave="returnToDesktop">
     <template v-if="framed" #drag><div class="caption-space" v-on="drag" /></template>
     <template v-if="framed" #caption>
@@ -241,7 +243,7 @@ async function selectPriceCountry(event: Event) {
             <button type="button" data-mode="expert" aria-label="技术专家模式" :aria-pressed="mode === 'expert'" @click="emit('mode-change', 'expert')"><span>技术</span>专家<span>模式</span></button>
           </div>
           <button type="button" class="approved-mobile-projects" @click="navigate('library')">项目库</button>
-          <button type="button" class="approved-sidebar-toggle" :aria-expanded="sidebarOpen"
+          <button v-if="screen !== 'energy-map'" type="button" class="approved-sidebar-toggle" :aria-expanded="sidebarOpen"
             :aria-label="sidebarOpen ? '隐藏侧栏' : '展开侧栏'" :title="sidebarOpen ? '隐藏侧栏' : '展开侧栏'"
             aria-controls="approved-context-sidebar" @click="sidebarOpen = !sidebarOpen">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

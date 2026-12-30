@@ -1,4 +1,5 @@
 export const moduleIcons = {
+  "energy-map": "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z M9 4v14 M15 6v14",
   geo: "M12 22s7-5.4 7-12a7 7 0 1 0-14 0c0 6.6 7 12 7 12Z M12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 6v6l4 2",
   price: "M3 5h18v14H3z M9 8l3 4 3-4 M9 12h6 M9 15h6 M12 12v5",

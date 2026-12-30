@@ -12,7 +12,7 @@ const choices = computed(() => ready.value ? below(props.region).filter(row => r
 </script>
 <template>
   <nav class="region-path" aria-label="地区"><template v-for="(row, i) in path" :key="row.code"><i v-if="i">/</i><b v-if="i === path.length - 1" aria-current="true">{{ row.name }}</b><button v-else type="button" data-web-allow :data-region="row.code" @click="emit('go', row.code)">{{ row.name }}</button></template>
-    <select v-if="choices.length" data-web-allow data-region-below :aria-label="path.length === 1 ? '选择省' : '选择市'" value="" @change="emit('go', ($event.target as HTMLSelectElement).value)"><option value="" disabled>{{ path.length === 1 ? '选择省' : '选择市' }}</option><option v-for="row in choices" :key="row.code" :value="row.code">{{ row.name }}</option></select></nav>
+    <select v-if="choices.length" :key="region" data-web-allow data-region-below :aria-label="path.length === 1 ? '选择省' : '选择市'" value="" @change="emit('go', ($event.target as HTMLSelectElement).value)"><option value="" disabled>{{ path.length === 1 ? '选择省' : '选择市' }}</option><option v-for="row in choices" :key="row.code" :value="row.code">{{ row.name }}</option></select></nav>
 </template>
 <style scoped>
 .region-path { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }

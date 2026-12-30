@@ -16,7 +16,7 @@ it("uses only registry destinations; migrates aliases and denies foreign or unav
   expect(normalizeOrder(["tools","price","price-library","start","iot","recognition"], availableNavigation()))
     .toEqual(["tools","price-library","iot-operations","data-recognition"]);
   expect(normalizeOrder({version: 999, visible: []}, availableNavigation())).toEqual(
-    ["library","price-library","knowledge","products","iot-operations","project-hall","tools"]);
+    ["library","price-library","energy-map","knowledge","products","iot-operations","project-hall","tools"]);
   expect(normalizeOrder({version:1, visible:[]}, availableNavigation())).toEqual([]);
 });
 
