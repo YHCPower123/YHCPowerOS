@@ -1,0 +1,27 @@
+name: 桌面程序传到 Gitee
+# 手动运行：制作桌面程序的那台机器传得太慢时，由另外三台一起传 GitHub 上已经发布的版本，谁先传完都一样。
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [testing, stable]
+        default: testing
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.repository == 'YHCPower123/YHCPowerOS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          NAME: ${{ inputs.channel == 'stable' && 'desktop' || 'desktop-testing' }}
+        run: bash scripts/release/gitee-sync.sh "$NAME" "$NAME-info"
