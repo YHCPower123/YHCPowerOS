@@ -68,6 +68,7 @@ SIMULATION_READ = re.compile(
     r"|/api/v2/system/(?:(?:simulation-presets|coupled-parameter-suites|financial-capability|data-recognition-plugin)(?:/releases/[^/]{1,160})?"
     r"|simulation-preview-defaults/[A-Z]{1,20}|storage-threshold-settings)")
 WEB_PAYMENT = "/api/v2/account/payment"
+ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18})?")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
@@ -165,7 +166,7 @@ class WebLogin:
                 or request.method == "DELETE" and re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}", request.url.path)
                 or (request.method in ("GET", "PUT") and
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
-                or request.method == "GET" and MODELS_3D.fullmatch(request.url.path)
+                or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")

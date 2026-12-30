@@ -35,6 +35,7 @@ MODULES: tuple[Module, ...] = (
     Module("price-library", "电价库", "资料库"),
     Module("knowledge", "知识库", "资料库"),
     Module("products", "产品库", "资料库"),
+    Module("energy-map", "新能源地图", "资料库"),
     Module("climate-resource", "气候资源数据", "资料库", display_on_web=True),
     Module("esg-basic-data", "碳排放及ESG基础数据", "资料库", display_on_web=True),
     Module("iot-operations", "能碳管理", "能碳管理", display_on_web=True),
@@ -134,7 +135,7 @@ class AccountAccessRule(Strict):
 
 
 def default_rule() -> dict:
-    """What the clients did before this rule existed; migrations 000147, 000150 and 000159 publish it."""
+    """What the clients did before this rule existed; migrations 000147, 000150, 000159 and 000183 publish it."""
     def rule(key, name, *levels):
         return {"key": key, "name": name, "levels": dict(zip(TIERS, levels))}
     return {
@@ -150,5 +151,6 @@ def default_rule() -> dict:
         "modules": {module.key: {
             "desktop": "signed-in" if "desktop" in module.sign_in else "everyone",
             "web": "display" if module.display_on_web else "signed-in" if "web" in module.sign_in else "everyone",
-        } for module in MODULES},
+        } if module.key != "energy-map" else {"desktop": "hidden", "web": "hidden"}   # opened by the owner, once it may be shown
+            for module in MODULES},
     }

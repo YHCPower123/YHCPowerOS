@@ -833,6 +833,11 @@ def create_app(
         app.include_router(create_account_access_router(
             account_access, account_service, access_gate, web, PostgresProjectUsage(database_url)))
         install_account_access(app, account_access, account_service, web)
+        from .energy_map.repository import EnergyMapRepository
+        from .energy_map.routes import create_energy_map_admin_router, create_energy_map_router
+        energy_map = EnergyMapRepository(database_url)
+        app.include_router(create_energy_map_router(energy_map, account_access, account_service, web))
+        app.include_router(create_energy_map_admin_router(energy_map))
     from .load_policy.personal_repository import PostgresPersonalRepository,UnavailablePersonalRepository
     from .load_policy.personal import PersonalConfigurationService
     from .load_policy.personal_routes import create_personal_router

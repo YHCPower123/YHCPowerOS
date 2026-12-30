@@ -33,6 +33,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"catalog/province-carbon-references(/|$)", "DATA", "碳排放因子"),
     (r"catalog/esg-market-references(/|$)", "DATA", "参考价与碳价"),
     (r"catalog/storage-revenue-references(/|$)", "DATA", "储能收益参考"),
+    (r"energy-map(/|$)", "DATA", "新能源地图"),
     (r"data-imports(/|$)", "DATA", "表格导入"),
     (r"(catalog|catalog-import|data-capabilities)(/|$)", "DATA", "基础数据"),
     (r"weather-reference-hours(/|$)", "DATA", "风光资源"),
@@ -91,6 +92,8 @@ DRAFTS = [re.compile("(" + "|".join(methods) + ") " + path + "$") for methods, p
     (("PUT",), rf"catalog-import/candidates/{ID}/review-draft"),
     (("POST",), rf"data-imports/batches/{ID}/submit"),
     (("DELETE",), rf"data-imports/batches/{ID}"),
+    (("POST",), rf"energy-map/(items|companies|batches|batches/{ID}/apply)"), (("PUT",), rf"energy-map/((items|companies)/{ID}|figures)"),
+    (("DELETE",), rf"energy-map/(items/{ID}|figures/{ID}/{ID}|batches/{ID})"),
 )]
 # Following up customers is daily work: nothing is published, so colleagues do it themselves. Assigning, merging,
 # exporting and the settings stay with the owner. The names are what the log shows.
