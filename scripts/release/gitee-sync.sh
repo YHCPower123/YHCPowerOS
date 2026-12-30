@@ -7,7 +7,7 @@ branches=(main site-speed site-testing site-testing-info site site-info site-run
 # 桌面程序由 publish-desktop.yml 自己同步：测试服见 desktop-release.sh，正式服 bash gitee-sync.sh desktop-small desktop desktop-info
 [ $# = 0 ] || branches=("$@")
 # 同样大小的内容，有时几秒传完，有时一个多小时：快慢由连接决定。所以传得久时另开新的连接一起传，先传完的算数，其余的停掉。
-# 三次都很快被拒绝（例如令牌失效）才算失败
+# 五分钟几乎没有动静的连接当作断了，另开一条补上。三次都很快被拒绝（例如令牌失效）才算失败
 upload() {
   local state started=0 at bad lines=${4:-${YHC_GITEE_LINES:-8}}
   state=$(mktemp -d)
@@ -21,10 +21,10 @@ upload() {
       [ "$(git ls-remote "$target" "refs/heads/$2" 2>/dev/null | cut -f1)" = "$(git rev-parse "$1")" ] || return 1
       return 0
     fi
-    if [ "$started" -lt "$lines" ]; then
+    if [ $((started - bad)) -lt "$lines" ] && [ "$started" -lt 40 ]; then
       # shellcheck disable=SC2016
       setsid bash -c 'if "$@"; then touch "$0/ok"; else echo >> "$0/bad"; fi' "$state" \
-        git --exec-path="$shim" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
+        git --exec-path="$shim" -c http.lowSpeedLimit=500 -c "http.lowSpeedTime=${YHC_GITEE_STILL:-300}" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
         push "$target" "$3$1:refs/heads/$2" &
       echo $! >> "$state/pids"
       started=$((started + 1))
