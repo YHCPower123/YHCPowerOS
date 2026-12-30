@@ -48,6 +48,18 @@ known() {
       fetch -q --depth=31 --filter=blob:none --no-tags --no-write-fetch-head gitee-known "+refs/heads/$name:refs/gitee-known/$name" 2>/dev/null || true
   done
 }
+# 先从 GitHub 取完整的，再向 Gitee 要目录。反过来时，只有目录的那几版会被当成已经取好，缺的文件就取不来
+ready=()
+for branch in "${branches[@]}"; do
+  if [ "$branch" = main ]; then depth=(); else depth=(--depth=31); fi
+  if git rev-parse -q --verify "refs/publish/$branch" >/dev/null; then # 刚做好，GitHub 上还没有（desktop-release.sh）
+    git update-ref "refs/gitee/$branch" "refs/publish/$branch"
+  else
+    [ -n "$(git ls-remote origin "refs/heads/$branch")" ] || continue
+    git fetch -q ${depth[@]+"${depth[@]}"} origin "+refs/heads/$branch:refs/gitee/$branch"
+  fi
+  ready+=("$branch")
+done
 known "${branches[@]}"
 # git push 只排除 Gitee 上最新的那一次，更早几版的文件会重传（完整的桌面程序 102 MB，其实只要 22 MB）。
 # 所以打包时由这个 git 把 Gitee 上已有的每一次都告诉它
@@ -62,13 +74,7 @@ if [ -s "$shim/known" ]; then
 else
   shim=$(git --exec-path)
 fi
-for branch in "${branches[@]}"; do
-  if [ "$branch" = main ]; then depth=(); force=; else depth=(--depth=31); force=+; fi
-  if git rev-parse -q --verify "refs/publish/$branch" >/dev/null; then # 刚做好，GitHub 上还没有（desktop-release.sh）
-    git update-ref "refs/gitee/$branch" "refs/publish/$branch"
-  else
-    [ -n "$(git ls-remote origin "refs/heads/$branch")" ] || continue
-    git fetch -q ${depth[@]+"${depth[@]}"} origin "+refs/heads/$branch:refs/gitee/$branch"
-  fi
+for branch in "${ready[@]}"; do
+  if [ "$branch" = main ]; then force=; else force=+; fi
   upload "refs/gitee/$branch" "$branch" "$force"
 done
