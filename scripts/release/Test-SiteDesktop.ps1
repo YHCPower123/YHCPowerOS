@@ -117,7 +117,7 @@ Expand-Archive -LiteralPath (Join-Path $work 'branded.zip') -DestinationPath (Jo
 # 安装程序是 .NET Framework 程序，用 Windows PowerShell 直接调用它安装的那一步，不用点按钮。
 $install = Join-Path $work 'install.ps1'
 Set-Content -LiteralPath $install -Encoding utf8BOM -Value @'
-param([string]$Installer, [string]$Programs, [string]$Name, [string]$Existing, [string]$Destination)
+param([string]$Installer, [string]$Programs, [string]$Name, [string]$Existing, [string]$Destination, [switch]$InUse)
 $ErrorActionPreference = 'Stop'
 $flags = [Reflection.BindingFlags]'Instance,Static,NonPublic,Public'
 $assembly = [Reflection.Assembly]::LoadFrom($Installer)
@@ -141,9 +141,18 @@ try {
     if ($default -ne (Join-Path $Programs $Name)) { throw "默认文件夹名称应该是 $Name" }
     if (($(if ($copies) { $copies -join '|' } else { '无' })) -ne $Existing) { throw "找到的已安装软件应该是：$Existing" }
     "版本：" + $type.GetField('Version', $flags).GetValue($payload)
-    if ($Destination) { $type.GetMethod('Install', $flags).Invoke($payload, @($Destination, $null, [Action[int]]{ param($done) }, [Threading.CancellationToken]::None)) }
+    # 有的安全软件会一直占用刚解压的文件，这时 Windows 不让移动整个文件夹（2026-12-30 有用户因此装不上）。
+    $script:held = $null
+    $progress = [Action[int]]{ param($done)
+        if ($InUse -and !$script:held) {
+            $file = Get-ChildItem -LiteralPath (Split-Path $Destination) -Directory -Filter '.yhcpower-extract-*' | Get-ChildItem -Recurse -File | Select-Object -First 1
+            $script:held = New-Object IO.FileStream $file.FullName, 'Open', 'Read', 'ReadWrite'
+        }
+    }
+    if ($Destination) { $type.GetMethod('Install', $flags).Invoke($payload, @($Destination, $null, $progress, [Threading.CancellationToken]::None)) }
+    if ($InUse -and !$script:held) { throw '没有占用到文件，这项检查无效' }
 }
-finally { $payload.Dispose() }
+finally { if ($script:held) { $script:held.Dispose() }; $payload.Dispose() }
 '@
 function Save-Screen([string]$File) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -193,6 +202,11 @@ if ($LASTEXITCODE) { throw '没有安装成功' }
 $data = 'site-data/catalog/old.txt', 'site-data/energy-sample/curves.txt', 'site-data/content/web/models3d/files/model.glbz' | ForEach-Object { Join-Path $installed $_ }
 if ($data | Where-Object { !(Test-Path -LiteralPath $_) }) { throw '安装包里的数据没有装上' }
 Get-ChildItem -LiteralPath $installed -Recurse -File | ForEach-Object { "$($_.Length) $([IO.Path]::GetRelativePath($installed, $_.FullName))" } | Set-Content (Join-Path $Output 'files.txt')
+$busy = Join-Path (New-Item -ItemType Directory -Path (Join-Path $work 'busy')).FullName '占用'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $install (Join-Path $work 'package/双击绿色安装.exe') (Split-Path $busy) "$name$suffix" '无' $busy -InUse
+if ($LASTEXITCODE) { throw '解压的文件被占用时，没有安装成功' }
+$copied = Get-ChildItem -LiteralPath $busy -Recurse -File | ForEach-Object { "$($_.Length) $([IO.Path]::GetRelativePath($busy, $_.FullName))" }
+if (Compare-Object (Get-Content (Join-Path $Output 'files.txt')) $copied) { throw '解压的文件被占用时，安装的文件不完整' }
 
 # 测算用的 Python 和内核能在这台电脑上运行。
 & (Join-Path $installed 'resources/load-runtime/python.exe') -B -X utf8 -c "import ctypes, sys, yhc_load.yhc_pv_formal, yhc_load.yhc_coupled_formal; ctypes.CDLL(sys.argv[1]); print('测算运行环境正常')" (Join-Path $installed 'resources/load-runtime/coupled_kernel.dll')

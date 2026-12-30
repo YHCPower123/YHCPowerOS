@@ -116,6 +116,25 @@ internal static class TestStandardPortableDesktop
                 Expect<OperationCanceledException>(() => Install(payloadType, official, cancelled, request.Token, progress => request.Cancel()));
             CheckAbsent(cancelled);
 
+            // A virus scanner that does not let go of a file: Windows refuses to move the unpacked folder.
+            string busy = Path.Combine(root, "busy", "In use");
+            FileStream held = null;
+            using (IDisposable official = Open(payloadType, root, "官方 release"))
+            {
+                Install(payloadType, official, busy, CancellationToken.None, progress => {
+                    if (held == null)
+                        held = new FileStream(Directory.GetFiles(Directory.GetDirectories(Path.GetDirectoryName(busy), ".yhcpower-extract-*")[0],
+                            "*", SearchOption.AllDirectories)[0], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                });
+                Equal(args[1], Sha(Path.Combine(busy, "YHCPowerOS.exe")), "The program was not installed while a file was in use.");
+                CheckKit(busy, root, "官方 release");
+                held.Dispose();
+                string left = Directory.GetDirectories(Path.GetDirectoryName(busy), ".yhcpower-extract-*")[0];
+                Directory.SetLastWriteTimeUtc(left, DateTime.UtcNow.AddDays(-2));
+                Install(payloadType, official, busy + " 2", CancellationToken.None, null);
+                CheckAbsent(busy + " 3");
+            }
+
             string protectedParent = Path.Combine(root, "protected");
             Directory.CreateDirectory(protectedParent);
             DirectorySecurity original = Directory.GetAccessControl(protectedParent);

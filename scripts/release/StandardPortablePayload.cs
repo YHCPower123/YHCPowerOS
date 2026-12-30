@@ -245,7 +245,7 @@ internal sealed class StandardPortablePayload : IDisposable
                 throw new IOException("这个位置不能使用。请选择其他位置。");
         Directory.CreateDirectory(parent);
         RemoveLeftovers(parent);
-        string staging = Path.Combine(parent, ".yhcpower-extract-" + Guid.NewGuid().ToString("N"));
+        string staging = Path.Combine(parent, StagingPrefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {
@@ -316,15 +316,22 @@ internal sealed class StandardPortablePayload : IDisposable
         }
         finally
         {
-            if (Directory.Exists(staging))
-                DeleteFolder(staging);
+            // What is still in use is deleted by a later installation; it never hides how this one ended.
+            try
+            {
+                if (Directory.Exists(staging))
+                    DeleteFolder(staging);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
         RemoveLeftovers(parent);
     }
 
-    private const string RetiredPrefix = ".yhcpower-remove-";
+    private const string RetiredPrefix = ".yhcpower-remove-", StagingPrefix = ".yhcpower-extract-";
 
-    // Replaced program folders. What cannot be deleted now is deleted by the next installation.
+    // Replaced program folders, and unpacked ones of an installation that ended long ago. What cannot be deleted now is
+    // deleted by the next installation.
     private static void RemoveLeftovers(string parent)
     {
         try
@@ -333,6 +340,13 @@ internal sealed class StandardPortablePayload : IDisposable
             {
                 Guid id;
                 if (!InstalledCopy.IsLink(folder) && Guid.TryParseExact(Path.GetFileName(folder).Substring(RetiredPrefix.Length), "N", out id))
+                    DeleteFolder(folder);
+            }
+            foreach (string folder in Directory.GetDirectories(parent, StagingPrefix + "*"))
+            {
+                Guid id;
+                if (!InstalledCopy.IsLink(folder) && Guid.TryParseExact(Path.GetFileName(folder).Substring(StagingPrefix.Length), "N", out id) &&
+                    Directory.GetLastWriteTimeUtc(folder) < DateTime.UtcNow.AddDays(-1))
                     DeleteFolder(folder);
             }
         }
@@ -348,8 +362,8 @@ internal sealed class StandardPortablePayload : IDisposable
         Directory.Delete(folder, true);
     }
 
-    // Virus scanners open new programs for a moment, and Windows then refuses to move their folder.
-    private static void MoveIntoPlace(string staging, string target, bool replace, CancellationToken cancellation)
+    // Virus scanners open new programs, some for a long time, and Windows then refuses to move their folder.
+    private void MoveIntoPlace(string staging, string target, bool replace, CancellationToken cancellation)
     {
         for (int attempt = 1; ; attempt++)
         {
@@ -366,12 +380,82 @@ internal sealed class StandardPortablePayload : IDisposable
                 // Access denied and sharing violations: something still uses a file.
                 if (error.NativeErrorCode != 5 && error.NativeErrorCode != 32 && error.NativeErrorCode != 33)
                     throw new IOException("这个位置不能直接升级，原来的软件没有改动。请安装到其他位置。");
-                if (attempt == 20)
+                if (attempt == 120)
                     throw new StillRunningException("原来的软件还有文件正在使用，没有改动。请关闭正在使用它的程序，再继续。");
             }
             catch (Exception error)
             {
-                if (!(error is IOException || error is UnauthorizedAccessException) || attempt == 20 || Directory.Exists(target))
+                if (!(error is IOException || error is UnauthorizedAccessException) || Directory.Exists(target))
+                    throw;
+                if (attempt == 20)
+                {
+                    CopyIntoPlace(staging, target, cancellation);
+                    return;
+                }
+            }
+            if (cancellation.WaitHandle.WaitOne(250))
+                throw new OperationCanceledException();
+        }
+    }
+
+    // For a first installation when the folder cannot be moved: its files can still be read. The list comes last, so that
+    // a copy that was cut off is never taken for an installed program (InstalledCopy.Read).
+    private void CopyIntoPlace(string staging, string target, CancellationToken cancellation)
+    {
+        string list = Path.Combine(staging, ManifestFile);
+        bool complete = false;
+        Directory.CreateDirectory(target);
+        try
+        {
+            foreach (string folder in Directory.GetDirectories(staging, "*", SearchOption.AllDirectories))
+                Directory.CreateDirectory(target + folder.Substring(staging.Length));
+            foreach (string file in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
+                if (file != list)
+                    CopyFile(file, target + file.Substring(staging.Length), cancellation);
+            foreach (KeyValuePair<string, ReleaseFile> item in files)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                using (var sha = SHA256.Create())
+                using (var copy = File.OpenRead(Path.Combine(target, item.Key.Replace('/', Path.DirectorySeparatorChar))))
+                    if (Hex(sha.ComputeHash(copy)) != item.Value.Hash)
+                        throw new IOException("安装文件没有写完整。请重试，或安装到其他位置。");
+            }
+            CopyFile(list, Path.Combine(target, ManifestFile), cancellation);
+            complete = true;
+        }
+        catch (Exception error)
+        {
+            int code = error.HResult & 0xFFFF;
+            if (error is UnauthorizedAccessException || error is IOException && (code == 5 || code == 32 || code == 33))
+                throw new IOException("安装文件被其他程序拦住了，可能是安全软件正在检查。请稍等几分钟再试，或在安全软件里允许后重试。");
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                if (!complete)
+                    DeleteFolder(target);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private static void CopyFile(string from, string to, CancellationToken cancellation)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            try
+            {
+                File.Copy(from, to, true);
+                return;
+            }
+            catch (Exception error)
+            {
+                int code = error.HResult & 0xFFFF;
+                if (attempt == 40 || !(error is UnauthorizedAccessException || error is IOException && (code == 32 || code == 33)))
                     throw;
             }
             if (cancellation.WaitHandle.WaitOne(250))
