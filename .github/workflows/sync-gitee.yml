@@ -24,4 +24,4 @@ jobs:
       - env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           NAME: ${{ inputs.channel == 'stable' && 'desktop' || 'desktop-testing' }}
-        run: bash scripts/release/gitee-sync.sh "$NAME-small" "$NAME" "$NAME-info"
+        run: bash scripts/release/gitee-sync.sh main "$NAME-small" "$NAME" "$NAME-info"
