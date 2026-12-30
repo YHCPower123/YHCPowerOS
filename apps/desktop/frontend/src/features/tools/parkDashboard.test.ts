@@ -38,6 +38,9 @@ it("does not invent readings for offline, disabled, missing or zero samples",asy
  const lab=createLab();
  const w=mount(EnergyOverview,{global:{provide:{[energyKey as symbol]:lab}}});
  try{
+   // Nothing was ever collected here: the energy pages, not the old board.
+   expect(w.find('[data-park]').exists()).toBe(false);
+   const empty=frame(1);empty.v=empty.v.map(()=>null);lab.frames.value=[empty];await w.vm.$nextTick();
    expect(w.get('[data-load]').text()).toContain("缺测");
    lab.frames.value=[frame(1)];lab.config.value.assets[2]!.enabled=false;
    await w.vm.$nextTick();

@@ -1,8 +1,11 @@
 import { mergeLibrary, type LibraryModel, type ModelChange } from '../../../../packages/ui-components/src/model3d/library';
+import type { TwinChange, TwinSite } from '../../../../packages/ui-components/src/model3d/twins';
 import { catalogFetch } from '../lib/acceptanceSession';
 
 export interface ModelLibraryRule { models: ModelChange[] }
 export interface SceneRule { scenes: { id: string; name: string; hidden: boolean }[] }
+export interface TwinRule { twins: TwinChange[] }
+export interface UserTwin { name: string; site: TwinSite; user: string; updatedAt: string }
 export interface VisualRule { generate: boolean; hour: number; surroundings: 'NONE' | 'BLOCKS'; extra: string }
 
 /** The library that ships with the applications; the admin site carries the same files. */
@@ -36,4 +39,10 @@ export async function fetchProductModels(): Promise<Map<string, LibraryModel>> {
     .then(async response => response.ok ? (await response.json() as { models: ModelChange[] }).models : []).catch(() => [])]);
   return new Map(mergeLibrary(shipped, published).filter(model => !model.hidden)
     .flatMap(model => model.products.map(id => [id, model] as const)));
+}
+/** The twins that users made of their own projects; they are changed on the user's desktop only. */
+export async function fetchUserTwins(): Promise<UserTwin[]> {
+  const response = await catalogFetch('/api/v2/admin/twins-3d');
+  if (!response.ok) throw new Error('用户的孪生图暂时无法读取，请稍后重试。');
+  return (await response.json() as { items: UserTwin[] }).items;
 }

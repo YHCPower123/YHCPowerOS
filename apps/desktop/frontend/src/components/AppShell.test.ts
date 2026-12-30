@@ -72,15 +72,9 @@ describe("approved desktop shell", () => {
       expect(wrapper.find(selector).exists()).toBe(true);
       expect(wrapper.find('[data-iot-project]').exists()).toBe(false);
       const main = wrapper.get("main");
-      expect(main.get("[data-park]").text()).toContain("园区能碳管理中心");
+      expect(main.find('[data-energy-desk]').exists()).toBe(true);
       expect(main.find('[data-factory-replay]').exists()).toBe(false);
-      expect(main.find('[data-park-overview]').exists()).toBe(true);
-      for(const key of [2,3,4,5,0]){
-        await main.get('[data-park-link="'+key+'"]').trigger('click');
-        expect(main.get('[data-park] h1').text()).toContain('运行大屏');
-      }
-      await main.get('[data-back-park]').trigger('click');
-      expect(main.get('[data-park] h1').text()).toContain('园区能碳管理中心');
+      expect(wrapper.get(selector).findAll('[data-page]').map(b=>b.attributes('data-page'))).toContain('overview');
       await wrapper.get('[data-screen="start"]').trigger("click");
       await flushPromises();
       expect(wrapper.find('.approved-context-sidebar').exists()).toBe(true);

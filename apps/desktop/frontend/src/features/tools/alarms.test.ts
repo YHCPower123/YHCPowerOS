@@ -2,7 +2,7 @@ import {mount,flushPromises} from '@vue/test-utils';
 import {it,expect,afterEach,vi} from 'vitest';
 import {invoke} from '@tauri-apps/api/core';
 import AlarmCenter from './AlarmCenter.vue';
-import ProjectAlarms from './ProjectAlarms.vue';
+import AlarmsPage from './AlarmsPage.vue';
 import {bookKey,freshBook,newDevice} from './deviceAccess';
 import {createLab,energyKey} from './energyLab';
 vi.mock('@tauri-apps/api/core',async original=>({...await original<object>(),invoke:vi.fn()}));
@@ -12,7 +12,7 @@ const point={id:'p1',name:'购电功率',code:'P01',unit:'kW',mode:'rate',sample
 const device={id:'line',name:'进线',points:[point]};
 const policy={plan:8,revision:4,devices:[device],settings:{offline:3,interrupt:30,points:[]}};
 const setup=async()=>{
- const w=mount(ProjectAlarms,{props:{members:[],states:new Map(),owner:'a'},global:{provide:{[energyKey as symbol]:createLab()}}});
+ const w=mount(AlarmsPage,{props:{companies:[],one:true,owner:'a'},global:{stubs:{AlarmCenter:true},provide:{[energyKey as symbol]:createLab()}}});
  await flushPromises();
  return w;
 };

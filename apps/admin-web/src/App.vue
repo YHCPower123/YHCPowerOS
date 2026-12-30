@@ -56,6 +56,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'visual-3d': page(() => import('./views/Visual3dView.vue')),
   'models-3d': page(() => import('./views/Models3dView.vue')),
   'scenes-3d': page(() => import('./views/Scenes3dView.vue')),
+  'twins-3d': page(() => import('./views/Twins3dView.vue')),
   accounts: page(() => import('./views/AccountManagementView.vue')),
   'account-access': page(() => import('./views/AccountAccessView.vue')),
   billing: page(settings, { section: 'billing' }),

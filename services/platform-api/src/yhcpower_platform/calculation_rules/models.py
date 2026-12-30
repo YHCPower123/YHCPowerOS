@@ -8,12 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_
 
 from ..account_access.models import AccountAccessRule
 from ..device_templates.models import KEY as DEVICE_TEMPLATES, DeviceTemplateRule
-from ..models3d.models import MODELS, SCENES_KEY, VISUAL, ModelLibraryRule, SceneRule, VisualRule
+from ..models3d.models import MODELS, SCENES_KEY, TWINS, VISUAL, ModelLibraryRule, SceneRule, TwinRule, VisualRule
 
 Number = Annotated[str, Field(strict=True, pattern=r"^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,4})?$")]
 Tiers = Annotated[list[Number], Field(min_length=1, max_length=60)]
 RegionCode = Annotated[str, Field(strict=True, pattern=r"^[A-Z]{2}_[A-Z]_[0-9]{2,12}$")]
-RuleKey = Literal["GRID_CAPACITY", "REGION_DATA", "ACCOUNT_ACCESS", "MODELS_3D", "SCENES_3D", "VISUAL_3D",
+RuleKey = Literal["GRID_CAPACITY", "REGION_DATA", "ACCOUNT_ACCESS", "MODELS_3D", "SCENES_3D", "VISUAL_3D", "TWINS_3D",
                   "DEVICE_TEMPLATES"]
 
 
@@ -105,7 +105,7 @@ class RegionDataRule(Strict):
 
 RULES: dict[str, type[Strict]] = {"GRID_CAPACITY": GridCapacityRule, "REGION_DATA": RegionDataRule,
                                 "ACCOUNT_ACCESS": AccountAccessRule,
-                                MODELS: ModelLibraryRule, SCENES_KEY: SceneRule, VISUAL: VisualRule,
+                                MODELS: ModelLibraryRule, SCENES_KEY: SceneRule, VISUAL: VisualRule, TWINS: TwinRule,
                                 DEVICE_TEMPLATES: DeviceTemplateRule}
 
 

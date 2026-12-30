@@ -99,6 +99,9 @@ export const adminMenu: readonly MenuGroup[] = [
         '用户在“我的产品”里上传的模型只有自己能看到，不在这里。', draftFirst] },
     { key: 'scenes-3d', role: 'PRODUCTS', icon: 'scene', text: '知识库和 AI 回答里的 3D 场景',
       title: '3D场景', help: ['知识库文章和 AI 回答里可以打开的 3D 场景。可以改名、调整先后，或者先不给用户看。', draftFirst] },
+    { key: 'twins-3d', role: 'PRODUCTS', icon: 'scene', text: '数据大屏里项目的 3D 孪生图，可指定给项目',
+      title: '孪生图', help: ['数据大屏可以用项目的孪生图作画面，设备读数显示在图上。这里管理平台提供的示例，每个示例可以指定给几个项目。',
+        '用户自己项目的孪生图，由用户在桌面端的“配置管理”里管理，保存在用户的账号里。这里只能查看有哪些，不能修改。', draftFirst] },
   ] },
   { key: 'accounts', title: '账号管理', icon: 'account', pages: [
     { key: 'accounts', role: 'OPERATIONS', icon: 'account', text: '注册用户的权益、余额和订单，处理提现和退款',

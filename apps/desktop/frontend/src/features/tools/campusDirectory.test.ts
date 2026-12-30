@@ -3,6 +3,7 @@ import {mount,flushPromises} from '@vue/test-utils'
 import AppShell from '../../components/AppShell.vue'
 import EnergyOverview from './EnergyOverview.vue'
 import {combined,discover,emptyBook,listings,valid,directoryKey,saved} from './campusDirectory'
+import {walk} from './deskWalk.testkit'
 import {plantFrames} from './plantPark'
 import type {Station} from './plantReceiver'
 const invoke=vi.hoisted(()=>vi.fn())
@@ -32,13 +33,15 @@ it('switches company, campus and back without leaking grouped values or changing
  try{
   await flushPromises()
   const value=()=>w.get('[data-meter-row="-1"] [data-quantity="0"]').text()
+  const go=walk(()=>w)
+  await go.site(-1,'water')
   expect(value()).toBe('400.00')
-  await w.get('[data-park-site="-3"]').trigger('click')
+  await go.site(-3,'water')
   expect(value()).toBe('25.00')
-  await w.get('[data-park-group]').trigger('click')
+  await go.park('auto','water')
   expect(value()).toBe('425.00')
   expect(w.findAll('[data-meter-row]')).toHaveLength(6)
-  await w.get('[data-park-site="-3"]').trigger('click')
+  await go.site(-3,'water')
   expect(value()).toBe('25.00')
  }finally{w.unmount()}
 })
@@ -54,7 +57,7 @@ it('saves enterprise and campus membership, unlinks deleted members and keeps or
   return w
  }
  let w=await open()
- const click=async(key:string)=>{await w.get(key).trigger('click');await flushPromises()}
+ const {click,page,all}=walk(()=>w)
  try{
   const stored=()=>JSON.parse(localStorage.getItem(directoryKey)!)
   await click('[data-create-own]')
@@ -63,7 +66,7 @@ it('saves enterprise and campus membership, unlinks deleted members and keeps or
   // A new project opens where its first device is added.
   expect(w.get('[data-project-name]').text()).toContain('丙厂')
   expect(w.get('[data-page="devices"]').attributes('aria-current')).toBe('page')
-  await click('[data-create-own]')
+  await all();await click('[data-create-own]')
   await click('[data-kind="park"]')
   await w.get('[aria-label="园区名称"]').setValue('二园')
   await w.findAll('.tick input')[2]!.setValue(true)
@@ -73,19 +76,19 @@ it('saves enterprise and campus membership, unlinks deleted members and keeps or
   w.unmount()
   saved.value=stored()
   w=await open()
-  expect(w.findAll('[data-park-group]')[1]!.text()).toContain('二园1 个项目')
+  expect(w.findAll('[data-park-group]')[1]!.text()).toBe('二园')
   const third=()=>w.findAll('[data-park-site]').find(b=>b.text()==='丙厂')!
-  await third().trigger('click')
-  await click('[data-page="setup"]')
+  await third().trigger('click');await flushPromises()
+  await page('setup')
   await click('[data-remove]');await click('[data-remove-confirm]')
   expect(stored().parks[1].members).toEqual([])
   expect(stored().companies[2].hidden).toBe(true)
   expect(third()).toBeUndefined()
   // It is kept, and comes back from the list of all projects.
-  await click('[data-all-projects]');await click('[data-restore]')
+  await all('sites');await click('[data-restore]')
   expect(third().text()).toBe('丙厂')
-  await w.findAll('[data-park-group]')[1]!.trigger('click')
-  await click('[data-page="setup"]')
+  await w.findAll('[data-park-group]')[1]!.trigger('click');await flushPromises()
+  await page('setup')
   await click('[data-remove]');await click('[data-remove-confirm]')
   expect(stored().parks).toHaveLength(1)
   expect(stored().parks[0].members).toHaveLength(2)

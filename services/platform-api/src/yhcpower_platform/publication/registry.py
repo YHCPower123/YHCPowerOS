@@ -50,7 +50,7 @@ CONTENTS: tuple[Content, ...] = (
     Content("products", "产品", "产品与场景", ("products",), ("PRODUCT",)),
     Content("scenes", "应用场景", "产品与场景", ("scenes",), ("PRODUCT_SCENE",)),
     Content("scene-products", "场景产品匹配", "产品与场景", ("scene-products",), ("SCENE_METHOD",)),
-    Content("models-3d", "3D 模型、场景和效果图", "产品与场景", ("models-3d", "scenes-3d", "visual-3d"), ("MODELS_3D",)),
+    Content("models-3d", "3D 模型、场景、孪生图和效果图", "产品与场景", ("models-3d", "scenes-3d", "twins-3d", "visual-3d"), ("MODELS_3D",)),
     Content("wind-turbines", "风机与风资源参数", "产品与场景", ("products",), ("WIND_PARAMETER",)),
     Content("device-templates", "设备类型和模板", "能碳管理", ("device-templates",), ("DEVICE_TEMPLATES",)),
     Content("proposals", "方案模板与企业信息", "方案与知识", ("proposal-templates", "companies"), ("PROPOSAL_CATALOG",), LIVE),

@@ -66,3 +66,23 @@ it("prefers the user's own model and forgets it after signing out", async () => 
   await models.useAccount(null);
   expect(models.find({ productId: 'INV-1' })?.own).toBe(false);
 });
+
+it('keeps the own twins of an account and shows them before the published ones', async () => {
+  const { models, port, kept } = setup({ revision: '1', models: [], visual: {}, twins: [{ id: 'example', name: '示例', site: 'factory', projects: ['p'], hidden: false }] });
+  await models.start(); await settled();
+  expect(models.twinOf('p')?.id).toBe('example');
+  let items: unknown[] = [];
+  port.account.mockImplementation((async (_epoch: number, path: string, save?: object, remove?: boolean) => {
+    if (save) items = [{ id: path.split('/').at(-1), ...save }];
+    if (remove) items = [];
+    return { items: path.includes('twins-3d') ? items : [] };
+  }) as never);
+  await models.useAccount({ userId: 'a', epoch: 1 });
+  await models.changeOwnTwin('t', { name: '我的', site: 'pv', projects: ['p'], units: {} });
+  expect(models.twinOf('p')).toMatchObject({ id: 't', site: 'pv' });
+  expect(kept.get('own-twins:a')).toHaveLength(1);
+  await models.changeOwnTwin('t', null);
+  expect(models.twinOf('p')?.id).toBe('example');
+  await models.useAccount(null);
+  expect(models.ownTwins.value).toEqual([]);
+});

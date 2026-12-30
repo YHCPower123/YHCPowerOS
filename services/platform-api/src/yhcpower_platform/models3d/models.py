@@ -1,4 +1,5 @@
-"""What the admin page group "3D管理" publishes: the model library, the scenes and the settings of AI renderings.
+"""What the admin page group "3D管理" publishes: the model library, the scenes, the settings of AI renderings
+and the example twins.
 
 The library itself ships with the applications (`apps/desktop/frontend/public/models3d/library.json`).
 Only what differs from it is published here, so a client that has never been online still has every model.
@@ -11,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, String
 
 from ..knowledge.visual_references import SCENES
 
-MODELS, SCENES_KEY, VISUAL = "MODELS_3D", "SCENES_3D", "VISUAL_3D"
+MODELS, SCENES_KEY, VISUAL, TWINS = "MODELS_3D", "SCENES_3D", "VISUAL_3D", "TWINS_3D"
 GROUPS = ("光伏组件", "逆变器", "储能", "风电", "充电", "柴油发电", "变配电", "电缆", "桥架", "辅材与施工",
           "建筑", "植物", "道路场地", "车辆", "场地配套", "其他")
 
@@ -90,10 +91,50 @@ class VisualRule(Strict):
     extra: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
 
 
+# The sites that `visual-v62/twin-sites.js` draws, with how many devices of a kind have a place there.
+TwinSite = Literal["factory", "park", "pv", "storage", "charger"]
+ProjectId = Annotated[str, StringConstraints(pattern=r"^[^\s\x00-\x1f]{1,160}$")]
+
+
+class TwinChange(Strict):
+    """A digital twin that the platform keeps: which site it draws and for which projects it is shown."""
+    id: ModelId
+    name: Text
+    site: TwinSite
+    projects: Annotated[list[ProjectId], Field(max_length=100)] = []
+    hidden: StrictBool = False
+
+
+class TwinRule(Strict):
+    twins: Annotated[list[TwinChange], Field(max_length=200)]
+
+    @model_validator(mode="after")
+    def one_twin_per_project(self):
+        if len({item.id for item in self.twins}) != len(self.twins):
+            raise ValueError("同一个孪生图出现了两次，请刷新后重试")
+        used: dict[str, str] = {}
+        for item in self.twins:
+            for project in set(item.projects) if not item.hidden else ():
+                if project in used:
+                    raise ValueError(f"“{used[project]}”和“{item.name}”用在了同一个项目上，每个项目只能选一个")
+                used[project] = item.name
+        return self
+
+
+SAMPLE = "sample:plant-"
+
+
+def default_twins() -> dict:
+    return {"twins": [
+        {"id": "example-factory", "name": "光储充工厂", "site": "factory", "hidden": False, "projects": [SAMPLE + key for key in (
+            "90a65aad47324fb9aa150d4938e1b529", "27b528982bae4815b4c9c4fc05f50469", "c5b87ce1a9604e0f8d3a6b7214f0e001")]},
+        {"id": "example-park", "name": "制造业园区", "site": "park", "hidden": False, "projects": ["samples"]}]}
+
+
 def default_scenes() -> dict:
     return {"scenes": [{"id": key, "name": name, "hidden": False} for key, (name, _) in SCENES.items()]}
 
 
 def defaults() -> dict[str, dict]:
-    """What the clients do before anything is published; migration 000152 publishes the same."""
-    return {MODELS: {"models": []}, SCENES_KEY: default_scenes(), VISUAL: VisualRule().model_dump()}
+    """What the clients do before anything is published; migrations 000152 and 000181 publish the same."""
+    return {MODELS: {"models": []}, SCENES_KEY: default_scenes(), VISUAL: VisualRule().model_dump(), TWINS: default_twins()}

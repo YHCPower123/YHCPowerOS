@@ -2,10 +2,13 @@
 import {readingText} from './energyDisplay'
 import { computed, inject, ref } from "vue";
 import ParkDashboard from "./ParkDashboard.vue";
+import EnergyDesk from "./EnergyDesk.vue";
+import { isLocalPark } from "./localPark";
 import EnergyMonitor from "./EnergyMonitor.vue";
 import { energyKey } from "./energyLab";
 defineEmits<{ configure:[] }>();
 const lab = inject(energyKey);
+const local = computed(()=>isLocalPark(lab));
 const page = ref<"park"|"monitor"|"demo">(lab?"park":"demo");
 // UI-only synthetic consumption. The illustrative grid factor is not a catalog or accounting input.
 const periods = {
@@ -50,7 +53,8 @@ const root=ref<HTMLElement>();
 function expand(){full.value=!full.value;root.value?.focus();}
 </script>
 <template>
-  <ParkDashboard v-if="page==='park' && lab" @monitor="page='monitor'" @demo="page='demo'" @configure="$emit('configure')" />
+  <EnergyDesk v-if="page==='park' && lab && !local" />
+  <ParkDashboard v-else-if="page==='park' && lab" @monitor="page='monitor'" @demo="page='demo'" @configure="$emit('configure')" />
   <EnergyMonitor v-else-if="page==='monitor' && lab" @demo="page='park'" @configure="$emit('configure')" />
   <section v-else class="energy" data-energy-overview ref="root" tabindex="-1" :class="{full}" @keydown.esc="full=false" aria-label="能碳管理">
     <header>

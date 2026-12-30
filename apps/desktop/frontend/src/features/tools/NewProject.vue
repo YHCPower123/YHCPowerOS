@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {computed,inject,ref} from 'vue'
-import {changeDirectory,modeNames,saved,type Mode} from './campusDirectory'
+import {changeDirectory,saved} from './campusDirectory'
 import {builtProjectsKey} from './builtProjects'
 /** One step: a name. Everything else can be changed later inside the project or park. */
 const emit=defineEmits<{done:[kind:'project'|'park',id:string];cancel:[]}>()
-const kind=ref<'project'|'park'>('project'),name=ref(''),mode=ref<Mode>('operations'),park=ref(''),from=ref(''),members=ref<string[]>([]),message=ref(''),busy=ref(false)
+const kind=ref<'project'|'park'>('project'),name=ref(''),park=ref(''),from=ref(''),members=ref<string[]>([]),message=ref(''),busy=ref(false)
 const built=inject(builtProjectsKey,null),calculated=computed(()=>built?.list.value??[]),own=computed(()=>saved.value.companies.filter(c=>!c.hidden))
 function named(){const p=calculated.value.find(p=>p.id===from.value);if(p&&!name.value.trim())name.value=p.name.slice(0,40)}
 async function create(){
@@ -20,7 +20,7 @@ async function create(){
  const id=crypto.randomUUID()
  const ok=changeDirectory(d=>{
   if(!project){d.parks.push({id,name:text,members:[...members.value]});for(const c of d.companies)if(members.value.includes(c.id))c.standalone=true;return}
-  d.companies.push({id,name:text,source:'',standalone:true,mode:mode.value,...facts})
+  d.companies.push({id,name:text,source:'',standalone:true,...facts})
   d.parks.find(p=>p.id===park.value)?.members.push(id)
  })
  busy.value=false
@@ -38,7 +38,6 @@ async function create(){
     <p>{{kind==='project'?'一个电站、一座工厂或一栋楼。设备接在项目里。':'把几个项目放在一起看合计，也可以一起开始和停止采集。'}}</p></div>
    <label>名称<input v-model="name" maxlength="40" :aria-label="kind==='project'?'项目名称':'园区名称'" autofocus></label>
    <template v-if="kind==='project'">
-    <label>管理方式<select v-model="mode" data-new-mode><option v-for="(text,key) in modeNames" :key="key" :value="key">{{text}}</option></select></label>
     <label v-if="saved.parks.length">所属园区<select v-model="park" data-new-park><option value="">单独的项目</option><option v-for="p in saved.parks" :key="p.id" :value="p.id">{{p.name}}</option></select></label>
     <label v-if="calculated.length">测算项目<select v-model="from" data-new-from @change="named"><option value="">不关联</option><option v-for="p in calculated" :key="p.id" :value="p.id">{{p.name}}</option></select></label>
    </template>

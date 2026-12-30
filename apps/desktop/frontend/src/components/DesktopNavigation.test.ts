@@ -91,19 +91,11 @@ it("opens energy analysis without links to archived IoT demos", async()=>{
   const w=mount(App);
   try{
     await w.get('[data-screen="iot-operations"]').trigger("click");await vi.dynamicImportSettled();await flushPromises();
-    expect(w.get("[data-park]").text()).toContain("园区能碳管理中心");
-    await w.get("[data-sample]").trigger("click");
-    const board = w.get("[data-energy-overview]");
-    expect(board.text()).toContain("未接入现场设备");
-    expect(board.text()).toContain("间接碳排放");
-    const day=board.get("[data-energy-total]").text();
-    await board.get("[data-period=week]").trigger("click");
-    expect(board.get("[data-energy-total]").text()).not.toBe(day);
+    const board=w.get("[data-energy-desk]");
+    expect(board.find('[data-screen]').exists()||board.find('.page-body').exists()||board.find('.wait').exists()).toBe(true);
     expect(board.find('[data-view-system]').exists()).toBe(false);
     expect(w.find('[data-iot-project]').exists()).toBe(false);
     expect(w.text()).not.toMatch(/东莞制造项目（演示）|工商业光伏（演示）|工商业光储（演示）/);
-    await board.get("[data-back-park]").trigger("click");
-    expect(w.find("[data-energy-overview]").exists()).toBe(true);
   }finally{w.unmount();}
 });
 

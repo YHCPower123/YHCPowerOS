@@ -58,7 +58,7 @@ KNOWLEDGE_FILE = re.compile(r"/knowledge-v2/(?:assets/(?:thumbs|covers)/[a-z0-9-
 KNOWLEDGE_ARTICLE = re.compile(r"/api/v2/knowledge/articles/[A-Za-z0-9][A-Za-z0-9-]{0,63}")
 # The model library: what is published, its files, the interiors for members, and the user's own models.
 MODELS_3D = re.compile(r"/api/v2/models-3d(?:/(?:files|interior)/[0-9a-f]{32})?")
-OWN_MODELS_3D = re.compile(r"/api/v2/account/models-3d(?:/[0-9a-f-]{36}(?:/file)?)?")
+OWN_MODELS_3D = re.compile(r"/api/v2/account/(?:models-3d(?:/[0-9a-f-]{36}(?:/file)?)?|twins-3d(?:/[0-9a-f-]{36})?)")
 PRODUCT_DETAIL = re.compile(r"/api/v2/catalog/products/[^/]{1,160}")
 # Published records that a simulation in the browser starts from. Reads only.
 SIMULATION_READ = re.compile(

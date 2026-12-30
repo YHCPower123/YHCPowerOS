@@ -4,15 +4,17 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import Base64Bytes, Field, ValidationError
+from pydantic import Base64Bytes, Field, StrictInt, ValidationError
 
 from ..calculation_rules.models import CalculationRuleError
 from ..identity_oem.account_service import AccountError
 from .files import MAX_MODEL, MAX_THUMB, ModelFileError
-from .models import FileId, Floor, ProductId, Size, Strict, Text
+from .models import FileId, Floor, ProductId, ProjectId, Size, Strict, Text, TwinSite
 
 PATH = "/api/v2/models-3d"
 OWN = "/api/v2/account/models-3d"
+OWN_TWINS = "/api/v2/account/twins-3d"
+ADMIN_TWINS = "/api/v2/admin/twins-3d"
 ADMIN = "/api/v2/admin/models-3d/files"
 ADMIN_INTERIOR = "/api/v2/admin/models-3d/interior"
 FOREVER = "public, max-age=31536000, immutable"
@@ -29,6 +31,14 @@ class SaveOwn(Strict):
     name: Text
     products: Annotated[list[ProductId], Field(max_length=50)] = []
     file: OwnFile | None = None
+
+
+class SaveTwin(Strict):
+    name: Text
+    site: TwinSite
+    projects: Annotated[list[ProjectId], Field(max_length=50)] = []
+    # Which place a device has; the others follow in their own order.
+    units: Annotated[dict[ProjectId, Annotated[StrictInt, Field(ge=0, le=99)]], Field(max_length=200)] = {}
 
 
 async def read_body(request: Request, limit: int) -> bytes:
@@ -107,5 +117,24 @@ def create_models3d_router(service, accounts, access_gate, web=None, member=None
     async def remove_own(model: UUID, request: Request, response: Response):
         await call(service.remove_own, await owner(request, response), str(model))
         return {"removed": str(model)}
+
+    @router.get(ADMIN_TWINS)
+    async def user_twins(request: Request, response: Response):
+        await access_gate.require_platform_administrator(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        return await call(service.user_twins)
+
+    @router.get(OWN_TWINS)
+    async def own_twins(request: Request, response: Response):
+        return await call(service.own_twins, await owner(request, response))
+
+    @router.put(OWN_TWINS + "/{twin}")
+    async def save_twin(twin: UUID, body: SaveTwin, request: Request, response: Response):
+        return await call(service.save_twin, await owner(request, response), str(twin), body)
+
+    @router.delete(OWN_TWINS + "/{twin}")
+    async def remove_twin(twin: UUID, request: Request, response: Response):
+        await call(service.remove_twin, await owner(request, response), str(twin))
+        return {"removed": str(twin)}
 
     return router

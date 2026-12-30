@@ -3,13 +3,13 @@ import {computed} from 'vue'
 import CollectSwitch from './CollectSwitch.vue'
 import PowerGauge from './PowerGauge.vue'
 import {countText,readingText} from './energyDisplay'
-import {modeNames,modeOf,type Campus,type Enterprise} from './campusDirectory'
+import type {Campus,Enterprise} from './campusDirectory'
 import {plantOf,type Day} from './operations'
 import {stoppedText,targetOf,type Listing,type Summary} from './projectState'
 import type {Receiver} from './plantReceiver'
 /** One project at a glance: present power, today's amounts, and what needs attention. */
 const props=defineProps<{site:Listing;org:Enterprise;state:Summary;parks:Campus[];receiver?:Receiver|undefined;day?:Day|null|undefined}>()
-const emit=defineEmits<{open:[page?:'alarms'];park:[id:string];changed:[]}>()
+const emit=defineEmits<{open:[page?:'alarm'];park:[id:string];changed:[]}>()
 const view=computed(()=>props.state.glance)
 const plant=computed(()=>plantOf(props.org))
 const word=computed(()=>props.state.on||!props.site.live?'今日':'当日')
@@ -29,7 +29,7 @@ const badge=computed(()=>props.state.issues.some(i=>i.state==='fault')?'fault':p
 <template>
  <article class="panel card" :class="badge" :data-project-row="site.plan">
   <header><div><button type="button" class="name" data-web-allow @click="emit('open')">{{site.name}}</button>
-    <p><template v-for="p in parks" :key="p.id"><button type="button" class="park" data-web-allow @click="emit('park',p.id)">{{p.name}}</button> · </template>{{modeNames[modeOf(org)]}} · {{state.devices}} 台设备</p></div>
+    <p><template v-for="p in parks" :key="p.id"><button type="button" class="park" data-web-allow @click="emit('park',p.id)">{{p.name}}</button> · </template>{{state.devices}} 台设备</p></div>
    <span class="state"><i class="dot" :class="state.health" aria-hidden="true"/>{{state.state}}</span></header>
   <div v-if="view.pv||view.storage||rows.length" class="body">
    <PowerGauge v-if="view.pv" :value="view.pv.power" :of="view.pv.capacity" label="光伏功率" :off="!state.on"/>
@@ -37,7 +37,7 @@ const badge=computed(()=>props.state.issues.some(i=>i.state==='fault')?'fault':p
    <dl><div v-for="r in rows" :key="r.name" :class="{key:r.main}"><dt>{{r.name}}</dt><dd>{{r.value}} <small>{{r.unit}}</small></dd></div></dl>
   </div>
   <p v-else class="none">{{state.devices?'还没有可以显示的读数。':'接入设备后，这里显示功率和今日电量。'}}</p>
-  <footer><button v-if="state.issues.length" type="button" class="name warned" data-web-allow @click="emit('open','alarms')">{{state.issues.length}} 项需要处理</button><span v-else>{{!state.on&&stoppedText(site)||(state.health==='on'?'运行正常':'')}}</span>
+  <footer><button v-if="state.issues.length" type="button" class="name warned" data-web-allow @click="emit('open','alarm')">{{state.issues.length}} 项需要处理</button><span v-else>{{!state.on&&stoppedText(site)||(state.health==='on'?'运行正常':'')}}</span>
    <CollectSwitch v-if="state.switchable" compact :targets="[targetOf(site,receiver)]" @changed="emit('changed')"/><button v-else type="button" class="act" data-web-allow @click="emit('open')">进入</button></footer>
  </article>
 </template>

@@ -9,6 +9,8 @@ import EnergySignIn from '../features/tools/EnergySignIn.vue'
 import EnergySyncSetup from "../features/tools/EnergySyncSetup.vue";
 import AlarmSetup from "../features/tools/AlarmSetup.vue";
 import PlantMeterBoard from "../features/tools/PlantMeterBoard.vue";
+import TwinManager from '../features/twins/TwinManager.vue'
+import { devicesByProject } from '../features/twins/twins'
 import EnergySetup from "../features/tools/EnergySetup.vue";
 import type { ScreenId } from "../app/screen";
 import { guardPreview, isWebEdition, webGuideKey } from "../application/webEdition";
@@ -40,6 +42,7 @@ const sections = [
   { id:"gateway",label:"本地网关",icon:"M2 12h4l4-8 4 16 4-8h4",hint:"管理本地网关的后台采集。项目的设备请在能碳管理的「设备与接口」中设置。"},
   { id:"production",label:"生产工艺",icon:"M3 20V9l6 4V9l6 4V4h5v16zM7 17h1m4 0h1m4 0h1",hint:"设置产品的工序、设备、原材料、运输和报废回收。只统计已启用的项目。" },
   {id:"sync",label:"云端同步",icon:"M7 18H6a5 5 0 1 1 1-10 6 6 0 0 1 11 1 4.5 4.5 0 0 1 0 9h-2M9 15l3-3 3 3m-3-3v9",hint:"选择要同步的设备并试算费用。目前不会开通服务，也不会上传设备和读数。项目和园区会随账号保存。"},
+  {id:"twins",label:"孪生图",icon:"M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",hint:"给自己的项目选择数据大屏使用的 3D 孪生图。孪生图保存在您的账号里，换电脑登录后也能看到。"},
   {id:"alarms",label:"告警提醒",icon:"M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM9 20q3 4 6 0",hint:"选择提醒方式，对所有项目有效。告警上下限在每个项目的「告警」中设置。"}
 ] as const;
 const sizes = [{id:"small",label:"小"},{id:"medium",label:"中"},{id:"large",label:"大"}] as const;
@@ -51,18 +54,20 @@ const section = ref<Section>(props.initialDevices ? find(lab.configureProduction
 const initialProduct=props.initialDevices&&lab.configureProduction.value?lab.configureProduct.value:0;
 const gateway=computed(()=>section.value.id==="gateway");
 const sync=computed(()=>section.value.id==="sync");
-const energyCategory=computed(()=>["gateway","production","sync","alarms"].includes(section.value.id));
+const twins=computed(()=>section.value.id==="twins");
+const twinForm=ref<InstanceType<typeof TwinManager>>();
+const energyCategory=computed(()=>["twins","gateway","production","sync","alarms"].includes(section.value.id));
 // The settings of energy management follow the same rule as its page.
 const access=inject(accountAccessKey,computed(()=>null));
 const energyMissing=computed(()=>webEdition?null:missingAccess(access.value,"iot-operations"));
 const energyNotice=computed(()=>energyMissing.value&&accessNotice("能碳管理",energyMissing.value.need));
 const energyHidden=computed(()=>accessTo(access.value,"iot-operations").level==="HIDE");
-const menuOrder=computed(()=>[...sections.slice(0,4),...energyHidden.value?[]:[find("alarms"),find("sync"),
+const menuOrder=computed(()=>[...sections.slice(0,4),...energyHidden.value?[]:[find("alarms"),find("twins"),find("sync"),
   // Only the development edition has a gateway of its own on this computer.
   ...props.initialDevices||lab.background.value||lab.active.value||book.value.park?[find("gateway")]:[]]]);
 const alarms=computed(()=>section.value.id==="alarms");
 const alarmForm=ref<InstanceType<typeof AlarmSetup>>();
-const busy=computed(()=>!!alarmForm.value?.saving);
+const busy=computed(()=>!!alarmForm.value?.saving||!!twinForm.value?.saving);
 const production=computed(()=>section.value.id==="production");
 const itemsById = computed(() => new Map(props.items.map(item => [item.id, item])));
 const order = ref([...props.visible]);
@@ -75,7 +80,7 @@ const filter = ref("");
 const ordered = computed(() => section.value.id === "order");
 const appearance = computed(() => section.value.id === "display");
 const navDirty = computed(() => order.value.join() !== props.visible.join());
-const dirty = computed(() => energy.dirty.value || !!alarmForm.value?.dirty || navDirty.value || size.value !== props.size);
+const dirty = computed(() => energy.dirty.value || !!alarmForm.value?.dirty || !!twinForm.value?.dirty || navDirty.value || size.value !== props.size);
 const rowList = computed(() => {
   if (ordered.value) return order.value.flatMap(id => itemsById.value.get(id) ?? []);
   if (section.value.id === "regular") return defaultOrder.flatMap(id => itemsById.value.get(id) ?? []);
@@ -85,6 +90,9 @@ const rowList = computed(() => {
 watch([order, size, draft, book], () => { message.value = ""; error.value = ""; }, {deep:true, flush:"sync"});
 function select(item: typeof section.value) {
   if (busy.value) return;
+  if (twins.value && twinForm.value?.dirty && item.id!=="twins") {
+    error.value="请先保存或取消当前修改，再切换。";return;
+  }
   if ((item.id==="alarms")!==alarms.value && dirty.value) {
     error.value="请先保存或取消当前修改，再切换告警设置。";return;
   }
@@ -106,6 +114,7 @@ function toggle(id: ScreenId) {
 }
 function cancel() {
   if (busy.value) return;
+  if (twins.value)twinForm.value?.cancel();
   if (alarms.value){alarmForm.value?.cancel();error.value="";message.value="已取消本次修改";return}
   energy.cancel();
   order.value = [...props.visible];
@@ -124,6 +133,10 @@ function reset() {
 // Only persist changed preferences. Never publish a new in-memory layout after a failed write.
 function saveChanges(leaveAfter=false,target?:ScreenId) {
   if(busy.value)return;
+  if(twins.value&&twinForm.value?.dirty){
+    void twinForm.value.save().then(done=>{if(done)saveChanges(leaveAfter,target)});
+    return;
+  }
   if(!alarms.value){
     if(save()&&leaveAfter) emit("leave",target);
     return;
@@ -228,6 +241,7 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
            <EnergySetup v-model="draft" :routed="!!book.park" :dirty="labDirty||bookDirty" />
           </template>
           <AlarmSetup v-else-if="alarms" ref="alarmForm" part="notice"/>
+          <TwinManager v-else-if="twins" ref="twinForm" :devices="devicesByProject(book.devices)" @projects="leave('iot-operations')"/>
           <EnergySyncSetup v-else-if="sync" v-model="book" :locked="bookFailure" @go="leave('iot-operations')"/>
           <ProductionSetup v-else-if="production" :book="book" :locked="bookFailure" :running="!!lab.background.value?.desired" v-model="draft" :initial-product="initialProduct"/>
           <div v-else-if="appearance" class="panel appearance">
@@ -263,7 +277,7 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
         </section>
       </div>
       <footer class="actions">
-        <button type="button" v-if="!gateway" class="reset" data-reset-nav @click="reset">{{alarms?'恢复默认提醒':sync?'恢复仅本机':production?'恢复示例工艺':appearance?'恢复默认字号':'恢复默认导航'}}</button>
+        <button type="button" v-if="!gateway&&!twins" class="reset" data-reset-nav @click="reset">{{alarms?'恢复默认提醒':sync?'恢复仅本机':production?'恢复示例工艺':appearance?'恢复默认字号':'恢复默认导航'}}</button>
         <span v-if="error" role="alert">{{ error }}</span>
         <span v-else role="status">{{ message || (dirty ? '更改尚未保存' : '') }}</span>
         <button type="button" data-cancel-nav :disabled="!dirty" @click="cancel">取消更改</button>

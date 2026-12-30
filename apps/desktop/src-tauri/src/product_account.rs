@@ -636,13 +636,25 @@ fn enquiry_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&
    object.get(*field).and_then(Value::as_str).is_some_and(|text|text.chars().count()<=*longest)))
 }
 const MODELS_3D:&str="/api/v2/account/models-3d";
+const TWINS_3D:&str="/api/v2/account/twins-3d";
 const MODEL_INTERIOR_3D:&str="/api/v2/models-3d/interior/";
+/// The user's own digital twins: the list, and one twin to save or to remove.
+fn twins_3d_allowed(method:&reqwest::Method,tail:&str,body:Option<&Value>)->bool {
+ if tail.is_empty(){return method==reqwest::Method::GET&&body.is_none();}
+ if !tail.strip_prefix('/').is_some_and(|id|uuid::Uuid::parse_str(id).is_ok_and(|uuid|uuid.to_string()==id)){return false;}
+ match body {
+  None=>method==reqwest::Method::DELETE,
+  Some(body)=>method==reqwest::Method::PUT&&body.as_object().is_some_and(|object|object.len()==4
+   &&object.get("name").is_some_and(Value::is_string)&&object.get("site").is_some_and(Value::is_string)&&object.get("projects").is_some_and(Value::is_array)&&object.get("units").is_some_and(Value::is_object)),
+ }
+}
 fn models_3d_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
  if !query.is_empty(){return false;}
  let read=method==reqwest::Method::GET&&body.is_none();
  if let Some(file)=path.strip_prefix(MODEL_INTERIOR_3D){
   return read&&file.len()==32&&file.bytes().all(|c|c.is_ascii_digit()||(b'a'..=b'f').contains(&c));
  }
+ if let Some(tail)=path.strip_prefix(TWINS_3D){return twins_3d_allowed(method,tail,body);}
  let Some(tail)=path.strip_prefix(MODELS_3D) else{return false};
  if tail.is_empty(){return read;}
  let Some(tail)=tail.strip_prefix('/') else{return false};
@@ -1136,6 +1148,19 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
   assert_eq!(account.profile(&db,1,None).unwrap_err(),"ACCOUNT_RESPONSE_INVALID");
   assert_eq!(account.status(&db).unwrap()["user"],renamed);
   assert_eq!(account.profile(&db,0,Some("过期的操作")).unwrap_err(),"ACCOUNT_STALE_OPERATION");
+ }
+ #[test]
+ fn own_twins_use_only_their_own_paths(){
+  use reqwest::Method;
+  let own=format!("{TWINS_3D}/00000000-0000-4000-8000-000000004321");let up=format!("{TWINS_3D}/../session");
+  let body=json!({"name":"一厂","site":"factory","projects":["p"],"units":{"d":1}});
+  for (method,path,body) in [(Method::GET,TWINS_3D,None),(Method::PUT,&*own,Some(&body)),(Method::DELETE,&*own,None)]{
+   assert!(models_3d_allowed(&method,path,body,&[]),"{path}");
+  }
+  let other=json!({"name":"一厂","site":"factory","projects":["p"],"owner":"other"});
+  for (method,path,body) in [(Method::GET,&*own,None),(Method::PUT,&*own,Some(&other)),(Method::PUT,TWINS_3D,Some(&body)),(Method::DELETE,TWINS_3D,None),(Method::DELETE,&*up,None)]{
+   assert!(!models_3d_allowed(&method,path,body,&[]),"{path}");
+  }
  }
  #[test]
  fn own_models_use_only_their_own_paths(){

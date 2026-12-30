@@ -134,7 +134,7 @@ function fitShadows(T, scene, state) {
     const texel = span / size;
     shadow.normalBias = texel * 1.6;
     shadow.bias = -texel * .5 / (next.far - next.near);
-    shadow.radius = 1.6;
+    shadow.radius = light.userData.softness ?? 1.6;
   });
 }
 

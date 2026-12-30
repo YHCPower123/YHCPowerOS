@@ -1,3 +1,4 @@
+import {walk} from './deskWalk.testkit'
 import {describe,it,expect,afterEach,vi} from 'vitest';
 import {mount,flushPromises} from '@vue/test-utils';
 import App from '../../App.vue';
@@ -63,8 +64,8 @@ describe('meter commissioning',()=>{
      expect(localStorage.getItem(configKey)).toBeNull();
      expect(localStorage.getItem(bookKey)).toContain('支路 A 相电流');
      await w.get('[data-all-projects]').trigger('click');
-     await w.get('[data-park-site]').trigger('click');
-     await w.get('[data-page="devices"]').trigger('click');
+     await w.get('[data-park-site]').trigger('click');await flushPromises();
+     await walk(()=>w).page('devices');
    await w.get('[data-edit-points]').trigger('click');
      expect(w.text()).toContain('空压车间');
      await w.get('.admin-entry').trigger('click');

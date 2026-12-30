@@ -4,7 +4,6 @@ import type {Station} from './plantReceiver'
 import {accountKey,owner,readOwn,signedOut} from './energyOwner'
 /** How a project is shown and managed. The devices and their history are the same in both. */
 export type Mode='operations'|'carbon'
-export const modeNames:Record<Mode,string>={operations:'运维模式',carbon:'能碳模式'}
 /** What the project was built with, and what its calculation expects. */
 export type Plant={pvKw?:number;pvYearKwh?:number;storageKw?:number;storageKwh?:number;chargeKw?:number;guns?:number;from?:{id:string;name:string}}
 /** Yuan per kWh: average purchase price, the prices while storage discharges and charges, and the charging service fee. */
@@ -26,7 +25,6 @@ const examplesOf=(kept:Enterprise[]=[]):Enterprise[]=>sampleKeys.map(source=>
 export const isSample=(s:Station)=>sampleKeys.includes(s.siteKey??'')
 export const factoryId=(s:Station)=>s.siteKey||'plan:'+s.plan
 /** Projects from before the modes existed are energy and carbon projects. */
-export const modeOf=(c:Pick<Enterprise,'mode'>&{source?:string}|undefined):Mode=>c?.mode==='operations'||isPlantOnly(c?.source??'')?'operations':'carbon'
 const figures=(v:object|undefined)=>v===undefined||!!v&&Object.entries(v).every(([k,n])=>k==='from'||typeof n==='number'&&Number.isFinite(n)&&n>=0)
 export const emptyBook=():Directory=>({companies:[],parks:[],removed:[]})
 export const saved=shallowRef<Directory>(emptyBook())
@@ -105,11 +103,11 @@ export function removePark(id:string){
 /** Devices that belong to a park itself, such as its main meter. They never count into the sum of its projects. */
 export const parkOwner=(id:string)=>'park:'+id
 watch(owner,loadDirectory,{flush:'sync'})
-/** The sample factories as enterprises of one example park. The power stations stand on their own: summed up they mean nothing. */
+/** The examples in two parks: the factories, and the power stations, which are never added to the factories' sum inside a park. */
 export function samplesOf(d:Directory,sites:Station[]):Directory{
- const companies=examplesOf(d.examples).filter(c=>sites.some(s=>factoryId(s)===c.source))
- const members=companies.filter(c=>!isPlantOnly(c.source)).map(c=>c.id)
- return {companies,removed:[],parks:members.length?[{id:'samples',name:'制造业示范园区',members,sample:true}]:[]}
+ const companies=examplesOf(d.examples).filter(c=>sites.some(s=>factoryId(s)===c.source)),of=(plant:boolean)=>companies.filter(c=>isPlantOnly(c.source)===plant).map(c=>c.id)
+ const parks=[{id:'samples',name:'制造业示范园区',members:of(false),sample:true},{id:'sample-stations',name:'新能源示范电站群',members:of(true),sample:true}]
+ return {companies,removed:[],parks:parks.filter(p=>p.members.length)}
 }
 /** Own enterprises first, then the samples. For display only. */
 export function withSamples(d:Directory,sites:Station[]):Directory{

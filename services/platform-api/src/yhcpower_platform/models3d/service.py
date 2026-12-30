@@ -8,13 +8,13 @@ import time
 from ..calculation_rules.models import CalculationRuleError
 from ..data_supply.content import supplied
 from .files import ModelFileError, check, check_model, check_thumb, file_id
-from .models import MODELS, SCENES_KEY, VISUAL, defaults
+from .models import MODELS, SCENES_KEY, TWINS, VISUAL, defaults
 
 INTERIORS = Path(__file__).with_name("interior")
 
 
 class Models3dService:
-    """Reads what the three pages of "3D管理" published, and keeps the files that belong to it."""
+    """Reads what the pages of "3D管理" published, and keeps the files that belong to it."""
     def __init__(self, rules, repository, *, now=time.monotonic, keep_seconds=5):
         self.rules, self.repository = rules, repository
         self.now, self.keep_seconds, self.cached = now, keep_seconds, None
@@ -28,7 +28,7 @@ class Models3dService:
                 revisions.append(row["publishedRevision"] or 0 if row else 0)
             self.cached = self.now(), {"contractVersion": "1.0.0", "revision": ".".join(map(str, revisions)),
                                        "models": contents[MODELS]["models"], "scenes": contents[SCENES_KEY]["scenes"],
-                                       "visual": contents[VISUAL]}
+                                       "visual": contents[VISUAL], "twins": contents[TWINS]["twins"]}
         return self.cached[1]
 
     async def current(self) -> dict:
@@ -96,3 +96,15 @@ class Models3dService:
 
     async def remove_own(self, owner: str, model: str) -> None:
         await self.repository.remove_own(owner, model)
+
+    async def own_twins(self, owner: str) -> dict:
+        return {"items": await self.repository.own_twins(owner)}
+
+    async def save_twin(self, owner: str, twin: str, body) -> dict:
+        return await self.repository.save_twin(owner, twin, body.name, body.site, sorted(set(body.projects)), body.units)
+
+    async def remove_twin(self, owner: str, twin: str) -> None:
+        await self.repository.remove_twin(owner, twin)
+
+    async def user_twins(self) -> dict:
+        return {"items": await self.repository.user_twins()}

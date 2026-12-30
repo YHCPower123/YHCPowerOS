@@ -1,3 +1,4 @@
+import {walk} from './deskWalk.testkit'
 import {readingText,countText} from './energyDisplay'
 import AppShell from '../../components/AppShell.vue'
 import {expect,it,vi,afterEach} from 'vitest'
@@ -28,7 +29,8 @@ it('opens the current total in the existing park and follows the point into ever
   await flushPromises()
   expect(w.find('[data-factory-replay]').exists()).toBe(false)
   expect(w.find('[data-plant]').exists()).toBe(false)
-  expect(w.get('[data-park-overview]').text()).toContain('3,088'.replace(',',''))
+  const go=walk(()=>w)
+  await go.site(-1,'water')
   expect(w.get('[data-pick="-1"]').attributes('aria-pressed')).toBe('true')
   expect(w.findAll('[data-meter-row]')).toHaveLength(5)
   const table=(i:number,k:number)=>w.get('[data-meter-row="'+i+'"] [data-quantity="'+k+'"]').text()
@@ -37,8 +39,8 @@ it('opens the current total in the existing park and follows the point into ever
   expect(table(-1,3)).toBe('55.00')
   // No company factor: never show the upstream illustrative CO2 column.
   expect(table(-1,9)).toBe('—')
-  expect(w.text()).toContain('购电因子不可用')
-  saved.value={...emptyBook(),companies:[{id:'factory',source:'plan:-1',name:site.name,
+  await go.page('footprint');expect(w.text()).toContain('购电因子不可用');await go.page('water')
+  saved.value={...emptyBook(),companies:[{id:'feed:plan:-1',source:'plan:-1',name:site.name,
    accounting:{basis:'electricity',link:'meter:all',factor:.41}}]}
   await flushPromises()
   const process=rows.map(r=>r[0]!*.41*r[8]!/(r[0]!+r[1]!))
@@ -47,23 +49,18 @@ it('opens the current total in the existing park and follows the point into ever
   await w.get('[data-amount]').trigger('click')
   expect(table(-1,10)).toBe('0.09');expect(table(-1,11)).toBe('0.00')
   await w.get('[data-instant]').trigger('click')
-  for(const id of [0,1,2,3,4,6,10,12,13]){
-   await w.get(id===13?'[data-page="report"]':'[data-park-link="'+id+'"]').trigger('click');await flushPromises()
+  for(const [id,name] of [[6,'water'],[10,'air'],[12,'process'],[13,'footprint']] as const){
+   await go.page(name)
    const view=w.get(id<9?'[data-system-board="'+id+'"]':'[data-industry="'+id+'"]')
    expect(view.findAll('[data-series]').length).toBeGreaterThanOrEqual(1)
    expect(w.text()).not.toMatch(/NaN|Infinity|辅助估算|仿真|模拟器|负荷包|工厂计量|原始样本|本机按采样/)
-   if(id===1)expect(view.get('[data-primary]').text().replaceAll(',','')).toBe('3088.00')
    await w.get('[data-pick="3"]').trigger('click')
-   expect(w.get('[data-factory-scope]').text()).toContain('04')
-   if(id===1)expect(view.get('[data-primary]').text()).toBe('922.00')
-   if(id===2)expect(view.text()).toContain('126')
+   expect(w.get('[data-measured] .filters').text()).toContain('04')
    if(id===12)expect(table(3,9)).toBe(readingText(process[3]))
    await w.get('[data-pick="-1"]').trigger('click')
   }
-  await w.get('[data-page="view"]').trigger('click');await flushPromises()
-  await w.get('[data-pick="0"]').trigger('click')
-  expect(w.get('[data-park-overview]').text()).toContain('622')
-  expect(w.get('[data-flow="2"]').text()).toContain('0')
+  await go.page('overview')
+  expect(w.get('[data-overview]').text()).toContain('3,088.00')
  }finally{w.unmount();saved.value=before}
 })
 it('edits only the requested saving interval',async()=>{
@@ -113,10 +110,11 @@ it('keeps the board fixed as delayed, disconnected, and recovered states replace
  const w=mount(EnergyOverview,{global:{provide:{[energyKey as symbol]:createLab()}}})
  try{
   await flushPromises()
+  await walk(()=>w).site(-1,'water')
   const table=w.get('[data-meter-row="-1"]').element
   const check=(label:string)=>{
-   expect(w.find('.notice').exists()).toBe(false)
-   expect(w.get('.signal span').text()).toBe(label)
+   expect(w.find('.notice').exists()?w.get('.notice').text():'').toBe('')
+   expect(w.get('.right [role=status]').text()).toBe(label)
    expect(w.get('[data-meter-row="-1"]').element).toBe(table)
    expect(w.get('[data-meter-row="-1"] [data-quantity="0"]').text()).toBe('3,088.00')
   }
@@ -143,27 +141,27 @@ it('switches by enterprise identity, not label, across authorized parks and rese
  const w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview}})
  try{
   await flushPromises()
-  const side=()=>w.get('[data-park-directory]')
+  const side=()=>w.get('.menu'),go=walk(()=>w)
   // Nobody has put them into a park yet.
   expect(side().findAll('[data-park-group]')).toHaveLength(0)
   expect(side().findAll('[data-park-site]')).toHaveLength(3)
   expect(side().text()).not.toContain('旧厂')
   const kw=()=>w.get('[data-meter-row="-1"] [data-quantity="0"]').text()
+  await go.site(-1,'water')
   expect(kw()).toBe('3,088.00')
   await w.get('[data-pick="3"]').trigger('click')
-  await w.get('[data-park-link="3"]').trigger('click')
-  await side().get('[data-park-site="-3"]').trigger('click')
+  // To the next enterprise by the chooser: the page stays, the metering point does not.
+  await w.get('[data-sibling]').setValue('feed:plan:-3');await flushPromises()
   expect(kw()).toBe('2,040.00')
   expect(w.get('[data-pick="-1"]').attributes('aria-pressed')).toBe('true')
-  expect(w.get('[data-back-park]').attributes('aria-pressed')).toBe('true')
-  await side().get('[data-park-site="-4"]').trigger('click')
+  await go.site(-4,'water')
   expect(kw()).toBe('2,820.00')
-  expect(side().get('[data-park-site="-4"]').attributes('aria-current')).toBe('true')
+  expect(side().get('[data-project-name]').text()).toBe('甲厂')
   await w.get('.approved-sidebar-toggle').trigger('click')
-  expect(w.find('[data-park-directory]').exists()).toBe(false)
+  expect(w.find('.menu').exists()).toBe(false)
   expect(kw()).toBe('2,820.00')
   await w.get('.approved-sidebar-toggle').trigger('click')
-  expect(side().get('[data-park-site="-4"]').attributes('aria-current')).toBe('true')
+  expect(side().get('[data-project-name]').text()).toBe('甲厂')
   expect(w.findAll('[data-rollup] col')).toHaveLength(11)
   expect(w.find('[data-iot-project]').exists()).toBe(false)
  }finally{w.unmount()}
@@ -189,7 +187,7 @@ it('keeps archived and live versions for the selected enterprise, never a neighb
  const w=mount(EnergyOverview,{global:{provide:{[energyKey as symbol]:createLab()}}})
  try{
   await flushPromises()
-  await w.get('[data-page="history"]').trigger('click');await flushPromises()
+  await walk(()=>w).site(-1,'history')
   calls.length=0
   await w.get('[data-history]').trigger('click')
   await flushPromises()

@@ -1,0 +1,14 @@
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:transparent;font:13px/1.35 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#102a43}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#tags button{position:absolute;left:0;top:0;display:grid;gap:1px;padding:5px 10px;color:inherit;font:inherit;text-align:center;white-space:nowrap;background:#fffffff2;border:1px solid #cfdbe7;border-radius:7px;box-shadow:0 3px 10px #102a4326;cursor:pointer}
+#tags button[hidden]{display:none}
+#tags button:hover{border-color:#0d64b8}
+#tags button:focus-visible{outline:3px solid #0d64b8;outline-offset:1px}
+#tags button::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:#7d94a8}
+#tags span{color:#566f86;font-size:12px}
+#tags b{font-weight:600;font-variant-numeric:tabular-nums}
+#tags [data-state=warn]{background:#fff7e6;border-color:#d99a1c}
+#tags [data-state=fault],#tags [data-state=offline]{background:#fdeeee;border-color:#c93c3c}
+#tags [data-state=waiting] b,#tags [data-state=unset] b{color:#566f86;font-weight:400}
+#tags [aria-pressed=true]{border-color:#0d64b8;box-shadow:0 0 0 2px #0d64b855}

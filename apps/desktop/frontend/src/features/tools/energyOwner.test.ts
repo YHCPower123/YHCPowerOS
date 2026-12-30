@@ -1,3 +1,4 @@
+import {walk} from './deskWalk.testkit'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {flushPromises,mount} from '@vue/test-utils'
 import AppShell from '../../components/AppShell.vue'
@@ -60,20 +61,19 @@ it('lists own enterprises apart from the samples, and asks a visitor to sign in'
  useAccount(null)
  const login=vi.fn();signIn.value=login
  let w=open();await flushPromises()
- expect(w.findAll('.directory h3').map(h=>h.text())).toEqual(['示例'])
+ expect(w.findAll('.menu h3').map(h=>h.text())).toEqual(['示例'])
  expect(w.findAll('[data-park-site]')).toHaveLength(2)
- await w.get('.directory [data-energy-sign-in] button').trigger('click')
+ await w.get('.menu [data-energy-sign-in] button').trigger('click')
  expect(login).toHaveBeenCalledOnce()
  expect(w.find('[data-create-own]').exists()).toBe(false)
  w.unmount()
  store(A,[firm('a','甲厂')]);useAccount(A)
  w=open();await flushPromises()
  expect(w.findAll('[data-park-site]').map(b=>b.text())).toEqual(['甲厂','某大型汽车零部件生产厂','中山光储项目'])
- expect(w.get('[data-park-site][aria-current]').text()).toContain('甲厂')
- await w.get('[data-park-site="-1"]').trigger('click')
- await w.get('[data-page="setup"]').trigger('click')
+ const go=walk(()=>w)
+ await go.site(-1,'setup')
  expect(w.find('[data-remove]').exists()).toBe(false)
- await w.get('[data-page="devices"]').trigger('click')
+ await go.page('devices')
  expect(w.get('[data-enterprise]').text()).toContain('示例')
  expect(w.find('[data-add-link]').exists()).toBe(false)
  w.unmount()

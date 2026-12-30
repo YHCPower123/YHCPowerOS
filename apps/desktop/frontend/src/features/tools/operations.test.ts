@@ -4,7 +4,8 @@ import {deviceTemplates,parseDeviceTemplates,refreshDeviceTemplates} from '../..
 import AppShell from '../../components/AppShell.vue'
 import EnergyOverview from './EnergyOverview.vue'
 import {builtFacts} from './builtProjects'
-import {changeProject,directoryKey,emptyBook,modeOf,sampleKeys,samplesOf,saved,type Enterprise} from './campusDirectory'
+import {changeProject,directoryKey,emptyBook,sampleKeys,samplesOf,saved,type Enterprise} from './campusDirectory'
+import {walk} from './deskWalk.testkit'
 import {bookError,freshBook,newDevice} from './deviceAccess'
 import {accountKey,owner} from './energyOwner'
 import {attention,dayStart,glance,guidance,hasLoad,learnSamples,loadAgainstPeers,loadOf,meterRows,peakLoad,plantOf,splitPower,sumRows,usedOf,expectedToday,ownDevices,readDay,revenueOf,sampleDevices} from './operations'
@@ -66,7 +67,7 @@ it('shows a power station without a factory: its own equipment only, no load, an
   const kind=n<8?'PV':n<13?'STORAGE':'CHARGER',at={PV:1,STORAGE:2,CHARGER:4}[kind]!
   const base=site(n,1),s={...base,live:{...base.live!,rows:[row.map((v,k)=>k===at||k===3?v:0)]}},org=sample(s),list=sampleDevices(org,s)
   expect([...new Set(list.map(d=>d.type))]).toEqual([kind,'METER'])
-  expect([hasLoad(org),modeOf(org),samplesOf(emptyBook(),[s]).parks]).toEqual([false,'operations',[]])
+  expect([hasLoad(org),samplesOf(emptyBook(),[s]).parks.map(p=>p.id)]).toEqual([false,['sample-stations']])
   const own=list.filter(d=>d.type===kind)
   expect(own.reduce((a,d)=>a+(d.power??0),0)).toBeCloseTo(row[at]!)
   expect(own.reduce((a,d)=>a+d.share!,0)).toBeCloseTo(1)
@@ -149,42 +150,14 @@ it('keeps the present templates when an answer does not fit',async()=>{
  expect(deviceTemplates.value).toEqual(parseDeviceTemplates(next))
  deviceTemplates.value=before
 })
-it('old projects open in the carbon mode, and a switch keeps the project and its devices',()=>{
+it('keeps a project from the time of the two modes, and refuses sizes that cannot be',()=>{
  owner.value='7'
- const own:Enterprise={id:'a',name:'甲厂',source:'',accounting:{basis:'electricity',link:'x',factor:.5} as never}
+ const own:Enterprise={id:'a',name:'甲厂',source:'',mode:'operations',accounting:{basis:'electricity',link:'x',factor:.5} as never}
  saved.value={...emptyBook(),companies:[own]}
- expect(modeOf(own)).toBe('carbon')
- expect(changeProject(own,{mode:'operations'})).toBe(true)
- expect(saved.value.companies).toEqual([{...own,mode:'operations'}])
- expect(JSON.parse(localStorage.getItem(accountKey(directoryKey))!).companies[0].mode).toBe('operations')
+ expect(changeProject(own,{plant:{pvKw:9}})).toBe(true)
+ expect(saved.value.companies).toEqual([{...own,plant:{pvKw:9}}])
+ expect(JSON.parse(localStorage.getItem(accountKey(directoryKey))!).companies[0].plant.pvKw).toBe(9)
  expect(changeProject(own,{plant:{pvKw:-1}})).toBe(false)
- expect(changeProject(saved.value.companies[0]!,{mode:'carbon'})).toBe(true)
- expect(saved.value.companies[0]).toEqual({...own,mode:'carbon'})
-})
-it('shows the same sample devices in both modes, back and forth',async()=>{
- invoke.mockImplementation(async(_:string,args:any={})=>args.op==='point_history'?{raw:false,bins:[]}:
-  {enabled:true,healthy:now,status:'connected',pulse:now,expires:now+3600,sites:[factory,solar]})
- const w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview}})
- try{
-  await flushPromises()
-  const total=()=>w.get('[data-meter-row="-1"] [data-quantity="0"]').text(),before=total()
-  await w.get('[data-mode-menu]').trigger('click')
-  await w.get('[data-mode="operations"]').trigger('click');await flushPromises()
-  expect(w.find('[data-meter-row]').exists()).toBe(false)
-  expect(w.get('[data-issues]').text()).toContain('2')
-  expect(w.find('[data-ops-view="WATER"]').exists()).toBe(false)
-  await w.get('[data-ops-view="STORAGE"]').trigger('click')
-  expect(w.findAll('[data-device]')).toHaveLength(4)
-  expect(w.text()).toContain('2 号电池簇温度偏高')
-  // The other project keeps its own mode.
-  await w.get('[data-park-site="-2"]').trigger('click');await flushPromises()
-  expect(w.find('[data-operations]').exists()).toBe(false)
-  await w.get('[data-park-site="-1"]').trigger('click');await flushPromises()
-  expect(w.find('[data-operations]').exists()).toBe(true)
-  await w.get('[data-mode-menu]').trigger('click')
-  await w.get('[data-mode="carbon"]').trigger('click');await flushPromises()
-  expect(total()).toBe(before)
- }finally{w.unmount()}
 })
 
 it('says at a glance what a project has, and nothing about what it lacks',()=>{
@@ -222,14 +195,14 @@ it('filters devices by state, switches to a table and opens one with its remedy'
  invoke.mockImplementation(async(_:string,args:any={})=>args.op==='point_history'?{raw:false,bins:[]}:
   {enabled:true,healthy:now,status:'connected',pulse:now,expires:now+3600,sites:[factory,solar]})
  const w=mount(AppShell,{props:{screen:'iot-operations',mode:'ai'},slots:{default:EnergyOverview}})
- const click=async(key:string)=>{await w.get(key).trigger('click');await flushPromises()}
+ const {click,page,all,site:enter}=walk(()=>w)
  try{
   await flushPromises()
-  await click('[data-mode-menu]');await click('[data-mode="operations"]')
-  expect(w.get('[data-load-now]').text()).toContain('984.00')
+  await enter(-1,'overview')
+  expect(w.get('[data-load-now]').text()).toContain('984')
   expect(w.get('[data-to="load"]').text()).toContain('984.00')
-  await click('[data-ops-view="LOAD"]');expect(w.findAll('[data-workshops] tbody tr')).toHaveLength(4)
-  await click('[data-ops-view="STORAGE"]')
+  await page('load');expect(w.findAll('[data-workshops] tbody tr')).toHaveLength(4)
+  await page('cabinet')
   await click('[data-state-filter="warn"]')
   expect(w.findAll('[data-device]')).toHaveLength(1)
   await click('[data-list-view="table"]')
@@ -238,13 +211,12 @@ it('filters devices by state, switches to a table and opens one with its remedy'
   expect(w.get('[data-guidance]').text()).toContain('按顺序这样处理')
   expect(w.findAll('[data-parts] tr[data-part]')).toHaveLength(3)
   await click('[data-device-back]')
-  await click('[data-level="cluster"]');expect(w.findAll('[data-clusters] tr[data-part]')).toHaveLength(3);await click('[data-level="device"]')
-  expect(w.findAll('[data-device]')).toHaveLength(1)
-  await click('[data-state-filter="all"]');expect(w.findAll('[data-device]')).toHaveLength(4)
+  await page('cluster');await click('[data-state-filter="warn"]');expect(w.findAll('[data-clusters] tr[data-part]')).toHaveLength(3)
+  await page('cabinet');await click('[data-state-filter="all"]');expect(w.findAll('[data-device]')).toHaveLength(4)
   // From the overview a warning leads straight to its device.
-  await click('[data-ops-view="all"]');await click('[data-issue-device]')
+  await page('overview');await click('[data-issue-device]')
   expect(w.find('[data-device-detail]').exists()).toBe(true)
-  await click('[data-all-projects]');await click('[data-list-view="cards"]')
+  await all('sites');await click('[data-list-view="cards"]')
   expect(w.findAll('article[data-project-row]')).toHaveLength(2)
   await click('[data-filter="off"]');expect(w.findAll('[data-project-row]')).toHaveLength(0)
   await click('[data-filter="issues"]');expect(w.findAll('[data-project-row]')).toHaveLength(2)
@@ -263,13 +235,13 @@ it('starts and stops collecting only after the question is confirmed',async()=>{
  const sent=()=>invoke.mock.calls.map(([,a])=>a?.op).filter(op=>op==='plant_start'||op==='plant_stop')
  try{
   await flushPromises()
+  await walk(()=>w).site(-1)
   expect(w.get('[data-collect]').text()).toContain('开始采集')
   await w.get('[data-collect]').trigger('click');await flushPromises()
   await w.get('[data-collect-dialog] button').trigger('click')
   expect([w.find('[data-collect-dialog]').exists(),sent()]).toEqual([false,[]])
-  for(const mode of ['carbon','operations']){
-   await w.get('[data-mode-menu]').trigger('click')
-   await w.get(`[data-mode="${mode}"]`).trigger('click')
+  for(const id of ['overview','usage']){
+   await walk(()=>w).page(id)
    await w.get('[data-collect]').trigger('click');await flushPromises()
    await w.get('[data-collect-confirm]').trigger('click');await flushPromises()
    expect(w.get('[data-collect]').text()).toContain(enabled?'停止采集':'开始采集')

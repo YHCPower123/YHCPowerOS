@@ -3,12 +3,14 @@ import {it,expect,vi,afterEach} from "vitest";
 import App from "../../App.vue";
 afterEach(()=>{localStorage.clear();vi.restoreAllMocks();});
 it("routes the park overview to local device intake without losing the existing screens",async()=>{
+  // A computer that already collected here before projects existed.
+  const old=createLab(async()=>makeFrame(Math.floor(Date.now()/1000)));await old.start();old.stop();
   const w=mount(App);
   try{
     await w.get('[data-screen="iot-operations"]').trigger("click");await flushPromises();
     await w.get('[data-monitor]').trigger("click");
     expect(w.findAll('[data-asset]')).toHaveLength(9);
-    expect(w.get('[data-monitor-board]').text()).toContain("缺测");
+    expect(w.get('[data-monitor-board]').text()).toContain("总进线");
     await w.get('[data-configure-devices]').trigger("click");
     expect(w.get('[data-category="gateway"]').attributes("aria-current")).toBe("page");
     expect(w.find('.approved-global-rail').exists()).toBe(false);
@@ -16,7 +18,10 @@ it("routes the park overview to local device intake without losing the existing 
     await w.get('[data-asset-name]').setValue("合成进线甲");
     await w.get('[data-save-nav]').trigger('click');
     await w.get('[data-return-desktop]').trigger("click");
-    expect(w.get('[data-monitor-board]').text()).toContain("合成进线甲");
+    // Kept readings keep the name they were taken under; the setting has the new one.
+    await w.get('[data-configure-devices]').trigger("click");
+    expect((w.get('[data-asset-name]').element as HTMLInputElement).value).toBe("合成进线甲");
+    await w.get('[data-return-desktop]').trigger("click");
     await w.get('[data-demo]').trigger('click');
     expect(w.get('[data-energy-overview]').text()).toContain("园区能碳管理中心");
     expect(w.text()).not.toMatch(/仅展示最近连续采样|缺测不补零 · 不用于结算|联合帧/);

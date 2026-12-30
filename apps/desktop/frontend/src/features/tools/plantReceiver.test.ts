@@ -1,3 +1,4 @@
+import {walk} from './deskWalk.testkit'
 import {mount,flushPromises} from "@vue/test-utils"
 import {it,expect,vi,afterEach} from 'vitest'
 import {measures,status,observeReceipt,type Receiver} from "./plantReceiver"
@@ -49,7 +50,8 @@ it('does not project old quarter-only references as current plant data',async()=
  const w=mount(EnergyOverview,{global:{provide:{[energyKey as symbol]:lab}}})
  try{
   await flushPromises()
-  expect(w.find('[data-park-overview]').exists()).toBe(true)
+  await walk(()=>w).all('overview')
+  expect(w.get('[data-overview]').text()).not.toMatch(/8\d\d/)
   expect(w.find('[data-plant]').exists()).toBe(false)
   expect(w.find('[data-rollup]').exists()).toBe(false)
   expect(w.text()).not.toMatch(/仿真|测试服|负荷包|工厂计量|原始样本|脱敏工厂|最近入库|补值/)

@@ -1,3 +1,4 @@
+import {walk} from './deskWalk.testkit'
 import {expect,it,afterEach,vi} from 'vitest';
 import {flushPromises,mount} from '@vue/test-utils';
 import App from '../../App.vue';
@@ -56,8 +57,8 @@ it('configures gateway, device, point, decodes a payload and reopens via setting
   await w.get('[data-json]').setValue('{"SN":"M01","kw":43.7}');
   expect(w.text()).toContain('43.7 kW');
   await w.get('[data-save-setup]').trigger('click');expect(readBook().devices[0]!.protocol).toBe('MQTT');
-  await w.get('[data-all-projects]').trigger('click');await w.get('[data-park-site]').trigger('click');
-  await w.get('[data-page="devices"]').trigger('click');
+  await w.get('[data-all-projects]').trigger('click');await w.get('[data-park-site]').trigger('click');await flushPromises();
+  await walk(()=>w).page('devices');
   expect(w.text()).toContain('GW-01');expect(JSON.stringify(readBook())).not.toContain('43.7');
  }finally{w.unmount()}
 });

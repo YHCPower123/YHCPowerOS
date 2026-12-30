@@ -8,18 +8,21 @@
 import { computed, ref, shallowRef } from 'vue';
 import { mergeLibrary, type LibraryModel, type ModelChange, type OwnModel } from '../../../../../packages/ui-components/src/model3d/library';
 import type { SceneChange } from '../../../../../packages/ui-components/src/model3d/scenes';
+import { twinFor, type Twin, type TwinChange, type TwinSite } from '../../../../../packages/ui-components/src/model3d/twins';
 import type { ProductRecord } from './productCatalog';
 
 export type { LibraryModel, OwnModel };
 export interface VisualSettings { generate: boolean; hour: number; surroundings: 'NONE' | 'BLOCKS' }
-interface Published { revision: string; models: ModelChange[]; visual: VisualSettings; scenes?: SceneChange[] }
+interface Published { revision: string; models: ModelChange[]; visual: VisualSettings; scenes?: SceneChange[]; twins?: TwinChange[] }
+/** A digital twin that the user keeps of an own project. */
+export interface OwnTwinInput { name: string; site: TwinSite; projects: string[]; units: Record<string, number> }
 export interface OwnModelInput { name: string; products: string[]; file?: { model: string; thumb: string; size: number[]; floor: number } }
 export interface Models3dPort {
   shipped(): Promise<LibraryModel[]>;
   shippedFile(file: string): Promise<ArrayBuffer>;
   published(): Promise<unknown>;
   file(file: string): Promise<ArrayBuffer>;
-  account(epoch: number, path: string, save?: OwnModelInput, remove?: boolean): Promise<unknown>;
+  account(epoch: number, path: string, save?: OwnModelInput | OwnTwinInput, remove?: boolean): Promise<unknown>;
 }
 export interface Models3dStore {
   get<T>(key: string): Promise<T | undefined>;
@@ -35,7 +38,7 @@ export interface ProductModel {
 export type ProductOfModel = Pick<ProductRecord, 'productId'> & { draft?: { model?: string } };
 
 const defaults: VisualSettings = { generate: true, hour: 10, surroundings: 'NONE' };
-const OWN = '/api/v2/account/models-3d';
+const OWN = '/api/v2/account/models-3d', OWN_TWINS = '/api/v2/account/twins-3d';
 const bytesOf = (value: unknown) => {
   const text = (value as { contentBase64?: unknown } | null)?.contentBase64;
   if (typeof text !== 'string') throw new Error('MODEL_3D_FILE_INVALID');
@@ -49,12 +52,12 @@ export function toBase64(data: Uint8Array): string {
 function parsePublished(value: unknown): Published {
   const answer = value as Partial<Published> | null;
   if (!answer || typeof answer.revision !== 'string' || !Array.isArray(answer.models)) throw new Error('MODELS_3D_INVALID');
-  return { revision: answer.revision, models: answer.models, visual: { ...defaults, ...answer.visual }, ...(Array.isArray(answer.scenes) && { scenes: answer.scenes }) };
+  return { revision: answer.revision, models: answer.models, visual: { ...defaults, ...answer.visual }, ...(Array.isArray(answer.scenes) && { scenes: answer.scenes }), ...(Array.isArray(answer.twins) && { twins: answer.twins }) };
 }
 
 export function createModels3d(port: Models3dPort, store: Models3dStore) {
   const shipped = shallowRef<LibraryModel[]>([]), published = shallowRef<Published | null>(null);
-  const own = shallowRef<OwnModel[]>([]), account = shallowRef<ModelAccount | null>(null), ready = ref(false);
+  const own = shallowRef<OwnModel[]>([]), ownTwins = shallowRef<Twin[]>([]), account = shallowRef<ModelAccount | null>(null), ready = ref(false);
   const library = computed(() => mergeLibrary(shipped.value, published.value?.models ?? []).filter(model => !model.hidden));
   const visual = computed(() => published.value?.visual ?? defaults);
   const scenes = computed(() => published.value?.scenes);
@@ -136,8 +139,8 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
   async function refresh(): Promise<boolean> {
     try {
       const next = parsePublished(await port.published());
-      // An answer kept by an earlier version has no scenes yet.
-      if (next.revision !== published.value?.revision || next.scenes && !published.value.scenes) {
+      // An answer kept by an earlier version has no scenes or twins yet.
+      if (next.revision !== published.value?.revision || next.scenes && !published.value.scenes || next.twins && !published.value.twins) {
         published.value = next;
         await store.set('published', next).catch(() => undefined);
         await store.keep('file:', new Set(next.models.flatMap(model => [model.file, model.thumb].filter(Boolean) as string[]))).catch(() => undefined);
@@ -150,15 +153,16 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
     const changed = next?.userId !== account.value?.userId;
     account.value = next;
     if (changed) {
-      own.value = [];
+      own.value = []; ownTwins.value = [];
       for (const name of files.keys()) if (name.startsWith('own:')) files.delete(name);
     }
     if (!next) return;
     if (changed) {
       const saved = await store.get<OwnModel[]>(`own:${next.userId}`).catch(() => undefined);
-      if (saved && account.value?.userId === next.userId) own.value = saved;
+      const twins = await store.get<Twin[]>(`own-twins:${next.userId}`).catch(() => undefined);
+      if (account.value?.userId === next.userId) { if (saved) own.value = saved; if (twins) ownTwins.value = twins; }
     }
-    await refreshOwn();
+    await Promise.all([refreshOwn(), refreshOwnTwins()]);
   }
   async function refreshOwn(): Promise<boolean> {
     const user = account.value;
@@ -185,7 +189,31 @@ export function createModels3d(port: Models3dPort, store: Models3dStore) {
     await refreshOwn();
   }
 
-  return { ready, library, own, account, visual, scenes, find, fromLibrary, fromOwn, load, picture, interior, start, refresh, useAccount, refreshOwn, saveOwn, removeOwn };
+  /** The twin of a project: the user's own first, then the published one. */
+  const twinOf = (project: string) => twinFor(project, ownTwins.value, published.value?.twins);
+  async function refreshOwnTwins(): Promise<boolean> {
+    const user = account.value;
+    if (!user) return false;
+    try {
+      const { items } = await port.account(user.epoch, OWN_TWINS) as { items: Twin[] };
+      if (!Array.isArray(items) || account.value?.userId !== user.userId) return false;
+      ownTwins.value = items;
+      await store.set(`own-twins:${user.userId}`, items).catch(() => undefined);
+      return true;
+    } catch { return false; }
+  }
+  /** Saves a twin, or removes it when nothing is given. */
+  async function changeOwnTwin(id: string, input: OwnTwinInput | null): Promise<void> {
+    const user = account.value;
+    if (!user) throw new Error('ACCOUNT_SESSION_REQUIRED');
+    await port.account(user.epoch, `${OWN_TWINS}/${id}`, input ?? undefined, !input);
+    // Shown at once, also when the list cannot be read again.
+    const others = ownTwins.value.filter(twin => twin.id !== id).map(twin => ({ ...twin, projects: twin.projects.filter(project => !input?.projects.includes(project)) }));
+    ownTwins.value = input ? [{ id, ...input }, ...others] : others;
+    await refreshOwnTwins();
+  }
+
+  return { ready, twinOf, ownTwins, refreshOwnTwins, changeOwnTwin, library, own, account, visual, scenes, find, fromLibrary, fromOwn, load, picture, interior, start, refresh, useAccount, refreshOwn, saveOwn, removeOwn };
 }
 export type Models3d = ReturnType<typeof createModels3d>;
 
