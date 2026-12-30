@@ -60,7 +60,7 @@ pieces() {
   # 发布分支的记录会重新整理，和 Gitee 上的不相连，所以把两边的文件都列出来再相减，不能靠 git 自己排除
   sed 's/^^//' "$shim/known" | git rev-list --objects --missing=allow-any --stdin | cut -c1-40 | sort -u > "$shim/has-$branch"
   git rev-list --objects "refs/gitee/$branch" | cut -c1-40 | sort -u | comm -23 - "$shim/has-$branch" |
-    git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize:disk)' | awk -v least="${YHC_GITEE_PIECE:-1000000}" '$1 == "blob" && $3 >= least' > "$shim/large-$branch"
+    git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize)' | awk -v least="${YHC_GITEE_PIECE:-1000000}" '$1 == "blob" && $3 >= least' > "$shim/large-$branch"
   # 没有要单独传的，也不碰那边的临时分支：可能是另一个任务正在传的
   [ "$(wc -l < "$shim/large-$branch")" -gt 1 ] || { : > "$shim/old-$branch"; return 0; }
   while read -r _ blob size; do
@@ -98,15 +98,26 @@ for branch in "${branches[@]}"; do
   ready+=("$branch")
 done
 known
-# git push 只排除 Gitee 上最新的那一次，更早几版的文件会重传（完整的桌面程序 102 MB，其实只要 22 MB）。
-# 所以打包时由这个 git 把 Gitee 上已有的每一次都告诉它
+# 发布分支的记录会重新整理，和 Gitee 上的不相连。这时 git push 认不出那边已有的文件，会全部重传（完整的桌面程序 310 MB，其实只缺几十 MB）。
+# 所以打包由这个 git 代做：列出要传的全部文件，减去 Gitee 上每一次里有的，只打包剩下的
 shim=$(mktemp -d)
 for name in $(git for-each-ref --format='%(refname)' refs/gitee-known); do git rev-list "$name"; done | sort -u | sed 's/^/^/' > "$shim/known"
 real=$(git --exec-path)
 for file in "$real"/*; do ln -s "$file" "$shim/"; done
 rm -f "$shim/git"
-# 单独传的文件在那边换了名字，所以不能只按路径找相同的（useSparse）
-printf '#!/bin/bash\nexport GIT_EXEC_PATH=%q\n[ "$1" != pack-objects ] || { shift; exec "$GIT_EXEC_PATH/git" -c pack.useSparse=false pack-objects "$@" < <(cat %q; cat); }\nexec "$GIT_EXEC_PATH/git" "$@"\n' "$real" "$shim/known" > "$shim/git"
+cat > "$shim/git" <<EOF
+#!/bin/bash
+export GIT_EXEC_PATH=$real
+[ "\$1" = pack-objects ] || exec "$real/git" "\$@"
+set -euo pipefail
+shift
+options=()
+for option; do case \$option in --revs | --thin | --sparse | --no-sparse) ;; *) options+=("\$option") ;; esac; done
+wanted=\$(cat)
+there=\$(mktemp)
+{ grep '^^' <<< "\$wanted" || true; cat "$shim/known"; } | sed 's/^^//' | sort -u | git rev-list --objects --missing=allow-any --stdin | cut -c1-40 | sort -u > "\$there"
+{ grep -vE '^(\^|--|\$)' <<< "\$wanted" || true; } | git rev-list --objects --stdin | cut -c1-40 | sort -u | comm -23 - "\$there" | "$real/git" pack-objects "\${options[@]}"
+EOF
 chmod +x "$shim/git"
 for branch in "${ready[@]}"; do
   if [ "$branch" = main ]; then force=; else force=+; fi
