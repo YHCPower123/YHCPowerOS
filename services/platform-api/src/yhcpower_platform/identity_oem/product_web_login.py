@@ -68,12 +68,12 @@ SIMULATION_READ = re.compile(
     r"|/api/v2/system/(?:(?:simulation-presets|coupled-parameter-suites|financial-capability|data-recognition-plugin)(?:/releases/[^/]{1,160})?"
     r"|simulation-preview-defaults/[A-Z]{1,20}|storage-threshold-settings)")
 WEB_PAYMENT = "/api/v2/account/payment"
-ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18})?")
+ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
     ("POST", PREFIX + "/start"), ("POST", PREFIX + "/poll"),
-    ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"), ("GET", "/api/v2/system/map-source"),
+    ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"), ("GET", "/api/v2/system/map-source"), ("POST", "/api/v2/system/map-source/refused"),
     ("GET", "/api/v2/sync/heads"), ("GET", "/api/v2/knowledge/home"),
     ("GET", "/api/v2/account/access"), ("POST", "/api/v2/account/enquiries"),
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),

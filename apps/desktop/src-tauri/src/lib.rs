@@ -523,6 +523,13 @@ async fn read_map_source(
 }
 
 #[tauri::command]
+async fn report_map_refused(
+    state: tauri::State<'_, std::sync::Arc<loopback_access::LoopbackAccess>>,
+) -> Result<serde_json::Value, String> {
+    state.report_map_refused().await
+}
+
+#[tauri::command]
 async fn read_login_announcement(
     state: tauri::State<'_, std::sync::Arc<loopback_access::LoopbackAccess>>,
 ) -> Result<serde_json::Value, String> {
@@ -2128,7 +2135,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             software_update::download_software_update, software_update::install_software_update,
             read_wechat_support, open_wechat_support,
             tariff_original::open_tariff_original,
-            read_proposal_catalog, read_platform_contact, read_desktop_home_info, read_map_source, read_publication_heads, read_models_3d, read_model_3d_file, read_login_announcement, loopback_status, loopback_connect, loopback_logout, read_catalog_update_state, check_catalog_updates, apply_catalog_updates, query_catalog, read_load_policy, read_calculation_rules, read_device_templates, read_load_calendar_preset, list_load_configurations,list_personal_load_configurations,save_personal_load_configuration,delete_personal_load_configuration,set_load_configuration_default,read_load_configuration_default,preview_load_configuration,scene_pv_preview,compute_storage_scene_sizing,compute_storage_window_budget,fetch_meter_load_tou, weather_distribution, weather_month, weather_months,
+            read_proposal_catalog, read_platform_contact, read_desktop_home_info, read_map_source, report_map_refused, read_publication_heads, read_models_3d, read_model_3d_file, read_login_announcement, loopback_status, loopback_connect, loopback_logout, read_catalog_update_state, check_catalog_updates, apply_catalog_updates, query_catalog, read_load_policy, read_calculation_rules, read_device_templates, read_load_calendar_preset, list_load_configurations,list_personal_load_configurations,save_personal_load_configuration,delete_personal_load_configuration,set_load_configuration_default,read_load_configuration_default,preview_load_configuration,scene_pv_preview,compute_storage_scene_sizing,compute_storage_window_budget,fetch_meter_load_tou, weather_distribution, weather_month, weather_months,
             available_catalog_scopes,
             open_active_unassigned_draft,
             save_unassigned_draft,

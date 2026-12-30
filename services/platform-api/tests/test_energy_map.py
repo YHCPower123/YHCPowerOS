@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from yhcpower_platform.account_access.models import AccountAccessRule, default_rule
 from yhcpower_platform.admin_staff.policy import Person, change, refusal
 from yhcpower_platform.admin_staff.routes import admit
-from yhcpower_platform.energy_map import cut, intake, models, regions
+from yhcpower_platform.energy_map import cut, intake, models, private, regions, routes
 from yhcpower_platform.energy_map.repository import EnergyMapRepository, columns, compare
 from yhcpower_platform.energy_map.routes import ADMIN, PATH, create_energy_map_admin_router, create_energy_map_router, open_files
 from yhcpower_platform.identity_oem.account_routes import is_account_consumer_request
@@ -153,10 +153,12 @@ def test_staff_enter_and_the_owner_publishes():
         assert refusal(staff, method, ADMIN + path) is None, (method, path)
     for method, path in (("POST", "/publish"), ("PUT", "/settings")):
         assert refusal(staff, method, ADMIN + path) == "ADMIN_OWNER_REQUIRED"
+    for method, path in (("GET", "/private"), ("GET", "/private/SECTION/370000"), ("POST", "/private/import"), ("PUT", f"/private/grants/{uuid4()}")):
+        assert refusal(staff, method, ADMIN + path) == "ADMIN_OWNER_REQUIRED" and refusal(Person("3", "x", owner=True), method, ADMIN + path) is None
     assert refusal(Person("2", "x", roles=("CONTENT",)), "PUT", ADMIN + "/items/3") == "ADMIN_ROLE_REQUIRED"
     assert change("POST", ADMIN + "/publish")[:2] == ("电力地图", "发布")
     request = lambda method, path: type("R", (), {"method": method, "url": type("U", (), {"path": path})})
-    for path in (PATH, PATH + "/files/totals", PATH + "/files/lines-370000", PATH + "/items/12"):
+    for path in (PATH, PATH + "/files/totals", PATH + "/files/lines-370000", PATH + "/items/12", PATH + "/private/370000"):
         assert is_account_consumer_request(request("GET", path)) and ENERGY_MAP.fullmatch(path) and not is_account_consumer_request(request("POST", path))
     assert not ENERGY_MAP.fullmatch(PATH + "/files/../x")
 
@@ -169,6 +171,80 @@ def test_nuclear_power_is_only_a_total_and_counties_can_be_switched_off():
     files = cut.cut([], figures, {**SETTINGS, "localNuclear": False})
     assert "330424" not in str(files) and files["totals"]["provinces"]["330000"]["figures"]["NUCLEAR_KW"][0] == 5
     assert models.MapSettings.model_validate(SETTINGS).localNuclear
+
+
+PRIVATE = {"topic": "NODE_PRICE", "key": "s1", "region": "370100", "station": "s1", "title": "示例变", "rows": [["平均电价", "300 元/MWh"]], "hours": [1.0] * 24, "source": "交易中心", "asOf": "2026-08"}
+
+
+def private_file(*records):
+    return json.dumps({"format": "yhc-energy-map-private/1", "records": records}).encode()
+
+
+def test_private_file_is_taken_as_a_whole_or_not_at_all():
+    assert private.read(private_file(PRIVATE))[0].title == "示例变"
+    for wrong in ({**PRIVATE, "region": "999999"}, {**PRIVATE, "title": "某核电站"}, {**PRIVATE, "x": 1}, {**PRIVATE, "hours": [1.0]}):
+        with pytest.raises(models.EnergyMapError):
+            private.read(private_file({**PRIVATE, "key": "s2"}, wrong))
+    with pytest.raises(models.EnergyMapError):
+        private.read(private_file(PRIVATE, PRIVATE))
+
+
+@pytest.mark.skipif(not os.environ.get("YHC_ENERGY_MAP_PG"), reason="owned PostgreSQL with all migrations, opt-in")
+def test_private_data_only_reaches_accounts_with_a_grant():
+    url, boss, users = os.environ["YHC_ENERGY_MAP_PG"], Person(str(uuid4()), "负责人", owner=True), [uuid4(), uuid4()]
+
+    class Access:
+        async def level(self, owner, module, client):
+            return "USE", None
+
+        async def tiers(self, owner):
+            return ["VISITOR"] if owner is None else ["REGISTERED", "OEM", "TEAM_OEM"], None
+
+    class Accounts:
+        pass
+
+    async def run():
+        import asyncpg
+        db = await asyncpg.connect(url)
+        await db.execute("TRUNCATE energy_map_private,energy_map_grant")
+        for user in users:
+            await db.execute("INSERT INTO product_user_account(user_id,login_name,display_name,status,activation_hash,activation_expires_at) VALUES($1,$2,$2,'PENDING_ACTIVATION',$3,now())",
+                             user, f"private{user.hex[:12]}", user.hex * 2)
+        base = EnergyMapRepository(url.replace("yhcpower_app@", "yhcpower_runtime@", 1))
+        store = private.PrivateRepository(base)
+        await store.put(private.read(private_file(PRIVATE, {**PRIVATE, "topic": "SECTION", "key": "a", "station": None})), boss)
+        assert await store.topics(None) == [] == await store.topics(users[0])
+        await store.give(users[0], private.Grant(topics=["NODE_PRICE"]), boss)
+        assert await store.topics(users[0]) == ["NODE_PRICE"] and await store.topics(users[1]) == []
+        found = await store.look(users[0], await store.topics(users[0]), "370000")
+        assert [row["topic"] for row in found] == ["NODE_PRICE"] and found[0]["hours"][0] == 1 and await store.look(users[0], ["NODE_PRICE"], "330000") == []
+        assert (await store.overview())["grants"][0]["looks"] == 2
+        await db.execute("UPDATE energy_map_grant SET until=current_date-2")
+        assert await store.topics(users[0]) == [] and (await store.overview())["grants"][0]["ended"]
+        await store.give(users[0], private.Grant(topics=["NODE_PRICE", "SECTION"]), boss)
+        who = {"now": None}
+        original = routes.signed_in
+        routes.signed_in = lambda accounts, web=None: (lambda request: asyncio.sleep(0, who["now"]))
+        try:
+            app = FastAPI()
+            app.include_router(create_energy_map_router(base, Access(), Accounts()))
+        finally:
+            routes.signed_in = original
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as web:
+            for user, status in ((None, 404), (users[1], 404), (users[0], 200)):
+                who["now"] = user
+                answer = await web.get(PATH + "/private/370000?client=web")
+                assert answer.status_code == status
+                assert ("private" in (await web.get(PATH + "?client=web")).json()) is (status == 200 and bool(await base.published()))
+            assert answer.headers["cache-control"] == "private, no-store" and len(answer.json()["items"]) == 2
+        with pytest.raises(models.EnergyMapError) as missing:
+            await store.give(uuid4(), private.Grant(topics=["SECTION"]), boss)
+        assert missing.value.status == 404
+        assert (await store.clear("SECTION"))["topics"][1]["count"] == 0
+        assert (await store.take(users[0]))["grants"] == []
+        await db.execute("DELETE FROM product_user_account WHERE user_id=ANY($1::uuid[])", users)
+        await db.close()
+    asyncio.run(run())
 
 
 @pytest.mark.skipif(not os.environ.get("YHC_ENERGY_MAP_PG"), reason="owned PostgreSQL with all migrations, opt-in")

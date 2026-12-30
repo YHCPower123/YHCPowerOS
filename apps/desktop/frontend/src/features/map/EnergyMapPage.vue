@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, shallowReactive, shallowRef } from 'vue';
+import { computed, inject, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue';
 import BaseMap from '../../../../../../packages/ui-components/src/map/BaseMap.vue';
 import RegionPath from '../../../../../../packages/ui-components/src/map/RegionPath.vue';
 import { below, country, isIn, loadRegions, pathTo, regionOf, seen, type Bounds } from '../../../../../../packages/ui-components/src/map/regions';
 import type { MapLayer, MapMark, MapView, Picked } from '../../../../../../packages/ui-components/src/map/types';
 import type { Point } from '../../../../../../packages/ui-components/src/map/coordinates';
-import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, nuclear, openEnergyMap, partOf, reliabilityTitles, statusTitles, voltageColour, voltages,
-  type Company, type Detail, type MapOverview, type Place, type Province, type Totals } from '../../application/energyMap';
+import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, nuclear, openEnergyMap, partOf, privateTitles, reliabilityTitles, statusTitles, voltageColour, voltages,
+  type Company, type Detail, type MapOverview, type Place, type PrivateEntry, type Province, type Totals } from '../../application/energyMap';
 import { mapSource, readMapSource } from '../../application/mapSource';
 import { membershipKey } from '../../application/membership';
 import { parkNavigationHost } from '../tools/parkNavigation';
@@ -117,8 +117,24 @@ const marks = computed<Mark[]>(() => [...names.value, ...spot.value && chosen.va
 const names = computed<Mark[]>(() => !ready.value || zoom.value > 6.5 || mapSource.value && !broken.value && overview.value?.view !== 'TOTALS' ? [] : below(country).filter(row => row.center).map(row => ({ id: row.code, code: row.code, at: row.center!,
   name: row.name.replace(/(壮族|回族|维吾尔)?自治区|特别行政区|省|市/, ''), value: overview.value?.view === 'TOTALS' && totals.value[row.code] ? `${sum(totals.value[row.code]!.stations)} 座` : '' })));
 
-type Chosen = { title: string; type: string; rows: [string, string][]; note?: string; link?: string };
+type Chosen = { title: string; type: string; rows: [string, string][]; note?: string; link?: string; secret?: readonly PrivateEntry[] };
 const chosen = shallowRef<Chosen | null>(null);
+/** Only accounts with a grant have any of this; it is read when a province is opened and never kept. */
+const secrets = shallowRef<{ code: string; entries: readonly PrivateEntry[] }>({ code: '', entries: [] }), secretFault = ref(false);
+async function readSecrets(code: string) {
+  secrets.value = { code, entries: [] }; secretFault.value = false;
+  if (!code || !overview.value?.private?.length) return;
+  try { const entries = await map.confidential(code); if (secrets.value.code === code) secrets.value = { code, entries }; } catch { if (secrets.value.code === code) secretFault.value = true; }
+}
+const secretGroups = computed(() => (overview.value?.private ?? []).map(topic => ({ key: topic, title: privateTitles[topic] ?? topic,
+  rows: secrets.value.entries.flatMap((row, i) => row.topic === topic && (!inCity.value || isIn(row.region, viewed.value)) ? [{ id: String(i), title: row.title, note: regionOf(row.region)?.name ?? '' }] : []) })));
+function showSecret(id: string) {
+  const row = secrets.value.entries[Number(id)];
+  if (!row) return;
+  const place = row.no === null ? undefined : provinces.get(provinceCode.value)?.places.find(item => item.no === row.no);
+  if (place) { target.value = place.at as Point; void open(place.no); }
+  else { turn++; spot.value = null; chosen.value = { title: row.title, type: '', rows: [], secret: [row] }; }
+}
 let turn = 0;
 const size = (value: number, unit: string) => value >= 1000 ? `${(value / 1000).toLocaleString('zh-CN')} M${unit}` : `${value.toLocaleString('zh-CN')} k${unit}`;
 async function open(no: number) {
@@ -130,7 +146,7 @@ async function open(no: number) {
     if (own !== turn) return;
     const rows: [string, string | null][] = [['地区', row.place], ['电压等级', row.voltageKv && `${row.voltageKv} kV`], ['功率', row.powerKw !== null ? size(row.powerKw, 'W') : null], ['容量', row.energyKwh !== null ? size(row.energyKwh, 'Wh') : null],
       ['状态', statusTitles[row.status] ?? null], ['投运年份', row.startYear ? String(row.startYear) : null], ['资料', reliabilityTitles[row.reliability] ?? null], ['来源', [row.source, row.sourceDate].filter(Boolean).join('，')]].map(([key, value]) => [key as string, value ? String(value) : null]);
-    chosen.value = { title: row.name || `${kindTitles[row.kind]}（没有公开名称）`, type: kindTitles[row.kind] ?? '', rows: rows.filter((entry): entry is [string, string] => !!entry[1]), note: row.exact ? '位置为大致位置。' : '只知道所在地区，显示在地区中心。' };
+    chosen.value = { title: row.name || `${kindTitles[row.kind]}（没有公开名称）`, type: kindTitles[row.kind] ?? '', rows: rows.filter((entry): entry is [string, string] => !!entry[1]), note: row.exact ? '位置为大致位置。' : '只知道所在地区，显示在地区中心。', secret: secrets.value.entries.filter(item => item.no === no) };
   } catch (reason) { if (own === turn) chosen.value = { title: '没有读到详情', type: '', rows: [], note: mapFault(reason) }; }
 }
 function showCompany(row: Company) {
@@ -221,6 +237,7 @@ function more() {
   if (overview.value?.need === 'REGISTERED') emit('signIn');
   else askMembership?.({ feature: '各省详细电网和电站', team: overview.value?.need === 'TEAM_OEM' });
 }
+watch([provinceCode, overview], ([code]) => void readSecrets(code), { immediate: true });
 const example = computed(() => regionOf(overview.value?.example)?.name);
 </script>
 
@@ -238,10 +255,14 @@ const example = computed(() => regionOf(overview.value?.example)?.name);
         <div class="bar"><RegionPath :region="viewed" @go="go" /></div>
         <div v-if="chosen" class="chosen" data-chosen><header><strong>{{ chosen.title }}</strong><button type="button" aria-label="关闭详情" @click="chosen = null">×</button></header><small v-if="chosen.type">{{ chosen.type }}</small>
           <dl v-if="chosen.rows.length"><div v-for="[key, value] in chosen.rows" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></div></dl>
+          <section v-for="(row, i) in chosen.secret" :key="i" class="secret" data-secret><h4>{{ privateTitles[row.topic] }}<em>内部资料，请勿外传</em></h4>
+            <dl><div v-for="[key, value] in row.rows" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></div></dl>
+            <template v-if="row.hours"><div class="hours" role="img" aria-label="24 小时平均电价"><i v-for="(value, hour) in row.hours" :key="hour" :style="{ height: `${Math.max(2, Math.max(0, value) / Math.max(1, ...row.hours) * 100)}%` }" :title="`${hour} 时 ${value} 元/MWh`" /></div><p class="soft scale"><span>0 时</span><span>12 时</span><span>23 时</span></p></template>
+            <p class="soft">{{ [row.source, row.asOf].filter(Boolean).join('，') }}</p></section>
           <p v-if="chosen.link"><a :href="chosen.link" target="_blank" rel="noopener noreferrer">打开官网</a></p><p v-if="chosen.note" class="soft">{{ chosen.note }}</p></div>
         <p v-if="loading || fault" class="busy" role="status">{{ loading ? '正在加载这个省…' : fault }}</p>
       </div>
-      <Teleport v-if="host || !hosted" :to="host ?? undefined" :disabled="!hosted"><EnergyMapMenu v-model:words="words" v-model:only="only" :here="here" :up="regionOf(here.parent)" :below="regionsBelow" :groups="menu" :off="off" :figures="figures" :unplaced="unplaced" :found="found" :items-of="itemsOf"
+      <Teleport v-if="host || !hosted" :to="host ?? undefined" :disabled="!hosted"><EnergyMapMenu v-model:words="words" v-model:only="only" :here="here" :up="regionOf(here.parent)" :below="regionsBelow" :groups="menu" :off="off" :figures="figures" :unplaced="unplaced" :found="found" :secrets="secretGroups" :secret-fault="secretFault" @secret="showSecret" :items-of="itemsOf"
         :can-hide="overview!.view !== 'TOTALS'" :detailed="provinces.has(provinceCode)" :loading="!!loading" :no-base="!mapSource" @go="go" @toggle="toggle" @show="show">
         <div v-if="locked" class="locked" data-locked><p v-if="overview!.need === 'REGISTERED'">登录后可以查看全国主干电网{{ example ? `和${example}的完整示例` : '' }}。</p>
           <p v-else>{{ regionOf(provinceCode)?.name }}的 220 kV 电网、电站和储能，开通 OEM 后可以查看。<template v-if="opened.size && example">可以先看<button type="button" class="word" @click="go(overview!.example!)">{{ example }}</button>的完整示例。</template></p>
@@ -259,7 +280,7 @@ button { font: inherit; cursor: pointer; }
 .bar { position: absolute; z-index: 4; left: 12px; right: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; pointer-events: none; }
 .bar > * { pointer-events: auto; padding: 5px 12px; background: #fffffff5; border-radius: 8px; box-shadow: 0 3px 12px #1b365d1f; }
 small { flex: none; font-size: 12px; color: #6b8196; }
-.busy { position: absolute; z-index: 3; left: 12px; bottom: 12px; margin: 0; padding: 4px 12px; font-size: 13px; background: #fffffff2; border-radius: 8px; }
+.busy { position: absolute; z-index: 3; left: 50%; bottom: 12px; translate: -50%; margin: 0; padding: 4px 12px; font-size: 13px; background: #fffffff2; border-radius: 8px; }
 .spot { position: absolute; width: 26px; height: 26px; translate: -50% -50%; pointer-events: none; border: 3px solid #0d64b8; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; }
 .name { position: absolute; translate: -50% -50%; padding: 1px 5px; font-size: 12px; line-height: 1.3; white-space: nowrap; color: #16263a; background: #fffffff0; border: 1px solid #c9dbee; border-radius: 6px; }
 .name.plain { padding: 0; color: #5a7289; background: none; border: 0; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
@@ -275,9 +296,11 @@ small { flex: none; font-size: 12px; color: #6b8196; }
 .chosen dl div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 6px; padding: 2px 0; }
 dt { color: #6b8196; }
 dd { margin: 0; overflow-wrap: anywhere; }
-.chosen p, .locked p { margin: 6px 0 0; }
+.chosen p, .locked p { margin: 6px 0 0; overflow-wrap: anywhere; }
 .soft { font-size: 13px; color: #6b8196; }
 .locked p { margin: 0 0 8px; }
 .word { padding: 0 2px; color: #0d64b8; background: none; border: 0; }
 .primary { padding: 6px 14px; color: #fff; background: #0d64b8; border: 0; border-radius: 8px; }
+.secret { margin-top: 10px; padding-top: 8px; border-top: 1px solid #dbe5ee; } .secret h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; } .secret em { margin-left: 8px; font-size: 12px; font-style: normal; color: #a3560b; }
+.hours { display: flex; gap: 2px; align-items: flex-end; height: 56px; margin-top: 6px; } .hours i { flex: 1; background: #0d64b8; border-radius: 2px 2px 0 0; } .scale { display: flex; justify-content: space-between; margin: 2px 0 4px; }
 </style>

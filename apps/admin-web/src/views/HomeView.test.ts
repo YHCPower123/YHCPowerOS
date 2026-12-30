@@ -38,3 +38,13 @@ it('never asks for accounts, money or the system on behalf of other staff', asyn
   expect(wrapper.text()).toContain('分时时段');
   wrapper.unmount();
 });
+
+it('says when users got no map today, only to those who can change it', async () => {
+  const before = answers.overview;
+  answers.overview = { ...before as object, mapRefused: true };
+  const owner = render({ owner: true, roles: [] }).wrapper, other = render({ owner: false, roles: ['DATA'] }).wrapper;
+  await flushPromises();
+  expect(owner.get('[data-map-refused]').text()).toContain('用量已满');
+  expect(other.find('[data-map-refused]').exists()).toBe(false);
+  answers.overview = before; owner.unmount(); other.unmount();
+});

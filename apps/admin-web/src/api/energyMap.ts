@@ -26,6 +26,11 @@ export type MapView = 'TOTALS' | 'BACKBONE' | 'FULL';
 export type MapSettings = Readonly<{ exampleProvince: string; backboneKv: number; levels: Readonly<Record<'VISITOR' | 'REGISTERED' | 'OEM' | 'TEAM_OEM', MapView>>; localNuclear?: boolean }>;
 export type SavedMapSettings = Readonly<{ revision: number; content: MapSettings }>;
 
+export type PrivateTopic = 'NODE_PRICE' | 'SECTION' | 'TRANSFORMER';
+export type PrivateGrant = Readonly<{ userId: string; name: string; topics: readonly PrivateTopic[]; until: string | null; ended: boolean; note: string; looks: number; lookedAt: string | null; changedBy: string }>;
+export type PrivateOverview = Readonly<{ topics: readonly Readonly<{ topic: PrivateTopic; title: string; count: number; changedAt: string | null }>[]; grants: readonly PrivateGrant[]; taken?: number }>;
+export type PrivateEntry = Readonly<{ topic: PrivateTopic; title: string; region: string; rows: readonly (readonly [string, string])[]; source: string; asOf: string }>;
+
 const refusals: Names = {
   ENERGY_MAP_ITEM_NOT_FOUND: '这一条已经删除，请重新读取。',
   ENERGY_MAP_COMPANY_NOT_FOUND: '没有找到这家公司，请重新读取。',
@@ -66,6 +71,12 @@ export const energyMapApi = {
   batch: (id: string, outcome: string, page: number) => request<MapBatchDetail>(`/batches/${id}?${query({ outcome, page })}`),
   apply: (id: string, withNear: boolean) => request<MapBatchDetail>(`/batches/${id}/apply`, 'POST', { withNear }),
   withdraw: (id: string) => request(`/batches/${id}`, 'DELETE'),
+  private: () => request<PrivateOverview>('/private'),
+  privateEntries: async (topic: PrivateTopic, province: string) => (await request<{ items: PrivateEntry[] }>(`/private/${topic}/${province}`)).items,
+  importPrivate: (file: File) => request<PrivateOverview>('/private/import', 'POST', file),
+  clearPrivate: (topic: PrivateTopic) => request<PrivateOverview>(`/private/${topic}`, 'DELETE'),
+  give: (userId: string, grant: { topics: readonly PrivateTopic[]; until: string | null; note: string }) => request<PrivateOverview>(`/private/grants/${userId}`, 'PUT', grant),
+  take: (userId: string) => request<PrivateOverview>(`/private/grants/${userId}`, 'DELETE'),
   publication: () => request<MapPublication>('/publication'),
   publish: () => request<MapPublication>('/publish', 'POST'),
   settings: () => request<SavedMapSettings>('/settings'),

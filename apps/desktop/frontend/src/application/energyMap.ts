@@ -3,7 +3,7 @@ import { invokeDesktopCommand } from '../infrastructure/desktopBridge';
 import type { PaidTier } from './accountAccess';
 
 /** What the website lets this person see. `files`: name and digest of every file that is open; nothing else can be read. */
-export interface MapOverview { version: number; publishedAt?: string; view: 'TOTALS' | 'BACKBONE' | 'FULL'; need: PaidTier | null; example?: string; backboneKv?: number;
+export interface MapOverview { version: number; publishedAt?: string; view: 'TOTALS' | 'BACKBONE' | 'FULL'; need: PaidTier | null; example?: string; backboneKv?: number; private?: readonly string[];
   files: Readonly<Record<string, string>>; provinces: readonly Readonly<{ code: string; name: string; open: boolean }>[] }
 export type Figure = readonly [value: number, asOf: string, source?: string];
 export interface Totals { lines: Readonly<Record<string, number>>; stations: Readonly<Record<string, number>>; kinds: Readonly<Record<string, number>>; figures: Readonly<Record<string, Figure>> }
@@ -11,6 +11,9 @@ export interface Place { no: number; at: readonly [number, number]; kind: string
 export interface Company { id: string; name: string; category: string; products: string; region: string; serves: readonly string[]; website: string; phone: string; source: string }
 export interface Detail { no: number; content: string; kind: string; name: string; place: string; exact: boolean; voltageKv: number | null; powerKw: number | null; energyKwh: number | null;
   status: string; startYear: number | null; source: string; sourceDate: string | null; reliability: string }
+/** What only accounts with a grant get. `no`: the station on the map it belongs to. */
+export interface PrivateEntry { topic: string; title: string; region: string; no: number | null; rows: readonly (readonly [string, string])[]; hours: readonly number[] | null; source: string; asOf: string }
+export const privateTitles: Readonly<Record<string, string>> = { NODE_PRICE: '节点电价', SECTION: '断面', TRANSFORMER: '主变容量' };
 type Features = MapLayer['data'];
 export interface Province { lines: Features; places: readonly Place[]; figures: Readonly<Record<string, Readonly<Record<string, Figure>>>> }
 
@@ -83,6 +86,7 @@ export function openEnergyMap(epoch: number | null, invoke: typeof invokeDesktop
       const [lines, places] = await Promise.all([file<LinesFile>(`lines-${code}`), file<PlacesFile>(`places-${code}`)]);
       return lines || places ? readProvince(lines, places) : null;
     },
+    confidential: async (code: string) => overview?.private?.length ? (await read<{ items: readonly PrivateEntry[] }>(`/private/${code}`)).items : [],
     detail: (no: number) => read<Detail>(`/items/${no}`),
   };
 }

@@ -9,6 +9,7 @@ import {boardsOf,kindNames,pageOfType,type Board,type Kind,type Level,type Page}
 import {expectedToday,stateNames,type Attention,type OpsDevice} from './operations'
 import type {PictureLoad} from './schematic'
 import {hasTwin} from '../twins/twins'
+import {refusal} from '../../../../../../packages/ui-components/src/map/refusal'
 import {mapSource,readMapSource} from '../../application/mapSource'
 import type {Campus} from './campusDirectory'
 import type {Placed} from './AreaMap.vue'
@@ -120,7 +121,8 @@ const chartName=computed(()=>props.word+(kind.value==='pv'?'光伏功率':kind.v
   <div class="view"><AreaMap v-if="mode==='map'&&realMap" :key="place" :source="mapSource!" :list="placed" :single="!!one" :inset="inset" :sum="ids=>mainOf(part.filter(c=>ids.includes(c.id)))" @pick="enter" @place="emit('place',$event)" @failed="mapFault=true"/>
    <SampleMap v-else-if="mode==='map'" :pins="pins" :groups="places.filter(p=>p.id[0]==='g').map(p=>({id:p.id.slice(1),name:p.name,value:p.value}))" :inset="inset" @pick="emit('company',Number($event.slice(1)),kind)" @group="emit('group',$event)"/>
    <TwinStage v-else-if="mode==='twin'" class="twin" :project="place" :devices="one?.devices??[]" :companies="twinCompanies" :flows="twinFlows" :focus="kind?names[kind]:''" :inset="inset" @pick="touchedTwin" @failed="broken=place"/>
-   <SchematicStage v-else :picture="picture" :marks="marks" :flows="flows" :inset="inset" @pick="touched"/></div>
+   <SchematicStage v-else :picture="picture" :marks="marks" :flows="flows" :inset="inset" @pick="touched"/>
+   <p v-if="mapFault&&refusal" class="refused" role="status" data-map-refused :style="{left:inset[3]!+8+'px',bottom:inset[2]!+8+'px'}">{{refusal.sure?'地图今日用量已满，通常第二天恢复。':'地图暂时打不开，可能是今日用量已满，通常第二天恢复。'}}</p></div>
   <header><h1>{{title}}</h1>
    <nav v-if="boards.length>1" class="seg" aria-label="大屏类型"><button v-for="[id,label] in boards" :key="id" type="button" data-web-allow :data-board="id" :aria-current="id===page?'page':undefined" @click="emit('page',id)">{{label}}</button></nav>
    <div class="end"><div v-if="modes.length>1" class="seg" role="group" aria-label="画面"><button v-for="m in modes" :key="m" type="button" data-web-allow :data-picture="m" :aria-pressed="mode===m" @click="pick(m)">{{modeNames[m]}}</button></div>
@@ -150,6 +152,7 @@ const chartName=computed(()=>props.word+(kind.value==='pv'?'光伏功率':kind.v
  </section>
 </template>
 <style scoped>
+.refused{position:absolute;z-index:2;margin:0;border:1px solid #ecd9a8;border-radius:8px;background:#fff8e6;color:#6b4a00;padding:6px 12px;font-size:13px}
 .screen{position:relative;height:100%;min-height:720px;overflow:hidden;background:#eef4fb;color:#16263a;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}.screen.full{position:fixed;inset:0;z-index:2000;height:100vh}
 .view{position:absolute;inset:0;background:linear-gradient(#dfeaf6,#f1f6fb)}h1,h2,p,dl,dd,ul{margin:0;padding:0}ul{list-style:none}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:left}button:focus-visible{outline:2px solid #0d64b8;outline-offset:2px}
 .screen>header{position:absolute;left:20px;right:20px;top:16px;display:flex;align-items:center;gap:16px;z-index:3;pointer-events:none}.screen>header>*{pointer-events:auto}h1{font-size:19px;line-height:38px;font-weight:700;background:#ffffffeb;border-radius:8px;padding:0 16px;box-shadow:0 3px 12px #1b365d14;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.end{margin-left:auto;display:flex;gap:10px}

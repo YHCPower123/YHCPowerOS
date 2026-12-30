@@ -1353,6 +1353,11 @@ impl LoopbackAccess {
   let client = Self::anonymous_client()?;
   update_http_json(client.get(format!("{}/api/v2/system/map-source", self.profile.origin)), 4_096).await
  }
+ /// 天地图 turned down map pictures. The website tells its administrators once a day; nothing about the user is sent.
+ pub(crate) async fn report_map_refused(&self) -> Result<Value, String> {
+  let client = Self::anonymous_client()?;
+  update_http_json(client.post(format!("{}/api/v2/system/map-source/refused", self.profile.origin)), 4_096).await
+ }
  /// Counters of everything the admin publishes. They say that something changed, never what it is,
  /// so they need no sign-in; the content itself still goes through each authorized read.
  pub(crate) async fn read_publication_heads(&self) -> Result<Value, String> {
@@ -2160,6 +2165,9 @@ mod load_policy_network_tests {
    }else if raw.starts_with("GET /api/v2/system/desktop-home-info?countryCode=CN "){
     assert!(!raw.to_ascii_lowercase().contains("authorization:"));
     (200,json!({"revision":1,"theme":"公开首页","cards":[]}))
+   }else if raw.starts_with("POST /api/v2/system/map-source/refused "){
+    assert!(!raw.to_ascii_lowercase().contains("authorization:"));
+    (200,json!({"noted":true}))
    }else if raw.starts_with("GET /api/v2/system/map-source "){
     assert!(!raw.to_ascii_lowercase().contains("authorization:"));
     (200,json!({"source":null}))
@@ -2439,6 +2447,7 @@ mod load_policy_network_tests {
   let server = server();
   let access = LoopbackAccess::new(server.profile);
   assert_eq!(tauri::async_runtime::block_on(access.read_map_source()).unwrap(), json!({"source":null}));
+  assert_eq!(tauri::async_runtime::block_on(access.report_map_refused()).unwrap(), json!({"noted":true}));
  }
  #[test]
  fn publication_heads_are_read_without_a_session() {

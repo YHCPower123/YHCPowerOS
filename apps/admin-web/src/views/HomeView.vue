@@ -6,7 +6,7 @@ import DailyBars from '../components/DailyBars.vue';
 import { adminPages, mayOpen } from '../lib/adminMenu';
 import { monthsBehind } from '../lib/overview';
 
-const open = inject<(key: string) => void>('openAdminPage', () => undefined);
+const open = inject<(key: string, part?: string) => void>('openAdminPage', () => undefined);
 const profile = inject<Ref<AdminProfile | null>>('adminProfile', ref(null));
 const overview = shallowRef<Overview | null>(null), business = shallowRef<BusinessSummary | null>(null), health = shallowRef<SystemHealth | null>(null);
 const desktopVersion = ref<string | null>(null);
@@ -59,6 +59,7 @@ watch(profile, load);
 
 <template>
   <div class="rule-panel home" data-home>
+    <p v-if="overview?.mapRefused && visible('site-config')" class="notice error" role="status" data-map-refused>天地图今天拒绝了用户的地图请求，多半是今日用量已满，通常第二天恢复。请到天地图控制台查看用量；用量没满时，请检查密钥。<button type="button" class="link" @click="open('site-config', 'map')">查看地图设置</button></p>
     <template v-if="seesBusiness">
       <p v-if="errors.business" class="notice error" role="alert">用户和收款：{{ errors.business }} <button type="button" class="quiet" @click="load">重新读取</button></p>
       <div v-if="business" class="figures" data-business>

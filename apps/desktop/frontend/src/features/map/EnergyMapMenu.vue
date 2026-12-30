@@ -11,9 +11,10 @@ import HelpTip from '../../components/HelpTip.vue';
 /** The sidebar of 电力地图: where one is and the way back, the regions below, and what is there, to filter and to open. */
 const props = defineProps<{ here: Region; up: Region | undefined; below: readonly { code: string; name: string; n: number; tag: string }[]; groups: readonly MenuGroup[]; off: ReadonlySet<string>;
   figures: readonly MenuFigure[]; unplaced: number; found: readonly { key: string; title: string; type: string; act: () => void }[]; itemsOf: (key: string) => MenuItem[] | null;
-  canHide: boolean; detailed: boolean; loading: boolean; noBase: boolean }>();
+  canHide: boolean; detailed: boolean; loading: boolean; noBase: boolean;
+  secrets?: readonly { key: string; title: string; rows: readonly MenuItem[] }[]; secretFault?: boolean }>();
 const words = defineModel<string>('words', { required: true }), only = defineModel<boolean>('only', { required: true });
-const emit = defineEmits<{ go: [code: string]; toggle: [keys: readonly string[], shown: boolean]; show: [id: string] }>();
+const emit = defineEmits<{ go: [code: string]; toggle: [keys: readonly string[], shown: boolean]; show: [id: string]; secret: [id: string] }>();
 const levels = { country: '全国', province: '省', city: '市', county: '区县' };
 const next = computed(() => ({ country: '选择省份', province: '选择市', city: '选择区县', county: '同级区县' })[props.here.level]);
 const nextTitle = computed(() => props.here.level === 'province' && props.below[0] && !props.below[0].code.endsWith('00') ? '选择区县' : next.value);
@@ -21,7 +22,7 @@ const open = ref(new Set(['regions', 'content'])), listed = ref(''), shown = ref
 const fold = (key: string) => { if (!open.value.delete(key)) open.value.add(key); };
 // The list belongs to one region; what was open there says nothing about the next one.
 watch(() => props.here.code, () => { shown.value = 30; });
-const list = computed(() => listed.value ? props.itemsOf(listed.value) : null);
+const list = computed(() => listed.value && !listed.value.startsWith('secret-') ? props.itemsOf(listed.value) : null);
 function look(key: string) { listed.value = listed.value === key ? '' : key; shown.value = 30; }
 const keys = (group: MenuGroup) => group.rows.map(row => row.key), on = (group: MenuGroup) => group.rows.some(row => !props.off.has(row.key));
 const listable = (key: string) => !key.startsWith('LINE') && (key === 'COMPANY' || props.detailed && props.here.level !== 'country');
@@ -58,6 +59,13 @@ function openItem(id: string) { picked.value = id; emit('show', id); }
       <ul v-if="!open.has('no-figures')"><li v-for="row in figures" :key="row.title" :title="`资料日期 ${row.date}`"><div><span>{{ row.title }}</span><b>{{ row.value }}</b></div>
         <button v-for="part in row.parts" :key="part.code" type="button" class="row" :data-figure-part="part.code" @click="emit('go', part.code)"><span>{{ part.name }}</span><small>{{ part.value }}</small></button>
         <small v-if="row.source" class="from">{{ row.source }}，{{ row.date }}</small></li></ul></section>
+    <section v-if="secrets?.length" data-secrets><button type="button" class="head" :aria-expanded="open.has('secrets')" @click="fold('secrets')">内部资料<i aria-hidden="true">›</i></button>
+      <template v-if="open.has('secrets')">
+        <p v-if="props.here.level === 'country'" class="soft">先选择一个省。</p><p v-else-if="secretFault" class="soft" role="alert">没有读到内部资料，请稍后重新选择这个省。</p>
+        <template v-for="group in secrets" v-else :key="group.key">
+          <button type="button" class="what" :aria-expanded="listed === `secret-${group.key}`" :data-secret-group="group.key" :disabled="!group.rows.length" @click="look(`secret-${group.key}`)">{{ group.title }}<b>{{ group.rows.length ? `${count(group.rows.length)} 条` : '暂无' }}</b><i aria-hidden="true">›</i></button>
+          <div v-if="listed === `secret-${group.key}` && group.rows.length" class="items"><button v-for="row in group.rows.slice(0, shown)" :key="row.id" type="button" class="row" data-secret-row @click="emit('secret', row.id)"><span>{{ row.title }}</span><small>{{ row.note }}</small></button>
+            <button v-if="group.rows.length > shown" type="button" class="row more" @click="shown += 50">再显示 {{ Math.min(50, group.rows.length - shown) }} 个</button></div></template></template></section>
     <p class="soft source">数据说明<HelpTip label="数据说明">位置为大致位置，只供了解情况和初步选址参考，不能用于施工和接入设计。接入条件以电网企业的批复为准。线路走向来自 OpenStreetMap 贡献者（ODbL 许可），站点和电站主要来自公开的全国输电网数据集，部分资料不完整。电站所在的市和区县按位置推算，靠近边界的可能有出入。{{ noBase ? '底图正在申请，现在只显示各省名称和电网。' : '' }}</HelpTip></p>
   </div>
 </template>

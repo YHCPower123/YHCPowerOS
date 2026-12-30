@@ -1,5 +1,6 @@
-import {shallowRef} from 'vue'
+import {shallowRef,watch} from 'vue'
 import {invokeDesktopCommand,isNativeDesktop} from '../infrastructure/desktopBridge'
+import {refusal} from '../../../../../packages/ui-components/src/map/refusal'
 import type {MapSource} from '../../../../../packages/ui-components/src/map/types'
 
 /** The base map that this website set up. Null while it is not known, and on a site without one: pages then show no real map. */
@@ -21,3 +22,13 @@ export function readMapSource(){
   finally{reading=undefined}
  })()
 }
+/** Tells the website, whose administrators can have the amount raised. Once for each run of the program is enough. */
+let told=false
+watch(refusal,async now=>{
+ if(!now||told)return
+ told=true
+ try{
+  if(isNativeDesktop())await invokeDesktopCommand('report_map_refused')
+  else await fetch('/api/v2/system/map-source/refused',{method:'POST',credentials:'omit'})
+ }catch{/* Another user's program tells it. */}
+})

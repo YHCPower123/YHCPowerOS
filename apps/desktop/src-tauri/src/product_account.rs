@@ -674,6 +674,7 @@ pub(crate) fn energy_map_tail(tail:&str)->bool {
   return matches!(name,"totals"|"backbone"|"companies")
    ||name.split_once('-').is_some_and(|(part,code)|matches!(part,"lines"|"places")&&code.len()==6&&code.bytes().all(|c|c.is_ascii_digit()));
  }
+ if let Some(code)=tail.strip_prefix("/private/"){return code.len()==6&&code.ends_with("0000")&&code.bytes().all(|c|c.is_ascii_digit());}
  tail.is_empty()||tail.strip_prefix("/items/").is_some_and(|no|(1..=18).contains(&no.len())&&!no.starts_with('0')&&no.bytes().all(|c|c.is_ascii_digit()))
 }
 fn energy_map_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
@@ -1258,8 +1259,8 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
  fn the_map_is_only_read_and_only_at_its_own_addresses(){
   let desktop=[("client","desktop".to_string())];let get=reqwest::Method::GET;
   let ask=|tail:&str|energy_map_allowed(&get,&format!("{ENERGY_MAP}{tail}"),None,&desktop);
-  assert!(["","/files/totals","/files/backbone","/files/companies","/files/lines-370000","/files/places-370000","/items/12"].iter().all(|tail|ask(tail)));
-  assert!(!["/","/files/","/files/places","/files/places-37","/files/other-370000","/files/totals/x","/items/","/items/0","/items/../x","x"].iter().any(|tail|ask(tail)));
+  assert!(["","/files/totals","/files/backbone","/files/companies","/files/lines-370000","/files/places-370000","/items/12","/private/370000"].iter().all(|tail|ask(tail)));
+  assert!(!["/","/files/","/files/places","/files/places-37","/files/other-370000","/files/totals/x","/items/","/items/0","/items/../x","/private","/private/370100","/private/37000x","x"].iter().any(|tail|ask(tail)));
   assert!(!energy_map_allowed(&reqwest::Method::POST,ENERGY_MAP,None,&desktop));
   assert!(!energy_map_allowed(&get,ENERGY_MAP,None,&[]));
  }

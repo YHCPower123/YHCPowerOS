@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { GeoJSONSource, Map as Drawn, MapOptions } from 'maplibre-gl';
 import type { Point } from './coordinates';
 import { country, loadRegions, provincesIn, regionAt, regionOf, seen, type Bounds } from './regions';
+import { pictureCame, pictureFailed, refusal, refusalText } from './refusal';
 import type { MapLayer, MapLook, MapMark, MapSource, MapView, Picked } from './types';
 
 /**
@@ -141,11 +142,12 @@ onMounted(async () => {
     to.touchZoomRotate.disableRotation();
     map.value = to;
     to.on('error', event => {
+      if (!(event as { sourceId?: string }).sourceId?.startsWith('own-')) void pictureFailed(event.error as { status?: number; body?: Blob });
       // Single gaps are normal; when nothing arrives at all, the page shows something else.
       if (seenTile || !(event as { sourceId?: string }).sourceId || ++refused < 6) return;
       if (!gone) emit('failed');
     });
-    to.on('sourcedata', event => { if ((event as { tile?: { state?: string } }).tile?.state === 'loaded' && !event.sourceId?.startsWith('own-')) { seenTile = true; waiting.value = false; } });
+    to.on('sourcedata', event => { if ((event as { tile?: { state?: string } }).tile?.state === 'loaded' && !event.sourceId?.startsWith('own-')) { seenTile = true; waiting.value = false; pictureCame(); } });
     to.on('render', place);
     to.setMissingStyleImageResolver(async id => writeCount(id));
     to.on('moveend', report);
@@ -187,6 +189,7 @@ defineExpose({ back: () => look() });
     <p v-if="waiting" class="wait" role="status">正在打开地图…</p>
     <template v-for="mark in marks" :key="mark.id"><div v-if="spots[mark.id]" class="mark" :style="{ transform: `translate(${spots[mark.id]!.x}px,${spots[mark.id]!.y}px)` }"><slot name="mark" :mark="mark" :side="spots[mark.id]!.side" /></div></template>
     <slot />
+    <p v-if="refusal" class="refused" role="status" data-map-refused :style="{ left: (inset[3] ?? 0) + 8 + 'px', right: (inset[1] ?? 0) + 200 + 'px', bottom: (inset[2] ?? 0) + 8 + 'px' }"><span>{{ refusalText(refusal.sure) }}</span></p>
     <div class="tools" :style="{ right: inset[1] + 'px', bottom: inset[2] + 'px' }"><slot name="legend" />
       <div class="zoom" role="group" aria-label="缩放"><button type="button" data-web-allow aria-label="放大" title="放大" @click="step(1)">＋</button><button type="button" data-web-allow aria-label="缩小" title="缩小" @click="step(-1)">－</button><button type="button" data-web-allow aria-label="回到原来的范围" title="回到原来的范围" @click="look()">⌂</button></div>
       <small v-if="source">天地图　审图号：{{ source.approval }}</small></div>
@@ -199,6 +202,8 @@ defineExpose({ back: () => look() });
 .mark { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .mark:hover, .mark:focus-within { z-index: 3; }
 .tools { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 0 4px 6px; pointer-events: none; }
+.refused { position: absolute; z-index: 2; margin: 0; pointer-events: none; }
+.refused span { display: inline-block; border: 1px solid #ecd9a8; border-radius: 8px; background: #fff8e6; color: #6b4a00; padding: 6px 12px; font-size: 13px; }
 .tools > * { pointer-events: auto; }
 .zoom { display: grid; border: 1px solid #c9dbee; border-radius: 8px; background: #fffffff2; overflow: hidden; }
 .zoom button { width: 32px; height: 30px; border: 0; background: none; font: inherit; font-size: 16px; line-height: 1; color: #33465b; cursor: pointer; }

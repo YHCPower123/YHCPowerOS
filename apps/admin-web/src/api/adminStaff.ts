@@ -6,6 +6,8 @@ export type StaffMember = Readonly<{ userId: string; displayName: string; roles:
 export type LogKind = 'CHANGE' | 'LOGIN';
 export type LogEntry = Readonly<{ id: number; at: string; person: string; module: string; action: string; target: string; succeeded: boolean }>;
 export type Overview = Readonly<{ drafts: readonly { page: string; count: number }[];
+  /** 天地图 turned down map requests of users today. */
+  mapRefused?: boolean;
   latestMonths: readonly { page: string; month: string | null }[]; recent: readonly LogEntry[] }>;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

@@ -37,3 +37,11 @@ it('tells in words where nuclear power stands, with its source', async () => {
   await w.get('[data-figure-part="330424"]').trigger('click');
   expect(w.emitted('go')).toEqual([['330424']]);
 });
+it('says nothing of private data without a grant, and opens it with one', async () => {
+  expect(menu().text()).not.toContain('内部资料');
+  const w = menu({ secrets: [{ key: 'NODE_PRICE', title: '节点电价', rows: [{ id: '0', title: '示例变', note: '历下区' }] }] });
+  await w.get('[data-secrets] .head').trigger('click');
+  await w.get('[data-secret-group="NODE_PRICE"]').trigger('click');
+  await w.get('[data-secret-row]').trigger('click');
+  expect(w.emitted('secret')).toEqual([['0']]);
+});

@@ -339,3 +339,28 @@ def test_admin_pages_never_show_the_robot_address():
             from yhcpower_platform.database import close_pools
             await close_pools()
     database_test(work)
+
+
+@needs_database
+def test_refused_map_pictures_lead_to_one_notice_a_day():
+    from yhcpower_platform.system_settings.map_source import PATH, create_map_source_router, refused_today
+
+    async def work(owner, runtime):
+        source = {"YHCPOWER_MAP_KEY": "0" * 32, "YHCPOWER_MAP_APPROVAL": "GS(2024)1号"}
+
+        async def report(environment):
+            app = FastAPI()
+            app.include_router(create_map_source_router(environment, DATABASE))
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
+                return [(await client.post(PATH + "/refused")).json() for _ in range(3)]
+        assert await report({}) == [{"noted": False}] * 3
+        assert not await refused_today(runtime)
+        assert await report(source) == [{"noted": True}] * 3
+        now = datetime.now(work_notices.BEIJING)
+        assert await refused_today(runtime) and not await refused_today(runtime, now + timedelta(days=1))
+        await owner.execute("UPDATE public.admin_notice_settings SET webhook=$1,enabled=true,kinds=ARRAY['SYSTEM'],started_at=clock_timestamp()", ADDRESS)
+        for _ in range(2):
+            await work_notices.collect(runtime, now, MACHINE)
+        rows = await runtime.fetch("SELECT kind,content FROM public.admin_notice")
+        assert len(rows) == 1 and rows[0]["kind"] == "SYSTEM" and "天地图今天拒绝了" in rows[0]["content"]
+    database_test(work)
