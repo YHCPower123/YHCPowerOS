@@ -16,7 +16,11 @@ upload() {
   trap "for pid in \$(cat '$state/pids'); do kill -- -\$pid 2>/dev/null || true; done" EXIT
   while [ ! -e "$state/ok" ]; do
     bad=$(wc -l < "$state/bad")
-    [ "$bad" -lt 3 ] || [ "$bad" -lt "$started" ] || return 1 # 还有一条在传就继续等
+    if [ "$bad" -ge 3 ] && [ "$bad" -ge "$started" ]; then # 还有一条在传就继续等
+      # 有人同时在 Gitee 页面点了同步时，这里会被拒绝，但内容已经是新的
+      [ "$(git ls-remote "$target" "refs/heads/$2" 2>/dev/null | cut -f1)" = "$(git rev-parse "$1")" ] || return 1
+      return 0
+    fi
     if [ "$started" -lt "$lines" ]; then
       # shellcheck disable=SC2016
       setsid bash -c 'if "$@"; then touch "$0/ok"; else echo >> "$0/bad"; fi' "$state" \
@@ -53,7 +57,9 @@ pieces() {
   local branch=$1 there blob size commit name running=0
   there=$(timeout 60 git ls-remote "$target" "refs/heads/piece-$branch-*" 2>/dev/null | grep -E "/piece-$branch-[0-9a-f]{16}\$") || there= # 名字更长的分支也会列出来，不要
   cut -d/ -f3 <<< "$there" > "$shim/old-$branch"
-  git rev-list --objects "refs/gitee/$branch" --stdin < <(cat "$shim/known" 2>/dev/null) | cut -d' ' -f1 |
+  # 发布分支的记录会重新整理，和 Gitee 上的不相连，所以把两边的文件都列出来再相减，不能靠 git 自己排除
+  sed 's/^^//' "$shim/known" | git rev-list --objects --missing=allow-any --stdin | cut -c1-40 | sort -u > "$shim/has-$branch"
+  git rev-list --objects "refs/gitee/$branch" | cut -c1-40 | sort -u | comm -23 - "$shim/has-$branch" |
     git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize:disk)' | awk -v least="${YHC_GITEE_PIECE:-1000000}" '$1 == "blob" && $3 >= least' > "$shim/large-$branch"
   # 没有要单独传的，也不碰那边的临时分支：可能是另一个任务正在传的
   [ "$(wc -l < "$shim/large-$branch")" -gt 1 ] || { : > "$shim/old-$branch"; return 0; }
