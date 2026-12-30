@@ -25,5 +25,7 @@ jobs:
           fetch-depth: 0 # main 要有全部记录，Gitee 才认得是接着原来的
       - env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          NAME: ${{ inputs.channel == 'stable' && 'desktop' || 'desktop-testing' }}
-        run: bash scripts/release/gitee-sync.sh main "$NAME-small" "$NAME" "$NAME-info"
+          BRANCHES: ${{ inputs.channel == 'stable' && 'desktop-small site site-info desktop-info desktop' || 'main desktop-testing-small desktop-testing desktop-testing-info' }}
+        run: |
+          # shellcheck disable=SC2086
+          bash scripts/release/gitee-sync.sh $BRANCHES

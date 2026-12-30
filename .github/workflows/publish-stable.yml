@@ -52,4 +52,4 @@ jobs:
       - name: 同步到 Gitee
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-        run: bash scripts/release/gitee-sync.sh desktop-small desktop desktop-info site site-info
+        run: bash scripts/release/gitee-sync.sh desktop-small site site-info desktop-info desktop # 完整的桌面程序最慢，放最后，不耽误更新

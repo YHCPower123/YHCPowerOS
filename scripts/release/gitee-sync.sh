@@ -37,10 +37,9 @@ upload() {
 # Gitee 上现在有的内容，本地要认得才不会再传一遍：发布分支的记录会重新整理，GitHub 上现在的记录里不一定还有 Gitee 上的那一次。
 # 只取记录和目录，不取文件，几十 KB；取不到也不要紧，只是传得多一些
 known() {
-  local names=() name tip
-  for name in "$@"; do case $name in desktop*-info) ;; desktop*) names+=("${name%-small}" "${name%-small}-small") ;; esac; done
-  [ ${#names[@]} -gt 0 ] || return 0
-  for name in $(printf '%s\n' "${names[@]}" | sort -u); do
+  local name tip
+  # 正式服和测试服的内容相同，所以两边的分支都要认
+  for name in site site-testing desktop desktop-small desktop-testing desktop-testing-small; do
     tip=$(timeout 60 git ls-remote "$target" "refs/heads/$name" 2>/dev/null | cut -f1) || continue
     [ -n "$tip" ] || continue
     if git cat-file -e "$tip^{commit}" 2>/dev/null; then git update-ref "refs/gitee-known/$name" "$tip"; continue; fi
@@ -60,7 +59,7 @@ for branch in "${branches[@]}"; do
   fi
   ready+=("$branch")
 done
-known "${branches[@]}"
+known
 # git push 只排除 Gitee 上最新的那一次，更早几版的文件会重传（完整的桌面程序 102 MB，其实只要 22 MB）。
 # 所以打包时由这个 git 把 Gitee 上已有的每一次都告诉它
 shim=$(mktemp -d)
