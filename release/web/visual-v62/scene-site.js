@@ -59,7 +59,8 @@ function marks(colour) {
 }
 
 export class Site {
-  constructor(products) { this.products = products; this.models = []; this.devices = []; this.cables = []; this.labels = []; this.parts = siteParts(T); this.extras = new T.Group(); this.height = () => 0; }
+  /** `palette`: colours of the common models by look; `detail`: draws them with their small parts; `lines`, `wide`: colours and width of the streams. */
+  constructor(products, {palette, detail, lines = LINES, wide = .0011} = {}) { this.products = products; this.lines = lines; this.wide = wide; this.palette = palette; this.detail = detail; this.models = []; this.devices = []; this.cables = []; this.labels = []; this.parts = siteParts(T, palette); this.extras = new T.Group(); this.height = () => 0; }
   /** The ground plate with a verge; other ground is laid on it. */
   ground(w, d, look = 'grass', thick = .5) { this.width = w; this.depth = d; const edge = thick * 1.2; this.parts.box(look, 0, -thick * .6, 0, w, thick * .6, d); this.parts.box('curb', 0, -thick, 0, w + edge, thick * .88, d + edge); return this; }
   /** Hills: height(x, z). */
@@ -84,7 +85,7 @@ export class Site {
     return this;
   }
   /** A common model: at [x, z] or [x, y, z]. */
-  kit(id, at, turn = 0, options = {}) { const [x, y, z] = at.length === 2 ? [at[0], this.height(...at), at[1]] : at; this.models.push({id, key: id + JSON.stringify(options), options, at: [x, y, z], turn}); return this; }
+  kit(id, at, turn = 0, options = {}) { if (this.palette) options = {detail: this.detail, ...options, colors: {...this.palette, ...options.colors}}; const [x, y, z] = at.length === 2 ? [at[0], this.height(...at), at[1]] : at; this.models.push({id, key: id + JSON.stringify(options), options, at: [x, y, z], turn}); return this; }
   /** A device of the product library. */
   device(id, at, turn = 0, tilt = 0, options = {}) { const [x, y, z] = at.length === 2 ? [at[0], this.height(...at), at[1]] : at; if (!this.products[id]) throw Error('NO_DEVICE ' + id); this.devices.push({id, at: [x, y, z], turn, tilt, ...options}); return this; }
   /** Draws a part of the site in another place. Its streams get the prefix, so that they can be set on their own. */
@@ -194,9 +195,10 @@ export class Site {
     const dark = new T.MeshStandardMaterial({color: 0x2e353b, roughness: .8}), cables = new T.Group();
     for (const {geometry} of real) { const mesh = new T.Mesh(geometry, dark); mesh.castShadow = true; cables.add(mesh); }
     for (const [key, list] of groups) {
-      const [kind, flow] = key.split(':'), map = marks(LINES[kind][1]), material = new T.MeshBasicMaterial({map, toneMapped: false});
+      const [kind, flow] = key.split(':'), map = marks(this.lines[kind][1]), material = new T.MeshBasicMaterial({map, toneMapped: false});
       // About three points wide from any distance.
-      material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', 'transformed += normal * max(0., .0011 * length((modelViewMatrix * vec4(transformed, 1.)).xyz) - .012);\n#include <project_vertex>'); };
+      const {wide} = this;
+      material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed += normal * max(0., ${wide.toFixed(5)} * length((modelViewMatrix * vec4(transformed, 1.)).xyz) - .012);\n#include <project_vertex>`); };
       map.repeat.x = 1 / (unit * 34);
       for (const geometry of list) { const mesh = new T.Mesh(geometry, material); mesh.userData.line = kind; mesh.renderOrder = 5; routes.add(mesh); }
       streams.push({kind, flow, map, material, period: unit * 34});

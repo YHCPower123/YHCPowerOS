@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import asyncpg
 
 from ..database import connect as pooled_connect
@@ -79,3 +81,41 @@ class PostgresModelRepository:
     async def remove_own(self, owner: str, model: str) -> None:
         await self._run(lambda c: c.execute(
             "DELETE FROM public.user_model3d WHERE owner_user_id=$1::uuid AND model_id=$2::uuid", owner, model))
+
+    # The twins that users keep of their own projects.
+    TWIN = "twin_id,name,site,project_ids,units,updated_at"
+
+    @staticmethod
+    def _twin(row):
+        return {"id": str(row["twin_id"]), "name": row["name"], "site": row["site"], "projects": list(row["project_ids"]),
+                "units": json.loads(row["units"]), "updatedAt": row["updated_at"].isoformat()}
+
+    async def own_twins(self, owner: str) -> list[dict]:
+        rows = await self._run(lambda c: c.fetch(
+            f"SELECT {self.TWIN} FROM public.user_twin3d WHERE owner_user_id=$1::uuid ORDER BY updated_at DESC", owner))
+        return [self._twin(row) for row in rows]
+
+    async def save_twin(self, owner: str, twin: str, name: str, site: str, projects: list[str], units: dict[str, int]) -> dict:
+        async def write(connection):
+            async with connection.transaction():
+                # A project shows one twin: the newest choice takes it from the user's others.
+                await connection.execute(
+                    "UPDATE public.user_twin3d SET project_ids=ARRAY(SELECT p FROM unnest(project_ids) p WHERE p<>ALL($3::text[])) "
+                    "WHERE owner_user_id=$1::uuid AND twin_id<>$2::uuid AND project_ids && $3::text[]", owner, twin, projects)
+                return await connection.fetchrow(
+                    "INSERT INTO public.user_twin3d(owner_user_id,twin_id,name,site,project_ids,units) "
+                    "VALUES($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb) ON CONFLICT(owner_user_id,twin_id) DO UPDATE SET "
+                    "name=excluded.name,site=excluded.site,project_ids=excluded.project_ids,units=excluded.units,updated_at=now() "
+                    f"RETURNING {self.TWIN}", owner, twin, name, site, projects, json.dumps(units))
+        return self._twin(await self._run(write))
+
+    async def remove_twin(self, owner: str, twin: str) -> None:
+        await self._run(lambda c: c.execute(
+            "DELETE FROM public.user_twin3d WHERE owner_user_id=$1::uuid AND twin_id=$2::uuid", owner, twin))
+
+    async def user_twins(self) -> list[dict]:
+        """For the admin page: which twins users made, without their devices."""
+        rows = await self._run(lambda c: c.fetch(
+            "SELECT name,site,user_name,updated_at FROM public.user_twin3d_overview()"))
+        return [{"name": row["name"], "site": row["site"], "user": row["user_name"], "updatedAt": row["updated_at"].isoformat()}
+                for row in rows]

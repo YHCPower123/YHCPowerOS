@@ -496,6 +496,58 @@ function gutter(p, w, d, y) {
     for (let i = 0, count = Math.max(2, Math.round(w / 12)); i < count; i++) { const x = -w / 2 + .35 + (w - .7) * i / (count - 1); p.rod('trim', [x, 0, side * (d / 2 + .1)], [x, y - .1, side * (d / 2 + .1)], .055, .055, 8); }
   }
 }
+/** Small parts for a building seen from near: rails, ventilators, walkways, ladders, lamps and pipes. */
+const extra = {
+  rail(p, [x0, z0], [x1, z1], y, h = 1) {
+    const length = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(length / 2));
+    for (let i = 0; i <= n; i++) p.rod('metal', [x0 + (x1 - x0) * i / n, y, z0 + (z1 - z0) * i / n], [x0 + (x1 - x0) * i / n, y + h, z0 + (z1 - z0) * i / n], .03, .03, 6);
+    for (const at of [.52, 1]) p.bar('metal', [x0, y + h * at, z0], [x1, y + h * at, z1], .045);
+  },
+  /** A ladder with a cage on a wall whose outside is +z. */
+  ladder(p, x, h) {
+    for (const s of [-1, 1]) p.box('metal', x + s * .24, 0, .22, .05, h + 1, .05);
+    for (let y = .3; y < h + .9; y += .32) p.box('metal', x, y, .22, .48, .03, .03);
+    for (let y = 2.4; y < h + .9; y += .8) for (let i = 0; i < 6; i++) { const at = k => [x + Math.cos(Math.PI * k / 6) * .36, y, .24 + Math.sin(Math.PI * k / 6) * .55]; p.bar('metal', at(i), at(i + 1), .03, .05); }
+    for (const k of [1.5, 3, 4.5]) p.bar('metal', [x + Math.cos(Math.PI * k / 6) * .36, 2.4, .24 + Math.sin(Math.PI * k / 6) * .55], [x + Math.cos(Math.PI * k / 6) * .36, h + .8, .24 + Math.sin(Math.PI * k / 6) * .55], .03);
+  },
+  louvre(p, x, y, w, h) { p.box('frame', x, y, .05, w + .14, h + .14, .1); p.box('dark', x, y + .07, .07, w, h, .08); for (let k = 0, n = Math.round(h / .13); k < n; k++) p.box('wall2', x, y + .09 + k * h / n, .11, w, .05, .05); },
+  lamp(p, x, y) { p.box('dark', x, y, .12, .08, .08, .24); p.box('lamp', x, y - .04, .3, .5, .07, .26); },
+  gableRoof(p, w, d, h, rise) {
+    const at = z => h + rise * (1 - Math.abs(z) / (d / 2)) + .13;
+    // A ventilator along the ridge, and a walkway with a rail beside it.
+    const long = w * .86, top = h + rise + .1;
+    p.box('wall2', 0, top - .15, 0, long, .75, 1.5); p.box('roof', 0, top + .6, 0, long + .5, .12, 2.3); p.box('trim', 0, top + .72, 0, long + .5, .07, .4);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) p.box('dark', 0, top + .06 + i * .13, s * .76, long - .3, .05, .03);
+    for (let i = 0, n = Math.round(long / 3); i <= n; i++) for (const s of [-1, 1]) p.box('wall2', -long / 2 + long * i / n, top - .1, s * .8, .12, .72, .08);
+    const cross = Math.min(1, w * .02);
+    for (const s of [-1, 1]) {
+      const z0 = s * (d / 2 - .4), z1 = s * 1.4, rows = 18;
+      for (let i = 0; i < rows; i++) { const z = z0 + (z1 - z0) * (i + .5) / rows; p.box('metal', 0, at(z) + .06, z, cross, .05, Math.abs(z1 - z0) / rows - .05); }
+      for (const e of [-1, 1]) for (let i = 0; i <= 5; i++) { const z = z0 + (z1 - z0) * i / 5; p.rod('metal', [e * cross / 2, at(z), z], [e * cross / 2, at(z) + .95, z], .025, .025, 6); if (i) { const b = z0 + (z1 - z0) * (i - 1) / 5; p.bar('metal', [e * cross / 2, at(b) + .95, b], [e * cross / 2, at(z) + .95, z], .04); } }
+      extra.rail(p, [-w / 2, s * (d / 2 + .1)], [w / 2, s * (d / 2 + .1)], h - .05, .85);
+      for (let i = 0, n = Math.max(2, Math.round(w / 9)); i < n; i++) { const x = (i + .5) * w / n - w / 2, y = at(1.7) - .1; if (Math.abs(x) < 1.4) continue; p.rod('metal', [x, y, s * 1.75], [x, y + .4, s * 1.75], .24, .24, 12); p.ball('metal', x, y + .56, s * 1.75, .34, .26); }
+    }
+  },
+  hallWalls(p, w, d, h, places, docks) {
+    walls(p, w, d, (length, side) => {
+      if (side === 0) for (const x of places) { extra.lamp(p, x + 2.5, docks ? h * .62 : Math.min(4.2, h * .62) + .9); p.box('white', x - 2.7, h * .5, .06, .6, .6, .04); p.box('blue', x - 2.7, h * .5 + .1, .09, .4, .4, .02); }
+      if (side % 2) { extra.louvre(p, -length * .28, h * .34, 1.8, 1.2); extra.louvre(p, length * .28, h * .34, 1.8, 1.2); }
+      if (side === 3) extra.ladder(p, length * .38, h);
+      if (side === 2) { extra.ladder(p, length * .42, h); for (let i = -1; i <= 1; i++) extra.louvre(p, i * length * .24, h * .32, 2.6, 1.4); }
+      // Conduit and pipe along the wall.
+      if (side !== 0) for (const [y, r, look] of [[h * .6, .09, 'metal'], [h * .57, .06, 'blue']]) { p.rod(look, [-length / 2 + .4, y, .24], [length / 2 - .4, y, .24], r, r, 8); for (let x = -length / 2 + 1; x < length / 2; x += 3) p.box('metal', x, y - .1, .14, .06, .24, .26); }
+    });
+  },
+  flatRoof(p, w, d, y) {
+    // Plant on the roof: chillers on frames, ducts, hatches and a mast.
+    const n = clamp(Math.floor(w / 7), 2, 6), z = d * .2;
+    for (let i = 0; i < n; i++) { const x = -w * .38 + i * w * .62 / (n - 1); for (const s of [-1, 1]) p.box('metal', x, y, z + s * .8, 2.4, .3, .12); unit(p, x, y + .28, z, 2.3, 1.35, 1.9); p.rod('dark', [x + .55, y + 1.75, z], [x + .55, y + 1.8, z], .42, .42, 16); }
+    p.box('metal', -w * .07, y + .55, -d * .04, w * .7, .5, .6); for (let x = -w * .4; x < w * .27; x += 2) p.box('concrete', x, y, -d * .04, .3, .56, .7);
+    for (let i = 0; i < n; i++) p.box('metal', -w * .38 + i * w * .62 / (n - 1), y + .55, d * .06, .5, .4, d * .2);
+    for (const x of [-w * .42, w * .44]) { p.box('white', x, y, -d * .32, 1.1, .5, 1.1); p.box('glass', x, y + .5, -d * .32, .95, .08, .95); }
+    p.rod('metal', [w * .28, y + 2.7, -d * .12], [w * .28, y + 6, -d * .12], .05, .02, 8); for (const at of [4.2, 5]) p.bar('metal', [w * .28 - .5, y + at, -d * .12], [w * .28 + .5, y + at, -d * .12], .03);
+  },
+};
 /** Rise of the roof of a hall, also used to lay modules on it. */
 export const hallRise = depth => Math.max(.5, depth / 2 * Math.tan(6 * Math.PI / 180));
 export const houseRise = depth => Math.max(1, depth / 2 * Math.tan(25 * Math.PI / 180));
@@ -523,10 +575,12 @@ function hall(p, [w, h, d], {roof = 'gable', doors, docks = false} = {}) {
     for (const y of [high, high + h * .13]) p.box('frame', 0, y - .03, .05, length - 2, .06, .06);
     p.box('trim', 0, h - .5, .04, length + .08, .515, .1);
   });
+  if (p.detail) extra.hallWalls(p, w, d, h, places, docks);
   if (roof === 'gable') {
     gable(p, w, d, h, p.rise ?? hallRise(d), {over: .25, pitch: .75});
     gutter(p, w, d, h);
-    for (let i = 0, n = p.bare ? 0 : Math.max(1, Math.floor(w / 14)); i < n; i++) { const x = (i + .5) * w / n - w / 2, y = h + hallRise(d); p.rod('metal', [x, y, 0], [x, y + .5, 0], .3, .3, 14); p.ball('metal', x, y + .68, 0, .44, .32); }
+    if (p.detail) extra.gableRoof(p, w, d, h, p.rise ?? hallRise(d));
+    for (let i = 0, n = p.bare || p.detail ? 0 : Math.max(1, Math.floor(w / 14)); i < n; i++) { const x = (i + .5) * w / n - w / 2, y = h + hallRise(d); p.rod('metal', [x, y, 0], [x, y + .5, 0], .3, .3, 14); p.ball('metal', x, y + .68, 0, .44, .32); }
   } else if (roof === 'shed') {
     const rise = p.rise ?? Math.max(.6, d * Math.tan(5 * Math.PI / 180)), angle = Math.atan2(rise, d);
     p.at([0, h + rise / 2 - (p.bare ? .2 : 0), 0], [angle, 0, 0], () => { p.box('roof', 0, 0, 0, w + .5, .14, d / Math.cos(angle) + .5); for (let x = -w / 2; x <= w / 2; x += .75) p.box('roof', x, .14, 0, .05, .05, d / Math.cos(angle) + .5); });
@@ -535,6 +589,7 @@ function hall(p, [w, h, d], {roof = 'gable', doors, docks = false} = {}) {
   } else {
     p.box('deck', 0, h - .04, 0, w - .3, .05, d - .3); parapet(p, w, d, h, .7);
     if (p.bare) return;
+    if (p.detail) extra.flatRoof(p, w, d, h);
     p.box('wall', -w / 2 + 3.4, h, -d / 2 + 2.6, 4, 2.6, 3); p.box('trim', -w / 2 + 3.4, h + 2.6, -d / 2 + 2.6, 4.3, .12, 3.3);
   }
 }
@@ -573,6 +628,13 @@ const buildings = {
     p.box('deck', 0, h - .04, 0, w - .3, .05, d - .3); parapet(p, w, d, h, .8);
     if (p.bare) return;
     p.box('wall', w * .28, h, -d * .12, Math.min(5, w * .22), 2.7, Math.min(4, d * .4)); p.box('trim', w * .28, h + 2.7, -d * .12, Math.min(5, w * .22) + .3, .12, Math.min(4, d * .4) + .3);
+    if (p.detail) {
+      extra.flatRoof(p, w, d, h);
+      // Fins between the floors, a ground floor behind columns, and steps.
+      walls(p, w, d, (length, side) => { for (let i = 0, n = Math.max(2, Math.round(length / 5.4)); i <= n; i++) { const x = -length / 2 + .35 + (length - .7) * i / n; if (side || Math.abs(x) > 3.2) p.box('wall2', x, .4, .2, .3, h - .3, .42); } });
+      p.at([0, 0, d / 2], 0, () => { p.box('white', 0, storey - .35, 2, 9, .28, 4.2); p.box('trim', 0, storey - .42, 2, 9.1, .08, 4.3); for (const s of [-1, 1]) p.rod('white', [s * 4, 0, 3.6], [s * 4, storey - .35, 3.6], .17, .17, 16); for (let i = 0; i < 3; i++) p.box('concrete', 0, 0, 2.4 - i * .35, 8.6, .07 * (i + 1), 4.6 - i * .1); });
+      return;
+    }
     for (let i = 0; i < clamp(Math.floor(w / 9), 1, 5); i++) unit(p, -w * .36 + i * 2.3, h + .05, -d * .22);
   },
   tower(p, [w, h, d], options) {
@@ -781,6 +843,38 @@ const yard = {
   tray(p, [w, h, d]) { for (const s of [-1, 1]) p.box('metal', 0, 0, s * d / 2, w, h, .025); for (let i = 0, n = Math.max(2, Math.round(w / .4)); i <= n; i++) p.box('metal', -w / 2 + w * i / n, 0, 0, .05, .03, d); },
   tank(p, [w, h, d]) { const r = Math.min(w, d) / 2; p.rod('concrete', [0, 0, 0], [0, .25, 0], r * 1.06, r * 1.06, 32); p.rod('white', [0, .25, 0], [0, h * .92, 0], r, r, 36); p.rod('white', [0, h * .92, 0], [0, h, 0], r, r * .15, 36); for (const y of [.4, .7]) p.rod('trim', [0, h * y, 0], [0, h * y + .08, 0], r + .02, r + .02, 36); for (let i = 0; i < h / .35; i++) p.box('metal', 0, i * .35 + .2, r + .14, .45, .03, .03); for (const s of [-1, 1]) p.box('metal', s * .24, .2, r + .14, .04, h * .92, .04); },
   camera(p, [w, h]) { p.box('concrete', 0, 0, 0, .4, .14, .4); p.rod('metal', [0, .1, 0], [0, h, 0], .06, .045, 10); p.bar('metal', [0, h - .15, 0], [w * .8, h - .15, 0], .04); p.box('white', w * .75, h - .36, .06, .13, .13, .34); p.box('dark', w * .75, h - .34, .24, .09, .09, .02); p.box('white', 0, h * .42, .1, .34, .44, .18); },
+  /** A cooling tower with a fan on top. */
+  cooler(p, [w, h, d]) {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) p.box('metal', x * (w / 2 - .12), 0, z * (d / 2 - .12), .14, h * .3, .14);
+    p.box('dark', 0, h * .16, 0, w - .2, h * .14, d - .2); p.box('wall2', 0, h * .3, 0, w, h * .52, d); p.box('trim', 0, h * .78, 0, w + .06, .1, d + .06);
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { p.box('dark', 0, h * .34 + i * h * .046, s * (d / 2 + .01), w - .4, .04, .04); p.box('dark', s * (w / 2 + .01), h * .34 + i * h * .046, 0, .04, .04, d - .4); }
+    const r = Math.min(w, d) * .4; p.rod('white', [0, h * .82, 0], [0, h, 0], r * 1.08, r, 28); p.rod('dark', [0, h * .985, 0], [0, h + .01, 0], r * .92, r * .92, 28);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; p.bar('metal', [0, h + .03, 0], [Math.cos(a) * r * .85, h + .03, Math.sin(a) * r * .85], .05, r * .22); } p.rod('white', [0, h, 0], [0, h + .1, 0], r * .2, r * .2, 14);
+  },
+  /** A standing gas tank. */
+  vessel(p, [w, h, d]) {
+    const r = Math.min(w, d) / 2 * .86; p.box('concrete', 0, 0, 0, w, .25, d); for (const a of [.6, 2.7, 4.8]) p.box('metal', Math.cos(a) * r * .8, .25, Math.sin(a) * r * .8, .14, h * .14, .14);
+    p.rod('white', [0, h * .18, 0], [0, h * .86, 0], r, r, 30); p.ball('white', 0, h * .86, 0, r, h * .08, r, 3); p.ball('white', 0, h * .18, 0, r, h * .07, r, 3); p.rod('blue', [0, h * .6, 0], [0, h * .66, 0], r + .015, r + .015, 30);
+    p.rod('metal', [0, h * .9, 0], [0, h, 0], .06, .06, 8); p.rod('metal', [r, h * .3, 0], [r + .3, h * .3, 0], .07, .07, 8); p.rod('metal', [r + .3, h * .3, 0], [r + .3, 0, 0], .07, .07, 8);
+  },
+  /** Pipes on a rack; they run along x. */
+  rack(p, [w, h, d]) {
+    for (let i = 0, n = Math.max(1, Math.round(w / 5)); i <= n; i++) { const x = -w / 2 + w * i / n; for (const s of [-1, 1]) { p.box('metal', x, 0, s * d / 2, .18, h, .18); p.box('concrete', x, 0, s * d / 2, .5, .18, .5); } for (const y of [h * .7, h - .15]) p.box('metal', x, y, 0, .14, .16, d + .3); if (i < n) for (const s of [-1, 1]) p.bar('metal', [x, h * .7, s * d / 2], [x + w / n, h - .1, s * d / 2], .06); }
+    for (const s of [-1, 1]) p.box('metal', 0, h - .12, s * d / 2, w, .12, .1);
+    [['white', .16], ['blue', .1], ['white', .12], ['green', .1]].forEach(([look, r], i) => p.rod(look, [-w / 2 - .3, h + .05 + r, (i - 1.5) * d * .22], [w / 2 + .3, h + .05 + r, (i - 1.5) * d * .22], r, r, 12));
+    for (const [i, r] of [.13, .1].entries()) p.rod(i ? 'yellow' : 'white', [-w / 2 - .3, h * .7 + .17 + r, (i - .5) * d * .4], [w / 2 + .3, h * .7 + .17 + r, (i - .5) * d * .4], r, r, 12);
+  },
+  /** A shipping container. */
+  container(p, [w, h, d]) {
+    p.box('body', 0, .12, 0, w, h - .12, d); for (let i = 0, n = Math.round(w / .3); i < n; i++) for (const s of [-1, 1]) p.box('body', -w / 2 + .15 + (w - .3) * (i + .5) / n, .3, s * d / 2, .13, h - .5, .06);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) p.box('metal', x * (w / 2 - .06), 0, z * (d / 2 - .06), .16, h + .02, .16);
+    for (const z of [-.6, -.25, .25, .6]) p.rod('metal', [w / 2 + .04, .3, z * d / 2], [w / 2 + .04, h - .2, z * d / 2], .025, .025, 6);
+  },
+  /** Goods on pallets. */
+  pallets(p, [w, h, d]) {
+    const n = Math.max(1, Math.round(w / 1.5)), rows = Math.max(1, Math.round(d / 1.4)), next = random(19);
+    for (let i = 0; i < n; i++) for (let k = 0; k < rows; k++) { const x = (i + .5) * w / n - w / 2, z = (k + .5) * d / rows - d / 2, tall = h * (.5 + next() * .5); p.box('timber', x, 0, z, 1.2, .14, 1); p.box(next() < .5 ? 'cargo' : 'sand', x, .14, z, 1.1, tall - .14, .92, 0, [.9 + next() * .1, .9 + next() * .1, .9]); p.box('metal', x, .14 + tall * .5, z, 1.12, .03, .94); }
+  },
   bollard(p, [w, h]) { p.rod('yellow', [0, 0, 0], [0, h, 0], w / 2, w / 2, 14); p.rod('dark', [0, h * .55, 0], [0, h * .72, 0], w / 2 + .004, w / 2 + .004, 14); },
 };
 
@@ -810,8 +904,13 @@ const LIST = [
   ['yd-fence', '围栏', YARD, [10, 1.9, .1], yard.fence], ['yd-wall', '围墙', YARD, [12, 2.3, .4], yard.wallFence], ['yd-gate', '伸缩大门', YARD, [8, 1.9, .8], yard.gate],
   ['yd-trench', '电缆沟盖板', YARD, [6, .12, .8], yard.trench], ['yd-tray', '梯式桥架', YARD, [6, .12, .4], yard.tray], ['yd-tank', '储水罐', YARD, [5, 6, 5], yard.tank], ['yd-camera', '监控立杆', YARD, [.8, 4, .4], yard.camera], ['yd-bollard', '防撞柱', YARD, [.2, .9, .2], yard.bollard],
 ];
+/** Equipment that only the twins use; it is not offered in the library. */
+const MORE = [
+  ['yd-cooler', '冷却塔', YARD, [3, 3.6, 3], yard.cooler], ['yd-vessel', '储气罐', YARD, [2, 5, 2], yard.vessel], ['yd-rack', '管廊', YARD, [30, 4.6, 2.2], yard.rack],
+  ['yd-container', '集装箱', YARD, [6.1, 2.6, 2.44], yard.container], ['yd-pallets', '货垛', YARD, [6, 1.7, 2.8], yard.pallets],
+];
 export const SITE_MODELS = LIST.map(([id, name, group, size]) => ({id, name, group, size}));
-const byId = new Map(LIST.map(item => [item[0], item]));
+const byId = new Map([...LIST, ...MORE].map(item => [item[0], item]));
 
 /** The building that fits what a picture or a person says: kind of building, its roof and what exactly it is. */
 export const BUILDING_STYLES = {
@@ -830,13 +929,14 @@ export const treeModel = type => type === 'conifer' ? 'pl-pine' : type === 'spre
  * @param T the Three.js library
  * @param id one of SITE_MODELS
  * @param options size [width, height, depth] in metres, colours by look (wall, roof, body, trim, window, door …), floors;
+ *   detail: with the small parts of roofs and walls, for pictures that show the building from near;
  *   for a roof that carries modules: bare (nothing stands on it), rise of the slope and height of the parapet
  */
-export function siteModel(T, id, {size, colors, bare, rise, parapet, ...options} = {}) {
+export function siteModel(T, id, {size, colors, bare, rise, parapet, detail, ...options} = {}) {
   const item = byId.get(id);
   if (!item) return null;
   const p = new Parts(T, colors), whole = item[3].map((value, axis) => size?.[axis] || value);
-  Object.assign(p, {bare, rise, parapet});
+  Object.assign(p, {bare, rise, parapet, detail});
   // The length of a car is given as its width, its front points to +z like everything else.
   item[4](p, whole, options);
   return p.build(item[1]);

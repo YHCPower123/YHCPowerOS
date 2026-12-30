@@ -41,6 +41,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"calculation-rules/ACCOUNT_ACCESS(/|$)", "OPERATIONS", "用户权限与云端项目"),
     (r"(calculation-rules/MODELS_3D|models-3d)(/|$)", "PRODUCTS", "3D 模型库"),
     (r"calculation-rules/SCENES_3D(/|$)", "PRODUCTS", "3D 场景"),
+    (r"(calculation-rules/TWINS_3D|twins-3d)(/|$)", "PRODUCTS", "孪生图"),
     (r"calculation-rules/VISUAL_3D(/|$)", "PRODUCTS", "AI 效果图"),
     (r"calculation-rules/DEVICE_TEMPLATES(/|$)", "OPERATIONS", "设备类型和模板"),
     (r"calculation-rules(/|$)", "RULES", "测算规则"),

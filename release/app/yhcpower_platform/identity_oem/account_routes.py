@@ -32,7 +32,7 @@ def is_account_consumer_request(request, *, local_checkout=False):
         or re.fullmatch(r'/api/v2/knowledge/member-assets/[a-f0-9]{64}/(?:metadata|content)/[A-Za-z0-9_./-]{1,200}',path)):
         return True
     if (method=='GET' and re.fullmatch(r'/api/v2/models-3d/interior/[0-9a-f]{32}',path)
-            or method in ('GET','PUT','DELETE') and re.fullmatch(r'/api/v2/account/models-3d(?:/'+uuid+r'(?:/file)?)?',path)):
+            or method in ('GET','PUT','DELETE') and re.fullmatch(r'/api/v2/account/(?:models-3d(?:/'+uuid+r'(?:/file)?)?|twins-3d(?:/'+uuid+r')?)',path)):
         return True
     if method=='POST' and re.fullmatch(r'/api/v2/knowledge/export/'+uuid+r'/(?:reserve|settle|cancel)',path):return True
     entries={('/api/v2/account/login','POST'),('/api/v2/account/activate','POST'),

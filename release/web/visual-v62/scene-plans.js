@@ -5,21 +5,21 @@ import * as T from 'three';
 const PI = Math.PI, HALF = PI / 2;
 const DAY = 'day', NIGHT = 'night', DUSK = 'dusk';
 const cars = ['#e8eaeb', '#2d3b47', '#8d9aa3', '#a83a32', '#2f6489', '#d9dcdd', '#3f6b5c'];
-const car = (site, id, at, turn, i = 0) => site.kit(id, at, turn, {colors: {body: cars[i % cars.length]}});
-const trees = (site, id, list, size) => list.forEach(([x, z], i) => site.kit(id, [x, z], i * 1.7 % 6, size ? {size: size.map(value => Math.round(value * (.88 + (i % 3) * .12) * 10) / 10)} : {}));
-const row = (n, from, step) => Array.from({length: n}, (_, i) => from + i * step);
-const line = (n, [x, z], [dx, dz]) => row(n, 0, 1).map(i => [x + dx * i, z + dz * i]);
+export const car = (site, id, at, turn, i = 0) => site.kit(id, at, turn, {colors: {body: cars[i % cars.length]}});
+export const trees = (site, id, list, size) => list.forEach(([x, z], i) => site.kit(id, [x, z], i * 1.7 % 6, size ? {size: size.map(value => Math.round(value * (.88 + (i % 3) * .12) * 10) / 10)} : {}));
+export const row = (n, from, step) => Array.from({length: n}, (_, i) => from + i * step);
+export const line = (n, [x, z], [dx, dz]) => row(n, 0, 1).map(i => [x + dx * i, z + dz * i]);
 /** A meter or distribution box on a wall, front to +z before it is turned. */
 const wallBox = (site, at, turn, [w, h, d] = [.5, .7, .2]) => site.draw(at, turn, p => { p.box('white', 0, 0, d / 2, w, h, d); p.box('metal', 0, .04, d + .005, w - .08, h - .08, .012); p.box('dark', w * .3, h * .45, d + .02, .03, .09, .02); p.box('window', -w * .12, h * .66, d + .015, w * .36, h * .16, .01); });
 /** Outdoor yard with a fence and one opening to the south. */
-function yard(site, [x, z], w, d, {look = 'rd-paving', gate = 5, h = 2} = {}) {
+export function yard(site, [x, z], w, d, {look = 'rd-paving', gate = 5, h = 2} = {}) {
   site.kit(look, [x, 0, z], 0, {size: [w, .08, d]});
   const side = (w - gate) / 2;
   site.kit('yd-fence', [x, z - d / 2], 0, {size: [w, h, .1]});
   for (const s of [-1, 1]) { site.kit('yd-fence', [x + s * w / 2, z], HALF, {size: [d, h, .1]}); if (side > .5) site.kit('yd-fence', [x + s * (gate + side) / 2, z + d / 2], 0, {size: [side, h, .1]}); }
 }
 /** Line from a tower: three wires to the point. */
-const overhead = (site, from, to, {flow = 'grid', gap = 1.1, sag = .04} = {}) => { for (const i of [-1, 0, 1]) site.wire('MV', [from[0] + i * gap, from[1], from[2]], [to[0] + i * Math.min(gap, .8), to[1], to[2]], {flow, sag}); };
+export const overhead = (site, from, to, {flow = 'grid', gap = 1.1, sag = .04} = {}) => { for (const i of [-1, 0, 1]) site.wire('MV', [from[0] + i * gap, from[1], from[2]], [to[0] + i * Math.min(gap, .8), to[1], to[2]], {flow, sag}); };
 
 /** The solar system of a house: array, inverter, meter and the line to the poles. */
 function household(site) {
@@ -134,7 +134,7 @@ const ciStorage = {
 };
 
 /** Roofed parking with chargers; returns where the cables enter. */
-function charging(site, [x, z], bays, {pv = true, chargers = 'DC-F-H-120', first = 0} = {}) {
+export function charging(site, [x, z], bays, {pv = true, chargers = 'DC-F-H-120', first = 0} = {}) {
   const w = bays * 5.4 + .6, d = 5.6, h = 3.6;
   site.kit('rd-parking', [x, 0, z + .4], 0, {size: [bays * 5.4, .08, 5.4]}).kit('bd-carport', [x, 0, z], 0, {size: [w, h, d]});
   if (pv) site.roof([x, h * .91 - Math.tan(Math.atan2(h * .18, d - .2)) * 2.4 + .2, z - 2.4], Math.floor((w - .3) / 1.154), 2, {tilt: Math.atan2(h * .18, d - .2) * 180 / PI, turn: PI, lift: .1});
@@ -202,7 +202,7 @@ function substation(site, [x, z], {flow = 'grid', width = 40, depth = 34, y} = {
   site.label('开关室', x - 9, base + 6.6, z + 5).label('主变压器', x - 6, base + 7.4, z - 7).label('升压站', x + 8, base + 11, z - 6);
 }
 
-const field = {
+export const field = {
   id: 'field', title: '集中式光伏电站', caption: '成片组件发电，升压后送进大电网', tall: 14, eye: [.62, .55, 1],
   facts: '画出其中一个发电单元：18 组支架，936 块组件，共 608 千瓦。组串逆变器挂在支架端头，箱变升到 35 千伏，再进升压站。',
   modes: [
@@ -314,7 +314,7 @@ const wind = {
 function toLine(x, z, [a, b], [c, d]) { const t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); return Math.hypot(x - a - t * (c - a), z - b - t * (d - b)); }
 
 /** An industrial park with its own network. The parts decide which microgrid it is. */
-function park(site, {wind: turbines = [], ev = false, diesel = false, centre = false, building = 'factory'} = {}) {
+export function park(site, {cabinets, bays, inverters = 3, wind: turbines = [], ev = false, diesel = false, centre = false, building = 'factory'} = {}) {
   site.ground(124, 92);
   site.kit('rd-street', [0, 0, 8], 0, {size: [124, .08, 7]}).kit('rd-straight', [10.5, 0, -19.6], HALF, {size: [46, .09, 6]});
   // Building with modules on both slopes.
@@ -325,25 +325,27 @@ function park(site, {wind: turbines = [], ev = false, diesel = false, centre = f
   for (const side of [0, 1]) for (const s of [-1, 1]) arrays.push(site.roof([bx + s * bw * .245, bh + .2 + rise * .06, bz + (side ? -1 : 1) * (bd / 2 - .8)], Math.floor(bw * .44 / 1.154), 4, {tilt: 6, turn: side ? PI : 0}));
   const wall = bx + bw / 2 + .06;
   site.draw([wall + .06, .9, bz], HALF, p => { for (const y of [.35, 1.25]) p.box('metal', 0, y, 0, 6.6, .07, .06); });
-  [-1.2, 0, 1.2].forEach(dz => site.device('INV-C-110', [wall + .3, 1.2, bz + dz * 1.5], HALF));
+  // Up to eight inverters beside each other.
+  const beside = row(inverters, -(inverters - 1) / 2, 1).map(k => k * Math.min(1.8, 14 / inverters));
+  beside.forEach(dz => site.device('INV-C-110', [wall + .3, 1.2, bz + dz], HALF));
   // Tray over the ridge end down to the inverters.
   site.channel([[wall - .5, bh + .5, bz + bd / 2 - 1], [wall - .5, bh + rise + .4, bz]], .5, 'tray').channel([[wall - .5, bh + .5, bz - bd / 2 + 1], [wall - .5, bh + rise + .4, bz]], .5, 'tray');
   site.draw([wall + .04, 2.4, bz], HALF, p => { for (const s of [-1, 1]) p.box('metal', s * .3, 0, 0, .05, bh - 1.6, .12); for (let y = .3; y < bh - 1.8; y += .5) p.box('metal', 0, y, 0, .6, .04, .05); });
-  [1, -1].forEach(s => [0, 1, 2].forEach(k => site.cable('DC', [[wall - 2.4, bh + .55, bz + s * (bd / 2 - 1.2)], [wall - .5, bh + .6, bz + s * (bd / 2 - 1.2)], [wall - .5, bh + rise + .55, bz + s * .3], [wall + .14, bh + rise + .3, bz + s * (.06 + k * .08)], [wall + .14, 2.6, bz + s * (.06 + k * .08)], [wall + .14, 2.45, bz + (k - 1) * 1.8 + s * .2], [wall + .3, 2.3, bz + (k - 1) * 1.8 + s * .2]], {flow: 'pv', lane: k - 1, space: .12, radius: .03, bend: .2})));
+  [1, -1].forEach(s => beside.forEach((dz, k) => site.cable('DC', [[wall - 2.4, bh + .55, bz + s * (bd / 2 - 1.2)], [wall - .5, bh + .6, bz + s * (bd / 2 - 1.2)], [wall - .5, bh + rise + .55, bz + s * .3], [wall + .14, bh + rise + .3, bz + s * (.06 + k * .24 / inverters)], [wall + .14, 2.6, bz + s * (.06 + k * .24 / inverters)], [wall + .14, 2.45, bz + dz + s * .2], [wall + .3, 2.3, bz + dz + s * .2]], {flow: 'pv', lane: k - (inverters - 1) / 2, space: Math.min(.12, .24 / inverters), radius: .03, bend: .2})));
   // Equipment yard south of the road.
   yard(site, [-24, 27], 56, 20, {gate: 7});
   const trunk = 18.4, room = [-4, 24.4];
   site.kit('bd-power-room', room, 0, {size: [13, 4.4, 7]}); site.label(centre ? '微电网配电房' : '配电房和并离网切换', room[0], 5.8, room[1]);
   site.channel([[-49, .08, trunk], [room[0] - 4, .08, trunk]], 1.1).channel([[room[0] - 4, .08, trunk], [room[0] + 4.6, .08, trunk]], 1.1);
   const enter = (x, lane = 0) => [[x + lane * .16, .16, trunk], [x + lane * .16, .2, room[1] - 3.6]];
-  const xs = row(centre ? 5 : 4, -46, 3.4);
+  const xs = row(cabinets ?? (centre ? 5 : 4), -46, 3.4);
   xs.forEach((x, i) => { site.draw([x, 22.6], 0, p => p.box('concrete', 0, 0, 0, 2.1, .25, 1.6)); site.device('ESS-C-261', [x, .25, 22.6]); site.cable('AC', [[x, .3, 22], [x, .16, trunk - .24 + i * .12], [room[0] - 4.3 + i * .14, .16, trunk - .24 + i * .12], [room[0] - 4.3 + i * .14, .2, room[1] - 3.5]], {flow: 'bat', buried: true, bend: .2}); });
   site.label('储能柜', xs[1] + 1.7, 3.3, 22.6);
   const ix = xs.at(-1) + 5; site.draw([ix, 22.6], 0, p => p.box('concrete', 0, 0, 0, 2.6, .25, 1.6)); site.device('INV-OFF-250', [ix, .25, 22.6]); site.label('离网变流器', ix, 3.9, 22.6);
   site.cable('AC', [[ix, .3, 22.1], [ix, .16, trunk + .36], [room[0] - 3.4, .16, trunk + .36], [room[0] - 3.4, .2, room[1] - 3.5]], {flow: 'form', buried: true, bend: .2});
   // Solar output: down the wall, under the road, into the trench.
   site.channel([[wall + .9, .06, bz + 2.6], [wall + .9, .06, 3.4]], .6);
-  [-1.2, 0, 1.2].forEach((dz, i) => site.cable('AC', [[wall + .3, 1.2, bz + dz * 1.5 + .2], [wall + .3, .2, bz + dz * 1.5 + .2], [wall + .9, .16, bz + dz * 1.5 + .2], [wall + .9, .16, 4], [wall + .9, .16, trunk], [wall + .9, .2, room[1] - 3.5]].map((point, k) => k > 1 ? [point[0] + (i - 1) * .14, point[1], point[2]] : point), {flow: 'pvac', buried: true, bend: .25}));
+  beside.forEach((dz, i) => site.cable('AC', [[wall + .3, 1.2, bz + dz + .2], [wall + .3, .2, bz + dz + .2], [wall + .9, .16, bz + dz + .2], [wall + .9, .16, 4], [wall + .9, .16, trunk], [wall + .9, .2, room[1] - 3.5]].map((point, k) => k > 1 ? [point[0] + (i - (inverters - 1) / 2) * .42 / inverters, point[1], point[2]] : point), {flow: 'pvac', buried: true, bend: .25}));
   // Supply of the building and of the offices.
   site.cable('AC', [[-6.6, .2, room[1] - 3.5], [-6.6, .16, 12.4], [-6.6, .16, -5.9]], {flow: 'load', buried: true, bend: .3});
   const office = [36, -21]; site.kit(centre ? 'bd-office' : building === 'factory' ? 'bd-office' : 'bd-school', office, 0, {size: centre ? [32, 18, 15] : building === 'factory' ? [30, 14.4, 13] : [36, 14.4, 12], ...(centre ? {floors: 5} : {}), colors: {wall: '#e7e8e6'}});
@@ -355,7 +357,7 @@ function park(site, {wind: turbines = [], ev = false, diesel = false, centre = f
   for (const lane of [-1, 1]) site.cable('AC', [[10, .3, 25], [9, .16, 25], [2.4, .2, 25]], {flow: 'grid', lane, space: .14, buried: true});
   site.kit('yd-pole', [20, 38], 0, {size: [2.4, 12, .4]}).kit('yd-pole', [54, 38], 0, {size: [2.4, 12, .4]}); overhead(site, [54, 11.7, 38], [20, 11.7, 38], {gap: 1.05, sag: .02}); overhead(site, [20, 11.7, 38], [14.4, 3.7, 25.6], {gap: 1.05}); site.label('公共电网', 20, 13.4, 38);
   if (ev) {
-    const at = [38, 24], ports = charging(site, at, centre ? 4 : 3); site.kit('rd-paving', [at[0], 0, 32.6], 0, {size: [28, .06, 10]}).kit('rd-paving', [54.6, 0, 21], 0, {size: [5, .06, 19]});
+    const at = [38, 24], ports = charging(site, at, bays ?? (centre ? 4 : 3)); site.kit('rd-paving', [at[0], 0, 32.6], 0, {size: [28, .06, 10]}).kit('rd-paving', [54.6, 0, 21], 0, {size: [5, .06, 19]});
     site.channel([[1.4, .08, 17.6], [at[0] + 10, .08, 17.6]], .7);
     ports.forEach(([x, y, z], i) => site.cable('AC', [[1.2 + i * .14, .2, room[1] - 3.5], [1.2 + i * .14, .16, 17.8 - i * .13], [x, .16, 17.8 - i * .13], [x, y + .04, z + .2]], {flow: 'evac', buried: true, bend: .25})); site.label('充电车位', at[0], 5, at[1]);
   } else site.kit('rd-parking', [40, 0, 18], 0, {size: [20, .08, 5.3]}), [0, 1, 3, 4, 6].forEach(i => car(site, i % 2 ? 'vh-suv' : 'vh-sedan', [31.25 + i * 2.5, .08, 18], PI, i));
