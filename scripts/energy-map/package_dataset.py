@@ -1,4 +1,4 @@
-"""Makes an upload for 总后台 → 新能源地图管理 → 导入数据 out of the public dataset of the Chinese grid (figshare 31569094, 2025 layers).
+"""Makes an upload for 总后台 → 电力地图管理 → 导入数据 out of the public dataset of the Chinese grid (figshare 31569094, 2025 layers).
 
     python package_dataset.py <folder with the shapefiles> <output folder>
 
@@ -89,7 +89,7 @@ def main(folder: Path, out: Path) -> None:
                         "x": whole(p["Longitude"]), "y": whole(p["Latitude"]), "startYear": year(p["Start_year"]), "licence": "PUBLIC"})
     out.mkdir(parents=True, exist_ok=True)
     data = json.dumps({"format": PACKAGE, "source": SOURCE, "sourceDate": "2025-04-30", "records": records}, ensure_ascii=False, separators=(",", ":")).encode()
-    target = out / "新能源地图-公开数据-2025.json.gz"
+    target = out / "电力地图-公开数据-2025.json.gz"
     target.write_bytes(gzip.compress(data, 9, mtime=0))
     print(dict(Counter(record["content"] for record in records)), f"{target.stat().st_size / 1e6:.1f} MB，展开 {len(data) / 1e6:.1f} MB")
     print("没有放进去：", dict(left_out))

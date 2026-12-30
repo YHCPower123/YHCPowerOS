@@ -35,7 +35,7 @@ MODULES: tuple[Module, ...] = (
     Module("price-library", "电价库", "资料库"),
     Module("knowledge", "知识库", "资料库"),
     Module("products", "产品库", "资料库"),
-    Module("energy-map", "新能源地图", "资料库"),
+    Module("energy-map", "电力地图", "资料库"),
     Module("climate-resource", "气候资源数据", "资料库", display_on_web=True),
     Module("esg-basic-data", "碳排放及ESG基础数据", "资料库", display_on_web=True),
     Module("iot-operations", "能碳管理", "能碳管理", display_on_web=True),

@@ -65,7 +65,7 @@ export const globalNavigation: ReadonlyArray<{ id: ScreenId; icon: string; label
   { id: "start", icon: "＋", label: "工作台" },
   { id: "library", icon: "▣", label: "项目库" },
   { id: "price-library", icon: "￥", label: "电价库" },
-  { id: "energy-map", icon: "◎", label: "新能源地图" },
+  { id: "energy-map", icon: "◎", label: "电力地图" },
   { id: "knowledge", icon: "⌕", label: "知识库" },
   { id: "products", icon: "◇", label: "产品库" },
   { id: "iot-operations", icon: "⌁", label: "能碳管理" },

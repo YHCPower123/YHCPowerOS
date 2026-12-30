@@ -1,6 +1,6 @@
 import { catalogFetch } from '../lib/acceptanceSession';
 
-/** 新能源地图: what the staff keep. Positions are whole thousandths of a degree. */
+/** 电力地图: what the staff keep. Positions are whole thousandths of a degree. */
 export type MapContent = 'LINE' | 'STATION' | 'PLANT' | 'STORAGE' | 'LOAD';
 type Names = Readonly<Record<string, string>>;
 export type MapNames = Readonly<{ contents: Names; kinds: Readonly<Record<MapContent, Names>>; statuses: Names; licences: Names; reliabilities: Names; figures: Names; categories: Names; tiers: readonly string[] }>;
@@ -73,7 +73,7 @@ export const energyMapApi = {
   async template(kind: 'points' | 'figures' | 'companies', title: string): Promise<void> {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await (await send(`/templates/${kind}`)).blob());
-    link.download = `新能源地图-${title}.xlsx`;
+    link.download = `电力地图-${title}.xlsx`;
     link.click();
     URL.revokeObjectURL(link.href);
   },

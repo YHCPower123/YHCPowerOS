@@ -1,4 +1,4 @@
-"""新能源地图: what may be entered, how uploads are compared, how the map is cut, and who gets which part."""
+"""电力地图: what may be entered, how uploads are compared, how the map is cut, and who gets which part."""
 import asyncio
 import gzip
 from io import BytesIO
@@ -154,7 +154,7 @@ def test_staff_enter_and_the_owner_publishes():
     for method, path in (("POST", "/publish"), ("PUT", "/settings")):
         assert refusal(staff, method, ADMIN + path) == "ADMIN_OWNER_REQUIRED"
     assert refusal(Person("2", "x", roles=("CONTENT",)), "PUT", ADMIN + "/items/3") == "ADMIN_ROLE_REQUIRED"
-    assert change("POST", ADMIN + "/publish")[:2] == ("新能源地图", "发布")
+    assert change("POST", ADMIN + "/publish")[:2] == ("电力地图", "发布")
     request = lambda method, path: type("R", (), {"method": method, "url": type("U", (), {"path": path})})
     for path in (PATH, PATH + "/files/totals", PATH + "/files/lines-370000", PATH + "/items/12"):
         assert is_account_consumer_request(request("GET", path)) and ENERGY_MAP.fullmatch(path) and not is_account_consumer_request(request("POST", path))

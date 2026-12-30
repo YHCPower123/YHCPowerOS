@@ -1,6 +1,7 @@
 /**
  * Provinces, cities and counties with their six-digit codes, and where provinces and cities lie.
  * It only knows centres and extents, no borders: a border may only come from the approved base map.
+ * Extents of counties are in counties.json, for the pages that need them (echarts-china-counties-js 1.0.2, MIT).
  * Names and codes: @vant/area-data 2.2.0; centres and extents worked out from cn-atlas 0.1.2 (both MIT).
  */
 /** West, south, east, north in degrees. */

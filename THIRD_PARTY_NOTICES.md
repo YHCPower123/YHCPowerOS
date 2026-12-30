@@ -9,6 +9,7 @@
 | three.js | `apps/desktop/frontend/public/visual-v62/vendor` | MIT，原文见该目录的 `LICENSE` |
 | meshoptimizer 解码器，Copyright (C) 2016-2026 Arseny Kapoulkine，JavaScript 版由 Jasper St. Pierre 编写 | `visual-v62/vendor/libs/meshopt-decoder.js`、`packages/ui-components/src/model3d/meshoptDecoder.js` | MIT |
 | 省、市、区县的名称和代码：@vant/area-data 2.2.0；省和市的中心点与范围：由 cn-atlas 0.1.2 算出 | `packages/ui-components/src/map/regions.json`，经整理，不含任何边界线 | MIT |
+| 区县的大致范围：由 echarts-china-counties-js 1.0.2 算出 | `packages/ui-components/src/map/counties.json`，只有每个区县的外框，不含任何边界线 | MIT |
 | GeoNames 地名坐标，<https://www.geonames.org/> | `apps/desktop/shared/government-seat-coordinates.v1.json`，经挑选和整理 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 meshoptimizer 的许可原文：

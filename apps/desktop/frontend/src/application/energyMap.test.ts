@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { accessTo, type AccountAccess } from './accountAccess';
-import { mapFault, openEnergyMap, readProvince, track, voltageColour } from './energyMap';
+import { mapFault, openEnergyMap, partOf, readProvince, track, voltageColour } from './energyMap';
 
 it('has no entry until the website opens the map', () => {
   expect(accessTo(null, 'energy-map').level).toBe('HIDE');
@@ -17,6 +17,9 @@ it('has one colour for each step of voltage', () => {
   expect(voltageColour(1000)).toBe(voltageColour(800));
   expect(new Set([1000, 750, 330, 220, 110].map(voltageColour)).size).toBe(5);
   expect(voltageColour(35)).toBe(voltageColour(110));
+  expect(partOf('STATION', 750)).toBe(partOf('STATION', 500));
+  expect(partOf('STATION', 500)).not.toBe(partOf('LINE', 500));
+  expect(partOf('WIND', 220)).toBe('WIND');
 });
 it('asks only for files that are open, once, and again after a failure', async () => {
   const invoke = vi.fn(async (_: string, { tail }: { tail: string }) => tail === '' ? { version: 1, view: 'FULL', need: null, files: { 'lines-370000': 'a' }, provinces: [] } : { lines: [] });

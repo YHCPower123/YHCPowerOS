@@ -2,30 +2,35 @@
 import { computed, inject, onMounted, ref, shallowReactive, shallowRef } from 'vue';
 import BaseMap from '../../../../../../packages/ui-components/src/map/BaseMap.vue';
 import RegionPath from '../../../../../../packages/ui-components/src/map/RegionPath.vue';
-import { below, country, isIn, loadRegions, pathTo, regionOf, seen } from '../../../../../../packages/ui-components/src/map/regions';
+import { below, country, isIn, loadRegions, pathTo, regionOf, seen, type Bounds } from '../../../../../../packages/ui-components/src/map/regions';
 import type { MapLayer, MapMark, MapView, Picked } from '../../../../../../packages/ui-components/src/map/types';
 import type { Point } from '../../../../../../packages/ui-components/src/map/coordinates';
-import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, openEnergyMap, reliabilityTitles, statusTitles, voltageColour, voltages,
-  type Company, type Detail, type GroupKey, type MapOverview, type Place, type Province, type Totals } from '../../application/energyMap';
+import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, openEnergyMap, partOf, reliabilityTitles, statusTitles, voltageColour, voltages,
+  type Company, type Detail, type MapOverview, type Place, type Province, type Totals } from '../../application/energyMap';
 import { mapSource, readMapSource } from '../../application/mapSource';
 import { membershipKey } from '../../application/membership';
-import HelpTip from '../../components/HelpTip.vue';
+import { parkNavigationHost } from '../tools/parkNavigation';
+import EnergyMapMenu, { type MenuGroup, type MenuItem } from './EnergyMapMenu.vue';
 
-/** 新能源地图. The country first; a province is only loaded when somebody goes there and may see it. */
+/** 电力地图. The country first; a province is only loaded when somebody goes there and may see it. */
 const props = defineProps<{ epoch: number | null }>();
 const emit = defineEmits<{ signIn: [] }>();
 const askMembership = inject(membershipKey, null);
 const map = openEnergyMap(props.epoch), near = 5.4, atOnce = 6;
 const overview = shallowRef<MapOverview>(), totals = shallowRef<Record<string, Totals>>({}), backbone = shallowRef<Awaited<ReturnType<typeof map.backbone>>>(null), companies = shallowRef<readonly Company[]>([]);
-const provinces = shallowReactive(new Map<string, Province>()), layersOf = new Map<string, MapLayer[]>();
+const provinces = shallowReactive(new Map<string, Province>());
+const host = inject(parkNavigationHost, null), hosted = !!host;
 const ready = ref(false), fault = ref(''), broken = ref(false), loading = ref(0), photo = ref(false);
-const region = ref(country), viewed = ref(country), zoom = ref(3), stage = ref<{ back: () => void }>(), target = shallowRef<Point | null>(null);
-const on = ref<Record<GroupKey, boolean>>({ grid: true, stations: true, plants: true, storage: true, loads: true, companies: true });
+const region = ref(country), viewed = ref(country), zoom = ref(3), stage = ref<{ back: () => void }>(), target = shallowRef<Point | Bounds | null>(null);
+/** What the sidebar leaves out: kinds and steps of voltage, and with `only` everything outside the region. */
+const off = shallowRef<ReadonlySet<string>>(new Set()), only = ref(false);
+let counties: Record<string, Bounds> = {};
 
 async function start() {
   fault.value = '';
   try {
-    await Promise.all([loadRegions(), readMapSource()]);
+    const [, , boxes] = await Promise.all([loadRegions(), readMapSource(), import('../../../../../../packages/ui-components/src/map/counties.json')]);
+    counties = boxes.default as unknown as Record<string, Bounds>;
     overview.value = await map.overview();
     [totals.value, backbone.value, companies.value] = await Promise.all([map.totals(), map.backbone(), map.companies()]);
     ready.value = true;
@@ -39,10 +44,9 @@ async function load(code: string) {
   try {
     const found = await map.province(code);
     if (found) {
-      layersOf.set(code, provinceLayers(code, found));
       provinces.set(code, found);
       // Provinces left long ago go, so that a long tour through the country stays quick.
-      if (provinces.size > 10) { const oldest = [...provinces.keys()].find(other => other !== code && !inSight.includes(other)); if (oldest) { provinces.delete(oldest); layersOf.delete(oldest); } }
+      if (provinces.size > 10) { const oldest = [...provinces.keys()].find(other => other !== code && !inSight.includes(other)); if (oldest) { provinces.delete(oldest); for (const id of [...made.keys()]) if (id.endsWith(oldest)) made.delete(id); } }
     }
   } catch (reason) { fault.value = mapFault(reason); } finally { loading.value--; }
 }
@@ -57,23 +61,45 @@ function moved(view: MapView) {
 }
 function go(code: string) {
   const same = region.value === code && !target.value;
-  target.value = null; region.value = viewed.value = code; chosen.value = null;
+  target.value = regionOf(code)?.level === 'county' ? counties[code] ?? null : null; region.value = viewed.value = code; chosen.value = null;
   const province = pathTo(code)[1]?.code;
   if (province) void load(province);
   if (same) stage.value?.back();
 }
 
-function provinceLayers(code: string, found: Province): MapLayer[] {
-  const of = (kinds: readonly string[]) => features(found.places.filter(row => kinds.includes(row.kind)).map(row => ({ id: String(row.no), colour: row.kind === 'STATION' ? voltageColour(row.kv) : kindColours[row.kind]!, at: row.at })));
-  return [{ id: `grid:${code}`, kind: 'line', data: found.lines, color: { of: 'colour' }, width: 1.8, minZoom: near },
-    ...groups.slice(1, 5).map(({ key, kinds }): MapLayer => ({ id: `${key}:${code}`, kind: 'point', data: of(kinds), color: { of: 'colour' }, width: key === 'stations' ? 8 : 10, minZoom: key === 'stations' ? 6.4 : near }))]
-    .filter(layer => layer.data.features.length) as MapLayer[];
+/** New data only when the answer changed: the map draws a layer again for every new object. */
+const made = new Map<string, { sign: string; from: unknown; data: MapLayer['data'] }>();
+function kept(id: string, from: unknown, sign: string, make: () => MapLayer['data']) {
+  const old = made.get(id);
+  if (old && old.sign === sign && old.from === from) return old.data;
+  const data = make();
+  made.set(id, { sign, from, data });
+  return data;
+}
+const lit = (kind: string) => (feature: MapLayer['data']['features'][number]) => !off.value.has(`${kind}:${feature.properties.colour}`);
+/** Lines carry no region: inside a city those are kept that touch its extent. */
+function touches(feature: MapLayer['data']['features'][number], box: Bounds) {
+  return (feature.geometry.coordinates as Point[]).some(([x, y]) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]);
 }
 /** The country keeps its backbone at every zoom where the province itself is not open. */
 const layers = computed<MapLayer[]>(() => {
-  const shown = (key: string) => !on.value[key.split(':')[0] as GroupKey], top = overview.value?.view === 'FULL' ? { maxZoom: near } : {};
-  return [...backbone.value ? [{ id: 'grid:country', kind: 'line', data: backbone.value.lines, color: { of: 'colour' }, width: 1.6, ...top }, { id: 'stations:country', kind: 'point', data: backbone.value.stations, color: { of: 'colour' }, width: 4, ...top }] as MapLayer[] : [],
-    ...[...provinces.keys()].flatMap(code => layersOf.get(code) ?? []), ...companyLayer.value ? [companyLayer.value] : []].map(layer => ({ ...layer, hidden: shown(layer.id) }));
+  const own = only.value && viewed.value !== country ? viewed.value : '', province = own && pathTo(own)[1]!.code, sign = [...off.value].sort().join() + '|' + own;
+  const box = own && own !== province ? counties[own] ?? seen(own)?.bounds : undefined, top = overview.value?.view === 'FULL' ? { maxZoom: near } : {}, all: MapLayer[] = [];
+  const put = (id: string, kind: 'line' | 'point', from: unknown, width: number, make: () => MapLayer['data'], more: Partial<MapLayer> = {}) => all.push({ id, kind, data: kept(id, from, sign, make), color: { of: 'colour' }, width, ...more } as MapLayer);
+  const some = (data: MapLayer['data'], keep: (feature: MapLayer['data']['features'][number]) => boolean): MapLayer['data'] => ({ ...data, features: data.features.filter(keep) });
+  if (backbone.value) {
+    const { lines, stations } = backbone.value;
+    put('grid:country', 'line', lines, 1.6, () => some(lines, lit('LINE')), top);
+    put('stations:country', 'point', stations, 4, () => some(stations, lit('STATION')), top);
+  }
+  for (const [code, found] of provinces) {
+    if (province && province !== code) continue;
+    put(`grid:${code}`, 'line', found, 1.8, () => some(found.lines, feature => lit('LINE')(feature) && (!box || touches(feature, box))), { minZoom: near });
+    for (const { key, kinds } of groups.slice(1, 5)) put(`${key}:${code}`, 'point', found, key === 'stations' ? 8 : 10, () => features(found.places.filter(row => (kinds as readonly string[]).includes(row.kind) && !off.value.has(partOf(row.kind, row.kv)) && (!own || isIn(row.region, own)))
+      .map(row => ({ id: String(row.no), colour: row.kind === 'STATION' ? voltageColour(row.kv) : kindColours[row.kind]!, at: row.at }))), { minZoom: key === 'stations' ? 6.4 : near });
+  }
+  if (companyLayer.value) all.push({ ...companyLayer.value, hidden: off.value.has('COMPANY') });
+  return all;
 });
 /** A company is only known by its county; those of one city stand around its middle. */
 const spotOf = (row: Company, i: number): Point => { const [x, y] = seen(row.region)?.center ?? [0, 0]; return i ? [x + .05 * Math.sqrt(i) * Math.cos(i * 2.4), y + .04 * Math.sqrt(i) * Math.sin(i * 2.4)] : [x, y]; };
@@ -128,12 +154,11 @@ const found = computed(() => {
   const firms = companies.value.filter(row => row.name.includes(text) || row.products.includes(text)).slice(0, 5).map(row => ({ key: row.id, title: row.name, type: '产业链公司', act: () => { target.value = null; go(pathTo(row.region).filter(part => part.bounds).at(-1)!.code); showCompany(row); } }));
   return [...areas, ...things, ...firms];
 });
-function choose(row: { act: () => void }) { words.value = ''; row.act(); }
 
 /** The figures beside the map: the country, or the province or city in sight. */
 const here = computed(() => regionOf(viewed.value) ?? regionOf(country)!), provinceCode = computed(() => ready.value ? pathTo(viewed.value)[1]?.code ?? '' : '');
 const locked = computed(() => !!provinceCode.value && !opened.value.has(provinceCode.value) && !!overview.value?.need);
-const inCity = computed(() => here.value.level === 'city' && provinces.has(provinceCode.value));
+const inCity = computed(() => (here.value.level === 'city' || here.value.level === 'county') && provinces.has(provinceCode.value));
 const counts = computed(() => {
   const all = provinceCode.value ? [totals.value[provinceCode.value]] : Object.values(totals.value), kinds: Record<string, number> = {}, stations: Record<string, number> = {}, lines: Record<string, number> = {};
   if (inCity.value) for (const row of provinces.get(provinceCode.value)!.places) { if (!isIn(row.region, viewed.value)) continue; if (row.kind === 'STATION') stations[row.kv] = (stations[row.kv] ?? 0) + 1; else kinds[row.kind] = (kinds[row.kind] ?? 0) + 1; }
@@ -143,15 +168,43 @@ const counts = computed(() => {
 });
 /** The steps of voltage, as they are coloured on the map. */
 const unplaced = computed(() => inCity.value ? provinces.get(provinceCode.value)!.places.filter(row => row.region === provinceCode.value).length : 0);
-const byVoltage = (values: Record<string, number>) => { const steps = new Map<string, number>(); for (const [kv, n] of Object.entries(values)) { const colour = voltageColour(Number(kv)); steps.set(colour, (steps.get(colour) ?? 0) + n); }
-  return voltages.filter(([, colour]) => steps.has(colour)).map(([, colour, title]) => ({ colour, title, n: steps.get(colour)! })); };
+const menu = computed<MenuGroup[]>(() => groups.flatMap((group): MenuGroup[] => {
+  const { kinds, stations, lines } = counts.value, isGrid = group.key === 'grid' || group.key === 'stations', unit = group.key === 'grid' ? '条' : group.key === 'stations' ? '座' : group.key === 'companies' ? '家' : '个';
+  // A city still has its lines, only nobody counted them; then the steps of the whole province stand without a number.
+  const byStep = new Map<string, number>(), from = group.key === 'grid' && inCity.value ? totals.value[provinceCode.value]?.lines ?? {} : group.key === 'grid' ? lines : stations;
+  if (isGrid) for (const [kv, n] of Object.entries(from)) { const colour = voltageColour(Number(kv)); byStep.set(colour, (byStep.get(colour) ?? 0) + n); }
+  const rows = isGrid ? voltages.filter(([, colour]) => byStep.has(colour)).map(([, colour, title]) => ({ key: `${group.kinds[0]}:${colour}`, title, colour, n: group.key === 'grid' && inCity.value ? null : byStep.get(colour)!, line: group.key === 'grid' }))
+    : group.kinds.filter(kind => kinds[kind]).map(kind => ({ key: kind as string, title: kindTitles[kind]!, colour: kindColours[kind]!, n: kinds[kind]!, line: false }));
+  return [{ key: group.key, title: group.title, unit, rows }];
+}));
+/** The regions below, with how much is known in each. */
+const regionsBelow = computed(() => {
+  if (!ready.value) return [];
+  const level = here.value.level === 'county' ? here.value.parent : here.value.code, count = new Map<string, number>(), found = provinces.get(provinceCode.value);
+  if (level === country) for (const [code, row] of Object.entries(totals.value)) count.set(code, sum(row.stations) + sum(row.kinds));
+  else if (found) for (const row of found.places) { const part = pathTo(row.region).find(step => step.parent === level); if (part) count.set(part.code, (count.get(part.code) ?? 0) + 1); }
+  return below(level).filter(row => row.level === 'county' ? count.has(row.code) || counties[row.code] : row.bounds).map(row => ({ code: row.code, name: row.name, n: count.get(row.code) ?? 0, tag: overview.value?.view === 'BACKBONE' && opened.value.has(row.code) ? '示例' : '' }));
+});
+/** What one line of the menu stands for, one by one. Lines have no names, and a country has too many of everything. */
+function itemsOf(key: string): MenuItem[] | null {
+  if (key === 'COMPANY') return companies.value.filter(row => isIn(row.region, viewed.value)).map(row => ({ id: row.id, title: row.name, note: seen(row.region)?.name ?? '' }));
+  const found = provinces.get(provinceCode.value);
+  if (key.startsWith('LINE') || !found) return null;
+  return found.places.filter(row => partOf(row.kind, row.kv) === key && isIn(row.region, viewed.value)).sort((a, b) => Number(!a.name) - Number(!b.name))
+    .map(row => ({ id: String(row.no), title: row.name || '没有公开名称', note: row.region === provinceCode.value ? '' : regionOf(row.region)?.name ?? '' }));
+}
+function show(id: string) {
+  const firm = companies.value.find(row => row.id === id), place = firm ? undefined : provinces.get(provinceCode.value)?.places.find(row => String(row.no) === id);
+  if (firm) { target.value = seen(firm.region)?.bounds ?? null; showCompany(firm); }
+  else if (place) { target.value = place.at as Point; void open(place.no); }
+}
+function toggle(keys: readonly string[], shown: boolean) { const next = new Set(off.value); for (const key of keys) if (shown) next.delete(key); else next.add(key); off.value = next; }
 const figures = computed(() => {
   const own = inCity.value ? provinces.get(provinceCode.value)!.figures[viewed.value] : provinceCode.value ? totals.value[provinceCode.value]?.figures : undefined;
   const rows = Object.entries(own ?? {}).flatMap(([key, [value, date]]) => { const known = figureTitles[key]; return known ? [{ title: known[0], value: `${(value / known[2]).toLocaleString('zh-CN', { maximumFractionDigits: 1 })} ${known[1]}`, date }] : []; });
   const use = own?.HOME_USE_KWH, people = own?.POPULATION;
   return use && people?.[0] ? [...rows, { title: '人均居民用电', value: `${Math.round(use[0] / people[0]).toLocaleString('zh-CN')} kWh`, date: use[1] }] : rows;
 });
-const present = computed(() => groups.filter(group => group.key === 'grid' ? sum(counts.value.lines) || backbone.value : group.key === 'stations' ? sum(counts.value.stations) || backbone.value : group.kinds.some(kind => Object.values(totals.value).some(row => row.kinds[kind]))));
 function more() {
   if (overview.value?.need === 'REGISTERED') emit('signIn');
   else askMembership?.({ feature: '各省详细电网和电站', team: overview.value?.need === 'TEAM_OEM' });
@@ -162,54 +215,37 @@ const example = computed(() => regionOf(overview.value?.example)?.name);
 <template>
   <section class="energy-map" data-energy-map data-web-allow>
     <p v-if="fault && !ready" class="empty" role="alert">{{ fault }} <button type="button" @click="start">重试</button></p>
-    <p v-else-if="!ready" class="empty" role="status">正在打开新能源地图…</p>
+    <p v-else-if="!ready" class="empty" role="status">正在打开电力地图…</p>
     <p v-else-if="!overview!.version" class="empty" role="status">地图内容还没有发布。</p>
     <template v-else>
       <div class="picture">
-        <BaseMap :key="mapSource && !broken ? 'map' : 'plain'" ref="stage" :source="broken ? null : mapSource" :look="photo ? 'photo' : 'plan'" :region="region" :fit="target" :zoom="12" :layers="layers" :marks="marks" :max-zoom="13" :inset="[56, 0, 0, 0]" label="新能源地图" @view="moved" @pick="pick" @press="chosen = null" @failed="broken = true">
+        <BaseMap :key="mapSource && !broken ? 'map' : 'plain'" ref="stage" :source="broken ? null : mapSource" :look="photo ? 'photo' : 'plan'" :region="region" :fit="target" :zoom="12" :layers="layers" :marks="marks" :max-zoom="13" :inset="[48, 0, 0, 0]" label="电力地图" @view="moved" @pick="pick" @press="chosen = null" @failed="broken = true">
           <template #mark="{ mark }"><i v-if="!mark.code" class="spot" /><button v-else type="button" class="name" :class="{ plain: !mark.value }" @click="go(mark.code)">{{ mark.name }}<b v-if="mark.value">{{ mark.value }}</b></button></template>
-          <template #legend>
-            <button v-if="mapSource && !broken" type="button" class="look" @click="photo = !photo">{{ photo ? '看地图' : '看卫星影像' }}</button>
-          </template>
+          <template #legend><button v-if="mapSource && !broken" type="button" class="look" @click="photo = !photo">{{ photo ? '看地图' : '看卫星影像' }}</button></template>
         </BaseMap>
-        <div class="bar"><RegionPath :region="viewed" @go="go" />
-          <div class="find"><input v-model="words" type="search" maxlength="40" aria-label="查找地区、电站或公司" placeholder="查找地区、电站或公司">
-            <ul v-if="found.length"><li v-for="row in found" :key="row.key"><button type="button" @click="choose(row)">{{ row.title }}<small>{{ row.type }}</small></button></li></ul>
-            <p v-else-if="words.trim().length > 1">没有找到。先选择一个省，再查找省内的电站。</p></div></div>
-        <p v-if="loading || fault" class="busy" role="status">{{ loading ? '正在加载这个省…' : fault }}</p>
-      </div>
-      <aside aria-label="地图内容">
-        <h2>{{ here.name }}<HelpTip label="数据说明">位置为大致位置，只供了解情况和初步选址参考，不能用于施工和接入设计。接入条件以电网企业的批复为准。线路走向来自 OpenStreetMap 贡献者（ODbL 许可），站点和电站主要来自公开的全国输电网数据集，部分资料不完整。{{ mapSource ? '' : '底图正在申请，现在只显示各省名称和电网。' }}</HelpTip></h2>
+        <div class="bar"><RegionPath :region="viewed" @go="go" /></div>
         <div v-if="chosen" class="chosen" data-chosen><header><strong>{{ chosen.title }}</strong><button type="button" aria-label="关闭详情" @click="chosen = null">×</button></header><small v-if="chosen.type">{{ chosen.type }}</small>
           <dl v-if="chosen.rows.length"><div v-for="[key, value] in chosen.rows" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></div></dl>
           <p v-if="chosen.link"><a :href="chosen.link" target="_blank" rel="noopener noreferrer">打开官网</a></p><p v-if="chosen.note" class="soft">{{ chosen.note }}</p></div>
+        <p v-if="loading || fault" class="busy" role="status">{{ loading ? '正在加载这个省…' : fault }}</p>
+      </div>
+      <Teleport v-if="host || !hosted" :to="host ?? undefined" :disabled="!hosted"><EnergyMapMenu v-model:words="words" v-model:only="only" :here="here" :up="regionOf(here.parent)" :below="regionsBelow" :groups="menu" :off="off" :figures="figures" :unplaced="unplaced" :found="found" :items-of="itemsOf"
+        :can-hide="overview!.view !== 'TOTALS'" :detailed="provinces.has(provinceCode)" :loading="!!loading" :no-base="!mapSource" @go="go" @toggle="toggle" @show="show">
         <div v-if="locked" class="locked" data-locked><p v-if="overview!.need === 'REGISTERED'">登录后可以查看全国主干电网{{ example ? `和${example}的完整示例` : '' }}。</p>
-          <p v-else>{{ here.name }}的 220 kV 电网、电站和储能，开通 OEM 后可以查看。<template v-if="opened.size && example">可以先看<button type="button" class="word" @click="go(overview!.example!)">{{ example }}</button>的完整示例。</template></p>
+          <p v-else>{{ regionOf(provinceCode)?.name }}的 220 kV 电网、电站和储能，开通 OEM 后可以查看。<template v-if="opened.size && example">可以先看<button type="button" class="word" @click="go(overview!.example!)">{{ example }}</button>的完整示例。</template></p>
           <button type="button" class="primary" @click="more">{{ overview!.need === 'REGISTERED' ? '微信登录' : '查看开通方式' }}</button></div>
-        <section v-for="group in present" :key="group.key" :data-group="group.key"><label><input v-if="overview!.view !== 'TOTALS'" v-model="on[group.key]" type="checkbox">{{ group.title }}</label>
-          <ul v-if="group.key === 'grid'"><li v-for="{ colour, title, n } in byVoltage(counts.lines)" :key="title"><span><i class="line" :style="{ background: colour }" />{{ title }}</span><b>{{ n.toLocaleString('zh-CN') }} 条</b></li></ul>
-          <ul v-else-if="group.key === 'stations'"><li v-for="{ colour, title, n } in byVoltage(counts.stations)" :key="title"><span><i :style="{ background: colour }" />{{ title }}</span><b>{{ n.toLocaleString('zh-CN') }} 座</b></li></ul>
-          <ul v-else><li v-for="kind in group.kinds.filter(key => counts.kinds[key])" :key="kind"><span><i :style="{ background: kindColours[kind] }" />{{ kindTitles[kind] }}</span><b>{{ counts.kinds[kind]!.toLocaleString('zh-CN') }} {{ kind === 'COMPANY' ? '家' : '个' }}</b></li></ul></section>
-        <p v-if="unplaced" class="soft" data-unplaced>全省还有 {{ unplaced.toLocaleString('zh-CN') }} 处内容只标明了所在省，没有计入本市。</p>
-        <section v-if="figures.length" data-figures><strong>地区合计</strong><ul><li v-for="row in figures" :key="row.title" :title="`资料日期 ${row.date}`"><span>{{ row.title }}</span><b>{{ row.value }}</b></li></ul></section>
-      </aside>
+      </EnergyMapMenu></Teleport>
     </template>
   </section>
 </template>
 
 <style scoped>
-.energy-map { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; height: calc(100dvh - 8.5rem); min-height: 30rem; overflow: hidden; color: #16263a; background: #fff; border: 1px solid #dbe5ee; border-radius: 12px; }
-.empty { grid-column: 1 / -1; place-self: center; color: #566f86; }
+.energy-map { display: grid; height: calc(100dvh - 8.5rem); min-height: 30rem; overflow: hidden; color: #16263a; background: #fff; border: 1px solid #dbe5ee; border-radius: 12px; }
+.empty { place-self: center; color: #566f86; }
 .picture { position: relative; min-width: 0; }
 button { font: inherit; cursor: pointer; }
 .bar { position: absolute; z-index: 4; left: 12px; right: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; pointer-events: none; }
 .bar > * { pointer-events: auto; padding: 5px 12px; background: #fffffff5; border-radius: 8px; box-shadow: 0 3px 12px #1b365d1f; }
-.find { position: relative; padding: 4px 8px; }
-.find input { width: 15rem; padding: 3px 6px; font: inherit; font-size: 14px; border: 0; outline-offset: 2px; }
-.find ul, .find p { position: absolute; right: 0; top: calc(100% + 6px); width: 20rem; max-height: 22rem; margin: 0; padding: 6px; overflow: auto; list-style: none; background: #fff; border-radius: 8px; box-shadow: 0 6px 20px #1b365d2e; }
-.find p { padding: 10px 14px; font-size: 13px; color: #566f86; }
-.find li button { display: flex; gap: 8px; justify-content: space-between; width: 100%; padding: 7px 8px; font-size: 14px; text-align: left; background: none; border: 0; border-radius: 6px; }
-.find li button:hover { background: #e8f2fc; }
 small { flex: none; font-size: 12px; color: #6b8196; }
 .busy { position: absolute; z-index: 3; left: 12px; bottom: 12px; margin: 0; padding: 4px 12px; font-size: 13px; background: #fffffff2; border-radius: 8px; }
 .spot { position: absolute; width: 26px; height: 26px; translate: -50% -50%; pointer-events: none; border: 3px solid #0d64b8; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; }
@@ -219,17 +255,8 @@ small { flex: none; font-size: 12px; color: #6b8196; }
 .name b { display: block; font-size: 12px; font-weight: 500; }
 .name:hover { color: #0d64b8; }
 .look { padding: 4px 12px; font-size: 13px; color: #0d64b8; background: #fffffff2; border: 1px solid #c9dbee; border-radius: 8px; }
-aside { padding: 14px 16px; overflow: auto; border-left: 1px solid #dbe5ee; }
-h2 { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 18px; }
-aside section { padding: 8px 0; border-top: 1px solid #e6edf4; }
-aside label { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; cursor: pointer; }
-aside section > strong { font-size: 14px; }
-aside ul { margin: 4px 0 0; padding: 0; font-size: 13px; list-style: none; }
-aside section li { display: flex; gap: 8px; justify-content: space-between; padding: 2px 0 2px 22px; }
-aside section li i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
-aside section li i.line { width: 16px; height: 3px; vertical-align: middle; border-radius: 2px; }
-aside b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chosen, .locked { margin: 0 0 12px; padding: 10px 12px; font-size: 13px; background: #f3f8fd; border-radius: 8px; }
+.chosen { position: absolute; z-index: 4; right: 12px; top: 12px; width: 18rem; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow: auto; padding: 12px 14px; font-size: 13px; background: #fff; border-radius: 10px; box-shadow: 0 6px 20px #1b365d2e; }
+.locked { margin: 0 0 10px; padding: 10px 12px; font-size: 13px; background: #fff7e6; border-radius: 10px; }
 .chosen header { display: flex; gap: 8px; justify-content: space-between; font-size: 15px; overflow-wrap: anywhere; }
 .chosen header button { height: 24px; padding: 0 6px; background: none; border: 0; }
 .chosen dl { margin: 6px 0 0; }
@@ -241,5 +268,4 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .locked p { margin: 0 0 8px; }
 .word { padding: 0 2px; color: #0d64b8; background: none; border: 0; }
 .primary { padding: 6px 14px; color: #fff; background: #0d64b8; border: 0; border-radius: 8px; }
-@media (max-width: 60rem) { .energy-map { grid-template-columns: 1fr; grid-template-rows: minmax(22rem, 3fr) minmax(12rem, 2fr); height: auto; }.picture { min-height: 22rem; }aside { border-left: 0; border-top: 1px solid #dbe5ee; } }
 </style>

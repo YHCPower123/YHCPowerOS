@@ -13,7 +13,7 @@ export const defaultOrder: readonly ScreenId[] = globalNavigation.filter(adjusta
 const shortcuts: Record<Tool["id"], [string, string]> = {
   "rooftop-visual":["3D资产","▱"], recognition:["账单识别","▤"], optimization:["寻优分析","↗"],
   iot:["能碳管理","⌁"], finance:["财务测算","¥"], coupling:["耦合测算","∞"], esg:["碳与ESG","◉"],
-  "energy-map":["能源地图","◎"], climate:["气候资源","☀"], price:["电价库","￥"], load:["负荷模拟","∿"], scene:["应用场景","▦"],
+  "energy-map":["电力地图","◎"], climate:["气候资源","☀"], price:["电价库","￥"], load:["负荷模拟","∿"], scene:["应用场景","▦"],
   pv:["光伏仿真","☼"], storage:["储能仿真","▥"], wind:["风电仿真","✧"], charging:["充电仿真","ϟ"],
   diesel:["柴油仿真","⚙"], cable:["线损仿真","⌇"], proposal:["方案模板","▧"], company:["企业名片","▣"],
 };

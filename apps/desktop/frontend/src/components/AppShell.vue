@@ -109,7 +109,7 @@ provide(parkNavigationHost, parkSidebar);
 const energyPage = computed(() => props.screen === "iot-operations");
 const normalOpen = ref(true), parkOpen = ref(true);
 const sidebarOpen = computed({
-  get: () => props.screen !== 'energy-map' && (energyPage.value ? parkOpen : normalOpen).value,
+  get: () => (energyPage.value ? parkOpen : normalOpen).value,
   set: (open: boolean) => { (energyPage.value ? parkOpen : normalOpen).value = open; }
 });
 const parkContact = ref<InstanceType<typeof PlatformContactDialog> | null>(null);
@@ -243,7 +243,7 @@ async function selectPriceCountry(event: Event) {
             <button type="button" data-mode="expert" aria-label="技术专家模式" :aria-pressed="mode === 'expert'" @click="emit('mode-change', 'expert')"><span>技术</span>专家<span>模式</span></button>
           </div>
           <button type="button" class="approved-mobile-projects" @click="navigate('library')">项目库</button>
-          <button v-if="screen !== 'energy-map'" type="button" class="approved-sidebar-toggle" :aria-expanded="sidebarOpen"
+          <button type="button" class="approved-sidebar-toggle" :aria-expanded="sidebarOpen"
             :aria-label="sidebarOpen ? '隐藏侧栏' : '展开侧栏'" :title="sidebarOpen ? '隐藏侧栏' : '展开侧栏'"
             aria-controls="approved-context-sidebar" @click="sidebarOpen = !sidebarOpen">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -302,7 +302,7 @@ async function selectPriceCountry(event: Event) {
 
     <aside v-if="!inSettings && sidebarOpen" id="approved-context-sidebar" class="approved-context-sidebar" :aria-label="`${sidebarTitle}侧栏`">
       <header><h2 :title="sidebarTitle">{{ sidebarTitle }}</h2></header>
-      <div v-if="energyPage" ref="parkSidebar" class="approved-side-scroll" data-park-directory />
+      <div v-if="energyPage || screen === 'energy-map'" ref="parkSidebar" class="approved-side-scroll" data-park-directory />
       <nav v-if="onAssets" class="price-region-list" aria-label="3D资产" data-assets-navigation>
         <button v-for="page in assetPages" :key="page" type="button" :aria-pressed="screen === page" :aria-current="screen === page ? 'page' : undefined" :data-asset-page="page" @click="navigate(page)">{{ screenLabel(page) }}</button>
       </nav>

@@ -430,7 +430,7 @@ impl AccountAccess {
   let result=self.request(&client,reqwest::Method::GET,&format!("{POWER_LEDGER}{tail}"),None,&[]);
   self.with_lease(epoch,&owner,||result)
  }
- /// 新能源地图 as far as this account may see it.
+ /// 电力地图 as far as this account may see it.
  fn energy_map(&self,epoch:u64,tail:&str)->Result<Value,String>{
   let(current,owner,client)=self.lease()?;
   if current!=epoch{return Err("ACCOUNT_STALE_OPERATION".into());}

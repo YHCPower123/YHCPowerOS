@@ -28,7 +28,7 @@ export const configSections: readonly ConfigSection[] = [
     { name: 'signName', label: '短信签名' }, { name: 'templateCode', label: '模板编号' }] },
   { group: 'login', key: 'filing', title: '网站备案号', icon: 'proposal', use: '显示在网页端、产品介绍页和下载页的最下面，点击打开工信部备案网站。', where: '域名备案通过后的短信或邮件，或者工信部备案网站 beian.miit.gov.cn 的“ICP备案查询”。服务器不在中国大陆的，不用填写。', fields: [
     { name: 'number', label: 'ICP备案号', hint: '填网站的备案号，例如 京ICP备12345678号-1' }] },
-  { group: 'files', key: 'map', title: '地图', icon: 'geo', use: '数据大屏和新能源地图的底图，使用国家的天地图。不填写时，大屏显示 3D 图，不显示地图。', where: '天地图网站的“开发资源”，用单位名义注册并认证后，在控制台新建应用，类型选“浏览器端”。桌面端没有固定网址，新建时域名白名单请留空。',
+  { group: 'files', key: 'map', title: '地图', icon: 'geo', use: '数据大屏和电力地图的底图，使用国家的天地图。不填写时，大屏显示 3D 图，不显示地图。', where: '天地图网站的“开发资源”，用单位名义注册并认证后，在控制台新建应用，类型选“浏览器端”。桌面端没有固定网址，新建时域名白名单请留空。',
     link: { text: '打开天地图', address: 'https://www.tianditu.gov.cn' }, fields: [
       { name: 'key', label: '应用密钥（tk）', hint: '32 个字符，由数字和小写字母组成' },
       { name: 'approval', label: '审图号', hint: '在天地图网站的页面最下面，例如 GS(2024)1234号。会和地图一起显示，这是法规要求' }] },

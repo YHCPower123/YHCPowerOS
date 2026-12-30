@@ -33,7 +33,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"catalog/province-carbon-references(/|$)", "DATA", "碳排放因子"),
     (r"catalog/esg-market-references(/|$)", "DATA", "参考价与碳价"),
     (r"catalog/storage-revenue-references(/|$)", "DATA", "储能收益参考"),
-    (r"energy-map(/|$)", "DATA", "新能源地图"),
+    (r"energy-map(/|$)", "DATA", "电力地图"),
     (r"data-imports(/|$)", "DATA", "表格导入"),
     (r"(catalog|catalog-import|data-capabilities)(/|$)", "DATA", "基础数据"),
     (r"weather-reference-hours(/|$)", "DATA", "风光资源"),

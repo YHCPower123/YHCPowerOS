@@ -30,6 +30,8 @@ export const groups = [
   { key: 'storage', title: '储能', kinds: ['GRID_STORAGE', 'CI_STORAGE'] }, { key: 'loads', title: '用电和充电', kinds: ['CI_LOAD', 'CHARGER'] }, { key: 'companies', title: '产业链公司', kinds: ['COMPANY'] },
 ] as const;
 export type GroupKey = (typeof groups)[number]['key'];
+/** One switch: a kind, or a step of voltage of lines and stations. */
+export const partOf = (kind: string, kv: number) => kind === 'LINE' || kind === 'STATION' ? `${kind}:${voltageColour(kv)}` : kind;
 export const voltages = [[1000, '#b3123c', '800 kV 及以上'], [500, '#e0482f', '500 至 750 kV'], [330, '#e08a1e', '330 kV'], [220, '#3178c6', '220 kV'], [0, '#5c9a6b', '110 kV 及以下']] as const;
 export const voltageColour = (kv: number) => (kv >= 800 ? voltages[0] : voltages.find(([from]) => kv >= from && from < 1000)!)[1];
 

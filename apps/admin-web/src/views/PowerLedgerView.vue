@@ -14,7 +14,7 @@ const error = ref(''), message = ref(''), busy = ref(false);
 const real = computed(() => projects.value?.filter(p => !p.sample).length ?? 0);
 const { part, parts, openPart } = usePageParts(() => [
   { key: 'projects', title: '项目台账', icon: 'iot' as const, text: '每个项目的编号、电表、权属和每 15 分钟一笔的电量记录，以及每月的碳量', state: projects.value ? `${real.value} 个项目，${projects.value.length - real.value} 个示例` : '' },
-  { key: 'companies', title: '权属公司', icon: 'company' as const, text: '拥有电站或用电的公司，和新能源地图共用一份' }]);
+  { key: 'companies', title: '权属公司', icon: 'company' as const, text: '拥有电站或用电的公司，和电力地图共用一份' }]);
 
 async function run(work: () => Promise<void>) {
   if (busy.value) return;
