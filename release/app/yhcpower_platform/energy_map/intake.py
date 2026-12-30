@@ -37,7 +37,7 @@ class Points(Kind):
         Column("energy", "容量（kWh）", "number", minimum=Decimal(0), note="储能填写。"),
         Column("status", "状态", note="、".join(STATUSES.values()) + "，不填按运行。"),
         Column("year", "投运年份", "number"), *ORIGIN, Column("date", "资料日期", note="例如 2026-01-31。"), Column("remark", "备注"))
-    notes = ("不要填写核电站和军事设施，系统不会接收。",)
+    notes = ("不要填写核电站和军事设施，系统不会接收。核电装机请在“地区合计”表格里按省、市、区县填写。",)
 
 
 class Totals(Kind):
