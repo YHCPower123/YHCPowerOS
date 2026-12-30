@@ -56,7 +56,7 @@ it('makes the installer, follows it and publishes it after a confirmation', asyn
   expect(page.find('[data-publish]').exists()).toBe(false);
   await page.get('[data-generate]').trigger('click');
   await flushPromises();
-  expect(page.get('[data-running]').text()).toContain('正在下载桌面程序 0.1.94 40%，已下载 90 MB');
+  expect(page.get('[data-running]').text()).toContain('正在下载桌面程序 0.1.94，已完成 40%，已下载 90 MB');
   await vi.advanceTimersByTimeAsync(2000);
   await flushPromises();
   expect(page.get('[data-package]').text()).toContain('0.1.94，240 MB');
@@ -330,8 +330,23 @@ it('shows the generation that began by itself instead of a refusal, and when a b
   expect(page.get('[data-result]').text()).toContain('都留着。2026/12/28 10:30:00 会自动再试');
   expect(page.text()).not.toContain('可以重新生成');
   await page.get('[data-generate]').trigger('click'); await flushPromises();
-  expect(page.get('[data-running]').text()).toContain('正在下载桌面程序 0.2.42 37%');
+  expect(page.get('[data-running]').text()).toContain('正在下载桌面程序 0.2.42，已完成 37%');
   expect(page.find('[role=alert]').exists()).toBe(false);
   expect(page.find('[data-result]').exists()).toBe(false);
+  page.unmount();
+});
+
+it('says what is downloaded, that nothing moves, and lets the owner stop it', async () => {
+  const job = { state: 'RUNNING', step: 'DOWNLOAD', version: '0.2.64', percent: null, received: null, message: null, phase: 'WHOLE', line: 'GitHub', stillMinutes: 5, stoppable: true };
+  const going = { ...idle, desktop: { ...none, package: made, published: made, automatic: 'ON', job } };
+  const sent = server([going, { ...going, desktop: { ...going.desktop, job: { ...job, state: 'FAILED', step: null, message: 'DESKTOP_STOPPED' } } }]);
+  const page = show('desktop'); await flushPromises();
+  expect(page.get('[data-running]').text()).toContain('正在从 GitHub 下载完整的桌面程序 0.2.64');
+  expect(page.get('[data-still]').text()).toContain('已经 5 分钟没有新进展');
+  await page.get('[data-stop]').trigger('click'); await flushPromises();
+  expect(JSON.stringify(sent)).toContain('/desktop/stop');
+  expect(page.get('[data-result]').text()).toContain('已停止');
+  expect(page.find('[data-stop]').exists()).toBe(false);
+  expect(page.get('[data-generate]').attributes('disabled')).toBeUndefined();
   page.unmount();
 });

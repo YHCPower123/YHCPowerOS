@@ -100,7 +100,11 @@ class Unreachable(Exception):
     """这条线路现在走不通，可以换另一条。"""
 
 
-def git(*arguments, folder=None, tree=None, limit=60, progress=None):
+class Stopped(Exception):
+    """有人在总后台点了“停止”。"""
+
+
+def git(*arguments, folder=None, tree=None, limit=60, progress=None, stopped=None):
     """不读服务器上别的 git 设置，不询问密码；15 秒内几乎没有数据就放弃，好换另一条线路。"""
     environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": HOME, "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
                    "GIT_CONFIG_GLOBAL": "/dev/null"}
@@ -124,9 +128,16 @@ def git(*arguments, folder=None, tree=None, limit=60, progress=None):
     try:
         tail = b""
         if progress:
+            quiet = time.time()
             while True:
-                if not select.select([process.stderr], [], [], STALLED)[0]:
-                    stop()
+                if not select.select([process.stderr], [], [], 1)[0]:
+                    if stopped and stopped():
+                        stop()
+                        raise Stopped
+                    if time.time() - quiet > STALLED:
+                        stop()
+                    continue
+                quiet = time.time()
                 piece = os.read(process.stderr.fileno(), 4096)
                 if not piece:
                     break
@@ -135,7 +146,13 @@ def git(*arguments, folder=None, tree=None, limit=60, progress=None):
                 if found:
                     size = re.findall(rb"\), ([0-9.]+ [KMG]?i?B)", tail)
                     progress(int(found[-1]), size[-1].decode() if size else None)
+                if stopped and stopped():
+                    stop()
+                    raise Stopped
         output = process.communicate()[0]
+    except Stopped:
+        process.communicate()
+        raise
     finally:
         timer.cancel()
     if process.returncode:
@@ -606,16 +623,26 @@ class Updater:
                     os.unlink(place + "/" + name)
         return folder
 
-    def fetch_desktop(self, folder, keys, branch, commit, progress):
-        """先取文件目录，再把还缺的文件一批一批取来。断了只丢正在下载的那一批，已经取到的不再下载。"""
+    def stopped(self):
+        """总后台要停下正在进行的这一次。网站能改这个文件，所以只当作普通文字来读，编号对上才算。"""
+        try:
+            with os.fdopen(os.open(SHARED + "/requests/stop", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+                return stat.S_ISREG(os.fstat(file.fileno()).st_mode) and file.read(100).decode("ascii", "replace").strip() == self.desktop_job["id"]
+        except OSError:
+            return False
+
+    def fetch_desktop(self, folder, keys, branch, commit, progress, fits=None):
+        """先取文件目录，再把还缺的文件一批一批取来，小文件在前。断了只丢正在下载的那一批，已经取到的不再下载。"""
         def take(*wanted, refs=(), told=None):
             for key in keys:
                 self.using = key
+                self.desktop_job["line"] = NAMES[key]
+                self.publish()
                 try:
                     # 说明这个仓库可以缺文件，git 才肯只取一部分
                     git("-c", "remote.line.url=" + self.addresses[key], "-c", "remote.line.promisor=true", "-c", "remote.line.partialclonefilter=blob:none",
                         *(("-c", "fetch.negotiationAlgorithm=noop") if wanted else ()), "fetch", "--progress", "--no-tags", "--force", "--no-write-fetch-head",
-                        "--filter=blob:none", *(() if wanted else ("--depth", "1")), "line", *wanted, *refs, folder=folder, limit=3600, progress=told or (lambda percent, size: None))
+                        "--filter=blob:none", *(() if wanted else ("--depth", "1")), "line", *wanted, *refs, folder=folder, limit=3600, progress=told or (lambda percent, size: None), stopped=self.stopped)
                 except (Unreachable, OSError):
                     self.lines[key]["state"] = "DOWN"
                     continue
@@ -636,7 +663,10 @@ class Updater:
                 except Unreachable:
                     if pause is None:
                         raise
-                    time.sleep(pause)
+                    for _ in range(pause):
+                        if self.stopped():
+                            raise Stopped
+                        time.sleep(1)
 
         # 按提交号取：分支上可能已经有更新的版本，而它的发布信息还没有到
         patient(refs=(commit + ":refs/next/desktop",))
@@ -646,9 +676,12 @@ class Updater:
             identity = head.split()[2].decode()
             if identity in wanted:
                 wanted.remove(identity)
-                (large if b".part" in name or name.startswith(b"patches/") else small).append(identity)
-        batches = [[identity] for identity in large] + [small[at:at + 12] for at in range(0, len(small), 12)]
+                (large if b".part" in name or name.startswith(b"patches/") and not name.endswith(b".json") else small).append(identity)
+        batches = [small[at:at + 12] for at in range(0, len(small), 12)] + [[identity] for identity in large]
+        first = len(batches) - len(large)
         for index, batch in enumerate(batches):
+            if index == first and fits:
+                fits()  # 合不成时，不白白下载大文件
             patient(*batch, told=lambda percent, size: progress((index * 100 + percent) // len(batches), None))
         if missing():
             raise Unreachable("fetch")
@@ -708,9 +741,19 @@ class Updater:
         old, branch = SHARED + "/desktop", DESKTOP[self.channel]
         if not self.desktop_small or not os.path.isfile(old + "/latest.json"):
             return False
-        before = {key: dict(row) for key, row in self.lines.items()}
+        before, wanted = {key: dict(row) for key, row in self.lines.items()}, self.desktop_small
+
+        def fits():
+            rows, has = json.loads(git("cat-file", "blob", wanted + ":patches/index.json", folder=store))["patches"], {}
+            for name in {row["name"] for row in rows}:
+                has[name] = hashlib.sha256(whole(old, name)).hexdigest()
+                if not any(row["name"] == name and has[name] in (row["from"]["sha256"], row["to"]["sha256"]) for row in rows):
+                    raise ValueError("no patch")
+        self.desktop_job.update(phase="DIFFERENCE", percent=None)
         try:
-            commit = self.fetch_desktop(store, keys, branch + "-small", self.desktop_small, progress)
+            commit = self.fetch_desktop(store, keys, branch + "-small", wanted, progress, fits)
+            self.desktop_job.update(phase="CHECK", percent=None)
+            self.publish()
             self.unfold(store, commit, folder, self.desktop_offer, old)
             git("update-ref", "-d", "refs/heads/" + branch, folder=store)
             return True
@@ -723,7 +766,7 @@ class Updater:
     def load_desktop(self, request):
         """下载桌面程序，逐个文件和签名里的清单核对，再整个换上。以后只下载有变化的文件。"""
         offer, message = self.desktop_offer, None
-        self.desktop_job = job = {"id": request["id"], "release": request["release"], "version": None, "state": "RUNNING", "percent": None, "received": None, "message": None}
+        self.desktop_job = job = {"id": request["id"], "release": request["release"], "version": None, "state": "RUNNING", "phase": "LOOK", "line": None, "percent": None, "received": None, "message": None}
 
         def progress(percent, size):
             job.update(percent=percent, received=size)
@@ -749,6 +792,8 @@ class Updater:
                 try:
                     if self.from_differences(store, keys, folder, progress):
                         break
+                    job.update(phase="WHOLE", percent=None)
+                    self.publish()
                     commit = self.fetch_desktop(store, keys, branch, wanted, progress)
                 except Unreachable:
                     # 刚好又发布了新版本时，原来那一份已经取不到，改为下载新的
@@ -760,7 +805,7 @@ class Updater:
                 finally:
                     for key, row in before.items():
                         self.lines[key].update(row)
-            job.update(percent=None, received=None)
+            job.update(phase="CHECK", percent=None, received=None)
             self.publish()
             if commit:
                 self.unfold(store, commit, folder, offer)
@@ -773,9 +818,13 @@ class Updater:
             os.rename(new, SHARED + "/desktop")
         except Refused as reason:
             message = str(reason)
+        except Stopped:
+            message = "已停止下载，已经下载好的部分都留着"
         except Unreachable:
             message = "桌面程序下载中断了，已经下载好的部分都留着"
-            if self.desktop_heads.get("gitee") != self.desktop_head:
+            if job["phase"] == "WHOLE":
+                message += "。这次要下载完整的程序，Gitee 上可能还没有传好，GitHub 现在又连不稳"
+            elif self.desktop_heads.get("gitee") != self.desktop_head:
                 message += "。Gitee 还没有同步到这个版本，现在只能从 GitHub 下载"
         except (OSError, ValueError, subprocess.SubprocessError) as reason:
             message = "更新助手没有完成：%s" % type(reason).__name__

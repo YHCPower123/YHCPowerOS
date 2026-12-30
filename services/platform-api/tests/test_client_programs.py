@@ -544,3 +544,26 @@ def test_the_net_disks_are_named_until_they_hold_the_new_installer(site):
     assert ask().status_code == 200 and ask().json()["detail"] == "DOWNLOAD_LIMIT_ACCOUNT"
     now = site.view()["desktop"]["limits"]
     assert (now["times"], now["bytes"]) == (1, package["sizeBytes"])
+
+
+def test_the_owner_sees_what_the_download_does_and_can_stop_it(site, monkeypatch):
+    monkeypatch.setattr(client_programs, "FOLLOW_SECONDS", .01)
+    site.report(available={"version": "1.3.0", "release": "b" * 7})
+    site.program()
+    with site.client as client:
+        assert client.post(PREFIX + "/desktop/stop").json()["desktop"]["job"] is None  # nothing to stop
+        client.post(PREFIX + "/desktop/generate")
+        asked = json.loads((site.updater / "requests/request.json").read_text(encoding="utf-8"))["id"]
+        (site.updater / "requests/request.json").unlink()
+        path = site.updater / "status.json"
+        status = json.loads(path.read_text(encoding="utf-8"))
+        status["desktop"]["job"] = {"id": asked, "state": "RUNNING", "version": "1.3.0", "phase": "WHOLE", "line": "GitHub", "percent": None}
+        path.write_text(json.dumps(status), encoding="utf-8")
+        time.sleep(.1)
+        job = client.get(PREFIX).json()["desktop"]["job"]
+        assert (job["phase"], job["line"], job["stillMinutes"], job["stoppable"]) == ("WHOLE", "GitHub", 0, True)
+        client.post(PREFIX + "/desktop/stop")
+        assert (site.updater / "requests/stop").read_text() == asked
+        time.sleep(.1)
+        job = client.get(PREFIX).json()["desktop"]["job"]
+        assert (job["state"], job["message"]) == ("FAILED", "DESKTOP_STOPPED") and "retryAt" not in job

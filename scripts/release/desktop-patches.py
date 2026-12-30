@@ -27,7 +27,7 @@ import zlib
 
 REMOTE = os.environ.get("YHC_REMOTE", "origin")
 BRANCHES = ("desktop-testing", "desktop")
-VERSIONS, STABLE = 3, 2  # 最近几版；正式通道的最近几版总是算上，测试通道走得再快，正式用户也只下载差异
+VERSIONS, STABLE = 6, 2  # 最近几版，和 site-publish.py 的 DESKTOP_KEPT 一样多：一天发布好几版时，网站可能还停在较早的一版。正式通道的最近几版总是算上，测试通道走得再快，正式用户也只下载差异
 # 0.2.41 在正式服用了一段时间，0.2.47 发布时却从记录里清空了（当时满 3 次就清空）。还取得到时也比较
 MISSED = ("2f5c7b99072d41096e44dd405900c3f566ec785d",)
 SMALL = 256 * 1024  # 更小的文件直接整个下载
@@ -173,7 +173,7 @@ def main(folder, output):
         if not git("ls-remote", REMOTE, f"refs/heads/{branch}").strip():
             continue
         found[branch] = {}
-        git("fetch", "-q", "--force", "--depth=3", REMOTE, f"refs/heads/{branch}:refs/patches/{branch}")
+        git("fetch", "-q", "--force", f"--depth={VERSIONS}", REMOTE, f"refs/heads/{branch}:refs/patches/{branch}")
         for commit in git("rev-list", f"refs/patches/{branch}").decode().split():
             value = git("cat-file", "blob", f"{commit}:latest.json", check=False)
             if value:

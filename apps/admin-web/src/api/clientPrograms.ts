@@ -12,6 +12,8 @@ export type DesktopPackage = DesktopOptions & Readonly<{ id: string; version: st
   /** The company whose certificate signed it. */
   signedBy: string | null }>;
 export type DesktopJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'DOWNLOAD' | 'DATA' | 'SIGN' | 'PACK' | null; version?: string | null; percent: number | null; received: string | null; message: string | null;
+  /** Of a download: what is fetched, from where, since how many minutes nothing came, and whether it can be stopped. */
+  phase?: 'LOOK' | 'DIFFERENCE' | 'WHOLE' | 'CHECK' | null; line?: string | null; stillMinutes?: number; stoppable?: boolean;
   /** When the site tries again by itself. */
   retryAt?: string }>;
 export type MiniJob = Readonly<{ state: 'RUNNING' | 'DONE' | 'FAILED'; step: 'TOOL' | 'UPLOAD' | null; percent: number | null; message: string | null }>;
@@ -58,6 +60,7 @@ const reasons: Readonly<Record<string, string>> = {
   UPDATE_IN_PROGRESS: '正在更新或检查，请等它完成。',
   UPDATE_CHOICE_CHANGED: '桌面程序刚有新版本，请再点一次。',
   ADMIN_OWNER_REQUIRED: '这一项由负责人操作。',
+  DESKTOP_STOPPED: '已停止，已经下载好的部分都留着，原来的安装包不受影响。',
   DESKTOP_JOB_RUNNING: '正在生成，请等它完成。',
   DESKTOP_NOT_AVAILABLE_HERE: '这个环境不能生成安装包。',
   DESKTOP_PROGRAM_MISSING: '还没有可用的桌面程序，请先点“检查新版本”。',
@@ -115,6 +118,7 @@ export const clientPrograms = {
   load: () => request(),
   check: () => request('/check'),
   generate: (options: DesktopOptions) => request('/desktop/generate', options),
+  stop: () => request('/desktop/stop'),
   options: (options: DesktopOptions) => request('/desktop/options', options),
   async addSample(file: File, progress: (sent: number) => void, signal: AbortSignal): Promise<ClientPrograms> {
     const name = file.name.endsWith('.sqlite3') ? 'projects.sqlite3' : file.name;

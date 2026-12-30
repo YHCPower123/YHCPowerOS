@@ -81,6 +81,13 @@ class Updater:
             raise HTTPException(503, "UPDATER_NOT_RUNNING") from None
         return {**status, "waiting": True, "requestId": value["id"]}
 
+    def halt(self, request: str) -> None:
+        """Ends the download of the desktop program that `request` began. A helper that is too old for this goes on."""
+        try:
+            (self.base / "requests" / "stop").write_text(request, encoding="ascii")
+        except OSError:
+            raise HTTPException(503, "UPDATER_NOT_RUNNING") from None
+
 
 def create_system_update_router(folder: str | None, environment: Mapping[str, str] = os.environ, transport=None) -> APIRouter:
     router, updater = APIRouter(prefix=PREFIX), Updater(folder)

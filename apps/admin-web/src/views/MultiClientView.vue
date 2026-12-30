@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { clientPrograms, reason, type ClientPrograms, type DesktopOptions as Options, type DesktopPackage, type DownloadLimits } from '../api/clientPrograms';
+import { clientPrograms, reason, type ClientPrograms, type DesktopJob, type DesktopOptions as Options, type DesktopPackage, type DownloadLimits } from '../api/clientPrograms';
 import { size } from '../api/dataSupply';
 import { beijing } from '../api/messages';
 import PageCards from '../components/PageCards.vue';
@@ -20,10 +20,18 @@ const choice = ref<Options | null>(null), drawer = ref<HTMLDialogElement | null>
 const contents = (row: Options) => [row.data === 'NONE' ? '不带基础数据' : `带${row.countries.map(code => desktop.value?.countries.find(item => item.code === code)?.name ?? code).join('、')}${row.data === 'ALL' ? '全部' : '省级'}基础数据`,
   ...(row.simulator ? ['带仿真机'] : []), ...(row.projects ? ['带示例项目'] : [])].join('，');
 const describe = (row: DesktopPackage) => `${row.version}，${size(row.sizeBytes)}，${contents(row)}，${row.signedBy ? '已签名，' : ''}${beijing(row.createdAt)} 生成`;
+const downloading = (now: DesktopJob | null) => {
+  const version = now?.version ? ` ${now.version}` : '', from = now?.line ? `从 ${now.line} ` : '';
+  return (now?.phase === 'LOOK' ? '正在查看最新的桌面程序'
+    : now?.phase === 'CHECK' ? `桌面程序${version} 已下载完，正在合成和核对文件`
+    : now?.phase === 'DIFFERENCE' ? `正在${from}下载桌面程序${version}，只下载和旧版本的差异`
+    : now?.phase === 'WHOLE' ? `正在${from}下载完整的桌面程序${version}，比平时慢`
+    : `正在下载桌面程序${version}`) + (now?.percent == null ? '' : `，已完成 ${now.percent}%`) + (now?.received ? `，已下载 ${now.received}` : '');
+};
 const progress = computed(() => job.value?.step === 'PACK' ? '正在放入本站的网址、名称和 LOGO，大约一分钟'
   : job.value?.step === 'SIGN' ? '正在用您的证书签名，大约一分钟'
   : job.value?.step === 'DATA' ? `正在整理基础数据${job.value.percent == null ? '' : ` ${job.value.percent}%`}`
-  : `正在下载桌面程序${job.value?.version ? ` ${job.value.version}` : ''}${job.value?.percent == null ? '' : ` ${job.value.percent}%`}${job.value?.received ? `，已下载 ${job.value.received}` : ''}`);
+  : downloading(job.value));
 
 const signature = computed(() => {
   const { ready, publisher } = desktop.value!.signing;
@@ -166,6 +174,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
           <dt>代码签名</dt><dd data-signing>{{ signature }}。<a href="#/site-config">{{ desktop.signing.ready ? '修改' : '到系统配置填写' }}</a></dd>
         </dl>
         <p v-if="behind" class="muted" data-behind>网站已经是 {{ saved.site.current!.version }}。同一版本的桌面程序通常晚半小时左右做好，可以稍后点“检查新版本”。</p>
+        <p v-if="running && (job!.stillMinutes ?? 0) >= 3" class="notice" data-still>已经 {{ job!.stillMinutes }} 分钟没有新进展，多半是线路不稳，服务器会自动重试。也可以先停止，过一会儿再点“生成桌面端”，会接着下载。</p>
         <p v-if="running" role="status" data-running>{{ progress }}。可以离开这个页面，不影响生成。</p>
         <progress v-if="running" :value="job!.percent ?? undefined" max="100" aria-label="生成进度"></progress>
         <p v-else-if="job && (followed || job.state === 'FAILED')" class="notice" :class="{ error: job.state === 'FAILED' }" role="status" data-result>
@@ -180,6 +189,7 @@ onBeforeUnmount(() => { open = false; sending?.abort(); clearTimeout(timer); });
             <button type="button" class="quiet" :disabled="busy" @click="asking = null">取消</button></div>
         </div>
         <div v-else class="actions">
+          <button v-if="running && job!.stoppable" type="button" class="quiet" :disabled="busy" data-stop @click="run(clientPrograms.stop)">停止下载</button>
           <button type="button" :class="{ quiet: fresh && !desktop.outdated }" :disabled="busy || running || !desktop.available" data-generate @click="run(() => clientPrograms.generate(desktop!.options))">生成桌面端</button>
           <button type="button" class="quiet" :disabled="busy" data-settings @click="choose">生成设置</button>
           <button v-if="desktop.package" type="button" class="quiet" :disabled="busy || running" data-download @click="download(desktop.package)">下载完整安装包试装</button>
