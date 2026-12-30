@@ -64,6 +64,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"work-notices(/|$)", OWNER, "企业微信通知"),
     (r"user-messages(/|$)", "OPERATIONS", "用户消息"),
     (r"messages(/|$)", "OPERATIONS", "到期提醒"),
+    (r"power-ledger(/|$)", "OPERATIONS", "电碳台账"),
     (r"(energy-workspaces|system/energy-simulators)(/|$)", "OPERATIONS", "能碳管理"),
     (r"", OWNER, "系统配置"),
 )]

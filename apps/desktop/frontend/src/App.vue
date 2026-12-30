@@ -37,6 +37,7 @@ import { CatalogUpdateWorkflow } from './application/catalogUpdateWorkflow';
 import { PublicationSync, localSeenStore } from './application/publicationSync';
 import { readPublicationHeads, refreshPublishedCopies } from './infrastructure/publicationBridge';
 import { models3d } from './infrastructure/models3dBridge';
+import { powerLedgerKey, type LedgerRead } from './features/tools/powerLedgerPort';
 import { SoftwareUpdateWorkflow } from './application/softwareUpdateWorkflow';
 import SoftwareUpdatePanel from './features/updates/SoftwareUpdatePanel.vue';
 import UpdateNoticeDialog from './features/updates/UpdateNoticeDialog.vue';
@@ -402,6 +403,10 @@ function openWechatSignIn(){
   wechatSignInOpen.value=true;
   directoryDialogOpen.value=false;
 }
+provide(powerLedgerKey,computed<LedgerRead|null>(()=>{
+  const {connected,epoch}=productAccountState.value;
+  return connected?tail=>invokeDesktopCommand('power_ledger',{accountEpoch:epoch,tail}):null;
+}));
 // Every account has its own energy-carbon management. The web page shows the layout only and has none.
 if(nativeDraft){
   const energySync=new EnergyWorkspaceSync(()=>{

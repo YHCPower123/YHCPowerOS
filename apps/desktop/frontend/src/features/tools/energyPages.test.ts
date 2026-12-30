@@ -16,7 +16,7 @@ const tick=(at:number,pv:number|null)=>({at,grid:10,pv,battery:0,ev:0})
 const day=(curve:Day['curve'],pv=5):Day=>({start:dayStart(1000),covered:0,meters:[],curves:[],curve,total:{grid:10,pv,charge:0,discharge:0,ev:0}} as unknown as Day)
 
 it('gives every level its own columns and leaves out what is not there',()=>{
- expect(pages(facts({level:'all'}))).toEqual(['overview','sites','alarm','income','usage','carbon'])
+ expect(pages(facts({level:'all'}))).toEqual(['overview','sites','alarm','income','usage','carbon','ledger'])
  expect(pages(facts({}))).toEqual(expect.arrayContaining(['load','meter','inverter','string','cabinet','cluster','charger','price','footprint','accounting','history','devices','setup']))
  const plant=pages(facts({load:false,kinds:['pv'],strings:false}))
  expect(plant).toEqual(expect.arrayContaining(['inverter','usage']))

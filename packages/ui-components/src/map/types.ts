@@ -21,7 +21,7 @@ export interface MapLayer {
   minZoom?: number;
   maxZoom?: number;
   hidden?: boolean;
-  /** Points close together become one with their number. */
+  /** Points close together become one with their number, separately in each layer. */
   grouped?: boolean;
 }
 /** After every movement. `provinces`: codes of all provinces whose extent touches the view, to load data by. `byHand`: the user moved the map, not the page. */

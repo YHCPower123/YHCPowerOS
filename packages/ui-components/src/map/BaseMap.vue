@@ -42,7 +42,9 @@ async function draw(layer: MapLayer) {
   const parts: string[] = [], common = { source, ...(layer.minZoom == null ? {} : { minzoom: layer.minZoom }), ...(layer.maxZoom == null ? {} : { maxzoom: layer.maxZoom }), layout: { visibility: layer.hidden ? 'none' : 'visible' } as Record<string, unknown> };
   drawn.set(layer.id, { layer, parts });
   to.addSource(source, { type: 'geojson', data: layer.data as never, ...(layer.kind === 'point' && layer.grouped ? { cluster: true, clusterRadius: 44, clusterMaxZoom: 11 } : {}) });
-  const put = (spec: Record<string, unknown>) => { to.addLayer(spec as never); parts.push(spec.id as string); };
+  // Areas below lines below points, whatever the order in which provinces arrive.
+  const rank = { area: 0, line: 1, point: 2 }, over = [...drawn.values()].filter(row => rank[row.layer.kind] > rank[layer.kind]).flatMap(row => row.parts);
+  const put = (spec: Record<string, unknown>) => { to.addLayer(spec as never, to.getLayersOrder().find(name => over.includes(name))); parts.push(spec.id as string); };
   const single = layer.grouped ? { filter: ['!', ['has', 'point_count']] } : {};
   if (layer.kind === 'point' && layer.icon) {
     if (!to.hasImage(layer.icon)) {
@@ -58,7 +60,10 @@ async function draw(layer: MapLayer) {
   }
   // Nobody has to hit a thin line exactly.
   if (layer.kind === 'line') put({ id: source + '-touch', type: 'line', ...common, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 14 } });
-  if (layer.grouped) put({ id: source + '-group', type: 'circle', ...common, filter: ['has', 'point_count'], paint: { 'circle-color': typeof layer.color === 'string' ? layer.color : '#0d64b8', 'circle-opacity': .85, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-radius': ['step', ['get', 'point_count'], 11, 10, 15, 100, 20, 1000, 27] } });
+  if (layer.grouped) {
+    put({ id: source + '-group', type: 'circle', ...common, filter: ['has', 'point_count'], paint: { 'circle-color': typeof layer.color === 'string' ? layer.color : '#0d64b8', 'circle-opacity': .85, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2, 'circle-radius': ['step', ['get', 'point_count'], 11, 10, 15, 100, 20, 1000, 27] } });
+    put({ id: source + '-count', type: 'symbol', ...common, filter: ['has', 'point_count'], layout: { ...common.layout, 'icon-image': ['concat', 'count-', ['get', 'point_count_abbreviated']], 'icon-allow-overlap': true } });
+  }
 }
 function erase(id: string) {
   const old = drawn.get(id), to = map.value!;
@@ -72,6 +77,18 @@ function redraw() {
   const wanted = new Set(props.layers.map(layer => layer.id));
   for (const id of [...drawn.keys()]) if (!wanted.has(id)) erase(id);
   for (const layer of props.layers) void draw(layer);
+}
+/** The number of a group as a small picture: writing on the map would need font files from a server. */
+function writeCount(id: string) {
+  const to = map.value!, text = /^count-(.+)$/.exec(id)?.[1], pen = text && document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (!pen || to.hasImage(id)) return;
+  const font = '600 24px sans-serif';
+  pen.font = font;
+  const width = pen.canvas.width = Math.ceil(pen.measureText(text).width) + 4;
+  pen.canvas.height = 30;
+  Object.assign(pen, { font, fillStyle: '#fff', textAlign: 'center', textBaseline: 'middle' });
+  pen.fillText(text, width / 2, 16);
+  to.addImage(id, pen.getImageData(0, 0, width, 30), { pixelRatio: 2 });
 }
 /** The feature of a page's layer under the pointer, nearest to the top. */
 function under(point: { x: number; y: number }) {
@@ -97,19 +114,19 @@ function report(event?: object) {
   const from = map.value!, b = from.getBounds(), [top = 0, right = 0, bottom = 0, left = 0] = props.inset, { clientWidth: w, clientHeight: h } = from.getContainer();
   const nw = from.unproject([left, top]), se = from.unproject([w - right, h - bottom]);
   const bounds = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as const;
-  emit('view', { region: regionAt([nw.lng, se.lat, se.lng, nw.lat]), provinces: provincesIn(bounds), bounds, zoom: from.getZoom(), byHand: !!(event as { originalEvent?: unknown } | undefined)?.originalEvent });
+  emit('view', { region: regionAt([nw.lng, se.lat, se.lng, nw.lat]), provinces: provincesIn(bounds), bounds, zoom: from.getZoom(), byHand: !!event && !('own' in event) });
 }
-const step = (by: 1 | -1) => map.value?.easeTo({ zoom: map.value.getZoom() + by, duration: 300 }, { originalEvent: true });
+const step = (by: 1 | -1) => map.value?.easeTo({ zoom: map.value.getZoom() + by, duration: 300 });
 function look(quick = false) {
-  const to = map.value, [top = 0, right = 0, bottom = 0, left = 0] = props.inset;
+  const to = map.value, own = { own: true }, [top = 0, right = 0, bottom = 0, left = 0] = props.inset;
   if (!to) return;
   const padding = { top, right, bottom, left }, duration = quick || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
   const fit = props.fit, target = fit ?? seen(props.region)?.bounds ?? regionOf(country)!.bounds!;
-  if (target.length === 2) to.easeTo({ center: [target[0], target[1]], zoom: Math.min(props.zoom, props.maxZoom), padding, duration });
+  if (target.length === 2) to.easeTo({ center: [target[0], target[1]], zoom: Math.min(props.zoom, props.maxZoom), padding, duration }, own);
   else {
     // The padding goes along with this one movement; kept, it would be added once more next time.
-    to.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
-    to.fitBounds([target[0], target[1], target[2], target[3]] as [number, number, number, number], { padding: Object.fromEntries(Object.entries(padding).map(([k, v]) => [k, v + 12])) as never, maxZoom: Math.min(14, props.maxZoom), duration });
+    to.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }, own);
+    to.fitBounds([target[0], target[1], target[2], target[3]] as [number, number, number, number], { padding: Object.fromEntries(Object.entries(padding).map(([k, v]) => [k, v + 12])) as never, maxZoom: Math.min(14, props.maxZoom), duration }, own);
   }
 }
 onMounted(async () => {
@@ -128,6 +145,7 @@ onMounted(async () => {
     });
     to.on('sourcedata', event => { if ((event as { tile?: { state?: string } }).tile?.state === 'loaded' && !event.sourceId?.startsWith('own-')) { seenTile = true; waiting.value = false; } });
     to.on('render', place);
+    to.setMissingStyleImageResolver(async id => writeCount(id));
     to.on('moveend', report);
     to.on('load', () => { redraw(); emit('ready'); });
     to.on('click', async event => {
@@ -147,7 +165,7 @@ onMounted(async () => {
       last = now;
       emit('hover', now ? { layer: found!.layer, id: String(id), at: [event.lngLat.lng, event.lngLat.lat] } : null);
     });
-    watcher = new ResizeObserver(() => { to.resize(); look(true); });
+    watcher = new ResizeObserver(() => { to.resize({ own: true }); look(true); });
     watcher.observe(box.value);
     look(true); report();
   } catch { if (!gone) emit('failed'); }  // No WebGL on this computer, or the program files are incomplete.

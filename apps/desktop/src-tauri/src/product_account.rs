@@ -423,6 +423,13 @@ impl AccountAccess {
   let result=self.request(&client,method,ENERGY_WORKSPACE,save.as_ref(),&[]);
   self.with_lease(epoch,&owner,||result)
  }
+ /// The electricity ledger of the own projects and of the examples. The desktop only reads it.
+ fn power_ledger(&self,epoch:u64,tail:&str)->Result<Value,String>{
+  let(current,owner,client)=self.lease()?;
+  if current!=epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
+  let result=self.request(&client,reqwest::Method::GET,&format!("{POWER_LEDGER}{tail}"),None,&[]);
+  self.with_lease(epoch,&owner,||result)
+ }
  /// What the signed-in user leaves so that the platform can call back.
  fn enquire(&self,epoch:u64,enquiry:&Value)->Result<Value,String>{
   let(current,owner,client)=self.lease()?;
@@ -635,6 +642,22 @@ fn enquiry_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&
   &&[("key",36),("name",40),("phone",21),("wants",20),("region",40),("detail",500)].iter().all(|(field,longest)|
    object.get(*field).and_then(Value::as_str).is_some_and(|text|text.chars().count()<=*longest)))
 }
+const POWER_LEDGER:&str="/api/v2/account/power-ledger";
+/// The list, one project, the proof of one day, and the record in which a meter passed a total.
+fn power_ledger_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
+ if method!=reqwest::Method::GET||body.is_some()||!query.is_empty(){return false;}
+ let Some(tail)=path.strip_prefix(POWER_LEDGER) else{return false};
+ if tail.is_empty(){return true;}
+ let Some(tail)=tail.strip_prefix('/') else{return false};
+ let mut parts=tail.split('/');
+ if !parts.next().is_some_and(|id|uuid::Uuid::parse_str(id).is_ok_and(|uuid|uuid.to_string()==id)){return false;}
+ match parts.collect::<Vec<_>>()[..]{
+  []=>true,
+  ["days",day]=>day.len()==10&&day.bytes().enumerate().all(|(i,c)|if i==4||i==7{c==b'-'}else{c.is_ascii_digit()}),
+  ["readings",role,total]=>["PV","IN","OUT","CHARGE","DISCHARGE","LOAD"].contains(&role)&&(1..=16).contains(&total.len())&&total.bytes().all(|c|c.is_ascii_digit()),
+  _=>false,
+ }
+}
 const MODELS_3D:&str="/api/v2/account/models-3d";
 const TWINS_3D:&str="/api/v2/account/twins-3d";
 const MODEL_INTERIOR_3D:&str="/api/v2/models-3d/interior/";
@@ -778,11 +801,12 @@ fn request_at_origin(origin:&str,client:&reqwest::Client,method:reqwest::Method,
  let energy=energy_workspace_allowed(&method,path,body,query);
  let enquiry=enquiry_allowed(&method,path,body,query);
  let models=models_3d_allowed(&method,path,body,query);
- if !models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
+ let ledger=power_ledger_allowed(&method,path,body,query);
+ if !ledger&&!models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
  let mut url=reqwest::Url::parse(&format!("{origin}{path}")).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;if !query.is_empty(){url.query_pairs_mut().extend_pairs(query.iter().map(|(k,v)|(*k,v.as_str())));}
  let max_bytes=if models{9*1024*1024}else if knowledge_member{5*1024*1024}else if oem||["/api/v2/products/private","/api/v2/product-scenes/private"].contains(&path){8388608}else{1048576};
  let observe_date=product && url.scheme()=="https" && method==reqwest::Method::GET && path=="/api/v2/account/session";
- tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||crate::site::brand_key().is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","ENQUIRY_LIMIT_REACHED"=>"ENQUIRY_LIMIT_REACHED","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
+ tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||crate::site::brand_key().is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","POWER_READING_NOT_FOUND"=>"POWER_READING_NOT_FOUND","ENQUIRY_LIMIT_REACHED"=>"ENQUIRY_LIMIT_REACHED","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
  let date=if observe_date {session_response_date(response.headers())}else{None};
  Ok((value,date))})
 }
@@ -829,6 +853,10 @@ pub async fn product_account_profile(app:tauri::AppHandle,account_epoch:u64,disp
 #[tauri::command]
 pub async fn energy_workspace(app:tauri::AppHandle,account_epoch:u64,save:Option<Value>)->Result<Value,String>{
  command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().energy_workspace(account_epoch,save)).await
+}
+#[tauri::command]
+pub async fn power_ledger(app:tauri::AppHandle,account_epoch:u64,tail:String)->Result<Value,String>{
+ command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().power_ledger(account_epoch,&tail)).await
 }
 #[tauri::command]
 pub async fn submit_enquiry(app:tauri::AppHandle,account_epoch:u64,enquiry:Value)->Result<Value,String>{
@@ -1194,6 +1222,16 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
   let mut other=enquiry.clone();other["userId"]=json!("other");
   assert_eq!(account.enquire(1,&other).unwrap_err(),"ACCOUNT_ENDPOINT_REFUSED");
   assert_eq!(account.enquire(1,&enquiry).unwrap()["received"],true);
+ }
+ #[test]
+ fn the_ledger_is_only_read_and_only_at_its_own_addresses(){
+  let id="00000000-0000-4000-8000-000000004321";let get=reqwest::Method::GET;
+  let ask=|tail:&str|power_ledger_allowed(&get,&format!("{POWER_LEDGER}{tail}"),None,&[]);
+  for tail in ["".into(),format!("/{id}"),format!("/{id}/days/2026-12-01"),format!("/{id}/readings/PV/123456")]{assert!(ask(&tail),"{tail}");}
+  for tail in ["/".into(),"/companies".into(),"s".into(),format!("/{id}/"),format!("/{id}/rights"),format!("/{id}/days/2026-12-1"),format!("/{id}/days/../../x"),
+   format!("/{id}/readings/XX/1"),format!("/{id}/readings/PV/"),format!("/{id}/readings/PV/-1"),format!("/{id}/readings/PV/1/2"),format!("/../{id}")]{assert!(!ask(&tail),"{tail}");}
+  assert!(!power_ledger_allowed(&reqwest::Method::POST,POWER_LEDGER,None,&[]));
+  assert!(!power_ledger_allowed(&get,POWER_LEDGER,Some(&json!({})),&[]));
  }
  #[test]
  fn energy_workspace_reads_and_saves_only_the_own_record(){

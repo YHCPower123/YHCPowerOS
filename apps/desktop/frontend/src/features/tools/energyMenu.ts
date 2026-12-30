@@ -4,7 +4,7 @@ export type Level='all'|'park'|'company'
 export type Kind='pv'|'bat'|'ev'
 export type Board='mix'|Kind
 export type Page='screen'|`screen-${Kind}`|'overview'|'sites'|'load'|'inverter'|'string'|'cabinet'|'cluster'|'charger'|`more-${DeviceTypeId}`|'meter'
- |'alarm'|'income'|'price'|'usage'|'carbon'|'footprint'|'process'|'water'|'air'|'accounting'|'history'|'devices'|'twin'|'setup'|'new'
+ |'alarm'|'income'|'price'|'usage'|'carbon'|'footprint'|'process'|'water'|'air'|'accounting'|'history'|'devices'|'twin'|'setup'|'new'|'ledger'
 export type Facts={level:Level;sample:boolean;load:boolean;kinds:Kind[];more:DeviceTypeId[];strings:boolean;clusters:boolean;stream:boolean;twins?:boolean}
 export type Section={id:string;icon:string;name:string;pages:[Page,string][]}
 export const kindNames:Record<Kind,string>={pv:'光伏',bat:'储能',ev:'充电'}
@@ -26,6 +26,7 @@ export function menuOf(f:Facts):Section[]{
   f.load&&{id:'carbon',icon:'carbon',name:'能碳管理',pages:[['usage','用能统计'],['carbon','碳排放统计'],
    ...(f.level==='all'?[]:[...(f.stream?[['footprint','碳核算和报告'],['process','工艺用碳'],['water','用水'],['air','压缩空气']] as [Page,string][]:[]),...(one?[['accounting','核算设置'] as [Page,string]]:[])])]},
   one&&{id:'report',icon:'report',name:'统计报表',pages:[['history','历史查询'],...(f.load?[]:[['usage','电量统计'] as [Page,string]])]},
+  f.level==='all'&&{id:'ledger',icon:'report',name:'电碳台账',pages:[['ledger','电量和权属']]},
   f.level!=='all'&&(one||!f.sample)&&{id:'setup',icon:'setup',name:one?'项目设置':'园区设置',pages:[['devices','设备与接口'],...(f.twins?[['twin','孪生图'] as [Page,string]]:[]),['setup','基本信息']]}]
  return list.filter((s):s is Section=>!!s)
 }

@@ -258,6 +258,7 @@ const commands: Record<string, (args: Args) => unknown> = {
   read_models_3d: () => read('/api/v2/models-3d', { credentials: 'omit' }),
   read_model_3d_file: async ({ file }) => (await send(`/api/v2/models-3d/files/${encodeURIComponent(String(file))}`, { credentials: 'omit', cache: 'default' })).arrayBuffer(),
   account_models_3d: ({ path, save, remove }) => read(String(path), save ? json('PUT', save) : { method: remove ? 'DELETE' : 'GET' }),
+  power_ledger: ({ tail }) => read(`/api/v2/account/power-ledger${String(tail)}`),
   read_desktop_ai_status: () => read('/api/v2/ai/status'),
   submit_enquiry: ({ enquiry }) => read('/api/v2/account/enquiries', json('POST', enquiry)),
   read_account_access: () => read('/api/v2/account/access?client=web'),

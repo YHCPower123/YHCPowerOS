@@ -790,6 +790,9 @@ def create_app(
         from .energy_workspace import PostgresEnergyWorkspaceRepository, create_energy_workspace_router
         app.include_router(create_energy_workspace_router(account_service,
             PostgresEnergyWorkspaceRepository(resolved_settings.database_url.get_secret_value())))
+        from .power_ledger.repository import PowerLedgerRepository
+        from .power_ledger.routes import create_power_ledger_router
+        app.include_router(create_power_ledger_router(account_service, PowerLedgerRepository(resolved_settings.database_url.get_secret_value())))
     if wechat_demo_enabled and acceptance is not None:
         from .identity_oem.wechat_demo import DemoRepository, WechatDemo
         from .identity_oem.wechat_demo_routes import create_demo_router

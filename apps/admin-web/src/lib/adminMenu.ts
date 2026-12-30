@@ -156,6 +156,8 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '用户的能碳管理', help: ['每个用户都有自己的能碳管理，互相看不到。这里只显示数量和最近修改时间，不显示项目名称和用能数据。', '设备和读数保存在用户自己的电脑上，不会上传。'] },
     { key: 'energy', role: 'OPERATIONS', icon: 'company', text: '桌面端展示的示例项目和数据更新', tools: ['iot'],
       title: '示例项目', help: ['所有用户在桌面端都能看到的示例项目，以及它们的计量点和数据更新情况。示例和用户自己的项目分开。'] },
+    { key: 'power-ledger', role: 'OPERATIONS', icon: 'billing', text: '每个项目发了多少电、用在哪里、属于谁，每 15 分钟记一笔', tools: ['iot'],
+      title: '电碳台账', help: ['按电表的累计读数，每 15 分钟记一笔：发了多少电、现场用掉多少、存进储能多少、卖给电网多少，以及当时属于谁。', '记录带签名，写进去以后不能修改或删除；发现错误时另外增加一笔更正，原来的记录保留。每一天都可以下载凭证，用单独的核对工具在自己的电脑上核对。', '示例项目的公司和数据都是虚构的，用来试用。真实项目先登记资料，电表接入后才开始记账。', '台账是电量和权属的内部记录，不是绿证，也不能买卖。'] },
     { key: 'device-templates', role: 'OPERATIONS', icon: 'settings', text: '光伏、储能、充电桩和电表有哪些读数，各品牌型号怎么读', tools: ['iot'],
       title: '设备类型和模板', help: ['用户新增设备时先选设备类型，再选品牌型号，读数的名称、单位和地址就自动填好。运维模式和能碳模式用的是同一份读数。',
         '每种设备都有一份通用模板，只带读数名称和单位，地址由用户按说明书填写。', '填写品牌型号前请找到设备厂家的通讯说明书逐项核对。发布后桌面端自动更新，已接入的设备不变。'] },
@@ -193,7 +195,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

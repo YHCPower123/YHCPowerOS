@@ -5276,7 +5276,7 @@ dependencies = [
 
 [[package]]
 name = "yhcpower-desktop-rebuild"
-version = "0.2.58"
+version = "0.2.59"
 dependencies = [
  "base64 0.22.1",
  "flate2",

@@ -14,6 +14,7 @@ import MeasuredPage from './MeasuredPage.vue'
 import NewProject from './NewProject.vue'
 import OperationsSetup from './OperationsSetup.vue'
 import OverviewPage from './OverviewPage.vue'
+import PowerLedger from './PowerLedger.vue'
 import PointHistory from './PointHistory.vue'
 import ProjectHistory from './ProjectHistory.vue'
 import ProjectSettings from './ProjectSettings.vue'
@@ -221,6 +222,7 @@ const listType=computed<DeviceTypeId|null>(()=>({inverter:'PV',string:'PV',cabin
    <OverviewPage v-if="shown==='overview'" :level="level" :load="facts.load" :kinds="facts.kinds" :companies="companies" :counted="counted" :groups="groups" :day="day" :days="days" :reading="reading" :now="now" :word="word" @page="open" @device="toDevice" @company="toCompany(planned($event).id,'overview')" @group="toPark($event,'overview')"/>
    <AllProjects v-else-if="shown==='sites'" :sites="park?companies.map(c=>c.site):sites" :directory="directory" :receiver="receiver" :states="states" :park="!!park" @open="(plan,to)=>toCompany(planned(plan).id,to??'overview')" @park="toPark($event,'overview')" @create="open('new')" @changed="recheck"/>
    <NewProject v-else-if="shown==='new'" @done="created" @cancel="toAll()"/>
+   <PowerLedger v-else-if="shown==='ledger'"/>
    <LoadPage v-else-if="shown==='load'&&company" :company="company" :day="day" :raw="rawDay" :now="now" :reading="reading" :word="word"/>
    <DevicesPage v-else-if="listType&&company" :company="company" :type="listType" :units="shown==='string'||shown==='cluster'" :opened="device" :raw="rawDay" :reading="reading" :word="word" :off="stopped" @open="device=$event" @history="deviceHistory" @configure="open('devices')"/>
    <AlarmsPage v-else-if="shown==='alarm'" ref="form" :key="place" :companies="companies" :one="level==='company'" :owner="company?.id??(park?parkOwner(park.id):null)" @device="toDevice"/>

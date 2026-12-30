@@ -69,6 +69,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'customer-settings': page(() => import('./views/CustomerSettingsView.vue')),
   energy: page(() => import('./views/EnergyManagement')),
   'energy-users': page(() => import('./views/EnergyUsersView.vue')),
+  'power-ledger': page(() => import('./views/PowerLedgerView.vue')),
   'device-templates': page(() => import('./views/DeviceTemplatesView.vue')),
   staff: page(() => import('./views/StaffView.vue')),
   logs: page(() => import('./views/LogsView.vue')),
