@@ -1519,6 +1519,10 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
         except PROVIDER_ERRORS as error:
             raise HTTPException(400, error.code) from None
         if payment.state == "SUCCESS":
+            if channel == "WECHAT":   # Not an order of a user: for example a bill of the technical service fee.
+                for other in getattr(commerce, "other_orders", ()):
+                    if await other(payment):
+                        return
             await commerce.settle(payment, channel=channel)
 
     @router.post(NOTIFY_PATH, status_code=204)

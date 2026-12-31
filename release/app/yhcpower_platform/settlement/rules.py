@@ -51,3 +51,44 @@ def bill(fee_fen: int, brought_fen: int, carry_fen: int) -> tuple[int, str]:
     """(total, state). Small months and months with more refunds than payments go over into the next bill."""
     total = fee_fen + brought_fen
     return total, "DUE" if total > 0 and total >= carry_fen else "CARRIED"
+
+
+def contract_year(start_month: str, month: str) -> int | None:
+    """The contract year that ends with this month (1, 2, ...), or None in any other month."""
+    months = (int(month[:4]) - int(start_month[:4])) * 12 + int(month[5:]) - int(start_month[5:]) + 1
+    return months // 12 if months > 0 and months % 12 == 0 else None
+
+
+def back(month: str, months: int) -> str:
+    """The month this many months earlier."""
+    index = int(month[:4]) * 12 + int(month[5:]) - 1 - months
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def last_day(month: str) -> date:
+    return date(int(next_month(month)[:4]), int(next_month(month)[5:]), 1) - timedelta(days=1)
+
+
+def shortfall(year: int, booked_fen: int, licence_fen: int, minimum_bps: int) -> int:
+    """What a contract year stayed below its minimum. The first year has none: the licence fee was just paid."""
+    return max(0, fee(licence_fen, minimum_bps) - booked_fen) if year >= 2 else 0
+
+
+def year_months(start_month: str, year: int) -> tuple[str, str]:
+    """First and last month of a contract year."""
+    first = back(start_month, -12 * (year - 1))
+    return first, back(first, -11)
+
+
+def year_of(start_month: str, month: str) -> int | None:
+    """The contract year a month lies in, or None before the contract."""
+    months = (int(month[:4]) - int(start_month[:4])) * 12 + int(month[5:]) - int(start_month[5:])
+    return months // 12 + 1 if months >= 0 else None
+
+
+def billable(month: str, day: date, reported: list, wait_days: int, joined: date | None = None) -> bool:
+    """Whether a month may be billed: every site reported after its end, or the longest wait is over. `reported` has a moment or None per site.
+    The wait runs from the end of the month, or from the day the last site joined when that is later."""
+    first = last_day(month) + timedelta(days=1)
+    end = datetime(first.year, first.month, first.day, tzinfo=BEIJING)
+    return day >= max(first, joined or first) + timedelta(days=wait_days) or bool(reported) and all(moment is not None and moment >= end for moment in reported)

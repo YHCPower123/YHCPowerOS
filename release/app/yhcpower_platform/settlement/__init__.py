@@ -1,7 +1,8 @@
 """结算中心: the technical service fee of customers that run their own site under a commercial contract.
 
 The site that gives out the data also keeps the contracts and the bills (issuer.py). The customer's site reports what
-was paid there once a day and shows the same bills (reporter.py). rules.py has the arithmetic. Nothing here moves money.
+was paid there once a day and shows the same bills (reporter.py). rules.py has the arithmetic. A bill can be paid by
+scanning a code (pay.py); the money goes straight to the company's account, nothing here holds or moves it.
 """
 
 
@@ -13,13 +14,16 @@ def include(app, url: str) -> None:
     from ..data_supply.issuer import gives_out
     from ..data_supply.receiver import from_environment
     from .issuer import create_contract_router, create_report_router, keep_billed
+    from .pay import BillPay
     from .reporter import Reporter, create_account_router
 
     issuing = gives_out()
     receiver = None if issuing else from_environment(url)
     reporter = Reporter(url, receiver) if receiver is not None else None
     if issuing:
-        app.include_router(create_report_router(url))
+        app.state.fee_bill_pay = BillPay()   # Gets the payment company once the program has read its settings.
+        app.state.fee_bill_settle = app.state.fee_bill_pay.settles(url)
+        app.include_router(create_report_router(url, app.state.fee_bill_pay))
     app.include_router(create_contract_router(url, issuing=issuing))
     app.include_router(create_account_router(reporter, issuing=issuing))
     if os.environ.get("YHCPOWER_DATA_SUPPLY_WORKER") != "1" or not issuing and reporter is None:

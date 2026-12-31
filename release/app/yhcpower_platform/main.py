@@ -674,6 +674,9 @@ def create_app(
             for task in payment_tasks:
                 task.cancel()
             await asyncio.gather(*payment_tasks, return_exceptions=True)
+    if getattr(app.state, "fee_bill_pay", None) is not None:   # Bills of the technical service fee are paid through the same merchant account.
+        app.state.fee_bill_pay.provider = payment_provider
+        commerce.other_orders = [app.state.fee_bill_settle]
     knowledge.commerce = TrialKnowledgeRights(trial, commerce) if trial else commerce
     app.include_router(create_commerce_router(commerce, account_service, access_gate, web_login=web))
     from .knowledge.delivery import KnowledgeDelivery, create_delivery_router
