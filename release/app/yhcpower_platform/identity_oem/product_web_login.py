@@ -69,6 +69,8 @@ SIMULATION_READ = re.compile(
     r"|simulation-preview-defaults/[A-Z]{1,20}|storage-threshold-settings)")
 WEB_PAYMENT = "/api/v2/account/payment"
 ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?")
+# The own team; the route signs the caller in and checks what is theirs.
+TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:invites|join)|DELETE /api/v2/team/invites/[0-9a-f-]{36}|(?:PUT|DELETE) /api/v2/team/members/[0-9a-f-]{36}")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
@@ -168,6 +170,7 @@ class WebLogin:
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
                 or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
+                or TEAM.fullmatch(" ".join(pair))
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")
                     or re.fullmatch(r"/api/v2/account/wechat-demo/mobile/[a-f0-9]{32}", request.url.path)))

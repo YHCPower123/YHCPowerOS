@@ -842,6 +842,11 @@ def create_app(
         app.include_router(create_account_access_router(
             account_access, account_service, access_gate, web, PostgresProjectUsage(database_url)))
         install_account_access(app, account_access, account_service, web)
+        from .teams.routes import create_team_admin_router, create_team_router
+        app.include_router(create_team_router(database_url, account_service, web))
+        app.include_router(create_team_admin_router(database_url))
+        from .projects.routes import create_project_router
+        app.include_router(create_project_router(database_url, account_service, web))
         from .energy_map.repository import EnergyMapRepository
         from .energy_map.routes import create_energy_map_admin_router, create_energy_map_router
         energy_map = EnergyMapRepository(database_url)
