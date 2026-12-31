@@ -2,7 +2,7 @@
 
     python desktop-patches.py <build-site-desktop.py 的输出> <空的输出文件夹>
 
-在公开仓库的文件夹里运行，旧版本从 desktop-testing 和 desktop 两个发布分支取，YHC_REMOTE 默认 origin。需要 git 和 bsdiff4。
+在公开仓库的文件夹里运行，旧版本从 desktop-testing-kept 和 desktop-kept 两个分支取（还没有时从 desktop-testing 和 desktop），YHC_REMOTE 默认 origin。需要 git 和 bsdiff4。
 这一步用到别人写的程序，所以和签名分开，接触不到密钥。
 
 输出：index.json 和以校验值命名的差异文件。比较的都是没有签名的通用程序。各网站给软件签名后，桌面端先把自己的软件还原成
@@ -170,10 +170,11 @@ def main(folder, output):
     folder, output = Path(folder).resolve(), Path(output).resolve()
     new, found = entries((folder / "manifest.txt").read_bytes()), {}
     for branch in BRANCHES:
-        if not git("ls-remote", REMOTE, f"refs/heads/{branch}").strip():
+        source = next((name for name in (branch + "-kept", branch) if git("ls-remote", REMOTE, f"refs/heads/{name}").strip()), None)
+        if not source:
             continue
         found[branch] = {}
-        git("fetch", "-q", "--force", f"--depth={VERSIONS}", REMOTE, f"refs/heads/{branch}:refs/patches/{branch}")
+        git("fetch", "-q", "--force", f"--depth={VERSIONS}", REMOTE, f"refs/heads/{source}:refs/patches/{branch}")
         for commit in git("rev-list", f"refs/patches/{branch}").decode().split():
             value = git("cat-file", "blob", f"{commit}:latest.json", check=False)
             if value:

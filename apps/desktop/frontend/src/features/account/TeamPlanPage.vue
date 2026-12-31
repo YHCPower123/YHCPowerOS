@@ -37,13 +37,13 @@ onMounted(() => { if (props.modal) dialog.value?.showModal?.(); });
           <input v-model="selected" type="checkbox" :value="option.id" />
           <span>{{ option.label }}</span>
           <small v-if="option.price !== null">{{ formatYuan(option.price) }} · 预付 {{ formatYuan(option.price * 30 / 100) }}</small>
-          <small v-else>¥100,000 起 · 报价后计入预付</small>
+          <small v-else>{{ option.quote }}</small>
         </label>
         <dl>
           <div><dt>选配预付款（30%）</dt><dd>{{ formatYuan(advance) }}</dd></div>
           <div><dt>基础版 + 选配预付试算</dt><dd>{{ formatYuan(basePrice + advance) }}</dd></div>
         </dl>
-        <p v-if="selected.includes('custom')">定制服务报价待确认，暂未计入试算。</p>
+        <p v-if="selected.includes('custom') || selected.includes('private')">需要报价的服务暂未计入试算。</p>
         <p>本次支付基础价 {{ formatYuan(basePrice) }}，选配金额用于试算。</p>
       </fieldset>
       <p v-if="paymentStatus === 'owned'" class="team-plan-status">此版本已开通。</p>

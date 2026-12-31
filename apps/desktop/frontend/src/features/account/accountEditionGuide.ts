@@ -59,8 +59,9 @@ export const teamOptions = [
   { id: "wechat", label: "部署公众号和小程序", price: 1_000 },
   { id: "template", label: "定制方案模板（每套）", price: 3_000 },
   { id: "park", label: "开通零碳园区功能", price: 20_000 },
-  { id: "private", label: "私有化部署（含源码交付）", price: 100_000 },
-  { id: "custom", label: "VPP／虚拟电厂等定制服务", price: null },
+  // The licence for an own site has several tiers, set in the admin's 结算中心; none of them is fixed here.
+  { id: "private", label: "自己部署网站（源码商业授权）", price: null, quote: "分档位，按合同报价" },
+  { id: "custom", label: "VPP／虚拟电厂等定制服务", price: null, quote: "¥100,000 起 · 报价后计入预付" },
 ] as const;
 
 export const formatYuan = (value: number) => `¥${value.toLocaleString("zh-CN")}`;

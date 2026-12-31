@@ -33,7 +33,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 REMOTE = os.environ.get("YHC_REMOTE", "origin")
 BRANCH = {"testing": "site-testing", "stable": "site"}
 DESKTOP = {"testing": "desktop-testing", "stable": "desktop"}
-DESKTOP_KEPT = 6  # 桌面程序大，少留几次。“发布到正式服”从这里找测试服正在用的那一版
+DESKTOP_KEPT = 6  # 桌面程序大，少留几次，而且只留在 GitHub 的 -kept 分支：Gitee 一个仓库最多 1 GB，那边只放最新的一版。“发布到正式服”从这里找测试服正在用的那一版
 PART = 40 * 1024 * 1024  # Gitee 每个文件最多 50 MB
 KEPT = 30  # 发布分支保留最近这么多次记录，再多就去掉最旧的，仓库不会越来越大
 AUTHOR = {"GIT_AUTHOR_NAME": "YHCPower", "GIT_AUTHOR_EMAIL": "369936909+YHCPower123@users.noreply.github.com",
@@ -91,7 +91,10 @@ class Branch:
             # 按原样存放，不受 .gitattributes 和 .gitignore 影响
             git("-c", "core.attributesFile=/dev/null", "add", "--all", "--force", ".", env=place, cwd=folder)
             tree = git("write-tree", env=place, cwd=folder).decode().strip()
-        kept = DESKTOP_KEPT if self.name in DESKTOP.values() else KEPT
+        if self.name in DESKTOP.values():  # 以前几版另外记在 -kept，发布分支只有这一版，和 GitHub、Gitee 上的提交号都相同
+            history(self.name).push(folder, message)
+            fresh = True
+        kept = DESKTOP_KEPT if self.name.endswith("-kept") else KEPT
         before = [] if fresh or not self.old else git("rev-list", "--first-parent", self.old).decode().split()
         parent, rewritten = before[0] if before else None, len(before) >= kept
         if rewritten:  # 去掉最旧的，其余的内容、说明和时间照原样重新连起来。以前整个清空，刚试过的版本就找不到了
@@ -107,6 +110,16 @@ class Branch:
             git("push", "-q", *(["--force"] if self.old and (rewritten or not parent) else []), REMOTE, f"{commit}:refs/heads/{self.name}")
         print(f"{self.name}: {commit[:7]} {message}")
         return commit
+
+
+def history(name):
+    """发布分支以前的几版。桌面程序的记在 GitHub 的 -kept 分支，不传到 Gitee；还没有这个分支时在发布分支里。"""
+    if name not in DESKTOP.values():
+        return Branch(name)
+    kept = Branch(name + "-kept")
+    if not kept.old:
+        kept.old = Branch(name).old
+    return kept
 
 
 def slim(folder, target):
@@ -223,7 +236,8 @@ def tested(names, key, version=None, release=None):
     source = Branch(names["testing"])
     value = signed(source, key)
     if version:
-        for source.old in git("rev-list", source.ref).decode().split() if source.old else ():
+        source = history(names["testing"])
+        for source.old in git("rev-list", source.old).decode().split() if source.old else ():
             value = signed(source, key)
             if value and value["version"] == version and release in (None, value["release"]):
                 break

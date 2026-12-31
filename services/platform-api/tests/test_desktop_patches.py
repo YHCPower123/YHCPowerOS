@@ -61,8 +61,8 @@ def test_the_stable_version_is_always_compared():
     spec = importlib.util.spec_from_file_location("compared", file)
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
-    testing = {f"r{number}": (f"2026-12-{number}", f"t{number}") for number in (27, 28, 29)}
+    testing = {f"r{number}": (f"2026-12-{number}", f"t{number}") for number in range(24, 30)}
     stable = {"r20": ("2026-12-20", "s20"), "r21": ("2026-12-21", "s21"), "r22": ("2026-12-22", "s22")}
-    assert script.chosen({"desktop-testing": testing, "desktop": stable}) == ["t29", "t28", "t27", "s22", "s21"]
-    assert script.chosen({"desktop-testing": testing, "desktop": {"r28": ("2026-12-28", "s28")}}) == ["t29", "s28", "t27"]
+    assert script.chosen({"desktop-testing": testing, "desktop": stable}) == ["t29", "t28", "t27", "t26", "t25", "t24", "s22", "s21"]
+    assert script.chosen({"desktop-testing": testing, "desktop": {"r28": ("2026-12-28", "s28")}}) == ["t29", "s28", "t27", "t26", "t25", "t24"]
     assert script.chosen({"desktop": stable}) == ["s22", "s21", "s20"]

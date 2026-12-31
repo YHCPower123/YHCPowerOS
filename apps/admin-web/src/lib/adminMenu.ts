@@ -188,6 +188,13 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '项目大厅管理', help: ['项目大厅默认关闭，桌面端和网页端都没有入口。在“显示开关”里打开后，固定显示在左侧导航栏，用户可以调顺序，不能隐藏。', '只想给个别客户演示时，不用打开开关，在“演示账号”里找到要用的账号并打开，可以设到期日。', '显示开关和“用户权限与云端项目”里的项目大厅是同一个设置。',
         '大厅里现在是示例项目，用户还不能发布自己的项目。'] },
   ] },
+  { key: 'settlement', title: '结算中心', icon: 'billing', pages: [
+    { key: 'settlement', role: 'OWNER', icon: 'billing', text: '签了商业合同的客户：收费规则、合同和每月的技术服务费账单',
+      title: '技术服务费结算', help: ['自己部署网站并签了商业合同的客户，除了授权费，还按他们在软件里收到的钱缴一定比例的技术服务费。', '先在“收费规则”里填档位，再在“客户合同”里给客户建合同并选上他们的网站。一家公司一份合同，可以有多个网站。',
+        '对方的网站每天自动上报一次订单（订单号、金额、时间和退款），每月 2 日出上个月的账单。', '这里不经手钱：对方转账后，您在账单上记为已收款。', '想先看效果，可以在“客户合同”里生成一个虚构的示例客户，随时能删除。'] },
+    { key: 'service-fee', role: 'OWNER', icon: 'finance', text: '本站按合同要缴的技术服务费，以及上报了哪些订单',
+      title: '本站的技术服务费', help: ['本站如果和数据提供方签了商业合同，这里能看到合同、每月账单，以及上报的每一笔订单。', '只上报订单号、金额、付款时间和退款，不上报用户的姓名、手机号和买了什么。', '没有签合同的网站不需要缴，也不会上报任何内容。'] },
+  ] },
   { key: 'clients', title: '多端生成管理', icon: 'product', pages: [
     { key: 'clients', role: 'OWNER', icon: 'product', text: '生成桌面端安装包，生成和上传小程序',
       title: '多端生成管理', help: ['网页端、桌面端和小程序都在这里管理，名称和 LOGO 用“品牌设置”里的。', '桌面端：先在“生成设置”选好安装包带什么，保存后点“生成桌面端”，系统会放入本站的网址、名称和 LOGO。先下载试装，没有问题再发布到下载页。', '安装包不带基础数据时，用户登录后从本站获取。', '发布后，已经装了旧版的用户启动软件时会看到更新公告。', '小程序：按“小程序”一栏里的“上传步骤”做。前期设置只做一次，以后点“上传到微信”，再到微信公众平台设为体验版。'] },
@@ -221,7 +228,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'service-fee']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

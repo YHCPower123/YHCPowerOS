@@ -375,7 +375,8 @@ describe("ProductAccountPage", () => {
       await dialog.get('input[value="custom"]').setValue(true);
       expect(dialog.text()).toContain("¥1,200");
       expect(dialog.text()).toContain("¥4,180");
-      expect(dialog.text()).toContain("报价待确认");
+      expect(dialog.text()).toContain("分档位，按合同报价");
+      expect(dialog.text()).toContain("需要报价的服务暂未计入试算");
       await dialog.get(".team-purchase").trigger("click");
       await flushPromises();
       expect(wrapper.find('dialog[aria-labelledby="team-plan-title"]').exists()).toBe(false);

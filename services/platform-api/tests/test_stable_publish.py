@@ -37,6 +37,7 @@ class GitHub:
         if path.endswith("/contents/latest.json"):
             return httpx.Response(200, json=self.stable) if self.stable else httpx.Response(404)
         if path.endswith("/commits"):
+            assert request.url.params["sha"] == "desktop-testing-kept"  # desktop-testing itself holds the newest version only
             return httpx.Response(200, json=[{"commit": {"message": title}} for title in self.kept])
         if path.endswith("/jobs"):
             return httpx.Response(200, json={"jobs": [{"steps": self.steps}]})

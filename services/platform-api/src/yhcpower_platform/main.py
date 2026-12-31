@@ -183,6 +183,8 @@ def create_app(
     if resolved_settings.database_url is not None:
         from .data_supply import include as include_data_supply
         include_data_supply(app, resolved_settings.database_url.get_secret_value())
+        from .settlement import include as include_settlement
+        include_settlement(app, resolved_settings.database_url.get_secret_value())
     from .publication.routes import create_publication_router
     from .publication.service import PostgresPublicationRepository, PublicationService
     if publication_repository is None and resolved_settings.database_url is not None:

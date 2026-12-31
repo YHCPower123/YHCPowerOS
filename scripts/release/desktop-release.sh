@@ -20,6 +20,8 @@ if [ -n "${GITEE_TOKEN:-}" ]; then
 else
   echo "::warning::没有设置 GITEE_TOKEN，请在 Gitee 仓库页面点同步按钮"
 fi
+# 以前的几版只留在 GitHub
+git push -q --force origin "refs/publish/$name-kept:refs/heads/$name-kept"
 git push -q --force origin "refs/publish/$name:refs/heads/$name"
 if [ "$first" != "$name" ]; then git push -q --force origin "refs/publish/$first:refs/heads/$first"; fi
 git push -q --force origin "refs/publish/$name-info:refs/heads/$name-info"
