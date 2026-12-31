@@ -863,6 +863,9 @@ def create_app(
         app.include_router(create_build_admin_router(database_url))
         from .upkeep.routes import create_upkeep_router
         app.include_router(create_upkeep_router(database_url, account_service, web))
+        from .post_review.routes import create_post_review_admin_router, create_post_review_router
+        app.include_router(create_post_review_router(database_url, account_service, web))
+        app.include_router(create_post_review_admin_router(database_url))
         from . import temporary_purge as purge_switch
         if background_tasks and purge_switch.enabled():
             from .build_records import clearing

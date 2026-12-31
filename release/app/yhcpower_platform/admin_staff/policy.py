@@ -44,6 +44,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"data-imports(/|$)", "DATA", "表格导入"),
     (r"(catalog|catalog-import|data-capabilities)(/|$)", "DATA", "基础数据"),
     (r"weather-reference-hours(/|$)", "DATA", "风光资源"),
+    (r"post-review(/|$)", "DATA", "后评估汇总"),
     (r"calculation-rules/REGION_DATA(/|$)", "DATA", "地区取数规则"),
     (r"calculation-rules/GRID_CAPACITY(/|$)", "RULES", "用电与接入容量"),
     (r"calculation-rules/ACCOUNT_ACCESS(/|$)", "OPERATIONS", "用户权限与云端项目"),

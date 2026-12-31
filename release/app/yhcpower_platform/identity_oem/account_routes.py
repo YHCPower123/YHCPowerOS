@@ -24,6 +24,11 @@ def is_sale_request(method,path):
     return bool(method in ways and re.fullmatch(SALE+ways[method].replace('ID',UUID_TEXT),path)
         or method=='GET' and path=='/api/v2/account/project-shares' or method=='POST' and path in ('/api/v2/account/project-shares/look','/api/v2/account/project-shares/accept'))
 
+def is_review_request(method,path):
+    """后评估 of a project; each route signs the caller in and checks what is theirs."""
+    ways={'GET':'','POST':'/forecasts','PUT':r'(?:/months/\d{4}-\d{2}|/years/\d{1,2})?'}
+    return bool(method in ways and re.fullmatch('/api/v2/account/projects/'+UUID_TEXT+'/review'+ways[method],path))
+
 def is_team_request(method,path):
     """团队钱包 and 团队知识库; each route looks up the team of whoever is signed in."""
     article='TEAM-'+UUID_TEXT
@@ -74,7 +79,7 @@ def is_account_consumer_request(request, *, local_checkout=False):
             or method in ('GET','POST') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/orders',path) or method in ('GET','PUT') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/orders/'+uuid,path)
             or method=='GET' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep(?:/devices/'+uuid+r')?',path) or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)',path)
             or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)/'+uuid+r'(?:/handled)?',path) or method=='DELETE' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)/'+uuid,path)
-            or is_sale_request(method,path) or is_hall_request(method,path)
+            or is_sale_request(method,path) or is_review_request(method,path) or is_hall_request(method,path)
             or method in ('GET','POST') and path=='/api/v2/account/build-templates' or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/account/build-templates/'+uuid,path)):
         return True
     if method=='GET' and re.fullmatch(r'/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?',path):return True
