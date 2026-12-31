@@ -367,7 +367,7 @@ it('uses Native fixed origin and authorized four-feature scope only after explic
  const accountNavigation='nav[aria-label="账户栏目"]';
  expect(w.get('main').find(accountNavigation).exists()).toBe(false);
  const accountTabs=w.get(`#approved-context-sidebar ${accountNavigation}`).findAll('button');
- expect(accountTabs.map(button=>button.text())).toEqual(['账户总览','专属版本','推广收益','消费记录','其他设置']);
+ expect(accountTabs.map(button=>button.text())).toEqual(['账户总览','专属版本','我的团队','推广收益','消费记录','其他设置']);
  expect(accountTabs[0]?.attributes('aria-current')).toBe('page');
  await accountTabs.find(button=>button.text()==='专属版本')!.trigger('click');
  expect(w.get('main #edition-heading').text()).toBe('专属版本');

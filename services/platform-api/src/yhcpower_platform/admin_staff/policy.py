@@ -21,6 +21,7 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"data-grants(/|$)", OWNER, "数据授权"),
     (r"data-updates(/|$)", OWNER, "数据更新"),
     (r"(settlement|service-fee)(/|$)", OWNER, "结算中心"),
+    (r"teams(/|$)", "OPERATIONS", "团队"),
     (r"system/site-brand$", OWNER, "品牌设置"),
     (r"system/site-config(/|$)", OWNER, "系统配置"),
     (r"catalog/geo-grid(/|$)", "DATA", "行政区与电网"),

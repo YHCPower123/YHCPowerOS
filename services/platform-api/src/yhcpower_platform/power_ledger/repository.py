@@ -355,9 +355,12 @@ class PowerLedgerRepository:
     async def add_project(self, value: dict, owner: str | None):
         async def work(c):
             number = await c.fetchval("SELECT nextval('public.platform_project_number')")
-            return {"id": str(await c.fetchval(
+            project = await c.fetchval(
                 "INSERT INTO public.platform_project(project_code,name,kind,place,pv_kw,wind_kw,storage_kwh,owner_user_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8::uuid) RETURNING project_id",
-                f"YP{number:08d}", value["name"], value["kind"], value["place"], value["pvKw"], value["windKw"], value["storageKwh"], owner))}
+                f"YP{number:08d}", value["name"], value["kind"], value["place"], value["pvKw"], value["windKw"], value["storageKwh"], owner)
+            # A project with an electricity ledger is a running one (see projects/routes.py).
+            await c.execute("INSERT INTO public.project_stage(project_id,stage) VALUES($1,'RUN')", project)
+            return {"id": str(project)}
         return await self._run(work, write=True)
 
     async def _real(self, c, project_id: str):

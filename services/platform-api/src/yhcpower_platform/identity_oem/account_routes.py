@@ -35,6 +35,13 @@ def is_account_consumer_request(request, *, local_checkout=False):
             or method in ('GET','PUT','DELETE') and re.fullmatch(r'/api/v2/account/(?:models-3d(?:/'+uuid+r'(?:/file)?)?|twins-3d(?:/'+uuid+r')?)',path)):
         return True
     if method=='GET' and re.fullmatch(r'/api/v2/account/power-ledger(?:/'+uuid+r'(?:/days/\d{4}-\d{2}-\d{2}|/readings/[A-Z]{2,9}/\d{1,16})?)?',path):return True
+    # The own team and the own projects; each route signs the caller in and checks what is theirs.
+    if (method in ('GET','POST','PUT','DELETE') and path=='/api/v2/team' or (method,path) in (('POST','/api/v2/team/invites'),('POST','/api/v2/team/join'))
+            or method=='DELETE' and re.fullmatch(r'/api/v2/team/invites/'+uuid,path) or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/team/members/'+uuid,path)):
+        return True
+    if (method in ('GET','POST') and path=='/api/v2/account/projects' or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid,path)
+            or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/stages',path)):
+        return True
     if method=='GET' and re.fullmatch(r'/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?',path):return True
     if method=='POST' and re.fullmatch(r'/api/v2/knowledge/export/'+uuid+r'/(?:reserve|settle|cancel)',path):return True
     entries={('/api/v2/account/login','POST'),('/api/v2/account/activate','POST'),

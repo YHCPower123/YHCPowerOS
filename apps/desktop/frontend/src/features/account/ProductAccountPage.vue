@@ -13,6 +13,7 @@ import CloudProjectAllowanceCard from './CloudProjectAllowanceCard.vue';
 import ProductPayment, { type PaymentView } from './ProductPayment.vue';
 import ProductOemBrand from './ProductOemBrand.vue';
 import AccountConsumption from './AccountConsumption.vue';
+import TeamSection from './TeamSection.vue';
 import type {DemoAccount} from './localWechatDemo';
 import { accountEditions, editionHighlights, formatYuan, oemSkus } from './accountEditionGuide';
 import { accountAccessKey } from '../../application/accountAccess';
@@ -512,6 +513,11 @@ onUnmounted(()=>{
       <img :src="miniProgramQr" alt="源和储小程序二维码" />
       <figcaption>微信扫码打开小程序</figcaption>
     </figure>
+  </section>
+
+  <section v-else-if="section==='team'" class="account-card">
+    <h2>我的团队</h2>
+    <TeamSection :epoch="workflow.state.epoch" :connected="workflow.state.connected" @plan="teamPlanOpen = true" />
   </section>
 
   <section v-else-if="section==='consumption'" class="account-card">

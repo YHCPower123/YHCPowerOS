@@ -466,6 +466,20 @@ def test_knowledge_pictures_and_lessons_reach_the_browser_edition():
         assert not allowed("/knowledge-v2/" + name)
 
 
+def test_the_web_edition_reaches_its_own_team():
+    from starlette.requests import Request
+    web = WebLogin(None, None, WEB)
+
+    def allowed(method, path):
+        return web.local_request_allowed(Request({"type": "http", "method": method, "path": path, "query_string": b"",
+                                                  "headers": [(b"host", WEB.removeprefix("https://").encode())]}))
+    key = "00000000-0000-4000-8000-000000000001"
+    for call in (("GET", ""), ("POST", ""), ("PUT", ""), ("DELETE", ""), ("POST", "/invites"), ("POST", "/join"),
+                 ("DELETE", "/invites/" + key), ("PUT", "/members/" + key), ("DELETE", "/members/" + key)):
+        assert allowed(call[0], "/api/v2/team" + call[1]), call
+    assert not allowed("GET", "/api/v2/team/invites") and not allowed("GET", "/api/v2/admin/teams") and not allowed("POST", "/api/v2/teams")
+
+
 def test_a_leftover_web_session_never_answers_for_the_admin_on_the_same_address():
     web = WebLogin(None, None, WEB)
 

@@ -111,6 +111,9 @@ export const adminMenu: readonly MenuGroup[] = [
         '赠送可以按月，也可以长期有效。按月的到期后自动失效，没用完的源力点一起收回。用户用源力点时，先用赠送的，后用自己买的。',
         '在“赠送记录”里可以撤回赠送，只收回还没用掉的部分，用户自己付费买的不受影响，赠送金按收回的部分减少。只有总管理员可以赠送和撤回。',
         '“提现申请”：先给用户打款，再登记回单编号。退回后，金额回到用户的推广收益。', '“退款核对”：先在支付渠道退款，再到这里核对，用户的账户会自动更新。'] },
+    { key: 'teams', role: 'OPERATIONS', icon: 'account', text: '团队版用户建立的团队：负责人、人数和名额',
+      title: '团队', help: ['用户购买团队版后，在桌面端自己建立团队、发邀请码、安排管理员。成员在团队期间可以使用团队版的功能，退出后回到自己原来的版本。',
+        '团队版自带 20 人，每加一档多 10 人。加档由负责人在这里调整。', '团队版到期后团队不会解散，成员暂时用不了团队功能，续费后恢复。'] },
     { key: 'account-access', role: 'OPERATIONS', icon: 'settings', text: '各类用户能用哪些模块，云端项目的数量和保存时间',
       title: '用户权限与云端项目', help: ['先定几条共用规则，再给每个模块选一条，桌面端和网页端分开选。改一条规则，用到它的模块一起变。',
         '“可以使用”：能打开也能操作。“只能查看”：能打开页面，操作时提示登录、开通 OEM 或下载桌面端。“不显示”：入口也看不到。',
@@ -229,7 +232,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'service-fee']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'service-fee', 'teams']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

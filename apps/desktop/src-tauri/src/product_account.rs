@@ -430,6 +430,14 @@ impl AccountAccess {
   let result=self.request(&client,reqwest::Method::GET,&format!("{POWER_LEDGER}{tail}"),None,&[]);
   self.with_lease(epoch,&owner,||result)
  }
+ /// The team of this account: reading it, opening and closing it, invitations, joining, members.
+ fn team(&self,epoch:u64,method:&str,tail:&str,body:Option<Value>)->Result<Value,String>{
+  let(current,owner,client)=self.lease()?;
+  if current!=epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
+  let method=reqwest::Method::from_bytes(method.as_bytes()).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;
+  let result=self.request(&client,method,&format!("{TEAM}{tail}"),body.as_ref(),&[]);
+  self.with_lease(epoch,&owner,||result)
+ }
  /// 电力地图 as far as this account may see it.
  fn energy_map(&self,epoch:u64,tail:&str)->Result<Value,String>{
   let(current,owner,client)=self.lease()?;
@@ -649,6 +657,25 @@ fn enquiry_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&
   &&[("key",36),("name",40),("phone",21),("wants",20),("region",40),("detail",500)].iter().all(|(field,longest)|
    object.get(*field).and_then(Value::as_str).is_some_and(|text|text.chars().count()<=*longest)))
 }
+const TEAM:&str="/api/v2/team";
+/// Exactly the calls of the team page; a body holds one short text and nothing else.
+fn team_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
+ if !query.is_empty(){return false;}
+ let Some(tail)=path.strip_prefix(TEAM) else{return false};
+ let id=|text:&str|uuid::Uuid::parse_str(text).is_ok_and(|uuid|uuid.to_string()==text);
+ let text=|field:&str,longest:usize|body.and_then(Value::as_object).is_some_and(|object|object.len()==1
+  &&object.get(field).and_then(Value::as_str).is_some_and(|value|value.chars().count()<=longest));
+ let parts=tail.split('/').collect::<Vec<_>>();
+ match (method.as_str(),&parts[..]){
+  ("GET"|"DELETE",[""])=>body.is_none(),
+  ("POST"|"PUT",[""])=>text("name",40),
+  ("POST",["","invites"])=>body.is_none(),
+  ("POST",["","join"])=>text("code",20),
+  ("PUT",["","members",key])=>id(*key)&&text("role",6),
+  ("DELETE",["","invites"|"members",key])=>body.is_none()&&id(*key),
+  _=>false,
+ }
+}
 const POWER_LEDGER:&str="/api/v2/account/power-ledger";
 /// The list, one project, the proof of one day, and the record in which a meter passed a total.
 fn power_ledger_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
@@ -825,7 +852,8 @@ fn request_at_origin(origin:&str,client:&reqwest::Client,method:reqwest::Method,
  let models=models_3d_allowed(&method,path,body,query);
  let ledger=power_ledger_allowed(&method,path,body,query);
  let map=energy_map_allowed(&method,path,body,query);
- if !map&&!ledger&&!models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
+ let team=team_allowed(&method,path,body,query);
+ if !team&&!map&&!ledger&&!models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
  let mut url=reqwest::Url::parse(&format!("{origin}{path}")).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;if !query.is_empty(){url.query_pairs_mut().extend_pairs(query.iter().map(|(k,v)|(*k,v.as_str())));}
  let max_bytes=if models{9*1024*1024}else if knowledge_member{5*1024*1024}else if map{ENERGY_MAP_MAX}else if oem||["/api/v2/products/private","/api/v2/product-scenes/private"].contains(&path){8388608}else{1048576};
  let observe_date=product && url.scheme()=="https" && method==reqwest::Method::GET && path=="/api/v2/account/session";
@@ -893,6 +921,10 @@ pub async fn read_energy_map(app:tauri::AppHandle,account_epoch:Option<u64>,tail
 #[tauri::command]
 pub async fn submit_enquiry(app:tauri::AppHandle,account_epoch:u64,enquiry:Value)->Result<Value,String>{
  command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().enquire(account_epoch,&enquiry)).await
+}
+#[tauri::command]
+pub async fn account_team(app:tauri::AppHandle,account_epoch:u64,method:String,tail:String,body:Option<Value>)->Result<Value,String>{
+ command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().team(account_epoch,&method,&tail,body)).await
 }
 #[tauri::command]
 pub async fn account_models_3d(app:tauri::AppHandle,account_epoch:u64,path:String,save:Option<Value>,remove:bool)->Result<Value,String>{
@@ -1267,6 +1299,11 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
  #[test]
  fn the_ledger_is_only_read_and_only_at_its_own_addresses(){
   let id="00000000-0000-4000-8000-000000004321";let get=reqwest::Method::GET;
+  let team=|method:&str,tail:&str,body:Option<Value>|team_allowed(&reqwest::Method::from_bytes(method.as_bytes()).unwrap(),&format!("{TEAM}{tail}"),body.as_ref(),&[]);
+  let member="00000000-0000-4000-8000-000000000001";
+  assert!(team("GET","",None)&&team("DELETE","",None)&&team("POST","",Some(json!({"name":"某某新能源"})))&&team("POST","/invites",None)&&team("POST","/join",Some(json!({"code":"ABCDEFGHJK"}))));
+  assert!(team("PUT",&format!("/members/{member}"),Some(json!({"role":"ADMIN"})))&&team("DELETE",&format!("/members/{member}"),None)&&team("DELETE",&format!("/invites/{member}"),None));
+  assert!(!team("GET","/invites",None)&&!team("POST","",None)&&!team("POST","",Some(json!({"name":"队","extra":1})))&&!team("DELETE","/members/x",None)&&!team("GET","s",None)&&!team("PUT","/seats",Some(json!({"extraSteps":9}))));
   let ask=|tail:&str|power_ledger_allowed(&get,&format!("{POWER_LEDGER}{tail}"),None,&[]);
   for tail in ["".into(),format!("/{id}"),format!("/{id}/days/2026-12-01"),format!("/{id}/readings/PV/123456")]{assert!(ask(&tail),"{tail}");}
   for tail in ["/".into(),"/companies".into(),"s".into(),format!("/{id}/"),format!("/{id}/rights"),format!("/{id}/days/2026-12-1"),format!("/{id}/days/../../x"),

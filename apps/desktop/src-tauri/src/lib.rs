@@ -2080,7 +2080,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             scene_library::join_scene_configuration_account,
             scene_library::list_scene_references,scene_library::list_unbound_scene_configurations,
             scene_library::sync_personal_scene_configurations,scene_library::list_scene_conflicts,scene_library::resolve_scene_conflict,
-            product_account::product_account_status, product_account::energy_workspace, product_account::power_ledger, product_account::read_energy_map, product_account::submit_enquiry, product_account::account_models_3d, product_account::product_account_profile, product_account::product_account_payment,
+            product_account::product_account_status, product_account::energy_workspace, product_account::power_ledger, product_account::read_energy_map, product_account::submit_enquiry, product_account::account_models_3d, product_account::account_team, product_account::product_account_profile, product_account::product_account_payment,
             product_account::open_product_alipay_checkout,
             product_account::product_oem_brand, product_account::generate_product_oem_package, product_account::cancel_product_oem_package,
             product_account::deploy_product_oem_brand, product_account::refresh_product_desktop_brand,
