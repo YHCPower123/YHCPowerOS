@@ -22,6 +22,7 @@ from ..database import connect
 
 LOG = logging.getLogger(__name__)
 PATH, ADMIN = "/api/v2/team", "/api/v2/admin/teams"
+MINI_PATH = "/api/v2/account/web-login/mini/team"
 SEATS, STEP = 20, 10
 INVITE_DAYS, MOST_INVITES = 7, 10
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # Nothing that is read wrongly from a screenshot.
@@ -102,6 +103,58 @@ async def team_view(connection, user: UUID) -> dict:
             "canCreate": False}
 
 
+async def managed(connection, user: UUID, *, owner_only=False):
+    row = await connection.fetchrow("SELECT t.*,m.role FROM public.team_member m JOIN public.team t USING(team_id) WHERE m.user_id=$1 FOR UPDATE OF t", user)
+    if row is None:
+        refuse(404, "TEAM_NONE")
+    if row["role"] != OWNER and (owner_only or row["role"] != MANAGER):
+        refuse(403, "TEAM_NOT_ALLOWED")
+    return row
+
+
+async def make_invite(connection, user: UUID) -> dict:
+    """A new code for the team that this person manages. It is shown this once; only its fingerprint is kept."""
+    team = await managed(connection, user)
+    if await connection.fetchval("SELECT count(*) FROM public.team_invite WHERE team_id=$1 AND expires_at>now()", team["team_id"]) >= MOST_INVITES:
+        refuse(409, "TEAM_TOO_MANY_INVITES")
+    code, until = new_code(), datetime.now(timezone.utc) + timedelta(days=INVITE_DAYS)
+    await connection.execute("INSERT INTO public.team_invite(team_id,code_sha256,made_by,expires_at) VALUES($1,$2,$3,$4)", team["team_id"], digest(code), user, until)
+    return {"invite": {"code": code, "expiresAt": until.isoformat(), "team": team["name"]}}
+
+
+async def invited_to(connection, code: str):
+    return await connection.fetchrow("SELECT i.invite_id,t.team_id,t.name,t.extra_steps FROM public.team_invite i JOIN public.team t USING(team_id) "
+                                     "WHERE i.code_sha256=$1 AND i.expires_at>now() FOR UPDATE OF t", digest(code))
+
+
+async def join_team(connection, user: UUID, code: str) -> None:
+    if await connection.fetchval("SELECT 1 FROM public.team_member WHERE user_id=$1", user):
+        refuse(409, "TEAM_ALREADY_IN_ONE")
+    row = await invited_to(connection, code)
+    if row is None:
+        refuse(404, "TEAM_INVITE_UNKNOWN")
+    if await connection.fetchval("SELECT count(*) FROM public.team_member WHERE team_id=$1", row["team_id"]) >= seats(row["extra_steps"]):
+        refuse(409, "TEAM_FULL")
+    await connection.execute("INSERT INTO public.team_member(user_id,team_id,role) VALUES($1,$2,'MEMBER')", user, row["team_id"])
+    await connection.execute("UPDATE public.team_invite SET used=used+1 WHERE invite_id=$1", row["invite_id"])
+
+
+async def hand_over(connection, team: UUID, member: UUID):
+    """What a member shared is the team's work: it stays, with the team's owner. What was not shared stays the member's."""
+    await connection.execute("UPDATE public.platform_project p SET owner_user_id=t.owner_user_id,updated_at=now() FROM public.team t "
+                             "WHERE t.team_id=$1 AND p.team_id=t.team_id AND p.owner_user_id=$2", team, member)
+
+
+async def perform(url: str, user: UUID, action=None) -> dict:
+    """One step of one person, and the team as it is afterwards."""
+    async def work(connection):
+        # One at a time per person: joining, leaving and opening a team cannot cross.
+        await connection.execute("SELECT pg_advisory_xact_lock(190,hashtext($1))", str(user))
+        more = await action(connection, user) if action else None
+        return {**await team_view(connection, user), **(more or {})}
+    return await with_connection(url, work)
+
+
 def create_team_router(url: str, accounts, web=None) -> APIRouter:
     router, owner = APIRouter(), signed_in(accounts, web)
 
@@ -111,20 +164,7 @@ def create_team_router(url: str, accounts, web=None) -> APIRouter:
             refuse(401, "ACCOUNT_SIGN_IN_REQUIRED")
         response.headers["Cache-Control"] = "private, no-store"
 
-        async def work(connection):
-            # One at a time per person: joining, leaving and opening a team cannot cross.
-            await connection.execute("SELECT pg_advisory_xact_lock(190,hashtext($1))", str(user))
-            more = await action(connection, user) if action else None
-            return {**await team_view(connection, user), **(more or {})}
-        return await with_connection(url, work)
-
-    async def managed(connection, user: UUID, *, owner_only=False):
-        row = await connection.fetchrow("SELECT t.*,m.role FROM public.team_member m JOIN public.team t USING(team_id) WHERE m.user_id=$1 FOR UPDATE OF t", user)
-        if row is None:
-            refuse(404, "TEAM_NONE")
-        if row["role"] != OWNER and (owner_only or row["role"] != MANAGER):
-            refuse(403, "TEAM_NOT_ALLOWED")
-        return row
+        return await perform(url, user, action)
 
     @router.get(PATH)
     async def read(request: Request, response: Response):
@@ -151,13 +191,7 @@ def create_team_router(url: str, accounts, web=None) -> APIRouter:
     @router.post(PATH + "/invites")
     async def invite(request: Request, response: Response):
         """The code is shown this once; only its fingerprint is kept."""
-        async def action(connection, user):
-            team = await managed(connection, user)
-            if await connection.fetchval("SELECT count(*) FROM public.team_invite WHERE team_id=$1 AND expires_at>now()", team["team_id"]) >= MOST_INVITES:
-                refuse(409, "TEAM_TOO_MANY_INVITES")
-            code, until = new_code(), datetime.now(timezone.utc) + timedelta(days=INVITE_DAYS)
-            await connection.execute("INSERT INTO public.team_invite(team_id,code_sha256,made_by,expires_at) VALUES($1,$2,$3,$4)", team["team_id"], digest(code), user, until)
-            return {"invite": {"code": code, "expiresAt": until.isoformat()}}
+        action = make_invite
         return await run(request, response, action)
 
     @router.delete(PATH + "/invites/{key}")
@@ -170,16 +204,7 @@ def create_team_router(url: str, accounts, web=None) -> APIRouter:
     @router.post(PATH + "/join")
     async def join(body: JoinBody, request: Request, response: Response):
         async def action(connection, user):
-            if await connection.fetchval("SELECT 1 FROM public.team_member WHERE user_id=$1", user):
-                refuse(409, "TEAM_ALREADY_IN_ONE")
-            row = await connection.fetchrow("SELECT i.invite_id,t.team_id,t.extra_steps FROM public.team_invite i JOIN public.team t USING(team_id) "
-                                            "WHERE i.code_sha256=$1 AND i.expires_at>now() FOR UPDATE OF t", digest(body.code))
-            if row is None:
-                refuse(404, "TEAM_INVITE_UNKNOWN")
-            if await connection.fetchval("SELECT count(*) FROM public.team_member WHERE team_id=$1", row["team_id"]) >= seats(row["extra_steps"]):
-                refuse(409, "TEAM_FULL")
-            await connection.execute("INSERT INTO public.team_member(user_id,team_id,role) VALUES($1,$2,'MEMBER')", user, row["team_id"])
-            await connection.execute("UPDATE public.team_invite SET used=used+1 WHERE invite_id=$1", row["invite_id"])
+            await join_team(connection, user, body.code)
         return await run(request, response, action)
 
     @router.put(PATH + "/members/{member}")
@@ -195,15 +220,17 @@ def create_team_router(url: str, accounts, web=None) -> APIRouter:
         """Leaving (oneself) or taking someone out. The owner stays: the team is theirs."""
         async def action(connection, user):
             if member == user:
-                gone = await connection.fetchval("DELETE FROM public.team_member WHERE user_id=$1 AND role<>'OWNER' RETURNING 1", user)
-                if gone is None:
+                left = await connection.fetchval("DELETE FROM public.team_member WHERE user_id=$1 AND role<>'OWNER' RETURNING team_id", user)
+                if left is None:
                     refuse(409, "TEAM_OWNER_STAYS")
+                await hand_over(connection, left, user)
                 return
             team = await managed(connection, user)
             # A manager takes out members; only the owner takes out a manager.
             allowed = ["MEMBER", "ADMIN"] if team["role"] == OWNER else ["MEMBER"]
             if await connection.fetchval("DELETE FROM public.team_member WHERE user_id=$1 AND team_id=$2 AND role=ANY($3) RETURNING 1", member, team["team_id"], allowed) is None:
                 refuse(404, "TEAM_MEMBER_UNKNOWN")
+            await hand_over(connection, team["team_id"], member)
         return await run(request, response, action)
 
     @router.delete(PATH)
@@ -253,5 +280,35 @@ def create_team_admin_router(url: str) -> APIRouter:
             await connection.execute("UPDATE public.team SET extra_steps=$2,updated_at=now() WHERE team_id=$1", team, body.extraSteps)
             return await listing(connection, "", 1)
         return await with_connection(url, action)
+
+    return router
+
+
+class MiniTeam(Strict):
+    """What the mini program sends: who (the one-time code of WeChat), what, and the invitation it was opened with."""
+    code: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,256}$")]
+    action: Literal["read", "invite", "join"]
+    invite: Annotated[str, Field(min_length=8, max_length=20)] | None = None
+
+
+def create_team_mini_router(url: str, owner_of) -> APIRouter:
+    """The team in the mini program: reading it, an invitation to share into WeChat, and joining from a shared card.
+    `owner_of(request, code)` gives the account of whoever holds the phone, or refuses."""
+    router = APIRouter()
+
+    @router.post(MINI_PATH)
+    async def team(body: MiniTeam, request: Request, response: Response):
+        user = await owner_of(request, body.code)
+        response.headers["Cache-Control"] = "no-store"
+
+        async def action(connection, user):
+            if body.action == "invite":
+                return await make_invite(connection, user)
+            if body.action == "join":
+                await join_team(connection, user, body.invite or "")
+            elif body.invite:   # Opened from a card: which team asks, before anything is joined.
+                row = await invited_to(connection, body.invite)
+                return {"invitedTo": row["name"] if row else None}
+        return await perform(url, user, action)
 
     return router

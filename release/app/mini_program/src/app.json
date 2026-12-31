@@ -5,6 +5,7 @@
     "pages/alarm/index",
     "pages/messages/index",
     "pages/pay/index",
+    "pages/team/index",
     "pages/notification/index"
   ],
   "window": {

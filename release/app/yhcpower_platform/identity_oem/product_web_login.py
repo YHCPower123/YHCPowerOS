@@ -71,6 +71,8 @@ WEB_PAYMENT = "/api/v2/account/payment"
 ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?")
 # The own team; the route signs the caller in and checks what is theirs.
 TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:invites|join)|DELETE /api/v2/team/invites/[0-9a-f-]{36}|(?:PUT|DELETE) /api/v2/team/members/[0-9a-f-]{36}")
+# The own projects, in the same way.
+PROJECTS = re.compile(r"(?:GET|POST) /api/v2/account/projects|PUT /api/v2/account/projects/[0-9a-f-]{36}|POST /api/v2/account/projects/[0-9a-f-]{36}/stages")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
@@ -81,7 +83,7 @@ WEB_ROUTES = {
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),
     ("GET", "/about"), ("GET", "/download"), ("GET", "/download/verify"), ("GET", PREFIX + "/download"),
     ("GET", PREFIX + "/voice"), ("POST", PREFIX + "/voice"),
-    ("GET", "/mini-login"), ("POST", PREFIX + "/mini/start"), ("POST", PREFIX + "/mini/session"), ("POST", PREFIX + "/mini/verify-phone"),
+    ("GET", "/mini-login"), ("POST", PREFIX + "/mini/start"), ("POST", PREFIX + "/mini/session"), ("POST", PREFIX + "/mini/verify-phone"), ("POST", PREFIX + "/mini/team"),
 }
 
 
@@ -170,7 +172,7 @@ class WebLogin:
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
                 or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
-                or TEAM.fullmatch(" ".join(pair))
+                or TEAM.fullmatch(" ".join(pair)) or PROJECTS.fullmatch(" ".join(pair))
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")
                     or re.fullmatch(r"/api/v2/account/wechat-demo/mobile/[a-f0-9]{32}", request.url.path)))
@@ -287,6 +289,11 @@ class WebLogin:
             except WechatIdentityError:
                 raise HTTPException(401,"MINI_LOGIN_REJECTED",headers=HEADERS) from None
             return self.mini_member(who)
+
+        async def mini_account(request, code):
+            """The account of whoever holds the phone, for parts of the program that the mini program reaches (the team)."""
+            return await call(official.mini_owner, await mini_identity(request, code))
+        self.mini_account = mini_account
 
         @router.post(PREFIX + "/mini/messages")
         async def mini_messages(request: Request, response: Response, body: MiniCode):

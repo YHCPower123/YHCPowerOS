@@ -844,6 +844,9 @@ def create_app(
         install_account_access(app, account_access, account_service, web)
         from .teams.routes import create_team_admin_router, create_team_router
         app.include_router(create_team_router(database_url, account_service, web))
+        if getattr(web, "mini_account", None) is not None:   # Inviting and joining from the mini program.
+            from .teams.routes import create_team_mini_router
+            app.include_router(create_team_mini_router(database_url, web.mini_account))
         app.include_router(create_team_admin_router(database_url))
         from .projects.routes import create_project_router
         app.include_router(create_project_router(database_url, account_service, web))
