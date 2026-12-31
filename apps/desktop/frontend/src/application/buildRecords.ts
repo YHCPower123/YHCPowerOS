@@ -1,3 +1,4 @@
+import type { ProjectReview } from './postReview';
 import type { InjectionKey, Ref } from 'vue';
 import type { BillDetail, OwnShares, PriceChoice, ProjectSale } from './projectSale';
 import type { ProjectKind } from '../../../../../packages/ui-components/src/ledger/types';
@@ -60,6 +61,8 @@ export interface BuildPort {
   /** 电费结算: every change answers with everything as it is afterwards. */
   sale(project: string, method?: 'GET' | 'POST' | 'PUT' | 'DELETE', tail?: string, body?: Record<string, unknown>): Promise<ProjectSale>;
   saleBill(project: string, bill: string): Promise<{ bill: BillDetail }>;
+  /** 后评估: every change answers with everything as it is afterwards. */
+  review(project: string, method?: 'GET' | 'POST' | 'PUT', tail?: string, body?: Record<string, unknown>): Promise<ProjectReview>;
   salePrices(project: string, month: string): Promise<{ choices: readonly PriceChoice[] }>;
   ownShares(tail?: '' | '/look' | '/accept', code?: string): Promise<OwnShares>;
   change(project: string, method: 'POST' | 'PUT' | 'DELETE', tail: string, body?: Record<string, unknown>): Promise<BuildRecord>;

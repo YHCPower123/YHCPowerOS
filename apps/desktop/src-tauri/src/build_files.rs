@@ -55,6 +55,7 @@ pub(crate) fn allowed(method: &Method, path: &str, body: Option<&Value>, query: 
     if let Some(tail) = path.strip_prefix(HALL) { return hall(method, tail, &only, none); }
     let Some(tail) = path.strip_prefix(PROJECTS) else { return false };
     if let Some((project, tail)) = tail.split_once("/sale") { return id(project) && sale(method, tail, &only, none); }
+    if let Some((project, tail)) = tail.split_once("/review") { return id(project) && review(method, tail, &only, none); }
     let device = || only(&["kind", "name", "brand", "model", "serials", "quantity", "deliveredOn", "warrantyUntil", "note"], "name");
     let date = || only(&["kind", "title", "dueOn", "daysBefore"], "dueOn");
     match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
@@ -75,6 +76,19 @@ pub(crate) fn allowed(method: &Method, path: &str, body: Option<&Value>, query: 
         ("PUT", [project, "upkeep", "devices" | "dates", key, "handled"]) => id(project) && id(key) && only(&["handled"], "handled"),
         ("DELETE", [project, "upkeep", "devices" | "dates", key]) => id(project) && id(key) && none,
         ("PUT", [project, "orders", order]) => id(project) && id(order) && only(&["kind", "title", "plannedOn", "assignedTo"], "title"),
+        _ => false,
+    }
+}
+
+/// 后评估: the saved forecasts, the typed months and the causes of a year.
+fn review(method: &Method, tail: &str, only: &dyn Fn(&[&str], &str) -> bool, none: bool) -> bool {
+    let month = |text: &str| text.len() == 7 && text.bytes().enumerate().all(|(at, byte)| if at == 4 { byte == b'-' } else { byte.is_ascii_digit() });
+    match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
+        ("GET", [""]) => none,
+        ("PUT", [""]) => only(&["forecastId", "startDay"], "startDay"),
+        ("POST", ["", "forecasts"]) => only(&["source", "calculation", "watts", "months", "yearWh", "selfPpm", "years", "factors"], "years"),
+        ("PUT", ["", "months", of]) => month(of) && only(&["generationKwh", "selfKwh", "receivedFen", "included"], "included"),
+        ("PUT", ["", "years", year]) => (1..=2).contains(&year.len()) && year.bytes().all(|byte| byte.is_ascii_digit()) && only(&["causes", "note"], "causes"),
         _ => false,
     }
 }
@@ -432,6 +446,18 @@ mod tests {
         assert!(ask("POST", &format!("{SHARES}/look"), Some(json!({"code":"ABCD"}))) && ask("POST", &format!("{SHARES}/accept"), Some(json!({"code":"ABCD"}))));
         assert!(!ask("DELETE", &sale, None) && !ask("DELETE", &bill, None) && !ask("GET", &format!("{sale}s"), None) && !ask("GET", &format!("{sale}/prices/2026-1x"), None) && !ask("GET", &format!("{SHARES}/look"), None));
         assert!(!ask("POST", &format!("{bill}/receipts"), Some(json!({"amountFen":1,"owner":TWO}))) && !ask("GET", &format!("{PROJECTS}../sale"), None) && !ask("PUT", &format!("{bill}/receipts/{ONE}"), Some(money)));
+    }
+
+    #[test]
+    fn review_calls_are_exactly_those_of_the_page() {
+        let ask = |method: &str, path: &str, body: Option<Value>| allowed(&Method::from_bytes(method.as_bytes()).unwrap(), path, body.as_ref(), &[]);
+        let review = format!("{PROJECTS}{ONE}/review");
+        let month = json!({"generationKwh":"1200","selfKwh":null,"receivedFen":null,"included":false});
+        assert!(ask("GET", &review, None) && ask("PUT", &review, Some(json!({"startDay":"2026-01-15"}))) && ask("PUT", &review, Some(json!({"forecastId":TWO,"startDay":null}))));
+        assert!(ask("POST", &format!("{review}/forecasts"), Some(json!({"source":"HAND","yearWh":1,"years":[]}))) && ask("PUT", &format!("{review}/months/2026-11"), Some(month.clone())));
+        assert!(ask("PUT", &format!("{review}/years/2"), Some(json!({"causes":["DIRT"],"note":""}))));
+        assert!(!ask("DELETE", &review, None) && !ask("GET", &format!("{review}s"), None) && !ask("POST", &review, Some(month.clone())) && !ask("PUT", &format!("{review}/months/2026-1x"), Some(month)));
+        assert!(!ask("PUT", &format!("{review}/years/200"), Some(json!({"causes":[]}))) && !ask("PUT", &format!("{review}/years/1"), Some(json!({"causes":[],"owner":TWO}))) && !ask("GET", &format!("{PROJECTS}../review"), None));
     }
 
     #[test]

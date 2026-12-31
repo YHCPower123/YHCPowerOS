@@ -5,6 +5,7 @@ import {usePageParts} from '../lib/pageParts';
 import RegionCascadeFilter from '../components/catalog-import/RegionCascadeFilter.vue';
 import FilterRow from '../components/filters/FilterRow.vue';
 import WeatherDailyCurves from '../components/weather/WeatherDailyCurves.vue';
+import PostReviewPanel from '../components/weather/PostReviewPanel.vue';
 import WeatherReferenceHoursPanel from '../components/weather/WeatherReferenceHoursPanel.vue';
 import {fetchWeatherOptions,fetchWeatherMonth,fetchWeatherNavigation,WEATHER_FIELDS,type WeatherField,type WeatherOptions,type WeatherMonth} from '../api/weatherResource';
 import type {CatalogRegion} from '../api/catalogImport';
@@ -16,6 +17,7 @@ const actorId=getOrCreateLocalAuditActor();
 const {part,parts,openPart}=usePageParts([
  {key:'curves',title:'气候资源曲线',icon:'climate',text:'各地太阳辐射、风速、气温每天的变化'},
  {key:'reference',title:'光伏参考小时与修正系数',icon:'pv',text:'多年实际项目得出的参考值，修正测算和真实发电的偏差'},
+ {key:'review',title:'后评估汇总',icon:'table',text:'各地区项目的实际发电和预测差多少，供维护参考值时参考'},
 ]);
 const country=ref('CN');const relationMonth=ref(new Date().toISOString().slice(0,7));
 const sourceYear=ref<number|null>(null);const month=ref(1);const field=ref<WeatherField>('ghi_w_m2');
@@ -120,7 +122,8 @@ onMounted(()=>void loadOptions());onBeforeUnmount(()=>{++catalogRequest;++series
 <template>
  <section class="weather-resource-page" data-weather-resource-admin>
   <PageCards v-if="!part" :parts="parts" @open="openPart"/>
-  <div v-show="part">
+  <PostReviewPanel v-if="part==='review'"/>
+  <div v-show="part&&part!=='review'">
   <RegionCascadeFilter :key="`${country}:${opened}`" :actor-id="actorId" :country-code="country" :countries="countryChoices" :formal-regions="formalRegions" :provinces="provinces" :external-selection="externalSelection" :load-regions="loadProvinceRegions" :disabled="loading" @country="country=$event" @change="changeRegion">
    <FilterRow v-if="part!=='reference'" label="实际电价区域" data-weather-price-area :options="[{value:'',label:'全部'},...(navigation?.priceAreas??[]).map(area=>({value:area.objectId,label:area.label,disabled:!area.compatible}))]" :model-value="selectedArea" :disabled="!navigation||loadingNavigation" @update:model-value="selectedArea=$event;chooseArea()"/>
    <FilterRow v-if="part!=='reference'" label="资源类型" data-weather-field :options="WEATHER_FIELDS.map(item=>({value:item.code,label:item.label}))" :model-value="field" @update:model-value="field=$event as WeatherField"/>

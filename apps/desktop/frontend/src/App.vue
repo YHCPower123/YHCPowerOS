@@ -39,6 +39,7 @@ import { readPublicationHeads, refreshPublishedCopies } from './infrastructure/p
 import { models3d } from './infrastructure/models3dBridge';
 import { powerLedgerKey, type LedgerRead } from './features/tools/powerLedgerPort';
 import { buildPortKey, type BuildPort } from './application/buildRecords';
+import { forecastFrom, forecastReaderKey } from './application/postReview';
 import { createBuildPort } from './infrastructure/buildRecords';
 import { hall, hallPortKey, openHallKey, type HallPort } from './application/projectHall';
 import { createHallPort } from './infrastructure/projectHall';
@@ -3596,6 +3597,8 @@ const webGuideFeature = ref<string | null>(null);
 const openWebGuide = (feature: string) => { webGuideFeature.value = feature; };
 provide(webGuideKey, openWebGuide);
 // A new-energy project may take its sizes and prices from a calculation project of the same user.
+// 后评估 takes its forecast from the saved result of a calculation project of the same user.
+provide(forecastReaderKey, async projectId => forecastFrom(await createProjectCouplingPort().open(projectId), projectId));
 provide(builtProjectsKey, {
   list: computed(() => projects.value.filter(project => project.workspaceKind === 'COUPLED' && !project.bundledSample && !!project.savedAt)
     .map(project => ({ id: project.projectId, name: project.displayName || '未命名项目' }))),

@@ -20,6 +20,7 @@ export function createBuildPort(accountEpoch: number, web = isWebEdition()): Bui
     upkeep: (project, method = 'GET', tail = '', body) => ask('account_build', { method, path: upkeep(project) + tail, body: body ?? null }),
     serials: (project, device) => ask('account_build', { method: 'GET', path: `${upkeep(project)}/devices/${device}`, body: null }),
     sale: (project, method = 'GET', tail = '', body) => ask('account_build', { method, path: sale(project) + tail, body: body ?? null }),
+    review: (project, method = 'GET', tail = '', body) => ask('account_build', { method, path: `/api/v2/account/projects/${project}/review${tail}`, body: body ?? null }),
     saleBill: (project, bill) => ask('account_build', { method: 'GET', path: `${sale(project)}/bills/${bill}`, body: null }),
     salePrices: (project, month) => ask('account_build', { method: 'GET', path: `${sale(project)}/prices/${month}`, body: null }),
     ownShares: (tail = '', code) => ask('account_build', { method: tail ? 'POST' : 'GET', path: `/api/v2/account/project-shares${tail}`, body: tail ? { code } : null }),
