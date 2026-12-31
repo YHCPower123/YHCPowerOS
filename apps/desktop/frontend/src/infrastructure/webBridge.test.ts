@@ -36,6 +36,19 @@ it('drops the account when the cookie session ends', async () => {
   await expect(webInvoke('list_products', { accountEpoch: status.epoch })).rejects.toThrow('ACCOUNT_STALE_OPERATION');
 });
 
+it('sends a file of the building record as it is and reads it back', async () => {
+  const { webInvoke, status } = await signedIn();
+  fetchMock.mockResolvedValueOnce(reply({ started: true })).mockResolvedValueOnce(new Response('abc'));
+  const data = new Blob(['x']);
+  await webInvoke('add_build_file', { accountEpoch: status.epoch, project: 'p', step: 's', name: '东 侧.jpg', mime: 'image/jpeg', signed: false, data });
+  const [path, init] = fetchMock.mock.calls.at(-1)! as [string, RequestInit];
+  expect(new URL(path, 'https://x.test').pathname).toBe('/api/v2/account/projects/p/build/steps/s/files');
+  expect(new URL(path, 'https://x.test').searchParams.get('name')).toBe('东 侧.jpg');
+  expect([init.method, init.body, new Headers(init.headers).get('content-type')]).toEqual(['POST', data, 'image/jpeg']);
+  expect((await webInvoke<ArrayBuffer>('read_build_file', { project: 'p', file: 'f', sha256: 'x' })).byteLength).toBe(3);
+  await expect(webInvoke('keep_build_file', {})).rejects.toThrow('WEB_DESKTOP_ONLY');
+});
+
 it('reads platform products and never claims personal ones', async () => {
   const { webInvoke } = await signedIn();
   expect(await webInvoke('list_products', { countryCode: 'CN', query: { source: 'PERSONAL' } })).toEqual({ items: [], total: 0 });

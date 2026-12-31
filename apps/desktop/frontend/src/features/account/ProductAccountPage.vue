@@ -10,6 +10,7 @@ import AccountEditionGuide from './AccountEditionGuide.vue';
 import TeamPlanPage from './TeamPlanPage.vue';
 import LocalWechatCommerce from './LocalWechatCommerce.vue';
 import CloudProjectAllowanceCard from './CloudProjectAllowanceCard.vue';
+import BuildSpaceCard from './BuildSpaceCard.vue';
 import ProductPayment, { type PaymentView } from './ProductPayment.vue';
 import ProductOemBrand from './ProductOemBrand.vue';
 import AccountConsumption from './AccountConsumption.vue';
@@ -436,6 +437,8 @@ onUnmounted(()=>{
       </template>
     </AccountEditionGuide>
     <CloudProjectAllowanceCard v-if="paymentView?.projects" :allowance="paymentView.projects"
+      :offers="paymentView.offers" :can-pay="paymentView.enabled" @buy="payment?.openOemCheckout($event)" />
+    <BuildSpaceCard v-if="paymentView?.buildSpace" :space="paymentView.buildSpace"
       :offers="paymentView.offers" :can-pay="paymentView.enabled" @buy="payment?.openOemCheckout($event)" />
     <ProductOemBrand data-desktop-only="专属品牌" v-if="productHttps && workflow.state.connected && activeGrants.length"
       :epoch="workflow.state.epoch" :grants="activeGrants" @deployed="emit('oem-brand-changed')" />

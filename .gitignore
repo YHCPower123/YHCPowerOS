@@ -33,6 +33,7 @@ object-storage/
 dist/
 dist-web/
 build/
+!apps/mini-program/src/pages/build/
 target/
 apps/desktop/src-tauri/resources/catalog/global/
 coverage/

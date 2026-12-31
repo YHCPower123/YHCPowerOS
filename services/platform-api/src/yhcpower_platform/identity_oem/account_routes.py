@@ -40,7 +40,18 @@ def is_account_consumer_request(request, *, local_checkout=False):
             or method=='DELETE' and re.fullmatch(r'/api/v2/team/invites/'+uuid,path) or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/team/members/'+uuid,path)):
         return True
     if (method in ('GET','POST') and path=='/api/v2/account/projects' or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid,path)
-            or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/stages',path)):
+            or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/stages',path) or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/retired',path)
+            or method in ('POST','DELETE') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/transfer',path) or method=='POST' and path in ('/api/v2/account/projects/transfer/look','/api/v2/account/projects/transfer/accept')):
+        return True
+    # 工程记录: the list of a project, its steps and files, and the templates.
+    if (method in ('GET','POST') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/build(?:/steps)?',path) and (method,path[-6:])!=('GET','/steps')
+            or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/build/steps/'+uuid,path)
+            or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/build/steps/'+uuid+r'/files',path)
+            or method in ('GET','DELETE') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/build/files/'+uuid,path)
+            or method in ('GET','POST') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/orders',path) or method in ('GET','PUT') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/orders/'+uuid,path)
+            or method=='GET' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep(?:/devices/'+uuid+r')?',path) or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)',path)
+            or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)/'+uuid+r'(?:/handled)?',path) or method=='DELETE' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)/'+uuid,path)
+            or method in ('GET','POST') and path=='/api/v2/account/build-templates' or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/account/build-templates/'+uuid,path)):
         return True
     if method=='GET' and re.fullmatch(r'/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?',path):return True
     if method=='POST' and re.fullmatch(r'/api/v2/knowledge/export/'+uuid+r'/(?:reserve|settle|cancel)',path):return True

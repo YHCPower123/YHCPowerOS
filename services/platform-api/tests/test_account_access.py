@@ -54,7 +54,7 @@ def test_migration_publishes_the_same_rule_the_server_describes():
     first["modules"]["energy-map"] = {"desktop": "hidden", "web": "hidden"}
     # 000186 adds the project hall in the same way.
     first["modules"]["project-hall"] = {"desktop": "hidden", "web": "hidden"}
-    assert first | {"addOn": default_rule()["addOn"]} == default_rule()
+    assert first | {key: default_rule()[key] for key in ("addOn", "buildFiles")} == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, first) == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, default_rule()) == default_rule()
 

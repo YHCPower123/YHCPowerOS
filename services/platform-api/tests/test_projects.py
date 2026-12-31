@@ -25,7 +25,8 @@ def test_the_apps_reach_exactly_the_team_and_project_calls():
         return is_account_consumer_request(SimpleNamespace(method=method, url=SimpleNamespace(path=path)))
     key = "00000000-0000-4000-8000-000000000001"
     assert all(asks(*pair) for pair in (("GET", "/api/v2/team"), ("POST", "/api/v2/team/join"), ("DELETE", f"/api/v2/team/members/{key}"), ("DELETE", f"/api/v2/team/invites/{key}"),
-                                        ("GET", "/api/v2/account/projects"), ("PUT", f"/api/v2/account/projects/{key}"), ("POST", f"/api/v2/account/projects/{key}/stages")))
+                                        ("GET", "/api/v2/account/projects"), ("PUT", f"/api/v2/account/projects/{key}"), ("POST", f"/api/v2/account/projects/{key}/stages"), ("PUT", f"/api/v2/account/projects/{key}/retired"), ("DELETE", f"/api/v2/account/projects/{key}/retired"),
+                                        ("POST", f"/api/v2/account/projects/{key}/transfer"), ("DELETE", f"/api/v2/account/projects/{key}/transfer"), ("POST", "/api/v2/account/projects/transfer/look"), ("POST", "/api/v2/account/projects/transfer/accept")))
     assert not any(asks(*pair) for pair in (("GET", "/api/v2/admin/teams"), ("PUT", "/api/v2/team/join"), ("DELETE", "/api/v2/account/projects"), ("DELETE", f"/api/v2/account/projects/{key}")))
 
 
@@ -54,7 +55,7 @@ def test_postgres_a_project_begins_anywhere_and_grows(monkeypatch):
                 def by(person):
                     return {"Authorization": str(person)}
                 assert (await web.get(projects.PATH)).status_code == 401
-                assert (await web.get(projects.PATH, headers=by(stranger))).json() == {"team": None, "stages": ["PLAN", "BUILD", "RUN", "ASSET"], "projects": []}
+                assert (await web.get(projects.PATH, headers=by(stranger))).json() == {"transfers": [], "dues": [], "team": None, "stages": ["PLAN", "BUILD", "RUN", "ASSET"], "projects": []}
                 # A station that already runs: begun at the running stage, with its spot on the map.
                 station = {"name": "一号厂房屋顶", "kind": "CI", "stage": "RUN", "place": "某市某区", "regionCode": "440305", "longitude": "113.930000", "latitude": "22.530000", "pvKw": "800"}
                 made = (await web.post(projects.PATH, headers=by(member), json=station)).json()["projects"][0]

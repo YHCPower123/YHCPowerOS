@@ -114,7 +114,10 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'teams', role: 'OPERATIONS', icon: 'account', text: '团队版用户建立的团队：负责人、人数和名额',
       title: '团队', help: ['用户购买团队版后，在桌面端自己建立团队、发邀请码、安排管理员。成员在团队期间可以使用团队版的功能，退出后回到自己原来的版本。',
         '团队版自带 20 人，每加一档多 10 人。加档由负责人在这里调整。', '团队版到期后团队不会解散，成员暂时用不了团队功能，续费后恢复。'] },
-    { key: 'account-access', role: 'OPERATIONS', icon: 'settings', text: '各类用户能用哪些模块，云端项目的数量和保存时间',
+    { key: 'build-templates', role: 'OPERATIONS', icon: 'settings', text: '工程记录和运维工单的环节模板：开工、新建工单时从这里选一套',
+      title: '工程记录模板', help: ['分两组：工程记录的模板在项目开工时选，运维工单的模板在新建巡检、清洗、维修等工单时选。', '工程记录只做记录：每个环节一张表、现场照片和文件，不做进度、成本和审批。', '项目开工时选一套模板，环节复制到项目里；之后再改模板，不影响已经开工的项目。',
+        '团队可以在桌面端把平台的模板改成自己的，也可以在环节里上传自己的表格（Word、Excel、PDF）。', '照片和文件不能删除，传错的只能标为作废。'] },
+    { key: 'account-access', role: 'OPERATIONS', icon: 'settings', text: '各类用户能用哪些模块，云端项目的数量和保存时间，工程文件的空间',
       title: '用户权限与云端项目', help: ['先定几条共用规则，再给每个模块选一条，桌面端和网页端分开选。改一条规则，用到它的模块一起变。',
         '“可以使用”：能打开也能操作。“只能查看”：能打开页面，操作时提示登录、开通 OEM 或下载桌面端。“不显示”：入口也看不到。',
         '同时有几种身份的用户，按权限更多的一种计算。', '有些功能本身需要登录，有些页面在网页端只能展示，这些模块只列出能选的规则。',
@@ -147,7 +150,7 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '首页与公告', help: ['用户端首页信息、更新公告、服务号自动回复、登录公告和平台联系方式。',
         '更新公告跟着桌面端下载页的版本号走，版本号在左侧“多端生成管理”里：换了新版本，旧版软件启动时自动弹出新公告，用户点“立即更新”开始更新。', '登录公告由您自己写，用户每次登录后弹出，适合活动和通知，不用再写版本更新。'] },
     { key: 'user-messages', role: 'OPERATIONS', icon: 'message', text: '到账、项目到期、文章和告警怎么发给用户',
-      title: '用户消息', help: ['注册用户会收到四类消息：账户到账、云端临时项目到期、文章和平台通知、能碳告警。每位用户在小程序里自己选择用小程序还是公众号接收，默认是小程序。',
+      title: '用户消息', help: ['注册用户会收到四类消息：账户到账、项目到期（云端临时项目，以及项目的证照、保险、质保等）、文章和平台通知、能碳告警。每位用户在小程序里自己选择用小程序还是公众号接收，默认是小程序。',
         '所有消息都会留在小程序的“消息”里。要弹出微信通知，需要先在微信公众平台申请模板，再在这里选择。小程序通知每次都要用户同意，用户同意一次，微信只允许发一条。',
         '微信不允许公众号用模板发送文章和推广内容，所以文章只发到小程序。', '发送文章或通知后不能撤回，请先核对标题和内容。'] },
     { key: 'work-notices', role: 'OWNER', icon: 'notice', text: '每日运营情况、收款和系统提醒发到企业微信群',
@@ -232,7 +235,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'service-fee', 'teams']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'service-fee', 'teams', 'build-templates']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

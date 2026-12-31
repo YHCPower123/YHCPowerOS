@@ -27,12 +27,17 @@ function open({templates={},channels={},bound=false,rows=[]}={}){
 
 test('the inbox shows the signed-in user\'s own messages and opens only known places',()=>{
   const {p,pages}=open({rows:[
-    {kind:'alarm',title:'合成告警',message:'123456789012345'},{kind:'project',title:'项目',detail:'2 个项目 12月25日到期'},
+    {kind:'alarm',title:'合成告警',message:'123456789012345'},{kind:'project',title:'云端临时项目即将到期',detail:'2 个项目 12月25日到期'},
     {kind:'article',title:'示例文章',article:'test-123'},{kind:'article',title:'坏链接',article:'../x'},{kind:'other'}]});
   assert.equal(p.data.rows.length,4);assert.equal(p.data.rows[1].detail,'2 个项目 12月25日到期');
   for(const index of [0,1,2,3])p.open(at({index}));
   assert.deepEqual(pages,['/pages/alarm/index?message=123456789012345','/pages/workspace/index?open=projects','/pages/workspace/index?article=test-123']);
   wx.login=({fail})=>fail();p.onShow();assert.deepEqual(p.data.rows,[]);
+});
+
+test('a day to watch in a project does not lead to the cloud projects',()=>{
+  const {p,pages}=open({rows:[{kind:'project',title:'保险即将到期',detail:'1月30日，一号厂房：财产险'}]});
+  p.open(at({index:0}));assert.deepEqual(pages,[]);
 });
 
 test('the mini program is the default and each kind has its own choice',()=>{

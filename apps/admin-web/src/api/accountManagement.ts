@@ -33,7 +33,7 @@ export interface AccountPaymentOverview {
   ledger: { id: string; delta: number; recordedAt: string; orderId: string | null; kind?: 'GIFT' | 'GIFT_END' | 'REFERRAL' | 'PURCHASE' | 'WELCOME' | 'CONSUMPTION' }[];
   orders: {
     id: string;
-    kind: 'POINTS' | 'PERSONAL' | 'TEAM' | 'PERSONAL_MONTHLY' | 'CASH_TOPUP' | 'PROJECT_PACK';
+    kind: 'POINTS' | 'PERSONAL' | 'TEAM' | 'PERSONAL_MONTHLY' | 'CASH_TOPUP' | 'PROJECT_PACK' | 'SPACE_PACK';
     amountFen: number;
     points: number;
     state: 'WAITING' | 'FULFILLED' | 'CLOSED';
@@ -112,7 +112,7 @@ export const revokeGift = (id: string, note: string) => giftRequest<GiftReturn>(
 const editionNames: Record<OemEdition, string> = { TEAM: '团队 OEM', PERSONAL: '个人 OEM', PERSONAL_MONTHLY: '个人 OEM（按月）' };
 /** What an order was for, as every list names it. */
 export const orderTitles: Readonly<Record<AccountPaymentOverview['orders'][number]['kind'], string>> = { POINTS: '源力点充值', PERSONAL: '个人 OEM', TEAM: '团队 OEM',
-  PERSONAL_MONTHLY: '个人 OEM（按月）', CASH_TOPUP: '账户充值', PROJECT_PACK: '云端项目加购' };
+  PERSONAL_MONTHLY: '个人 OEM（按月）', CASH_TOPUP: '账户充值', PROJECT_PACK: '云端项目加购', SPACE_PACK: '工程记录空间' };
 export const giftTitle = (kind: GiftKind) => kind === 'POINTS' ? '源力点' : kind === 'TEAM' ? '团队 OEM' : '个人 OEM';
 export const orderStates: Readonly<Record<AccountPaymentOverview['orders'][number]['state'], string>> = { WAITING: '待支付', FULFILLED: '已支付', CLOSED: '已关闭' };
 export function entitlementLabel(entitlements: AccountSummary['entitlements'] | undefined) {

@@ -99,6 +99,20 @@ it('sets how many projects an add-on has and what it costs, also for a version f
   expect(sent[0]).toMatchObject({ method: 'PUT', body: { content: { addOn: { projects: 50, yearlyPriceFen: 5990 } } } });
 });
 
+it('sets the room for files of the building record and its price, also for a version without them', async () => {
+  const wrapper = await open('files');
+  const value = (row: string) => wrapper.get<HTMLInputElement>(`[data-space=${row}] input`).element.value;
+  expect([value('REGISTERED'), wrapper.get<HTMLSelectElement>('[data-space=REGISTERED] select').element.value]).toEqual(['100', 'MB']);
+  expect(wrapper.get<HTMLSelectElement>('[data-space=TEAM_OEM] select').element.value).toBe('GB');
+  await wrapper.get('[data-space=OEM] input').setValue('2.5'); await wrapper.get('[data-space=OEM] input').trigger('change');
+  await wrapper.get('[data-space=REGISTERED] select').setValue('GB');
+  await wrapper.get('[data-file-mb]').setValue(8);
+  const [size, price] = wrapper.get('[data-space-add-on]').findAll<HTMLInputElement>('input');
+  await size!.setValue(3); await price!.setValue('7.5'); await price!.trigger('change');
+  await wrapper.get('[data-save]').trigger('click'); await flushPromises();
+  expect(sent[0]).toMatchObject({ method: 'PUT', body: { content: { buildFiles: { fileMb: 8, spaceMb: { REGISTERED: 102400, OEM: 2560 }, addOn: { gb: 3, yearlyPriceFen: 750 } } } } });
+});
+
 it('shows bought projects and leaves them out of the limit of one\'s own', async () => {
   Object.assign(user, { tier: 'OEM', limit: 200, added: 100 });
   try {

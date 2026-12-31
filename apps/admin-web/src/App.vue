@@ -89,6 +89,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   hall: page(() => import('./views/ProjectHallView.vue')),
   settlement: page(() => import('./views/SettlementView.vue')),
   teams: page(() => import('./views/TeamsView.vue')),
+  'build-templates': page(() => import('./views/BuildTemplatesView.vue')),
   'service-fee': page(() => import('./views/ServiceFeeView.vue')),
   clients: page(() => import('./views/MultiClientView.vue')),
   'system-update': page(() => import('./views/SystemUpdateView.vue')),

@@ -155,6 +155,7 @@ mod desktop_performance;
 mod wind_parameters;
 mod wind_runtime;
 mod product_account;
+mod build_files;
 mod cloud_project;
 mod product_sync;
 mod scene_library;
@@ -2080,7 +2081,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             scene_library::join_scene_configuration_account,
             scene_library::list_scene_references,scene_library::list_unbound_scene_configurations,
             scene_library::sync_personal_scene_configurations,scene_library::list_scene_conflicts,scene_library::resolve_scene_conflict,
-            product_account::product_account_status, product_account::energy_workspace, product_account::power_ledger, product_account::read_energy_map, product_account::submit_enquiry, product_account::account_models_3d, product_account::account_team, product_account::account_projects, product_account::product_account_profile, product_account::product_account_payment,
+            product_account::product_account_status, product_account::energy_workspace, product_account::power_ledger, product_account::read_energy_map, product_account::submit_enquiry, product_account::account_models_3d, product_account::account_team, product_account::account_projects, build_files::account_build, build_files::build_files_here, build_files::add_build_file, build_files::send_build_file, build_files::drop_build_file, build_files::keep_build_file, build_files::read_build_file, product_account::product_account_profile, product_account::product_account_payment,
             product_account::open_product_alipay_checkout,
             product_account::product_oem_brand, product_account::generate_product_oem_package, product_account::cancel_product_oem_package,
             product_account::deploy_product_oem_brand, product_account::refresh_product_desktop_brand,

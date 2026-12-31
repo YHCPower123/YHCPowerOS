@@ -73,6 +73,7 @@ class Wechat:
 def test_goods_match_what_is_set_up_in_wechat():
     assert goods("POINTS-SMALL", 990) == ("POINTS-SMALL", 1, 990)
     assert goods("PROJECTS-100-RENEW", 9900) == goods("PROJECTS-100", 9900) == ("PROJECTS-100", 1, 9900)
+    assert goods("SPACE-3-RENEW", 700) == ("SPACE-3", 1, 700)
     assert goods("CASH-5000", 5000) == ("CASH", 50, 100)
     with pytest.raises(WechatPayError):
         goods("CASH-5050", 5050)

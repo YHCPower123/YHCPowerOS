@@ -9,7 +9,9 @@ export interface AccessRule { key: string; name: string; levels: Record<Tier, Le
 export interface ProjectTerms { projects: number; keepDays: number | null }
 /** More cloud projects for OEM users, bought for one year at a time. */
 export interface AddOn { projects: number; yearlyPriceFen: number }
-export interface AccountAccessRule { tiers: Record<SavingTier, ProjectTerms>; addOn: AddOn; rules: AccessRule[]; modules: Record<string, Record<Client, string>> }
+/** Photos and files of 工程记录 on the server: MB for one file and for each kind of user, and more room bought for a year. */
+export interface BuildFiles { fileMb: number; spaceMb: Record<SavingTier, number>; addOn: { gb: number; yearlyPriceFen: number } }
+export interface AccountAccessRule { tiers: Record<SavingTier, ProjectTerms>; addOn: AddOn; buildFiles: BuildFiles; rules: AccessRule[]; modules: Record<string, Record<Client, string>> }
 export type AccessModule = Readonly<{ key: string; title: string; group: string; signIn: readonly Client[]; displayOnWeb: boolean }>;
 export type AccessCatalog = Readonly<{ tiers: readonly { key: Tier; title: string }[]; clients: readonly { key: Client; title: string }[]; modules: readonly AccessModule[] }>;
 export type ProjectUsage = Readonly<{ userId: string; displayName: string; loginName: string; tier: SavingTier; used: number; limit: number; added: number; ownLimit: number | null; keepDays: number | null; temporary: number; ending: number }>;

@@ -13,7 +13,8 @@ const emit = defineEmits<{ guard: [value: boolean] }>();
 const levels: readonly [Level, string][] = [['USE', '可以使用'], ['VIEW', '只能查看'], ['HIDE', '不显示']];
 const saving: readonly [SavingTier, string][] = [['REGISTERED', '注册用户（免费）'], ['OEM', 'OEM 用户'], ['TEAM_OEM', '团队 OEM 用户']];
 // Versions before add-ons existed have none; the server reads them the same way.
-const copy = (value: AccountAccessRule): AccountAccessRule => ({ addOn: { projects: 100, yearlyPriceFen: 9900 }, ...JSON.parse(JSON.stringify(value)) });
+const copy = (value: AccountAccessRule): AccountAccessRule => ({ addOn: { projects: 100, yearlyPriceFen: 9900 },
+  buildFiles: { fileMb: 6, spaceMb: { REGISTERED: 100, OEM: 1024, TEAM_OEM: 5120 }, addOn: { gb: 10, yearlyPriceFen: 9900 } }, ...JSON.parse(JSON.stringify(value)) });
 const rule = useCalculationRule('ACCOUNT_ACCESS', copy, copy, value => emit('guard', value),
   { drafted: '发布后才生效。', published: '桌面端和网页端几分钟内按新规则显示。' });
 const form = computed(() => rule.form as AccountAccessRule | null);
@@ -24,6 +25,7 @@ const { part: tab, parts, openPart } = usePageParts([
   { key: 'modules', title: '各模块权限', icon: 'coupling', text: '每个模块在桌面端和网页端各用哪条规则' },
   { key: 'rules', title: '共用规则', icon: 'settings', text: '访客、注册用户和 OEM 用户能打开还是能操作' },
   { key: 'projects', title: '云端项目', icon: 'proposal', text: '各类用户能保存多少个项目、保存多久，加购价格' },
+  { key: 'files', title: '工程文件', icon: 'proposal', text: '工程记录的照片和文件：单个多大、各类用户有多少空间，加购价格' },
 ]);
 const catalog = shallowRef<AccessCatalog | null>(null), error = ref('');
 const groups = computed(() => {
@@ -40,6 +42,12 @@ function addRule() {
 function keepLong(tier: SavingTier, event: Event) { form.value!.tiers[tier].keepDays = (event.target as HTMLSelectElement).value === 'long' ? null : 15; }
 
 const priceYuan = (event: Event) => { form.value!.addOn.yearlyPriceFen = Math.round(Number((event.target as HTMLInputElement).value) * 100); };
+
+// Room is kept in MB; from 1 GB on it is easier to read in GB.
+const inGb = (mb: number) => mb >= 1024;
+const spaceShown = (tier: SavingTier) => { const mb = form.value!.buildFiles.spaceMb[tier]; return inGb(mb) ? Math.round(mb / 1024 * 100) / 100 : mb; };
+function setSpace(tier: SavingTier, value: number, gb: boolean) { form.value!.buildFiles.spaceMb[tier] = Math.max(1, Math.round(value * (gb ? 1024 : 1))); }
+const spacePriceYuan = (event: Event) => { form.value!.buildFiles.addOn.yearlyPriceFen = Math.round(Number((event.target as HTMLInputElement).value) * 100); };
 
 const users = shallowRef<readonly ProjectUsage[]>([]), total = ref(0), page = ref(0), search = ref(''), reading = ref(false), message = ref('');
 const editing = ref<{ user: ProjectUsage; own: boolean; projects: number } | null>(null);
@@ -106,6 +114,22 @@ onMounted(async () => { try { catalog.value = await fetchAccessCatalog(); } catc
         <p class="add-on" data-add-on>每增加 <input v-model.number="form.addOn.projects" type="number" min="1" max="10000" aria-label="每份加购的项目数"> 个项目，每年
           <input :value="form.addOn.yearlyPriceFen / 100" type="number" min="0.01" max="100000" step="0.01" aria-label="每份加购的年费（元）" @change="priceYuan"> 元</p>
         <p class="muted">OEM 用户和团队 OEM 用户可以购买，可以买多份。到期后已保存的项目保留，不能再新增。</p>
+      </fieldset>
+      <fieldset v-if="tab === 'files'" class="card" :disabled="rule.busy" data-build-files>
+        <h3>空间大小</h3>
+        <div class="table-scroll" tabindex="0"><table>
+          <thead><tr><th>用户</th><th>云端空间</th><th>保存时间</th></tr></thead>
+          <tbody><tr v-for="[tier, title] in saving" :key="tier" :data-space="tier"><td>{{ title }}</td>
+            <td><span class="number"><input :value="spaceShown(tier)" type="number" min="0.01" step="any" :aria-label="`${title}的空间`" @change="setSpace(tier, Number(($event.target as HTMLInputElement).value), inGb(form.buildFiles.spaceMb[tier]))">
+              <select :value="inGb(form.buildFiles.spaceMb[tier]) ? 'GB' : 'MB'" :aria-label="`${title}的空间单位`" @change="setSpace(tier, spaceShown(tier), ($event.target as HTMLSelectElement).value === 'GB')"><option>MB</option><option>GB</option></select></span></td>
+            <td>{{ form.tiers[tier].keepDays === null ? '长期保存' : `临时保存 ${form.tiers[tier].keepDays} 天，购买空间后长期保存` }}</td></tr></tbody>
+        </table></div>
+        <p class="add-on">单个照片或文件最大 <input v-model.number="form.buildFiles.fileMb" type="number" min="1" max="20" aria-label="单个文件最大（MB）" data-file-mb> MB</p>
+        <p class="muted">团队共享的项目，占用的是团队负责人的空间。保存时间和云端项目用同一条规则，在“云端项目”里修改。</p>
+        <h3>超出后购买空间</h3>
+        <p class="add-on" data-space-add-on>每增加 <input v-model.number="form.buildFiles.addOn.gb" type="number" min="1" max="1000" aria-label="每份空间的大小（GB）"> GB，每年
+          <input :value="form.buildFiles.addOn.yearlyPriceFen / 100" type="number" min="0.01" max="100000" step="0.01" aria-label="每份空间的年费（元）" @change="spacePriceYuan"> 元</p>
+        <p class="muted">所有登录用户都可以购买，可以买多份。到期后已保存的文件保留，超出时不能再上传。没有配置对象存储时，文件存在服务器硬盘上，空间有限，不会出售。</p>
       </fieldset>
       <RuleActions :rule="rule" effect="发布后，桌面端和网页端几分钟内按新规则显示。云端已保存的项目到期时间不变，改为长期保存的除外。" />
     </template>

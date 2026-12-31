@@ -60,6 +60,7 @@
     <view class="menu">
       <button wx:if="{{scanState==='account' && trialCloud}}" bindtap="cloudSettings"><image src="/art/park.svg"/><view>企业云同步<text>查看采集状态与仿真同步开关</text></view><text>›</text></button>
       <button wx:if="{{scanState==='account'}}" data-view="account" bindtap="openWeb" disabled="{{busy}}"><image src="/art/profile.svg"/><view>账户与充值<text>查看余额和专属版本，修改用户名</text></view><text>›</text></button>
+      <button wx:if="{{scanState==='account'}}" bindtap="openBuild"><image src="/art/report.svg"/><view>工单和工程记录<text>现场拍照上传，填写运维和施工环节</text></view><text>›</text></button>
       <button wx:if="{{scanState==='account'}}" bindtap="openTeam"><image src="/art/park.svg"/><view>我的团队<text>查看团队成员，邀请同事加入</text></view><text>›</text></button>
       <button bindtap="manage" disabled="{{busy}}"><image src="/art/alarm.svg"/><view>消息设置<text>每类消息用小程序或公众号接收</text></view><text>›</text></button>
       <button wx:if="{{scanState==='account'}}" bindtap="togglePhone" disabled="{{busy}}"><image src="/art/mobile.svg"/><view>手机号验证<text>{{verified?'已验证':'可选，不影响扫码登录'}}</text></view><text>{{phoneOpen?'⌄':'›'}}</text></button>

@@ -95,7 +95,7 @@ def main():
     data.mkdir(exist_ok=True)
     data.chmod(0o700)
     (data / 'cloud-projects').mkdir(mode=0o700, exist_ok=True)
-    os.environ.update(YHCPOWER_CLOUD_PROJECT_DIR=str(data / 'cloud-projects'), YHCPOWER_TEMPORARY_PROJECTS='1', YHCPOWER_TEMPORARY_SANDBOX='1',
+    os.environ.update(YHCPOWER_CLOUD_PROJECT_DIR=str(data / 'cloud-projects'), YHCPOWER_BUILD_FILES_DIR=str(data / 'build-files'), YHCPOWER_TEMPORARY_PROJECTS='1', YHCPOWER_TEMPORARY_SANDBOX='1',
                       YHCPOWER_TEMPORARY_PURGE='1')
     media = folder.parents[1] / 'knowledge-v2'
     if media.is_dir():

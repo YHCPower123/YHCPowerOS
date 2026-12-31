@@ -72,7 +72,19 @@ ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/item
 # The own team; the route signs the caller in and checks what is theirs.
 TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:invites|join)|DELETE /api/v2/team/invites/[0-9a-f-]{36}|(?:PUT|DELETE) /api/v2/team/members/[0-9a-f-]{36}")
 # The own projects, in the same way.
-PROJECTS = re.compile(r"(?:GET|POST) /api/v2/account/projects|PUT /api/v2/account/projects/[0-9a-f-]{36}|POST /api/v2/account/projects/[0-9a-f-]{36}/stages")
+PROJECTS = re.compile(r"(?:GET|POST) /api/v2/account/projects|PUT /api/v2/account/projects/[0-9a-f-]{36}|POST /api/v2/account/projects/[0-9a-f-]{36}/stages"
+                      r"|(?:PUT|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/retired|(?:POST|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/transfer|POST /api/v2/account/projects/transfer/(?:look|accept)")
+# 工程记录 of a project, its files, and the templates.
+BUILD = re.compile(r"(?:GET|POST) /api/v2/account/projects/[0-9a-f-]{36}/build|POST /api/v2/account/projects/[0-9a-f-]{36}/build/steps(?:/[0-9a-f-]{36}/files)?"
+                   r"|PUT /api/v2/account/projects/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}|(?:GET|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/build/files/[0-9a-f-]{36}"
+                   r"|(?:GET|POST) /api/v2/account/build-templates|(?:PUT|DELETE) /api/v2/account/build-templates/[0-9a-f-]{36}"
+                   r"|(?:GET|POST) /api/v2/account/projects/[0-9a-f-]{36}/orders|(?:GET|PUT) /api/v2/account/projects/[0-9a-f-]{36}/orders/[0-9a-f-]{36}"
+                   r"|GET /api/v2/account/projects/[0-9a-f-]{36}/upkeep(?:/devices/[0-9a-f-]{36})?|POST /api/v2/account/projects/[0-9a-f-]{36}/upkeep/(?:devices|dates)"
+                   r"|PUT /api/v2/account/projects/[0-9a-f-]{36}/upkeep/(?:devices|dates)/[0-9a-f-]{36}(?:/handled)?|DELETE /api/v2/account/projects/[0-9a-f-]{36}/upkeep/(?:devices|dates)/[0-9a-f-]{36}"
+                   # The same record from the mini program.
+                   r"|(?:GET|POST) /api/v2/account/web-login/mini/build|GET /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/(?:build|orders/[0-9a-f-]{36})"
+                   r"|PUT /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}|POST /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}/files"
+                   r"|(?:GET|DELETE) /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/build/files/[0-9a-f-]{36}")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
@@ -172,7 +184,7 @@ class WebLogin:
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
                 or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
-                or TEAM.fullmatch(" ".join(pair)) or PROJECTS.fullmatch(" ".join(pair))
+                or TEAM.fullmatch(" ".join(pair)) or PROJECTS.fullmatch(" ".join(pair)) or BUILD.fullmatch(" ".join(pair))
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")
                     or re.fullmatch(r"/api/v2/account/wechat-demo/mobile/[a-f0-9]{32}", request.url.path)))

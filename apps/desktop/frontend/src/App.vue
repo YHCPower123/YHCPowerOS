@@ -38,6 +38,8 @@ import { PublicationSync, localSeenStore } from './application/publicationSync';
 import { readPublicationHeads, refreshPublishedCopies } from './infrastructure/publicationBridge';
 import { models3d } from './infrastructure/models3dBridge';
 import { powerLedgerKey, type LedgerRead } from './features/tools/powerLedgerPort';
+import { buildPortKey, type BuildPort } from './application/buildRecords';
+import { createBuildPort } from './infrastructure/buildRecords';
 import { projectRecordsKey, type RecordsPort } from './application/projectRecords';
 import type { Place } from './features/tools/projectPlaces';
 import HallMenu from "./features/hall/HallMenu.vue";
@@ -415,6 +417,10 @@ provide(powerLedgerKey,computed<LedgerRead|null>(()=>{
 provide(projectRecordsKey,computed<RecordsPort|null>(()=>{
   const {connected,epoch}=productAccountState.value;
   return connected?(method,tail='',body)=>invokeDesktopCommand('account_projects',{accountEpoch:epoch,method,tail,body:body??null}):null;
+}));
+provide(buildPortKey,computed<BuildPort|null>(()=>{
+  const {connected,epoch}=productAccountState.value;
+  return connected?createBuildPort(epoch):null;
 }));
 /** 在这里建项目 on 电力地图: the form of 项目档案 opens in 项目库 with the place filled in. */
 const recordPlace=shallowRef<Place|null>(null);

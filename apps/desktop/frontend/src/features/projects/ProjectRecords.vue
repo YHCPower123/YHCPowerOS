@@ -3,6 +3,11 @@ import { computed, inject, nextTick, reactive, ref, shallowRef, watch } from 'vu
 import { kindNames } from '../../../../../../packages/ui-components/src/ledger/format';
 import type { ProjectKind } from '../../../../../../packages/ui-components/src/ledger/types';
 import { comesLate, placeOf, projectRecordsKey, recordFault, sizeText, stageTitles, type OpenedStage, type ProjectRecord, type ProjectRecords, type Stage } from '../../application/projectRecords';
+import { buildPortKey, daysText, dueKinds } from '../../application/buildRecords';
+import BuildRecord from './BuildRecord.vue';
+import WorkOrders from './WorkOrders.vue';
+import ProjectUpkeep from './ProjectUpkeep.vue';
+import BuildTemplates from './BuildTemplates.vue';
 import PlaceForm from '../tools/PlaceForm.vue';
 import type { Place } from '../tools/projectPlaces';
 
@@ -11,10 +16,10 @@ const props = defineProps<{ /** Begin a new project here (from 电力地图). */
 const emit = defineEmits<{ signIn: []; started: [] }>();
 const port = inject(projectRecordsKey, null);
 const answer = shallowRef<ProjectRecords | null>(null), busy = ref(false), fault = ref(''), done = ref('');
-const words = ref(''), whose = ref<'ALL' | 'MINE' | 'TEAM'>('ALL'), shown = ref(30), asking = ref('');
+const words = ref(''), whose = ref<'ALL' | 'MINE' | 'TEAM' | 'RETIRED'>('ALL'), shown = ref(30), asking = ref('');
 let turn = 0;
 
-async function call(method: 'GET' | 'POST' | 'PUT', tail = '', body?: Record<string, unknown>, said = '') {
+async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', tail = '', body?: Record<string, unknown>, said = '') {
   const ask = port?.value;
   if (!ask || busy.value) return false;
   const own = turn;
@@ -30,16 +35,47 @@ async function call(method: 'GET' | 'POST' | 'PUT', tail = '', body?: Record<str
   } finally { if (own === turn) busy.value = false; }
 }
 // Another account: nothing of the one before stays on the page.
-watch(() => port?.value ?? null, () => { turn++; busy.value = false; answer.value = null; form.value = null; asking.value = ''; void call('GET'); });
+watch(() => port?.value ?? null, () => { turn++; busy.value = false; answer.value = null; form.value = null; asking.value = ''; building.value = null; code.value = null; receiving.value = null; void call('GET'); });
 
 const rows = computed(() => {
   const text = words.value.trim().toLowerCase();
-  return (answer.value?.projects ?? []).filter(row => (whose.value === 'ALL' || (whose.value === 'MINE' ? row.mine : row.shared)) && (!text || [row.name, row.code, row.place, kindNames[row.kind]].some(value => value?.toLowerCase().includes(text))));
+  return (answer.value?.projects ?? []).filter(row => !!row.retiredOn === (whose.value === 'RETIRED') && (whose.value === 'ALL' || whose.value === 'RETIRED' || (whose.value === 'MINE' ? row.mine : row.shared)) && (!text || [row.name, row.code, row.place, kindNames[row.kind]].some(value => value?.toLowerCase().includes(text))));
 });
 watch([words, whose], () => { shown.value = 30; });
 const opened = (row: ProjectRecord, stage: Stage): OpenedStage | undefined => row.stages.find(item => item.stage === stage);
 const day = (value: string) => new Date(value).toLocaleDateString('zh-CN');
 const openStage = (row: ProjectRecord, stage: Stage, title: string) => call('POST', `/${row.id}/stages`, { stage }, `「${row.name}」已开通${title}。`);
+
+// 工程记录 of one project, its work orders, one of them, or the templates, in place of the cards.
+const buildPort = inject(buildPortKey, null), building = shallowRef<{ project: ProjectRecord | null; templates: boolean; orders?: boolean; order?: string | undefined; upkeep?: boolean } | null>(null);
+function back() {
+  const now = building.value!;
+  building.value = now.templates && now.project ? { ...now, templates: false } : now.order ? { ...now, order: undefined } : null;
+  if (!building.value) void call('GET');   // Beginning the work opens the building stage.
+}
+
+const dues = computed(() => (answer.value?.dues ?? []).flatMap(due => { const project = answer.value!.projects.find(row => row.id === due.project); return project ? [{ ...due, row: project }] : []; }));
+const dueCount = (id: string) => dues.value.filter(due => due.project === id).length, allDues = ref(false);
+
+// Giving a project away, receiving one, and taking one out of service. The code is in the answer that made it and nowhere else.
+const code = ref<{ project: string; code: string } | null>(null), receiving = ref<{ code: string; found: ProjectRecords['found'] | undefined } | null>(null), closing = ref({ day: '', reason: '' }), copied = ref(false);
+function ask(what: string) { asking.value = what; code.value = null; copied.value = false; fault.value = done.value = ''; }
+function askRetire(row: ProjectRecord) { closing.value = { day: new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10), reason: '' }; ask(`${row.id}:retire`); }
+async function offer(row: ProjectRecord) {
+  if (await call('POST', `/${row.id}/transfer`)) { code.value = answer.value?.offer ?? null; asking.value = `${row.id}:transfer`; }
+}
+async function reopen(row: ProjectRecord) { if (await call('DELETE', `/${row.id}/retired`, undefined, `「${row.name}」已重新启用。`)) whose.value = 'ALL'; }
+async function copy() { try { await navigator.clipboard.writeText(code.value!.code); copied.value = true; } catch { /* It can be read and typed. */ } }
+async function lookAt() {
+  const now = receiving.value;
+  if (!now?.code.trim()) return;
+  now.found = undefined;
+  if (await call('POST', '/transfer/look', { code: now.code.trim() })) now.found = answer.value?.found;
+}
+async function accept() {
+  const now = receiving.value!;
+  if (await call('POST', '/transfer/accept', { code: now.code.trim() }, `「${now.found!.name}」已转到您名下。`)) { receiving.value = null; whose.value = 'ALL'; }
+}
 
 type Size = 'pvKw' | 'windKw' | 'storageKwh';
 const sizes: readonly [Size, string][] = [['pvKw', '光伏容量（kW）'], ['windKw', '风电容量（kW）'], ['storageKwh', '储能容量（kWh）']];
@@ -69,17 +105,30 @@ void call('GET');
 </script>
 
 <template>
-  <div class="records" data-project-records data-web-allow>
+  <div v-if="building && buildPort" data-project-records data-web-allow>
+    <BuildTemplates v-if="building.templates" :key="buildPort.epoch" :port="buildPort" @back="back" />
+    <ProjectUpkeep v-else-if="building.upkeep" :key="`${buildPort.epoch}:${building.project!.id}:upkeep`" :project="building.project!" :port="buildPort" @back="back" />
+    <WorkOrders v-else-if="building.orders && !building.order" :key="`${buildPort.epoch}:${building.project!.id}:orders`" :project="building.project!" :port="buildPort" @back="back" @open="building = { ...building, order: $event }" @templates="building = { ...building, templates: true }" />
+    <BuildRecord v-else :key="`${buildPort.epoch}:${building.project!.id}:${building.order ?? ''}`" :order="building.order" :project="building.project!" :port="buildPort" @back="back" @templates="building = { ...building, templates: true }" />
+  </div>
+  <div v-else class="records" data-project-records data-web-allow>
     <header class="library-heading">
       <div><h1>项目档案</h1><p>一个项目一份档案，从规划到投运都记在这里。可以从任一阶段开始，再补前后的阶段。</p></div>
-      <button v-if="answer && !form" type="button" class="library-primary" data-record-new @click="edit(null)">新建项目档案</button>
+      <div v-if="answer && !form && !receiving" class="actions"><button type="button" data-record-receive @click="receiving = { code: '', found: undefined }; done = fault = ''">接收项目</button><button v-if="buildPort && answer.team" type="button" data-record-templates @click="building = { project: null, templates: true }">工程模板</button><button type="button" class="library-primary" data-record-new @click="edit(null)">新建项目档案</button></div>
     </header>
     <div v-if="!port" class="library-guest-access"><p>登录后可以建立项目档案，并查看团队共享的项目。</p><button type="button" class="library-primary" data-record-sign-in @click="emit('signIn')">登录</button></div>
     <p v-else-if="!answer && !fault" role="status">正在读取…</p>
     <p v-if="fault" class="fault" role="alert">{{ fault }} <button v-if="!answer" type="button" @click="call('GET')">重试</button></p>
     <p v-if="done" class="done" role="status">{{ done }}</p>
 
-    <form v-if="form" class="card form" data-record-form novalidate @submit.prevent="save">
+    <form v-if="receiving" class="card form" data-receive-form novalidate @submit.prevent="lookAt">
+      <h2>接收别人转让的项目</h2>
+      <label>转让码<input v-model="receiving.code" maxlength="20" autocomplete="off" placeholder="对方发给您的 10 位转让码" data-receive-code @input="receiving.found = undefined"></label>
+      <p v-if="receiving.found" class="ask" data-receive-found><span>项目：<b>{{ receiving.found.name }}</b>（{{ kindNames[receiving.found.kind] }}），地址：{{ receiving.found.place || '未填写' }}。<br>接收后，全部记录、设备清单和云端还保存着的文件都归您，文件占用您的空间。确定接收吗？</span>
+        <button type="button" class="library-primary" :disabled="busy" data-receive-sure @click="accept">确定接收</button></p>
+      <div class="actions"><button v-if="!receiving.found" type="submit" class="library-primary" :disabled="busy || receiving.code.trim().length < 8">{{ busy ? '正在查找…' : '查看项目' }}</button><button type="button" :disabled="busy" @click="receiving = null">取消</button></div>
+    </form>
+    <form v-else-if="form" class="card form" data-record-form novalidate @submit.prevent="save">
       <h2>{{ form.row ? `修改「${form.row.name}」` : '新建项目档案' }}</h2>
       <label>项目名称<input ref="nameBox" v-model="form.name" maxlength="60" data-record-name></label>
       <label>项目类型<select v-model="form.kind" data-record-kind><option v-for="(title, key) in kindNames" :key="key" :value="key">{{ title }}</option></select></label>
@@ -96,26 +145,43 @@ void call('GET');
     </form>
 
     <template v-else-if="answer">
+      <section v-if="buildPort && dues.length" class="card" data-dues><h2>即将到期 <em class="count">{{ dues.length }}</em></h2>
+        <ul class="dues"><li v-for="due in allDues ? dues : dues.slice(0, 5)" :key="due.id"><button type="button" @click="building = { project: due.row, templates: false, upkeep: true }"><b>{{ dueKinds[due.kind] }}：{{ due.title }}</b><span>{{ due.row.name }}</span><span>{{ due.dueOn }}</span><em class="left" :class="{ over: due.days <= 0 }">{{ daysText(due.days) }}</em></button></li></ul>
+        <button v-if="dues.length > 5" type="button" class="more" @click="allDues = !allDues">{{ allDues ? '只看前 5 项' : `查看全部 ${dues.length} 项` }}</button></section>
       <div v-if="answer.projects.length" class="project-library-toolbar">
-        <div class="project-scope-tabs" role="group" aria-label="查看范围"><button v-for="[key, title] in ([['ALL', '全部'], ['MINE', '我建的'], ['TEAM', '共享给团队的']] as const)" v-show="key !== 'TEAM' || answer.team" :key="key" type="button" :aria-pressed="whose === key" @click="whose = key">{{ title }}</button></div>
+        <div class="project-scope-tabs" role="group" aria-label="查看范围"><button v-for="[key, title] in ([['ALL', '全部'], ['MINE', '我建的'], ['TEAM', '共享给团队的'], ['RETIRED', '已退役']] as const)" v-show="key === 'TEAM' ? answer.team : key !== 'RETIRED' || answer.projects.some(row => row.retiredOn)" :key="key" type="button" :aria-pressed="whose === key" @click="whose = key">{{ title }}</button></div>
         <label class="project-search-label">查找<input v-model="words" type="search" maxlength="40" placeholder="名称、编号或地址" data-record-search></label>
       </div>
       <p v-if="!answer.projects.length" class="card" data-record-empty>还没有项目档案。点“新建项目档案”开始，也可以在电力地图上点一个位置，在那里建项目。</p>
       <p v-else-if="!rows.length" class="card">没有符合条件的项目。</p>
       <ul class="cards">
         <li v-for="row in rows.slice(0, shown)" :key="row.id" class="card" :data-record="row.id">
-          <header><h2>{{ row.name }}</h2><span v-if="row.shared" class="tag" data-record-shared>共享给团队</span><span v-if="!row.mine" class="tag plain">同事的项目</span><button v-if="row.canChange" type="button" data-record-edit @click="edit(row)">修改</button></header>
+          <header><h2>{{ row.name }}</h2><span v-if="row.shared" class="tag" data-record-shared>共享给团队</span><span v-if="!row.mine" class="tag plain">同事的项目</span><span v-if="row.retiredOn" class="tag plain" data-record-retired>已退役</span><button v-if="row.canChange" type="button" data-record-edit @click="edit(row)">修改</button></header>
           <p class="soft">{{ row.code }}　{{ kindNames[row.kind] }}</p>
+          <p v-if="row.retiredOn" class="soft">{{ row.retiredOn }} 退役{{ row.retiredReason ? `：${row.retiredReason}` : '' }}。只能查看，不能修改。</p>
           <dl><div><dt>地址</dt><dd>{{ row.place || '未填写' }}{{ row.longitude === null ? '（还没有在地图上选位置）' : '' }}</dd></div><div><dt>容量</dt><dd>{{ sizeText(row) || '未填写' }}</dd></div></dl>
           <ol class="stages" :aria-label="`${row.name}的阶段`"><li v-for="(item, i) in stageTitles" :key="item.key" :class="{ open: opened(row, item.key) }" :data-stage="item.key">
             <b>{{ i + 1 }} {{ item.title }}</b>
             <span v-if="opened(row, item.key)">{{ day(opened(row, item.key)!.openedAt) }}<em v-if="opened(row, item.key)!.late">后补</em></span>
             <button v-else-if="row.canChange" type="button" :disabled="busy" :aria-label="`开通${item.title}`" @click="asking = `${row.id}:${item.key}`">开通</button><span v-else>未开通</span></li></ol>
+          <div v-if="buildPort" class="actions"><button type="button" data-record-build @click="building = { project: row, templates: false }">工程记录</button><button type="button" data-record-orders @click="building = { project: row, templates: false, orders: true }">运维工单<em v-if="row.openOrders && !row.retiredOn" class="count" :aria-label="`${row.openOrders} 个没有完成`">{{ row.openOrders }}</em></button><button type="button" data-record-upkeep @click="building = { project: row, templates: false, upkeep: true }">设备和到期<em v-if="dueCount(row.id)" class="count" :aria-label="`${dueCount(row.id)} 项即将到期`">{{ dueCount(row.id) }}</em></button></div>
+          <div v-if="row.mine" class="actions quiet"><template v-if="row.retiredOn"><button type="button" data-reopen @click="ask(`${row.id}:reopen`)">重新启用</button></template>
+            <template v-else><button type="button" data-transfer @click="ask(`${row.id}:transfer`)">转让</button><button type="button" data-retire @click="askRetire(row)">退役</button></template>
+            <small v-if="row.transferUntil">转让码有效到 {{ day(row.transferUntil) }}</small></div>
+          <div v-if="asking === `${row.id}:transfer`" class="ask" data-transfer-asking>
+            <template v-if="code?.project === row.id"><span>转让码：<b class="code" data-transfer-code>{{ code.code }}</b><br>只显示这一次，请现在复制发给对方。对方在“项目档案 → 接收项目”里填写，7 天内有效，只能用一次。</span><button type="button" class="library-primary" @click="copy">{{ copied ? '已复制' : '复制' }}</button><button type="button" @click="asking = ''; code = null">好了</button></template>
+            <template v-else><span>对方接收后，这个项目的全部记录、设备清单和云端还保存着的文件都归对方，您{{ row.shared ? '和团队' : '' }}不能再查看。云端已经清理的文件只在您自己的电脑上，请另外交给对方。{{ row.transferUntil ? '重新生成后，原来的转让码作废。' : '' }}</span>
+              <button type="button" class="library-primary" :disabled="busy" data-transfer-sure @click="offer(row)">{{ row.transferUntil ? '重新生成转让码' : '生成转让码' }}</button><button v-if="row.transferUntil" type="button" :disabled="busy" data-transfer-withdraw @click="call('DELETE', `/${row.id}/transfer`, undefined, '转让码已撤回，不能再用。')">撤回转让码</button><button type="button" @click="asking = ''">取消</button></template></div>
+          <form v-if="asking === `${row.id}:retire`" class="ask" data-retire-asking @submit.prevent="call('PUT', `/${row.id}/retired`, { retiredOn: closing.day, reason: closing.reason.trim() }, `「${row.name}」已退役，可以在“已退役”里查看。`)">
+            <span>退役后只能查看：不能新建工单、上传文件，也不再提醒。记录都会保留，以后可以重新启用。</span><label>退役日期<input v-model="closing.day" type="date" required data-retire-day></label><label>原因<input v-model="closing.reason" maxlength="200" placeholder="可以不填" data-retire-reason></label>
+            <button type="submit" class="library-primary" :disabled="busy || !closing.day" data-retire-sure>确定退役</button><button type="button" @click="asking = ''">取消</button></form>
+          <p v-if="asking === `${row.id}:reopen`" class="ask">重新启用「{{ row.name }}」吗？启用后可以继续修改和上传，也会继续提醒。<button type="button" class="library-primary" :disabled="busy" data-reopen-sure @click="reopen(row)">重新启用</button><button type="button" @click="asking = ''">取消</button></p>
           <template v-for="item in stageTitles" :key="item.key"><p v-if="asking === `${row.id}:${item.key}`" class="ask" data-record-asking>开通「{{ item.title }}」吗？开通后不能取消。{{ comesLate(item.key, row.stages) ? '后面的阶段已经开通，这一步会标为“后补”。' : '' }}
             <button type="button" class="library-primary" :disabled="busy" data-record-sure @click="openStage(row, item.key, item.title)">开通</button><button type="button" @click="asking = ''">取消</button></p></template>
         </li>
       </ul>
       <button v-if="rows.length > shown" type="button" @click="shown += 30">再显示 {{ Math.min(30, rows.length - shown) }} 个</button>
+      <section v-if="answer.transfers?.length" class="card" data-transfers><h2>转让记录</h2><ul class="log"><li v-for="row in answer.transfers" :key="row.id"><b>{{ row.project }}</b><span>{{ row.code }}</span><span>{{ row.given ? '您' : row.from || '已注销的用户' }} 转给 {{ row.given ? row.to || '已注销的用户' : '您' }}</span><span>{{ day(row.at) }}</span></li></ul></section>
     </template>
   </div>
 </template>
@@ -134,6 +200,11 @@ dl { display: grid; gap: 4px; margin: 0; } dl div { display: flex; gap: 10px; } 
 .stages li { display: grid; gap: 4px; align-content: start; padding: 8px; font-size: 12px; color: #5a6b7f; border-top: 3px solid #d3deea; background: #f6f9fc; border-radius: 0 0 8px 8px; }
 .stages .open { color: #14472a; border-top-color: #2f8f5b; background: #eef8f1; } .stages b { font-size: 13px; }
 .stages button { justify-self: start; } .stages em { display: inline-block; margin-left: 6px; white-space: nowrap; padding: 0 5px; font-style: normal; color: #7a4a05; background: #fdeecf; border-radius: 4px; }
+.count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; font-size: 12px; font-style: normal; text-align: center; color: #7a4a05; background: #fdeecf; border-radius: 10px; }
+.dues { display: grid; margin: 0; padding: 0; list-style: none; } .dues button { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; width: 100%; min-height: 36px; padding: 4px 0; font: inherit; color: #5a6b7f; text-align: left; background: none; border: 0; border-bottom: 1px solid #e6edf4; border-radius: 0; cursor: pointer; } .dues b { color: #16263a; } .dues button:hover b { color: #245ba7; text-decoration: underline; } .more { justify-self: start; }
+.left { margin-left: auto; font-style: normal; color: #7a4a05; } .left.over { color: #b42318; }
+.quiet button { color: #5a6b7f; } .ask span { flex: 1 1 100%; } .ask label { display: flex; gap: 6px; align-items: center; color: #2b465f; } .ask input { min-width: 0; min-height: 34px; padding: 0 10px; font: inherit; color: #16263a; background: #fff; border: 1px solid #c9dbee; border-radius: 8px; } .code { font-size: 1.2rem; letter-spacing: .12em; user-select: all; }
+.log { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .log li { display: flex; flex-wrap: wrap; gap: 2px 14px; color: #5a6b7f; } .log b { color: #16263a; }
 .ask, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .ask { padding: 8px 10px; background: #f0f5fa; border-radius: 8px; }
 .form { gap: 14px; } .form > label:not(.tick) { display: grid; grid-template-columns: 9em minmax(0, 28em); gap: .5em; align-items: center; color: #2b465f; }
 .form :is(input:not([type=radio], [type=checkbox]), select) { min-height: 36px; padding: 0 10px; font: inherit; color: #16263a; background: #fff; border: 1px solid #c9dbee; border-radius: 8px; }

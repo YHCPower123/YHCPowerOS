@@ -5,7 +5,7 @@ import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 import { accountEditions, oemPersonalBonus, oemSkus, type AccountPaidEdition } from './accountEditionGuide';
 import type { AccountSection } from './accountSections';
 
-type Kind = ProductOemEdition | 'POINTS' | 'CASH_TOPUP' | 'PROJECT_PACK';
+type Kind = ProductOemEdition | 'POINTS' | 'CASH_TOPUP' | 'PROJECT_PACK' | 'SPACE_PACK';
 type ExternalChannel = 'WECHAT' | 'ALIPAY';
 type Channel = ExternalChannel | 'BALANCE';
 export type Offer = { sku: string; kind: Kind; amountFen: number; points: number };
@@ -16,7 +16,13 @@ export type CloudProjectAllowance = {
   limit: number; added: number; used: number; keepDays: number | null;
   packs: { projects: number; startsAt: string; expiresAt: string; renewed: boolean }[];
 };
+/** Room for the files of 工程记录. */
+export type BuildSpace = {
+  usedBytes: number; mostBytes: number; addedBytes: number; keepDays: number | null;
+  packs: { gb: number; startsAt: string; expiresAt: string; renewed: boolean }[];
+};
 export type PaymentView = {
+  buildSpace?: BuildSpace;
   projects?: CloudProjectAllowance;
   funds?: {
     prepaidFen: number; rechargeEnabled: boolean; balanceEnabled?: boolean; phoneVerified?: boolean; promotionEnabled?: boolean;
@@ -48,7 +54,7 @@ let grantTimer: ReturnType<typeof setTimeout> | undefined;
 let checkoutGeneration = 0;
 let balanceRequestId: string | undefined;
 let refreshGeneration = 0;
-const labels: Record<Kind, string> = { PERSONAL: accountEditions.personal.name, PERSONAL_MONTHLY: accountEditions.monthly.name, TEAM: '团队 OEM', POINTS: '源力点充值', CASH_TOPUP: '账户资金充值', PROJECT_PACK: '云端项目加购一年' };
+const labels: Record<Kind, string> = { PERSONAL: accountEditions.personal.name, PERSONAL_MONTHLY: accountEditions.monthly.name, TEAM: '团队 OEM', POINTS: '源力点充值', CASH_TOPUP: '账户资金充值', PROJECT_PACK: '云端项目加购一年', SPACE_PACK: '工程记录空间一年' };
 const states = { WAITING: '待支付', FULFILLED: '已到账', CLOSED: '已关闭' };
 const paymentChannels = [
   { id: 'WECHAT', label: '微信支付', app: '微信' }, { id: 'ALIPAY', label: '支付宝', app: '支付宝' },
@@ -313,7 +319,7 @@ async function checkOrder(automatic = false) {
 
 function finishOemCheckout(next: Order, generation: number, epoch: number) {
   if (generation !== checkoutGeneration || epoch !== props.epoch || next.state !== 'FULFILLED' ||
-      next.kind === 'POINTS' || next.kind === 'CASH_TOPUP' || next.kind === 'PROJECT_PACK') return;
+      next.kind === 'POINTS' || next.kind === 'CASH_TOPUP' || next.kind === 'PROJECT_PACK' || next.kind === 'SPACE_PACK') return;
   emit('oem-updated');
   if (props.closeOnOemPaid) checkout.value?.close();
 }
@@ -428,7 +434,7 @@ onBeforeUnmount(() => {
       <div class="checkout-order-status">
         <span v-if="channel">{{ previousOemOrder ? '原订单支付渠道' : '支付渠道' }} {{ channel.label }}</span>
         <span v-else-if="order.channel === 'BALANCE'">支付渠道 账户资金</span>
-        <strong role="status">{{ order.state === 'FULFILLED' ? (['POINTS', 'CASH_TOPUP'].includes(order.kind) ? '充值成功' : ['PERSONAL_MONTHLY', 'PROJECT_PACK'].includes(order.kind) ? '支付成功' : '开通成功') : states[order.state] }}</strong>
+        <strong role="status">{{ order.state === 'FULFILLED' ? (['POINTS', 'CASH_TOPUP'].includes(order.kind) ? '充值成功' : ['PERSONAL_MONTHLY', 'PROJECT_PACK', 'SPACE_PACK'].includes(order.kind) ? '支付成功' : '开通成功') : states[order.state] }}</strong>
       </div>
       <template v-if="qrImage && channel">
         <img :src="qrImage" :alt="`${channel.label}二维码`" width="192" height="192" />

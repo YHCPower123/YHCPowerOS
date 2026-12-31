@@ -658,7 +658,7 @@ def create_app(
         billing, payment_settings, payment_provider, alipay=alipay_provider,
         monthly_enabled=oem_packages is not None,
         funds_enabled=funds_enabled, invite_root=invite_root,
-        wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True, virtual=virtual_provider,
+        wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True, space_packs=True, virtual=virtual_provider,
     )
     if background_tasks:
         payment_tasks: list[asyncio.Task] = []
@@ -847,9 +847,31 @@ def create_app(
         if getattr(web, "mini_account", None) is not None:   # Inviting and joining from the mini program.
             from .teams.routes import create_team_mini_router
             app.include_router(create_team_mini_router(database_url, web.mini_account))
+            from .build_records.routes import create_build_mini_router
+            app.include_router(create_build_mini_router(database_url, web.mini_account))
         app.include_router(create_team_admin_router(database_url))
         from .projects.routes import create_project_router
         app.include_router(create_project_router(database_url, account_service, web))
+        from .build_records.routes import create_build_admin_router, create_build_router
+        app.include_router(create_build_router(database_url, account_service, web))
+        app.include_router(create_build_admin_router(database_url))
+        from .upkeep.routes import create_upkeep_router
+        app.include_router(create_upkeep_router(database_url, account_service, web))
+        from . import temporary_purge as purge_switch
+        if background_tasks and purge_switch.enabled():
+            from .build_records import clearing
+            clearing_task: asyncio.Task | None = None
+
+            @app.on_event("startup")
+            async def start_build_clearing():
+                nonlocal clearing_task
+                clearing_task = asyncio.create_task(clearing.run(database_url))
+
+            @app.on_event("shutdown")
+            async def stop_build_clearing():
+                if clearing_task is not None:
+                    clearing_task.cancel()
+                    await asyncio.gather(clearing_task, return_exceptions=True)
         from .energy_map.repository import EnergyMapRepository
         from .energy_map.routes import create_energy_map_admin_router, create_energy_map_router
         energy_map = EnergyMapRepository(database_url)

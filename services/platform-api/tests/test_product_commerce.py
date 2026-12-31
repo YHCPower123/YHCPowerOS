@@ -168,10 +168,11 @@ def repositories(database):
 
 @pytest.fixture
 def without_project_packs(monkeypatch):
-    """The whole server also reads bought cloud projects; this small database has none (test_cloud_project_packs.py does)."""
+    """The whole server also reads bought cloud projects and room for files; this small database has neither (test_cloud_project_packs.py, test_build_space_packs.py)."""
     async def none(*_):
         return None
     monkeypatch.setattr(ProductCommerce, "project_state", none)
+    monkeypatch.setattr(ProductCommerce, "space_state", none)
 
 
 def test_oem_brand_is_owned_and_signed_for_the_current_installer(owned_database, tmp_path):

@@ -428,6 +428,8 @@ def test_staging_enables_mini_phone_without_enabling_account_funds(tmp_path, mon
     assert recorded == [(UUID(USER["userId"]), phone)]
     # The team of the mini program is there and asks WeChat who holds the phone; this site has no mini program sign-in.
     assert client.post(PREFIX + "/mini/team", json={"code": "login-code", "action": "read"}).json() == {"detail": "MINI_LOGIN_UNAVAILABLE"}
+    assert client.post(PREFIX + "/mini/build", json={"code": "login-code"}).json() == {"detail": "MINI_LOGIN_UNAVAILABLE"}
+    assert client.get(PREFIX + "/mini/build").json() == {"detail": "ACCOUNT_SIGN_IN_REQUIRED"}
 
     def no_credentials(directory, provider):
         raise wechat_identity.WechatIdentityError("WECHAT_MINI_PROGRAM_NOT_CONFIGURED")
@@ -490,9 +492,37 @@ def test_the_web_edition_reaches_its_own_projects():
         return web.local_request_allowed(Request({"type": "http", "method": method, "path": "/api/v2/account/projects" + tail, "query_string": b"",
                                                   "headers": [(b"host", WEB.removeprefix("https://").encode())]}))
     key = "/00000000-0000-4000-8000-000000000001"
-    for call in (("GET", ""), ("POST", ""), ("PUT", key), ("POST", key + "/stages")):
+    for call in (("GET", ""), ("POST", ""), ("PUT", key), ("POST", key + "/stages"), ("PUT", key + "/retired"), ("DELETE", key + "/retired"), ("POST", key + "/transfer"), ("DELETE", key + "/transfer"), ("POST", "/transfer/look"), ("POST", "/transfer/accept")):
         assert allowed(*call), call
-    for call in (("DELETE", ""), ("PUT", ""), ("GET", key), ("DELETE", key), ("GET", key + "/stages"), ("PUT", key + "/stages"), ("POST", "/x/stages"), ("GET", "s")):
+    for call in (("DELETE", ""), ("PUT", ""), ("GET", key), ("DELETE", key), ("GET", key + "/stages"), ("PUT", key + "/stages"), ("POST", "/x/stages"), ("GET", "s"), ("GET", key + "/transfer"), ("POST", "/transfer/other")):
+        assert not allowed(*call), call
+
+
+KEY_OF_ENTRY = "0" * 8 + "-0000-4000-8000-" + "0" * 12
+UPKEEP = (("GET", ""), ("GET", f"/devices/{KEY_OF_ENTRY}"), *((method, f"/{entry}{tail}") for entry in ("devices", "dates") for method, tail in (
+    ("POST", ""), ("PUT", f"/{KEY_OF_ENTRY}"), ("PUT", f"/{KEY_OF_ENTRY}/handled"), ("DELETE", f"/{KEY_OF_ENTRY}"))))
+
+
+def test_the_web_edition_reaches_the_building_record():
+    from starlette.requests import Request
+    web = WebLogin(None, None, WEB)
+
+    def allowed(method, path):
+        return web.local_request_allowed(Request({"type": "http", "method": method, "path": path, "query_string": b"",
+                                                  "headers": [(b"host", WEB.removeprefix("https://").encode())]}))
+    key = "00000000-0000-4000-8000-000000000001"
+    base, templates = f"/api/v2/account/projects/{key}/build", "/api/v2/account/build-templates"
+    mini = PREFIX + "/mini/build"
+    here = f"{mini}/{key}/build"
+    for call in (("GET", base), ("POST", base), ("POST", base + "/steps"), ("PUT", f"{base}/steps/{key}"), ("POST", f"{base}/steps/{key}/files"), ("GET", f"{base}/files/{key}"),
+                 ("DELETE", f"{base}/files/{key}"), ("GET", templates), ("POST", templates), ("PUT", f"{templates}/{key}"), ("DELETE", f"{templates}/{key}"),
+                 ("GET", f"/api/v2/account/projects/{key}/orders"), ("POST", f"/api/v2/account/projects/{key}/orders"), ("GET", f"/api/v2/account/projects/{key}/orders/{key}"),
+                 *((method, f"/api/v2/account/projects/{key}/upkeep{tail}") for method, tail in UPKEEP),
+                 ("PUT", f"/api/v2/account/projects/{key}/orders/{key}"), ("GET", f"{mini}/{key}/orders/{key}"),
+                 ("POST", mini), ("GET", mini), ("GET", here), ("PUT", f"{here}/steps/{key}"), ("POST", f"{here}/steps/{key}/files"), ("GET", f"{here}/files/{key}"), ("DELETE", f"{here}/files/{key}")):
+        assert allowed(*call), call
+    for call in (("DELETE", base), ("GET", base + "/steps"), ("DELETE", f"{base}/steps/{key}"), ("PUT", f"{base}/files/{key}"), ("GET", f"{templates}/{key}"), ("GET", "/api/v2/admin/build-templates"),
+                 ("POST", here), ("POST", f"{here}/steps"), ("DELETE", mini), ("DELETE", f"/api/v2/account/projects/{key}/orders/{key}"), ("DELETE", f"/api/v2/account/projects/{key}/upkeep"), ("GET", f"/api/v2/account/projects/{key}/upkeep/dates/{key}"), ("POST", f"/api/v2/account/projects/{key}/upkeep/others"), ("GET", f"{mini}/{key}/orders"), ("PUT", f"{mini}/{key}/orders/{key}")):
         assert not allowed(*call), call
 
 
