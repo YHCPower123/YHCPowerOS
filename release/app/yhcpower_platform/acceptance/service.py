@@ -244,7 +244,7 @@ class AcceptanceAccess:
                 '/api/v2/system/desktop-home-info', '/api/v2/system/map-source', '/api/v2/sync/heads', '/api/v2/account/access', '/api/v2/knowledge/home',
                 '/api/v2/models-3d') or request.method == 'GET' and path.startswith('/api/v2/models-3d/files/'):
             return
-        if request.method == 'POST' and path == '/api/v2/system/map-source/refused':
+        if request.method == 'POST' and path in ('/api/v2/system/map-source/refused', '/api/v2/financing/check'):
             return
         data, r, token = self.authenticate(request)
         # Some historical GLOBAL selectors normalize scope before the gate.

@@ -63,10 +63,10 @@ async def upkeep(connection, user: UUID, project: UUID) -> dict:
     answers, retired = await role_in(connection, user, project) == "ANSWERS", await retired_in(connection, project)
     devices = await connection.fetch("SELECT * FROM public.project_device WHERE project_id=$1 ORDER BY created_at,device_id", project)
     dates = await connection.fetch(f"SELECT *,due_on-{TODAY} AS days FROM public.project_due_item WHERE project_id=$1 AND kind<>'BILL' ORDER BY handled_on IS NOT NULL,due_on,title,item_id", project)
-    may = lambda row: not retired and (answers or row["created_by"] == user)
+    may = lambda row: not retired and not dict(row).get("certificate") and (answers or row["created_by"] == user)
     return {"retired": retired, "devices": [{"id": str(row["device_id"]), "kind": row["kind"], "name": row["name"], "brand": row["brand"], "model": row["model"], "serialCount": len(row["serials"]), "quantity": row["quantity"],
                          "deliveredOn": day(row["delivered_on"]), "warrantyUntil": day(row["warranty_until"]), "note": row["note"], "canChange": may(row)} for row in devices],
-            "dates": [{"id": str(row["item_id"]), "device": row["device"], "kind": row["kind"], "title": row["title"], "dueOn": day(row["due_on"]), "daysBefore": row["days_before"],
+            "dates": [{"id": str(row["item_id"]), "device": row["device"], "certificate": row["certificate"], "kind": row["kind"], "title": row["title"], "dueOn": day(row["due_on"]), "daysBefore": row["days_before"],
                        "days": row["days"], "handledOn": day(row["handled_on"]), "canChange": may(row)} for row in dates]}
 
 

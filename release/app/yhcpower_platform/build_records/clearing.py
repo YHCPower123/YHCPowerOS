@@ -1,4 +1,4 @@
-"""Clears the contents of 工程记录, of the files of 项目大厅 and of removed files of 团队知识库 from the server once their days are over. The entries stay: what the file was, its sha256,
+"""Clears the contents of 工程记录, of the files of 项目大厅, of the papers of 绿证 and of removed files of 团队知识库 from the server once their days are over. The entries stay: what the file was, its sha256,
 who sent it and when.
 
 Only a content with a day in keep_until that is over is ever cleared. Files sent with OEM, in a paying team or with bought room have no day.
@@ -24,7 +24,7 @@ HALL_DUE = "content_gone_at IS NULL AND keep_until<=now() AND public.build_space
 
 # Files of a team's articles have no days; only a removed one gets a time.
 TEAM_DUE = "content_gone_at IS NULL AND void_at IS NOT NULL AND keep_until<=now()"
-DUE = {"build_file": STILL_DUE, "hall_file": HALL_DUE, "team_article_file": TEAM_DUE}
+DUE = {"build_file": STILL_DUE, "hall_file": HALL_DUE, "green_file": HALL_DUE, "team_article_file": TEAM_DUE}
 
 
 async def clear(database_url: str) -> int:

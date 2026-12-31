@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>核对融资资料 · 源和储</title>
+<link rel="icon" href="/workspace/brand.png" type="image/png">
+<style nonce="__NONCE__">
+  :root{font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:#142d46;background:#f4f8fb}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:1rem;background-image:linear-gradient(#d7e3ef32 1px,transparent 1px),linear-gradient(90deg,#d7e3ef32 1px,transparent 1px);background-size:32px 32px}
+  main{width:min(100%,32rem);padding:2rem 1.5rem 1.5rem;border:1px solid #d3e0ed;border-radius:1.15rem;background:#fff;box-shadow:0 18px 48px #183c641a}
+  header{text-align:center} .logo{width:3.25rem;height:3.25rem;object-fit:contain}
+  h1{margin:.5rem 0 .25rem;font-size:1.35rem;line-height:1.3}
+  header p{margin:0 0 1.25rem;color:#526f89}
+  label{display:block;margin:0 0 1rem;font-weight:600} small{display:block;font-weight:400;color:#526f89}
+  input{display:block;width:100%;min-height:2.75rem;margin-top:.3rem;padding:.5rem .7rem;font:inherit;font-weight:400;border:1px solid #9db4c9;border-radius:.6rem;background:#fff;color:inherit}
+  #code,#sha{font-family:Consolas,monospace;letter-spacing:.03em}
+  details{margin:0 0 1rem} summary{cursor:pointer;color:#155b93}  details label{margin:.75rem 0 0}
+  button{width:100%;font:inherit;min-height:2.75rem;border:0;cursor:pointer;padding:.5rem 1.5rem;border-radius:.6rem;background:#155b93;color:#fff} button:disabled{opacity:.6;cursor:default}
+  a{color:#155b93;text-underline-offset:.2em} :focus-visible{outline:2px solid #155b93;outline-offset:3px}
+  #answer{margin:1rem 0 0;padding:.8rem 1rem;border-radius:.6rem;background:#eef4f9} #answer strong{display:block;font-size:1.1rem}
+  #answer.same{background:#e5f5ec;color:#0d5a33} #answer.different,#answer.gone{background:#fdecea;color:#8a1f16}
+  .note{margin:1.25rem 0 0;font-size:.875rem;color:#526f89}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header><img class="logo" src="/workspace/brand.png" alt=""><h1>核对融资资料</h1><p>看收到的资料和平台当时的记录是否一致</p></header>
+  <form id="form" novalidate>
+    <label>核对码<input id="code" autocomplete="off" spellcheck="false" maxlength="40" placeholder="印在资料首页，共 20 位"></label>
+    <label>资料数据文件<small>选择和资料一起收到的 .json 文件。文件只在您的浏览器里读取，不会上传。</small><input id="file" type="file" accept=".json,application/json"></label>
+    <details><summary>没有文件，手工填写文件校验码</summary><label>SHA-256 校验码<input id="sha" autocomplete="off" spellcheck="false" maxlength="80" placeholder="64 位数字和字母"></label></details>
+    <button id="ask">核对</button>
+  </form>
+  <div id="answer" role="status" hidden></div>
+  <p class="note">核对只说明数据文件和平台当时的记录是否一致。记录里有电表自动记录的，也有业主手工填写的，资料首页写明了各有多少。平台不对项目作出评价，也不承诺收益。</p>
+</main>
+<script nonce="__NONCE__">
+  const at = id => document.getElementById(id), answer = at('answer');
+  function say(title, text, kind = '') {
+    answer.replaceChildren(Object.assign(document.createElement('strong'), {textContent: title}), document.createTextNode(text));
+    answer.className = kind; answer.hidden = false;
+  }
+  const month = text => `${text.slice(0, 4)} 年 ${Number(text.slice(5))} 月`;
+  async function fingerprint() {
+    const file = at('file').files[0];
+    if (!file) return at('sha').value.trim().toLowerCase();
+    if (file.size > 20 * 1024 * 1024) return '';
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  at('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const code = at('code').value.replace(/[\s-]/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{20}$/.test(code)) return say('核对码不完整', '核对码共 20 位，印在资料首页，横线可以不填。');
+    at('ask').disabled = true;
+    try {
+      const sha256 = await fingerprint();
+      if (!/^[0-9a-f]{64}$/.test(sha256)) return say('还缺数据文件', '请选择和资料一起收到的 .json 文件，或填写 64 位校验码。');
+      const response = await fetch('/api/v2/financing/check', {method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code, sha256})});
+      const value = await response.json();
+      if (response.status === 401) {
+        say('需要先登录', '现在登录后才能核对。登录后回到这一页再点“核对”。');
+        answer.append(document.createElement('br'), Object.assign(document.createElement('a'), {href: '/login', target: '_blank', rel: 'noopener', textContent: '去登录'}));
+        return;
+      }
+      if (response.status === 429) return say('核对太频繁', '请过一会儿再试。');
+      if (!response.ok) throw new Error(String(response.status));
+      if (value.result === 'GONE') return say('核对码已失效或不存在', '请检查有没有输错，或向提供资料的人询问。', 'gone');
+      const made = `资料于 ${new Date(value.createdAt).toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai'})} 生成，期间 ${month(value.from)}到 ${month(value.to)}。`;
+      if (value.result === 'SAME') say('一致', `数据文件和平台当时的记录一致。${made}请再核对印出来的数字和数据文件是否相同。`, 'same');
+      else say('不一致', `这个文件和登记时的不是同一份，内容可能改动过，或者选错了文件。${made}`, 'different');
+    } catch {
+      say('暂时不能核对', '请检查网络，稍后再试。');
+    } finally { at('ask').disabled = false; }
+  });
+</script>
+</body>
+</html>
