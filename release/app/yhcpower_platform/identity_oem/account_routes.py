@@ -15,6 +15,22 @@ from .account_models import ActivationRequest, LoginRequest, ProvisionRequest, R
 from .account_service import AccountError
 
 
+UUID_TEXT=r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+SALE='/api/v2/account/projects/'+UUID_TEXT+'/sale'
+def is_sale_request(method,path):
+    """电费结算和分配; each route signs the caller in and checks what is theirs."""
+    ways={'GET':r'(?:/prices/\d{4}-\d{2}|/bills/ID)?','PUT':r'/bills/ID(?:/invoice)?','DELETE':r'/parties/ID/link',
+          'POST':r'/(?:agreements|bills|shares|bills/ID/(?:state|receipts(?:/ID/back)?)|parties/ID/(?:code|payouts(?:/ID/back)?))'}
+    return bool(method in ways and re.fullmatch(SALE+ways[method].replace('ID',UUID_TEXT),path)
+        or method=='GET' and path=='/api/v2/account/project-shares' or method=='POST' and path in ('/api/v2/account/project-shares/look','/api/v2/account/project-shares/accept'))
+
+HALL='/api/v2/account/hall'
+def is_hall_request(method,path):
+    """项目大厅; each route signs the caller in, asks whether the account was let in, and masks what it may not see."""
+    ways={'GET':r'(?:/map|/listings/ID(?:/files/ID)?)?','PUT':r'/listings/ID(?:/(?:files|roles)/ID)?','DELETE':r'/listings/ID/(?:files|roles|quotes)/ID',
+          'POST':r'/accept|/listings(?:/ID/(?:submit|withdraw|invite|choose|roles|deposit|quotes|files))?'}
+    return bool(method in ways and re.fullmatch(HALL+'(?:'+ways[method].replace('ID',UUID_TEXT)+')',path))
+
 def is_account_consumer_request(request, *, local_checkout=False):
     path,method=request.url.path,request.method
     uuid=r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
@@ -51,6 +67,7 @@ def is_account_consumer_request(request, *, local_checkout=False):
             or method in ('GET','POST') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/orders',path) or method in ('GET','PUT') and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/orders/'+uuid,path)
             or method=='GET' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep(?:/devices/'+uuid+r')?',path) or method=='POST' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)',path)
             or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)/'+uuid+r'(?:/handled)?',path) or method=='DELETE' and re.fullmatch(r'/api/v2/account/projects/'+uuid+r'/upkeep/(?:devices|dates)/'+uuid,path)
+            or is_sale_request(method,path) or is_hall_request(method,path)
             or method in ('GET','POST') and path=='/api/v2/account/build-templates' or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/account/build-templates/'+uuid,path)):
         return True
     if method=='GET' and re.fullmatch(r'/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?',path):return True

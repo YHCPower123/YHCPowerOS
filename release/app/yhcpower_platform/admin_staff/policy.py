@@ -4,9 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-ROLES = ("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS", "CUSTOMERS")
+ROLES = ("DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS", "CUSTOMERS", "FINANCE")
 # Names of other modules may be read on every page, but not accounts, payments and customers.
-CLOSED = ("OPERATIONS", "CUSTOMERS")
+CLOSED = ("OPERATIONS", "CUSTOMERS", "FINANCE")
 OWNER = "OWNER"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 ID = r"[^/]+"
@@ -36,6 +36,8 @@ MODULES = [(re.compile(path), role, title) for path, role, title in (
     (r"catalog/province-carbon-references(/|$)", "DATA", "碳排放因子"),
     (r"catalog/esg-market-references(/|$)", "DATA", "参考价与碳价"),
     (r"catalog/storage-revenue-references(/|$)", "DATA", "储能收益参考"),
+    (r"project-hall/listings(/|$)", "OPERATIONS", "项目大厅项目"),
+    (r"project-hall/money(/|$)", "FINANCE", "项目大厅到账和付款"),
     (r"project-hall(/|$)", OWNER, "项目大厅管理"),
     (r"energy-map/private(/|$)", OWNER, "电力地图内部资料"),
     (r"energy-map(/|$)", "DATA", "电力地图"),
@@ -108,6 +110,14 @@ CUSTOMER_WORK = [(re.compile(path + "$"), action) for path, action in (
     (rf"POST {CUSTOMER}/notes", "写跟进"), (rf"POST {CUSTOMER}/dismiss", "这次不用跟进"), (rf"POST {CUSTOMER}/deals", "新增商机"),
     (rf"PUT {CUSTOMER}/deals/{ID}", "修改商机"), (rf"POST {CUSTOMER}/phone", "查看电话"), (rf"POST {CUSTOMER}/message", "发送消息"),
 )]
+# 项目大厅: verifying a project and writing down what the bank statement says is the daily work of these two roles.
+HALL = r"project-hall/(listings|money)/[0-9a-f-]{36}"
+HALL_WORK = [(re.compile(path + "$"), action) for path, action in (
+    (rf"POST {HALL}/check", "核实项目"), (rf"POST {HALL}/choose", "选定示例报价"), (rf"POST {HALL}/sign", "登记签约"), (rf"POST {HALL}/complete", "登记完工"), (rf"POST {HALL}/end", "结束项目"),
+    (rf"POST {HALL}/withdraw", "撤回项目"), (rf"POST {HALL}/operator", "确认运营机构工作"), (rf"(POST|PUT|DELETE) {HALL}/roles(/{ID})?", "修改项目角色"),
+    (rf"POST {HALL}/deposits", "登记保证金到账"), (rf"POST {HALL}/deposits/back", "登记保证金退回"), (rf"POST {HALL}/receipts", "登记居间费到账"), (rf"POST {HALL}/payouts", "登记付款"),
+    (rf"POST {HALL}/lines/{ID}/back", "冲销登记"),
+)]
 CUSTOMER_OWNER = [(re.compile(path + "$"), action) for path, action in (
     (rf"PUT {CUSTOMER}/assign", "分配客户"), (rf"POST {CUSTOMER}/merge", "合并客户"), (r"POST customers/export", "导出客户"),
     (r"PUT customers/settings", "修改分配与标签"),
@@ -152,7 +162,7 @@ def refusal(person: Person, method: str, path: str) -> str | None:
     if role is not None and role not in person.roles:
         return None if method in SAFE_METHODS and role not in CLOSED else "ADMIN_ROLE_REQUIRED"
     if method in SAFE_METHODS or trial or any(p.match(f"{method} {below}") for p in DRAFTS) \
-            or any(p.match(f"{method} {below}") for p, _ in CUSTOMER_WORK):
+            or any(p.match(f"{method} {below}") for p, _ in CUSTOMER_WORK + HALL_WORK):
         return None
     return "ADMIN_OWNER_REQUIRED"
 
@@ -162,7 +172,7 @@ def change(method: str, path: str) -> tuple[str, str, str] | None:
     below = admin_path(path)
     if below is None or method in SAFE_METHODS or (method == "POST" and TRIAL.search(below)):
         return None
-    action = next((name for pattern, name in CUSTOMER_WORK + CUSTOMER_OWNER if pattern.match(f"{method} {below}")), None) \
+    action = next((name for pattern, name in CUSTOMER_WORK + CUSTOMER_OWNER + HALL_WORK if pattern.match(f"{method} {below}")), None) \
         or ACTIONS.get(below.rsplit("/", 1)[-1])
     if action is None:
         action = "撤回导入" if method == "DELETE" and below.startswith("data-imports/") else "撤回草稿" if method == "DELETE" and "/drafts/" in below else "删除" if method == "DELETE" else (
