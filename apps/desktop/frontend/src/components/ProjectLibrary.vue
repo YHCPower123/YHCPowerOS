@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
 import TemporaryProjects from './TemporaryProjects.vue';
+import ProjectRecords from '../features/projects/ProjectRecords.vue';
+import type { Place } from '../features/tools/projectPlaces';
 import {expiryText,keepText} from '../application/webProjects';
 import {webProjectFileLimit} from '../infrastructure/webProjectStore';
 import type {CloudProjectLoadState,TemporaryProject} from '../infrastructure/projectFiles';
@@ -21,13 +23,21 @@ const props = withDefaults(defineProps<{
   receiveTemporary?: (entry:TemporaryProject)=>Promise<void>;
   inspectCloud?: (projectId: string) => Promise<MissingProjectFile[]>;
   uploadCloud?: (projectId: string, missing: string[]) => Promise<void>;
+  /** Begin a 项目档案 at this place (from 电力地图). */
+  recordPlace?: Place | null;
 }>(), {
   projects: () => [], filter: "ALL", nativeAvailable: false, busy: false, message: "", activeProjectId: null,
 });
 const emit = defineEmits<{
   create: [kind: LocalProject["projectKind"]]; open: [projectId: string]; proposal: [projectId: string]; login: [];
-  guide: [feature: string]; "park-contact": []; "open-team-plan": []; "more-projects": [];
+  guide: [feature: string]; "park-contact": []; "open-team-plan": []; "more-projects": []; "record-started": []; "record-sign-in": [];
 }>();
+
+/** 测算项目 are the calculations below; 项目档案 is one record for the whole life of a project. */
+const view = ref<"projects" | "records">(props.recordPlace ? "records" : "projects");
+watch(() => props.recordPlace, place => { if (place) view.value = "records"; });
+// The categories in the sidebar belong to 测算项目.
+watch(() => props.filter, () => { view.value = "projects"; });
 
 const teamPrompt = ref<HTMLDialogElement | null>(null);
 const teamPromptTitle = useId();
@@ -191,6 +201,12 @@ function submitSearch() {
 
 <template>
   <section class="project-library approved-project-library" aria-label="项目库">
+    <div class="project-scope-tabs library-views" role="group" aria-label="项目库内容">
+      <button type="button" data-library-view="projects" :aria-pressed="view === 'projects'" @click="view = 'projects'">测算项目</button>
+      <button type="button" data-library-view="records" :aria-pressed="view === 'records'" @click="view = 'records'">项目档案</button>
+    </div>
+    <ProjectRecords v-if="view === 'records'" :start="recordPlace ?? null" @started="emit('record-started')" @sign-in="emit('record-sign-in')" />
+    <div v-show="view === 'projects'">
     <header class="library-heading">
       <div><h1>{{ title }}</h1><p>查看项目、资料情况和已保存方案。</p></div>
       <button type="button" class="library-primary" data-library-create
@@ -341,5 +357,6 @@ function submitSearch() {
         <button type="button" class="library-primary" data-open-team-plan @click="openTeamPlan">点击开通</button>
       </div>
     </dialog>
+    </div>
   </section>
 </template>

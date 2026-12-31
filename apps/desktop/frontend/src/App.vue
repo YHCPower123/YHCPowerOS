@@ -38,6 +38,8 @@ import { PublicationSync, localSeenStore } from './application/publicationSync';
 import { readPublicationHeads, refreshPublishedCopies } from './infrastructure/publicationBridge';
 import { models3d } from './infrastructure/models3dBridge';
 import { powerLedgerKey, type LedgerRead } from './features/tools/powerLedgerPort';
+import { projectRecordsKey, type RecordsPort } from './application/projectRecords';
+import type { Place } from './features/tools/projectPlaces';
 import HallMenu from "./features/hall/HallMenu.vue";
 import { SoftwareUpdateWorkflow } from './application/softwareUpdateWorkflow';
 import SoftwareUpdatePanel from './features/updates/SoftwareUpdatePanel.vue';
@@ -410,6 +412,17 @@ provide(powerLedgerKey,computed<LedgerRead|null>(()=>{
   const {connected,epoch}=productAccountState.value;
   return connected?tail=>invokeDesktopCommand('power_ledger',{accountEpoch:epoch,tail}):null;
 }));
+provide(projectRecordsKey,computed<RecordsPort|null>(()=>{
+  const {connected,epoch}=productAccountState.value;
+  return connected?(method,tail='',body)=>invokeDesktopCommand('account_projects',{accountEpoch:epoch,method,tail,body:body??null}):null;
+}));
+/** 在这里建项目 on 电力地图: the form of 项目档案 opens in 项目库 with the place filled in. */
+const recordPlace=shallowRef<Place|null>(null);
+async function buildProjectAt(place:Place){
+  recordPlace.value=place;
+  await navigate('library');
+  if(screen.value!=='library')recordPlace.value=null;
+}
 // Every account has its own energy-carbon management. The web page shows the layout only and has none.
 if(nativeDraft){
   const energySync=new EnergyWorkspaceSync(()=>{
@@ -4639,7 +4652,8 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       :cloud="cloudProjectState" :cloud-load-state="cloudProjectLoadState" :account-epoch="productAccountState.epoch" :confirm-temporary="confirmTemporaryProject" :receive-temporary="receiveTemporaryProject" :inspect-cloud="inspectCloudProject" :upload-cloud="uploadCloudProject"
       :login-required="!projectAccessReady" @login="directoryDialogOpen = true" :native-available="hosted" :busy="draftSaving"
       :message="projectMessage" :active-project-id="activeProject?.projectId ?? null" @create="createProject"
-      @open="openProject" @proposal="openLibraryProposal" @park-contact="appShell?.openParkContact()" @open-team-plan="openTeamPlan('library')" @more-projects="openCloudProjectPlans" />
+      @open="openProject" @proposal="openLibraryProposal" @park-contact="appShell?.openParkContact()" @open-team-plan="openTeamPlan('library')" @more-projects="openCloudProjectPlans"
+      :record-place="recordPlace" @record-started="recordPlace = null" @record-sign-in="localWechat || webEdition ? openWechatSignIn() : directoryDialogOpen = true" />
     <template v-else-if="screen === 'team-plan'">
       <TeamPlanPage :back-label="teamPlanReturn === 'knowledge' ? '返回知识库' : '返回项目库'"
         :payment-status="teamPayment?.permanentOemStatus('team') ?? 'unavailable'" :login-required="(webEdition || productHttps && localWechat) && !productAccountState.connected"
@@ -4663,7 +4677,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     <RooftopVisualEntry v-else-if="screen === 'rooftop-visual'" :key="productAccountState.epoch" ref="rooftopVisualEntry"
       :account-id="productAccountState.user?.userId" :account-epoch="productAccountState.user ? productAccountState.epoch : undefined"
       @create-project="createProjectFromVisual" @back="navigate('tools')" />
-    <EnergyMapPage v-else-if="screen === 'energy-map'" :key="productAccountState.epoch" :epoch="productAccountState.connected ? productAccountState.epoch : null" @sign-in="requireProjectAccess" />
+    <EnergyMapPage v-else-if="screen === 'energy-map'" :key="productAccountState.epoch" :epoch="productAccountState.connected ? productAccountState.epoch : null" @sign-in="requireProjectAccess" @build="buildProjectAt" />
     <ModelLibraryPage v-else-if="screen === 'models-3d'" />
     <ScenesPage v-else-if="screen === 'scenes-3d'" :account-epoch="productAccountState.epoch" />
     <CouplingWorkspace v-else-if="screen === 'coupling-workspace'" :ports="couplingWorkspacePorts" :parameter-revision="coupledParameterRevision" :countries="priceCountries" :country-code="priceCountryCode" :context-key="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @country-change="changePriceCountry" @back="navigate('tools')" />

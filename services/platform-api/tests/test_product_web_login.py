@@ -226,7 +226,7 @@ def test_production_workspace_reads_explicit_ai_settings(tmp_path, monkeypatch):
     assert client.post("/api/v2/ai/chat", headers=origin, json=message).status_code in (401, 403)
     assert client.post(PREFIX + "/start", headers=origin).status_code == 200
     assert client.post(PREFIX + "/poll", headers=origin).json()["state"] == "confirmed"
-    assert client.get("/api/v2/ai/status").json() == {"chat": True, "image": False, "pdf": False}
+    assert client.get("/api/v2/ai/status").json() == {"chat": True, "image": False, "pdf": False, "bill": False}
     response = client.post("/api/v2/ai/chat", headers=origin, json=message)
     assert response.status_code == 200
     assert response.json()["text"] == "储能系统可以转移用电时段。"
@@ -426,6 +426,8 @@ def test_staging_enables_mini_phone_without_enabling_account_funds(tmp_path, mon
     assert result.status_code == 200
     assert result.json() == {"verified": True}
     assert recorded == [(UUID(USER["userId"]), phone)]
+    # The team of the mini program is there and asks WeChat who holds the phone; this site has no mini program sign-in.
+    assert client.post(PREFIX + "/mini/team", json={"code": "login-code", "action": "read"}).json() == {"detail": "MINI_LOGIN_UNAVAILABLE"}
 
     def no_credentials(directory, provider):
         raise wechat_identity.WechatIdentityError("WECHAT_MINI_PROGRAM_NOT_CONFIGURED")
@@ -478,6 +480,20 @@ def test_the_web_edition_reaches_its_own_team():
                  ("DELETE", "/invites/" + key), ("PUT", "/members/" + key), ("DELETE", "/members/" + key)):
         assert allowed(call[0], "/api/v2/team" + call[1]), call
     assert not allowed("GET", "/api/v2/team/invites") and not allowed("GET", "/api/v2/admin/teams") and not allowed("POST", "/api/v2/teams")
+
+
+def test_the_web_edition_reaches_its_own_projects():
+    from starlette.requests import Request
+    web = WebLogin(None, None, WEB)
+
+    def allowed(method, tail):
+        return web.local_request_allowed(Request({"type": "http", "method": method, "path": "/api/v2/account/projects" + tail, "query_string": b"",
+                                                  "headers": [(b"host", WEB.removeprefix("https://").encode())]}))
+    key = "/00000000-0000-4000-8000-000000000001"
+    for call in (("GET", ""), ("POST", ""), ("PUT", key), ("POST", key + "/stages")):
+        assert allowed(*call), call
+    for call in (("DELETE", ""), ("PUT", ""), ("GET", key), ("DELETE", key), ("GET", key + "/stages"), ("PUT", key + "/stages"), ("POST", "/x/stages"), ("GET", "s")):
+        assert not allowed(*call), call
 
 
 def test_a_leftover_web_session_never_answers_for_the_admin_on_the_same_address():

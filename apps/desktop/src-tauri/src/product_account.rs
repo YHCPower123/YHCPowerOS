@@ -438,6 +438,14 @@ impl AccountAccess {
   let result=self.request(&client,method,&format!("{TEAM}{tail}"),body.as_ref(),&[]);
   self.with_lease(epoch,&owner,||result)
  }
+ /// 项目档案: the projects of this account and its team, making and changing one, opening a stage.
+ fn projects(&self,epoch:u64,method:&str,tail:&str,body:Option<Value>)->Result<Value,String>{
+  let(current,owner,client)=self.lease()?;
+  if current!=epoch{return Err("ACCOUNT_STALE_OPERATION".into());}
+  let method=reqwest::Method::from_bytes(method.as_bytes()).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;
+  let result=self.request(&client,method,&format!("{PROJECTS}{tail}"),body.as_ref(),&[]);
+  self.with_lease(epoch,&owner,||result)
+ }
  /// 电力地图 as far as this account may see it.
  fn energy_map(&self,epoch:u64,tail:&str)->Result<Value,String>{
   let(current,owner,client)=self.lease()?;
@@ -676,6 +684,32 @@ fn team_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&
   _=>false,
  }
 }
+const PROJECTS:&str="/api/v2/account/projects";
+/// Exactly the calls of 项目档案. The body has the fields of the page and no others; the website checks what they say.
+fn projects_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
+ if !query.is_empty(){return false;}
+ let Some(tail)=path.strip_prefix(PROJECTS) else{return false};
+ let id=|text:&str|uuid::Uuid::parse_str(text).is_ok_and(|uuid|uuid.to_string()==text);
+ let stage=|object:&serde_json::Map<String,Value>|object.get("stage").and_then(Value::as_str).is_some_and(|value|["PLAN","BUILD","RUN","ASSET"].contains(&value));
+ let project=|fresh:bool|body.and_then(Value::as_object).is_some_and(|object|(!fresh||stage(object))&&object.contains_key("name")&&object.iter().all(|(field,value)|match field.as_str(){
+  "name"=>value.as_str().is_some_and(|text|!text.trim().is_empty()&&text.chars().count()<=60),
+  "place"=>value.as_str().is_some_and(|text|text.chars().count()<=80),
+  "kind"=>value.as_str().is_some_and(|text|text.len()<=10),
+  "regionCode"=>value.is_null()||value.as_str().is_some_and(|text|text.len()<=12),
+  "longitude"|"latitude"=>value.is_null()||value.is_number(),
+  "pvKw"|"windKw"|"storageKwh"=>value.is_number(),
+  "shared"=>value.is_boolean(),
+  "stage"=>fresh,
+  _=>false,
+ }));
+ match (method.as_str(),&tail.split('/').collect::<Vec<_>>()[..]){
+  ("GET",[""])=>body.is_none(),
+  ("POST",[""])=>project(true),
+  ("PUT",["",key])=>id(*key)&&project(false),
+  ("POST",["",key,"stages"])=>id(*key)&&body.and_then(Value::as_object).is_some_and(|object|object.len()==1&&stage(object)),
+  _=>false,
+ }
+}
 const POWER_LEDGER:&str="/api/v2/account/power-ledger";
 /// The list, one project, the proof of one day, and the record in which a meter passed a total.
 fn power_ledger_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
@@ -853,11 +887,15 @@ fn request_at_origin(origin:&str,client:&reqwest::Client,method:reqwest::Method,
  let ledger=power_ledger_allowed(&method,path,body,query);
  let map=energy_map_allowed(&method,path,body,query);
  let team=team_allowed(&method,path,body,query);
- if !team&&!map&&!ledger&&!models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
+ let projects=projects_allowed(&method,path,body,query);
+ if !projects&&!team&&!map&&!ledger&&!models&&!energy&&!enquiry&&!knowledge_member&&!knowledge&&!scene&&!private&&!demo&&!official&&!consumption&&!access&&!payment&&!oem&&! ["/api/v2/account/activate","/api/v2/account/login","/api/v2/account/session","/api/v2/account/logout","/api/v2/products/private"].contains(&path){return Err("ACCOUNT_ENDPOINT_REFUSED".into());}
  let mut url=reqwest::Url::parse(&format!("{origin}{path}")).map_err(|_|"ACCOUNT_ENDPOINT_REFUSED")?;if !query.is_empty(){url.query_pairs_mut().extend_pairs(query.iter().map(|(k,v)|(*k,v.as_str())));}
  let max_bytes=if models{9*1024*1024}else if knowledge_member{5*1024*1024}else if map{ENERGY_MAP_MAX}else if oem||["/api/v2/products/private","/api/v2/product-scenes/private"].contains(&path){8388608}else{1048576};
  let observe_date=product && url.scheme()=="https" && method==reqwest::Method::GET && path=="/api/v2/account/session";
- tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||crate::site::brand_key().is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","POWER_READING_NOT_FOUND"=>"POWER_READING_NOT_FOUND","ENERGY_MAP_LIMIT_REACHED"=>"ENERGY_MAP_LIMIT_REACHED","ENERGY_MAP_NOT_OPEN"=>"ENERGY_MAP_NOT_OPEN","ENQUIRY_LIMIT_REACHED"=>"ENQUIRY_LIMIT_REACHED","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
+ tauri::async_runtime::block_on(async{let mut builder=client.request(method,url);if models{builder=builder.timeout(std::time::Duration::from_secs(90));}if payment&&(product||local_checkout){builder=builder.header("x-yhc-payment-contract","3").header("x-yhc-account-funds-contract","1");if local_checkout||crate::site::brand_key().is_some(){builder=builder.header("x-yhc-oem-contract","2");}}if let Some(body)=body{builder=builder.json(body);}let mut response=crate::http_body::compact(builder).send().await.map_err(|_|"ACCOUNT_NETWORK_FAILED")?;let status=response.status();if response.content_length().is_some_and(|n|n>max_bytes as u64){return Err("ACCOUNT_RESPONSE_INVALID".into());}let bytes=crate::http_body::read(&mut response,max_bytes).await.map_err(|error|if error==crate::http_body::BodyError::Interrupted{"ACCOUNT_NETWORK_FAILED"}else{"ACCOUNT_RESPONSE_INVALID"})?;let value:Value=serde_json::from_slice(&bytes).map_err(|_|"ACCOUNT_RESPONSE_INVALID")?;if !status.is_success(){let code=value["detail"].as_str().unwrap_or("");
+  // The pages of the team and of 项目档案 say in their own words why the website refused.
+  if(team||projects)&&(code.starts_with("TEAM_")||code.starts_with("PROJECT_"))&&code.len()<=40&&code.bytes().all(|b|b.is_ascii_uppercase()||b==b'_'){return Err(code.into());}
+  return Err(match code{"PRODUCT_PRIVATE_REVISION_CONFLICT"=>"PRODUCT_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_REVISION_CONFLICT"=>"SCENE_PRIVATE_REVISION_CONFLICT","SCENE_PRIVATE_NOT_FOUND"=>"SCENE_PRIVATE_NOT_FOUND","SCENE_REFERENCE_CONFLICT"=>"SCENE_REFERENCE_CONFLICT","ENERGY_WORKSPACE_CONFLICT"=>"ENERGY_WORKSPACE_CONFLICT","POWER_READING_NOT_FOUND"=>"POWER_READING_NOT_FOUND","ENERGY_MAP_LIMIT_REACHED"=>"ENERGY_MAP_LIMIT_REACHED","ENERGY_MAP_NOT_OPEN"=>"ENERGY_MAP_NOT_OPEN","ENQUIRY_LIMIT_REACHED"=>"ENQUIRY_LIMIT_REACHED","MODEL_3D_LIMIT_REACHED"=>"MODEL_3D_LIMIT_REACHED","MODEL_3D_NOT_FOUND"=>"MODEL_3D_NOT_FOUND","ACCOUNT_CREDENTIAL_INVALID"=>"ACCOUNT_CREDENTIAL_INVALID","ACCOUNT_SESSION_REQUIRED"=>"ACCOUNT_SESSION_REQUIRED","ACCOUNT_LOGIN_THROTTLED"=>"ACCOUNT_ATTEMPTS_LIMITED","DEMO_CONFLICT"=>"DEMO_CONFLICT","DEMO_SESSION"=>"DEMO_SESSION","DEMO_NOT_FOUND"=>"DEMO_NOT_FOUND","PRODUCT_PRIVATE_NOT_FOUND"=>"PRODUCT_NOT_FOUND","OEM_ORGANIZATION_NOT_FOUND"=>"OEM_ORGANIZATION_NOT_FOUND","OEM_LOGO_INVALID"=>"OEM_LOGO_INVALID","OEM_INSTALLER_UNAVAILABLE"=>"OEM_INSTALLER_UNAVAILABLE","OEM_INSTALLER_REFUSED"=>"OEM_INSTALLER_REFUSED","OEM_BRAND_SIGNING_UNAVAILABLE"=>"OEM_BRAND_SIGNING_UNAVAILABLE","PAYMENT_CHANNEL_UNAVAILABLE"=>"PAYMENT_CHANNEL_UNAVAILABLE","PAYMENT_SWITCH_PENDING"=>"PAYMENT_SWITCH_PENDING","PAYMENT_ORDER_CHANGED"=>"PAYMENT_ORDER_CHANGED","PAYMENT_OFFER_CHANGED"=>"PAYMENT_OFFER_CHANGED","PAYMENT_BALANCE_INSUFFICIENT"=>"PAYMENT_BALANCE_INSUFFICIENT","PROMOTION_PHONE_REQUIRED"=>"PROMOTION_PHONE_REQUIRED","SOURCE_POINTS_INSUFFICIENT"=>"SOURCE_POINTS_INSUFFICIENT","PROJECT_EXPORT_RESERVATION_EXPIRED"=>"PROJECT_EXPORT_RESERVATION_EXPIRED","PROJECT_EXPORT_PRICE_CHANGED"=>"PROJECT_EXPORT_PRICE_CHANGED","KNOWLEDGE_EXPORT_SOURCE_CHANGED"=>"KNOWLEDGE_EXPORT_SOURCE_CHANGED","KNOWLEDGE_ARTICLE_NOT_READABLE"=>"KNOWLEDGE_ARTICLE_NOT_READABLE","KNOWLEDGE_ARTICLE_NOT_FOUND"=>"KNOWLEDGE_ARTICLE_NOT_FOUND","KNOWLEDGE_MEMBERSHIP_REQUIRED"=>"KNOWLEDGE_MEMBERSHIP_REQUIRED","KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE"=>"KNOWLEDGE_MEMBER_RELEASE_UNAVAILABLE",_=>"ACCOUNT_REQUEST_FAILED"}.into());}
  let date=if observe_date {session_response_date(response.headers())}else{None};
  Ok((value,date))})
 }
@@ -925,6 +963,10 @@ pub async fn submit_enquiry(app:tauri::AppHandle,account_epoch:u64,enquiry:Value
 #[tauri::command]
 pub async fn account_team(app:tauri::AppHandle,account_epoch:u64,method:String,tail:String,body:Option<Value>)->Result<Value,String>{
  command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().team(account_epoch,&method,&tail,body)).await
+}
+#[tauri::command]
+pub async fn account_projects(app:tauri::AppHandle,account_epoch:u64,method:String,tail:String,body:Option<Value>)->Result<Value,String>{
+ command(app,move|app,_|app.state::<std::sync::Arc<AccountAccess>>().projects(account_epoch,&method,&tail,body)).await
 }
 #[tauri::command]
 pub async fn account_models_3d(app:tauri::AppHandle,account_epoch:u64,path:String,save:Option<Value>,remove:bool)->Result<Value,String>{
@@ -1295,6 +1337,24 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
   assert!(!["/","/files/","/files/places","/files/places-37","/files/other-370000","/files/totals/x","/items/","/items/0","/items/../x","/private","/private/370100","/private/37000x","x"].iter().any(|tail|ask(tail)));
   assert!(!energy_map_allowed(&reqwest::Method::POST,ENERGY_MAP,None,&desktop));
   assert!(!energy_map_allowed(&get,ENERGY_MAP,None,&[]));
+ }
+ #[test]
+ fn the_team_and_the_projects_say_why_the_website_refused(){
+  let server=http_fixture(vec![("POST /api/v2/team/join ",json!({"_httpStatus":409,"detail":"TEAM_FULL"})),("GET /api/v2/account/projects ",json!({"_httpStatus":409,"detail":"PROJECT_TOO_MANY"})),("GET /api/v2/team ",json!({"_httpStatus":409,"detail":"TEAM_<b>x"}))]);
+  let access=AccountAccess::test_at(&server.origin);let client=client(None).unwrap();
+  assert_eq!(access.request(&client,reqwest::Method::POST,"/api/v2/team/join",Some(&json!({"code":"ABCDEFGHJK"})),&[]).unwrap_err(),"TEAM_FULL");
+  assert_eq!(access.request(&client,reqwest::Method::GET,PROJECTS,None,&[]).unwrap_err(),"PROJECT_TOO_MANY");
+  assert_ne!(access.request(&client,reqwest::Method::GET,TEAM,None,&[]).unwrap_err(),"TEAM_<b>x");
+ }
+ #[test]
+ fn project_records_are_reached_only_by_the_calls_of_their_page(){
+  let ask=|method:&str,tail:&str,body:Option<Value>|projects_allowed(&reqwest::Method::from_bytes(method.as_bytes()).unwrap(),&format!("{PROJECTS}{tail}"),body.as_ref(),&[]);
+  let one="/00000000-0000-4000-8000-000000000001";let stages=format!("{one}/stages");
+  let project=json!({"name":"一号厂房屋顶","kind":"CI","place":"某市某区","regionCode":"440305","longitude":113.93,"latitude":22.53,"pvKw":800,"windKw":0,"storageKwh":0,"shared":false});
+  let with=|field:&str,value:Value|{let mut body=project.clone();body[field]=value;Some(body)};
+  assert!(ask("GET","",None)&&ask("POST","",with("stage",json!("RUN")))&&ask("PUT",one,Some(project.clone()))&&ask("PUT",one,with("longitude",Value::Null))&&ask("POST",&stages,Some(json!({"stage":"PLAN"}))));
+  assert!(!ask("POST","",Some(project.clone()))&&!ask("POST","",with("stage",json!("DONE")))&&!ask("PUT",one,with("stage",json!("RUN")))&&!ask("PUT",one,with("owner",json!("x")))&&!ask("PUT",one,with("name",json!(" "))));
+  assert!(!ask("DELETE",one,None)&&!ask("GET",one,None)&&!ask("GET","s",None)&&!ask("PUT","/x",Some(project.clone()))&&!ask("POST",&stages,None)&&!ask("POST",&stages,Some(json!({"stage":"PLAN","late":false}))));
  }
  #[test]
  fn the_ledger_is_only_read_and_only_at_its_own_addresses(){

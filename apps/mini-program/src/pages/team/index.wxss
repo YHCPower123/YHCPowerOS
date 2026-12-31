@@ -1,0 +1,13 @@
+.team{padding:72rpx 48rpx;color:#214b51}
+.big{font-size:44rpx;font-weight:600;text-align:center}
+.note{margin-top:20rpx;font-size:30rpx;line-height:1.7;text-align:center}
+.facts{display:flex;justify-content:center;gap:40rpx;margin-top:20rpx;font-size:28rpx}
+.hint{margin:0 0 28rpx;padding:20rpx 24rpx;border-radius:16rpx;background:#fdf3e2;font-size:28rpx;line-height:1.6;color:#8a5a1c}
+.list{margin-top:40rpx;border-radius:20rpx;background:#fff}
+.row{display:flex;justify-content:space-between;padding:26rpx 28rpx;font-size:30rpx;border-bottom:1rpx solid #e6eeec}
+.row:last-child{border-bottom:none}
+.role{color:#6b8a86;font-size:26rpx}
+.caption{margin-top:28rpx;font-size:26rpx;line-height:1.6;color:#6b8a86;text-align:center}
+.team .main{margin-top:48rpx;background:#0f766e;color:#fff;font-size:32rpx}
+.team .main[disabled]{background:#9fc4c0;color:#fff}
+.team .plain{margin-top:24rpx;background:transparent;font-size:30rpx;color:#214b51}

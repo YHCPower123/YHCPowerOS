@@ -1,5 +1,6 @@
 <script lang="ts">
-export interface MenuGroup { key: string; title: string; unit: string; rows: readonly { key: string; title: string; colour: string; n: number | null; line: boolean }[] }
+/** `own`: things of the person looking; they can always be hidden and listed. */
+export interface MenuGroup { key: string; title: string; unit: string; own?: boolean; rows: readonly { key: string; title: string; colour: string; n: number | null; line: boolean }[] }
 export interface MenuFigure { title: string; value: string; date: string; source: string; parts: readonly { code: string; name: string; value: string }[] }
 export interface MenuItem { id: string; title: string; note: string }
 </script>
@@ -25,7 +26,7 @@ watch(() => props.here.code, () => { shown.value = 30; });
 const list = computed(() => listed.value && !listed.value.startsWith('secret-') ? props.itemsOf(listed.value) : null);
 function look(key: string) { listed.value = listed.value === key ? '' : key; shown.value = 30; }
 const keys = (group: MenuGroup) => group.rows.map(row => row.key), on = (group: MenuGroup) => group.rows.some(row => !props.off.has(row.key));
-const listable = (key: string) => !key.startsWith('LINE') && (key === 'COMPANY' || props.detailed && props.here.level !== 'country');
+const listable = (key: string) => !key.startsWith('LINE') && (key === 'COMPANY' || key === 'RECORD' || props.detailed && props.here.level !== 'country');
 const count = (n: number) => n.toLocaleString('zh-CN');
 function choose(row: { act: () => void }) { words.value = ''; row.act(); }
 function openItem(id: string) { picked.value = id; emit('show', id); }
@@ -44,9 +45,9 @@ function openItem(id: string) { picked.value = id; emit('show', id); }
       <template v-if="open.has('content')">
         <label v-if="canHide && props.here.level !== 'country'" class="only"><input v-model="only" type="checkbox" data-only>只显示{{ props.here.name }}</label>
         <div v-for="group in groups" :key="group.key" class="group" :data-group="group.key">
-          <label class="title"><input v-if="canHide && group.rows.length" type="checkbox" :checked="on(group)" @change="emit('toggle', keys(group), ($event.target as HTMLInputElement).checked)">{{ group.title }}<small v-if="!group.rows.length">暂无</small></label>
+          <label class="title"><input v-if="(canHide || group.own) && group.rows.length" type="checkbox" :checked="on(group)" @change="emit('toggle', keys(group), ($event.target as HTMLInputElement).checked)">{{ group.title }}<small v-if="!group.rows.length">暂无</small></label>
           <template v-for="row in group.rows" :key="row.key">
-            <div class="kind"><input v-if="canHide" type="checkbox" :checked="!off.has(row.key)" :aria-label="`显示${group.title}：${row.title}`" @change="emit('toggle', [row.key], ($event.target as HTMLInputElement).checked)">
+            <div class="kind"><input v-if="canHide || group.own" type="checkbox" :checked="!off.has(row.key)" :aria-label="`显示${group.title}：${row.title}`" @change="emit('toggle', [row.key], ($event.target as HTMLInputElement).checked)">
               <component :is="listable(row.key) ? 'button' : 'span'" class="what" :type="listable(row.key) ? 'button' : undefined" :data-list="row.key" :aria-expanded="listable(row.key) ? listed === row.key : undefined" @click="listable(row.key) && look(row.key)"><u :class="{ line: row.line }" :style="{ background: row.colour }" />{{ row.title }}<b v-if="row.n !== null">{{ count(row.n) }} {{ group.unit }}</b><i v-if="listable(row.key)" aria-hidden="true">›</i></component></div>
             <div v-if="listed === row.key && listable(row.key)" class="items" data-items>
               <button v-for="item in list?.slice(0, shown)" :key="item.id" type="button" class="row" :aria-current="item.id === picked ? 'true' : undefined" @click="openItem(item.id)"><span>{{ item.title }}</span><small>{{ item.note }}</small></button>

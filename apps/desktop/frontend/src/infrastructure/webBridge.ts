@@ -259,6 +259,7 @@ const commands: Record<string, (args: Args) => unknown> = {
   read_model_3d_file: async ({ file }) => (await send(`/api/v2/models-3d/files/${encodeURIComponent(String(file))}`, { credentials: 'omit', cache: 'default' })).arrayBuffer(),
   account_models_3d: ({ path, save, remove }) => read(String(path), save ? json('PUT', save) : { method: remove ? 'DELETE' : 'GET' }),
   account_team: ({ method, tail, body }) => read(`/api/v2/team${String(tail)}`, body ? json(String(method), body) : { method: String(method) }),
+  account_projects: ({ method, tail, body }) => read(`/api/v2/account/projects${String(tail)}`, body ? json(String(method), body) : { method: String(method) }),
   power_ledger: ({ tail }) => read(`/api/v2/account/power-ledger${String(tail)}`),
   read_energy_map: ({ tail }) => read(`/api/v2/energy-map${String(tail)}?client=web`, { cache: 'no-cache' }),
   read_desktop_ai_status: () => read('/api/v2/ai/status'),

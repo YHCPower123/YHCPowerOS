@@ -115,7 +115,8 @@ def create_project_router(url: str, accounts, web=None) -> APIRouter:
     async def own_team(connection, user: UUID, shared: bool) -> UUID | None:
         if not shared:
             return None
-        team = await connection.fetchval("SELECT team_id FROM public.team_member WHERE user_id=$1", user)
+        # Held until the project is stored: whoever leaves meanwhile waits, and then hands this project over too (teams/routes.py).
+        team = await connection.fetchval("SELECT team_id FROM public.team_member WHERE user_id=$1 FOR SHARE", user)
         if team is None:
             refuse(409, "PROJECT_NO_TEAM")
         return team
@@ -150,9 +151,11 @@ def create_project_router(url: str, accounts, web=None) -> APIRouter:
     @router.put(PATH + "/{project}")
     async def change(project: UUID, body: ProjectBody, request: Request, response: Response):
         async def action(connection, user):
+            # First the membership, then the project: leaving a team takes them in the same order.
+            mine = await own_team(connection, user, body.shared)
             row = await changeable(connection, user, project)
             # Sharing with the team, and taking it back, is the owner's own decision.
-            team = row["team_id"] if row["owner_user_id"] != user else await own_team(connection, user, body.shared)
+            team = mine if row["owner_user_id"] == user else row["team_id"]
             moved = (body.longitude, body.latitude) != (row["longitude"], row["latitude"])
             await connection.execute(
                 "UPDATE public.platform_project SET name=$2,kind=$3,place=$4,pv_kw=$5,wind_kw=$6,storage_kwh=$7,team_id=$8,region_code=$9,longitude=$10,latitude=$11,"

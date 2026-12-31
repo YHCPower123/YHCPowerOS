@@ -100,7 +100,7 @@ watch(() => [props.epoch, props.connected], () => {
       <ul class="team-list">
         <li v-for="member in team.members" :key="member.id" data-team-member>
           <span><strong>{{ member.name }}</strong>{{ member.me ? '（我）' : '' }}<small>{{ roles[member.role] }} · {{ day(member.joinedAt) }} 加入</small></span>
-          <span v-if="asking === member.id" class="team-actions">确定{{ member.me ? '退出团队' : '移出这位成员' }}吗？
+          <span v-if="asking === member.id" class="team-actions" data-team-asking>确定{{ member.me ? '退出团队' : '移出这位成员' }}吗？{{ member.me ? '退出后，您共享给团队的项目会留在团队，由负责人接手。没有共享的项目仍归您。' : '移出后，这位成员共享给团队的项目会留在团队，由负责人接手。没有共享的项目仍归对方。' }}
             <button type="button" class="secondary" :disabled="busy" data-team-sure @click="call('DELETE', `/members/${member.id}`, undefined, member.me ? '已退出团队。' : '已移出。')">确定</button>
             <button type="button" class="secondary" @click="asking = ''">取消</button></span>
           <span v-else-if="member.role !== 'OWNER'" class="team-actions">
@@ -113,7 +113,7 @@ watch(() => [props.epoch, props.connected], () => {
 
       <template v-if="manages">
         <h3>邀请成员</h3>
-        <p>把邀请码发给同事，对方在“我的团队”里输入后加入。一个邀请码 7 天内有效，可以给多人使用。</p>
+        <p>把邀请码发给同事，对方在“我的团队”里输入后加入。一个邀请码 7 天内有效，可以给多人使用。也可以在微信小程序“用户管理 → 我的团队”里点“邀请同事”，把邀请卡片发给微信好友，对方点开确认后加入。</p>
         <p v-if="shown" class="team-code" data-team-code><strong>{{ shown.code }}</strong><button type="button" class="secondary" @click="copy">复制</button>
           <small>{{ day(shown.expiresAt) }} 前有效。离开这个页面后不再显示，请现在发给同事。</small></p>
         <button type="button" class="primary" :disabled="busy || team.members.length >= team.seats" data-team-invite @click="invite">生成邀请码</button>

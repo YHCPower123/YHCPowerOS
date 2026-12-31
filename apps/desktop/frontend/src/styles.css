@@ -394,6 +394,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .library-guest-access p { margin: 0; font-size: var(--desktop-font-small); }
 .project-library-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--approved-line); border-radius: 11px; background: #fff; }
 .project-scope-tabs { display: flex; gap: 5px; }
+.library-views { margin-bottom: 14px; }
 .approved-project-library button, .library-table-controls select { min-height: 34px; padding: 0 10px; border: 1px solid var(--approved-line); border-radius: 8px; color: #35536f; background: #fff; }
 .approved-project-library .library-primary { color: #fff; border-color: var(--approved-blue); background: var(--approved-blue); }
 .approved-project-library button[aria-pressed="true"], .approved-project-library .library-count { color: #155b93; border-color: #c6daed; background: #eaf3fc; }

@@ -10,6 +10,7 @@ import pytest
 
 from yhcpower_platform.identity_oem.account_routes import is_account_consumer_request
 from yhcpower_platform.projects import routes as projects
+from yhcpower_platform.teams import routes as teams
 
 PG = os.environ.get("YHC_TEAMS_PG") or os.environ.get("YHC_SETTLEMENT_PG")   # owner role, all migrations
 
@@ -79,6 +80,49 @@ def test_postgres_a_project_begins_anywhere_and_grows(monkeypatch):
                 assert kept["shared"] and kept["longitude"] is None and kept["name"] == "一号厂房屋顶"
                 assert (await web.put(f"{projects.PATH}/{made['id']}", headers=by(member), json={**change, "latitude": None})).status_code == 422
                 assert (await web.put(f"{projects.PATH}/{made['id']}", headers=by(stranger), json=change)).json()["detail"] == "PROJECT_UNKNOWN"
+        finally:
+            await db.execute("DELETE FROM platform_project WHERE owner_user_id=ANY($1)", people)
+            await db.execute("DELETE FROM team WHERE team_id=$1", team)
+            await db.execute("DELETE FROM product_user_account WHERE user_id=ANY($1)", people)
+            await db.close()
+    asyncio.run(run())
+
+
+@pytest.mark.skipif(not PG, reason="needs YHC_TEAMS_PG")
+def test_postgres_shared_projects_stay_with_the_team_when_a_member_goes(monkeypatch):
+    runtime = PG.replace("yhcpower_app@", "yhcpower_runtime@", 1)
+    monkeypatch.setenv("YHCPOWER_DATABASE_POOL", "0")
+    boss, leaver, removed = people = [uuid4() for _ in range(3)]
+
+    async def run():
+        import asyncpg
+        db = await asyncpg.connect(PG)
+        for number, person in enumerate(people):
+            await db.execute("INSERT INTO product_user_account(user_id,login_name,display_name,password_hash,status) VALUES($1,$2,$3,'x','ACTIVE')", person, f"h{person.hex[:20]}", f"交接测试{number}")
+        team = await db.fetchval("INSERT INTO team(name,owner_user_id) VALUES('交接测试队',$1) RETURNING team_id", boss)
+        await db.execute("INSERT INTO team_member(user_id,team_id,role) VALUES($1,$4,'OWNER'),($2,$4,'MEMBER'),($3,$4,'ADMIN')", boss, leaver, removed, team)
+        app = FastAPI()
+        app.include_router(projects.create_project_router(runtime, Accounts()))
+        app.include_router(teams.create_team_router(runtime, Accounts()))
+        try:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as web:
+                async def names(person):
+                    rows = (await web.get(projects.PATH, headers={"Authorization": str(person)})).json()["projects"]
+                    return {row["name"]: (row["mine"], row["shared"]) for row in rows}
+                for person, called in ((boss, "负责人"), (leaver, "退出者"), (removed, "被移出者")):
+                    for shared in (True, False):
+                        answer = await web.post(projects.PATH, headers={"Authorization": str(person)}, json={"name": called + ("共享" if shared else "自留"), "kind": "CI", "stage": "PLAN", "shared": shared})
+                        assert answer.status_code == 200
+                # One leaves, the other is taken out: the same happens to their projects.
+                assert (await web.delete(f"{teams.PATH}/members/{leaver}", headers={"Authorization": str(leaver)})).json()["team"] is None
+                assert await names(leaver) == {"退出者自留": (True, False)}
+                assert await names(removed) == {"负责人共享": (False, True), "退出者共享": (False, True), "被移出者共享": (True, True), "被移出者自留": (True, False)}
+                assert (await web.delete(f"{teams.PATH}/members/{removed}", headers={"Authorization": str(boss)})).status_code == 200
+                assert await names(removed) == {"被移出者自留": (True, False)}
+                assert await names(boss) == {"负责人共享": (True, True), "负责人自留": (True, False), "退出者共享": (True, True), "被移出者共享": (True, True)}
+                # Closing the empty team loses nothing: its owner keeps the projects, shared with nobody.
+                assert (await web.delete(teams.PATH, headers={"Authorization": str(boss)})).json()["team"] is None
+                assert await names(boss) == {"负责人共享": (True, False), "负责人自留": (True, False), "退出者共享": (True, False), "被移出者共享": (True, False)}
         finally:
             await db.execute("DELETE FROM platform_project WHERE owner_user_id=ANY($1)", people)
             await db.execute("DELETE FROM team WHERE team_id=$1", team)

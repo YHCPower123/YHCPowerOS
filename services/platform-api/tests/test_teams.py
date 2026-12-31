@@ -52,6 +52,10 @@ def test_postgres_a_team_from_opening_to_closing(monkeypatch):
         app = FastAPI()
         app.include_router(teams.create_team_router(runtime, Accounts()))
         app.include_router(teams.create_team_admin_router(runtime))
+
+        async def holder(request, code):   # Stands for WeChat saying who holds the phone.
+            return UUID(code)
+        app.include_router(teams.create_team_mini_router(runtime, holder))
         held = PostgresEntitlements(runtime)
         try:
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as web:
@@ -77,6 +81,17 @@ def test_postgres_a_team_from_opening_to_closing(monkeypatch):
                 assert [edition for edition, _ in await held.active(helper)] == ["TEAM"] and [edition for edition, _ in await held.active(boss)] == ["TEAM"]
                 await web.post(teams.PATH + "/join", headers=by(worker), json={"code": code})
                 assert (await web.post(teams.PATH + "/join", headers=by(late), json={"code": code})).json()["detail"] == "TEAM_FULL"
+                # From the mini program: the card says which team asks, joining needs a tap, and a manager gets a code to share.
+                assert (await web.post(teams.MINI_PATH, json={"code": str(stranger), "action": "read", "invite": code})).json() == {"team": None, "canCreate": False, "invitedTo": "某某新能源"}
+                assert (await web.post(teams.MINI_PATH, json={"code": str(stranger), "action": "read", "invite": "ZZZZZZZZZZ"})).json()["invitedTo"] is None
+                assert (await web.post(teams.MINI_PATH, json={"code": str(stranger), "action": "invite"})).json()["detail"] == "TEAM_NONE"
+                shared = (await web.post(teams.MINI_PATH, json={"code": str(boss), "action": "invite"})).json()["invite"]
+                assert shared["team"] == "某某新能源" and len(shared["code"]) == 10
+                monkeypatch.setattr(teams, "SEATS", 4)
+                answer = (await web.post(teams.MINI_PATH, json={"code": str(stranger), "action": "join", "invite": shared["code"]})).json()
+                assert (answer.get("team") or {}).get("role") == "MEMBER", answer
+                await web.delete(f"{teams.PATH}/members/{stranger}", headers=by(stranger))
+                monkeypatch.setattr(teams, "SEATS", 3)
                 # A member manages nothing; a manager invites and takes members out, but not other managers.
                 assert (await web.post(teams.PATH + "/invites", headers=by(helper))).json()["detail"] == "TEAM_NOT_ALLOWED"
                 assert (await web.put(f"{teams.PATH}/members/{helper}", headers=by(worker), json={"role": "ADMIN"})).json()["detail"] == "TEAM_NOT_ALLOWED"
@@ -100,8 +115,8 @@ def test_postgres_a_team_from_opening_to_closing(monkeypatch):
                 assert (await web.delete(f"{teams.PATH}/members/{late}", headers=by(late))).json() == {"team": None, "canCreate": False}
                 assert (await web.delete(f"{teams.PATH}/members/{boss}", headers=by(boss))).json()["detail"] == "TEAM_OWNER_STAYS"
                 # A taken-back code no longer works. Only an empty team is closed.
-                invite = (await web.get(teams.PATH, headers=by(boss))).json()["team"]["invites"][0]["id"]
-                await web.delete(f"{teams.PATH}/invites/{invite}", headers=by(boss))
+                for invite in (await web.get(teams.PATH, headers=by(boss))).json()["team"]["invites"]:
+                    await web.delete(f"{teams.PATH}/invites/{invite['id']}", headers=by(boss))
                 assert (await web.post(teams.PATH + "/join", headers=by(late), json={"code": code})).json()["detail"] == "TEAM_INVITE_UNKNOWN"
                 assert (await web.delete(teams.PATH, headers=by(boss))).json()["detail"] == "TEAM_NOT_EMPTY"
                 await web.delete(f"{teams.PATH}/members/{helper}", headers=by(boss))

@@ -8,13 +8,16 @@ import type { Point } from '../../../../../../packages/ui-components/src/map/coo
 import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles, mapFault, nuclear, openEnergyMap, partOf, privateTitles, reliabilityTitles, statusTitles, voltageColour, voltages,
   type Company, type Detail, type MapOverview, type Place, type PrivateEntry, type Province, type Totals } from '../../application/energyMap';
 import { mapSource, readMapSource } from '../../application/mapSource';
+import { pointOf, projectRecordsKey, regionNear, sizeText, stageTitles, type ProjectRecord } from '../../application/projectRecords';
+import { kindNames } from '../../../../../../packages/ui-components/src/ledger/format';
+import type { Place as Spot } from '../tools/projectPlaces';
 import { membershipKey } from '../../application/membership';
 import { parkNavigationHost } from '../tools/parkNavigation';
 import EnergyMapMenu, { type MenuFigure, type MenuGroup, type MenuItem } from './EnergyMapMenu.vue';
 
 /** 电力地图. The country first; a province is only loaded when somebody goes there and may see it. */
 const props = defineProps<{ epoch: number | null }>();
-const emit = defineEmits<{ signIn: [] }>();
+const emit = defineEmits<{ signIn: []; build: [place: Spot] }>();
 const askMembership = inject(membershipKey, null);
 const map = openEnergyMap(props.epoch), near = 5.4, atOnce = 6;
 const overview = shallowRef<MapOverview>(), totals = shallowRef<Record<string, Totals>>({}), backbone = shallowRef<Awaited<ReturnType<typeof map.backbone>>>(null), companies = shallowRef<readonly Company[]>([]);
@@ -98,6 +101,7 @@ const layers = computed<MapLayer[]>(() => {
     for (const { key, kinds } of groups.slice(1, 5)) put(`${key}:${code}`, 'point', found, key === 'stations' ? 8 : 10, () => features(found.places.filter(row => (kinds as readonly string[]).includes(row.kind) && !off.value.has(partOf(row.kind, row.kv)) && (!own || isIn(row.region, own)))
       .map(row => ({ id: String(row.no), colour: row.kind === 'STATION' ? voltageColour(row.kv) : kindColours[row.kind]!, at: row.at }))), { minZoom: key === 'stations' ? 6.4 : near });
   }
+  if (recordLayer.value) all.push({ ...recordLayer.value, hidden: off.value.has('RECORD') });
   if (companyLayer.value) all.push({ ...companyLayer.value, hidden: off.value.has('COMPANY') });
   return all;
 });
@@ -109,6 +113,34 @@ const companyLayer = computed<MapLayer | null>(() => {
   return { id: 'companies:all', kind: 'point', grouped: true, color: kindColours.COMPANY!, width: 10, data: features(companies.value.map(row => { const key = seen(row.region)?.code ?? '', n = met.get(key) ?? 0; met.set(key, n + 1); return { id: row.id, colour: '', at: spotOf(row, n) }; })) };
 });
 
+/** 项目档案 with a place, of this person and the team. The map stays usable when they cannot be read. */
+const recordsPort = inject(projectRecordsKey, null), records = shallowRef<readonly ProjectRecord[]>([]), recordFault = ref(false), recordColour = '#d6336c';
+watch(() => recordsPort?.value ?? null, async (read, _, cleanup) => {
+  let current = true;
+  cleanup(() => { current = false; });
+  records.value = []; recordFault.value = false;
+  if (!read) return;
+  try { const { projects } = await read('GET'); if (current) records.value = projects.filter(row => pointOf(row)); } catch { if (current) recordFault.value = true; }
+}, { immediate: true });
+const recordsIn = (code: string) => code === country ? records.value : records.value.filter(row => isIn(row.regionCode ?? undefined, code));
+const recordLayer = computed<MapLayer | null>(() => {
+  const rows = ready.value ? recordsIn(only.value ? viewed.value : country) : [];
+  return rows.length ? { id: 'records:own', kind: 'point', grouped: true, color: recordColour, width: 14, data: features(rows.map(row => ({ id: row.id, colour: '', at: pointOf(row)! }))) } : null;
+});
+function showRecord(row: ProjectRecord) {
+  turn++; spot.value = pointOf(row) ?? null;
+  chosen.value = { title: row.name, type: '项目档案', rows: ([['编号', row.code], ['类型', kindNames[row.kind]], ['地址', row.place], ['容量', sizeText(row)], ['阶段', stageTitles.filter(item => row.stages.some(own => own.stage === item.key)).map(item => item.title).join('、')]] as [string, string][]).filter(([, value]) => value),
+    ...(row.mine ? {} : { note: '团队同事共享的项目。' }) };
+}
+/** An empty spot: first it closes what is open, then it offers to build there. */
+function press(at: Point) {
+  if (chosen.value && !chosen.value.build) { chosen.value = null; return; }
+  const code = regionNear(at, counties);
+  turn++; spot.value = at;
+  chosen.value = code ? { title: '选中的位置', type: '', rows: [['地区', pathTo(code).slice(1).map(part => part.name).join('')]], build: { code, at: [at[0], at[1]] }, note: '地区按位置推算，靠近边界时可能不对，建项目时请核对。' } : null;
+}
+function build(place: Spot) { if (recordsPort?.value) emit('build', place); else emit('signIn'); }
+
 type Mark = MapMark & { name: string; value: string; code: string };
 const spot = shallowRef<Point | null>(null);
 const sum = (values: Readonly<Record<string, number>> | undefined, from = 0) => Object.entries(values ?? {}).reduce((n, [key, value]) => n + (Number(key) >= from || !from ? value : 0), 0);
@@ -117,7 +149,7 @@ const marks = computed<Mark[]>(() => [...names.value, ...spot.value && chosen.va
 const names = computed<Mark[]>(() => !ready.value || zoom.value > 6.5 || mapSource.value && !broken.value && overview.value?.view !== 'TOTALS' ? [] : below(country).filter(row => row.center).map(row => ({ id: row.code, code: row.code, at: row.center!,
   name: row.name.replace(/(壮族|回族|维吾尔)?自治区|特别行政区|省|市/, ''), value: overview.value?.view === 'TOTALS' && totals.value[row.code] ? `${sum(totals.value[row.code]!.stations)} 座` : '' })));
 
-type Chosen = { title: string; type: string; rows: [string, string][]; note?: string; link?: string; secret?: readonly PrivateEntry[] };
+type Chosen = { title: string; type: string; rows: [string, string][]; note?: string; link?: string; secret?: readonly PrivateEntry[]; build?: Spot };
 const chosen = shallowRef<Chosen | null>(null);
 /** Only accounts with a grant have any of this; it is read when a province is opened and never kept. */
 const secrets = shallowRef<{ code: string; entries: readonly PrivateEntry[] }>({ code: '', entries: [] }), secretFault = ref(false);
@@ -155,7 +187,8 @@ function showCompany(row: Company) {
     note: '地图上只显示到所在城市。', ...(row.website ? { link: row.website } : {}) };
 }
 function pick({ layer, id }: Picked) {
-  if (layer === 'companies:all') { const row = companies.value.find(item => item.id === id); if (row) showCompany(row); }
+  if (layer === 'records:own') { const row = records.value.find(item => item.id === id); if (row) showRecord(row); }
+  else if (layer === 'companies:all') { const row = companies.value.find(item => item.id === id); if (row) showCompany(row); }
   else if (id.startsWith('b')) { turn++; spot.value = null; chosen.value = { title: `${id.split('-')[1]} kV ${layer.startsWith('grid') ? '主干线路' : '变电站'}`, type: '主干电网', rows: [], note: overview.value?.view === 'FULL' ? '放大后可以查看名称和详情。' : '主干电网不显示名称。' }; }
   else void open(Number(id));
 }
@@ -168,7 +201,8 @@ const found = computed(() => {
   const areas = ready.value ? below(country).flatMap(row => [row, ...below(row.code)]).filter(row => row.bounds && row.name.includes(text)).slice(0, 4).map(row => ({ key: row.code, title: row.name, type: '地区', act: () => go(row.code) })) : [];
   const things = [...provinces.values()].flatMap(row => row.places).filter(row => row.name.includes(text)).slice(0, 8).map((row: Place) => ({ key: String(row.no), title: row.name, type: kindTitles[row.kind]!, act: () => { target.value = row.at as Point; void open(row.no); } }));
   const firms = companies.value.filter(row => row.name.includes(text) || row.products.includes(text)).slice(0, 5).map(row => ({ key: row.id, title: row.name, type: '产业链公司', act: () => { target.value = null; go(pathTo(row.region).filter(part => part.bounds).at(-1)!.code); showCompany(row); } }));
-  return [...areas, ...things, ...firms];
+  const own = records.value.filter(row => row.name.includes(text) || row.code.includes(text.toUpperCase())).slice(0, 5).map(row => ({ key: row.id, title: row.name, type: '项目档案', act: () => show(row.id) }));
+  return [...own, ...areas, ...things, ...firms];
 });
 
 /** The figures beside the map: the country, or the province or city in sight. */
@@ -184,7 +218,7 @@ const counts = computed(() => {
 });
 /** The steps of voltage, as they are coloured on the map. */
 const unplaced = computed(() => inCity.value ? provinces.get(provinceCode.value)!.places.filter(row => row.region === provinceCode.value).length : 0);
-const menu = computed<MenuGroup[]>(() => groups.flatMap((group): MenuGroup[] => {
+const menu = computed<MenuGroup[]>(() => [...recordsPort?.value ? [recordGroup.value] : [], ...groups.flatMap((group): MenuGroup[] => {
   const { kinds, stations, lines } = counts.value, isGrid = group.key === 'grid' || group.key === 'stations', unit = group.key === 'grid' ? '条' : group.key === 'stations' ? '座' : group.key === 'companies' ? '家' : '个';
   // A city still has its lines, only nobody counted them; then the steps of the whole province stand without a number.
   const byStep = new Map<string, number>(), from = group.key === 'grid' && inCity.value ? totals.value[provinceCode.value]?.lines ?? {} : group.key === 'grid' ? lines : stations;
@@ -192,7 +226,8 @@ const menu = computed<MenuGroup[]>(() => groups.flatMap((group): MenuGroup[] => 
   const rows = isGrid ? voltages.filter(([, colour]) => byStep.has(colour)).map(([, colour, title]) => ({ key: `${group.kinds[0]}:${colour}`, title, colour, n: group.key === 'grid' && inCity.value ? null : byStep.get(colour)!, line: group.key === 'grid' }))
     : group.kinds.filter(kind => kinds[kind]).map(kind => ({ key: kind as string, title: kindTitles[kind]!, colour: kindColours[kind]!, n: kinds[kind]!, line: false }));
   return [{ key: group.key, title: group.title, unit, rows }];
-}));
+})]);
+const recordGroup = computed<MenuGroup>(() => { const n = recordsIn(viewed.value).length; return { key: 'records', title: recordFault.value ? '项目档案（没有读到）' : '项目档案', unit: '个', own: true, rows: n ? [{ key: 'RECORD', title: '有位置的项目', colour: recordColour, n, line: false }] : [] }; });
 /** The regions below, with how much is known in each. */
 const regionsBelow = computed(() => {
   if (!ready.value) return [];
@@ -203,6 +238,7 @@ const regionsBelow = computed(() => {
 });
 /** What one line of the menu stands for, one by one. Lines have no names, and a country has too many of everything. */
 function itemsOf(key: string): MenuItem[] | null {
+  if (key === 'RECORD') return recordsIn(viewed.value).map(row => ({ id: row.id, title: row.name, note: regionOf(row.regionCode ?? undefined)?.name ?? '' }));
   if (key === 'COMPANY') return companies.value.filter(row => isIn(row.region, viewed.value)).map(row => ({ id: row.id, title: row.name, note: seen(row.region)?.name ?? '' }));
   const found = provinces.get(provinceCode.value);
   if (key.startsWith('LINE') || !found) return null;
@@ -210,6 +246,8 @@ function itemsOf(key: string): MenuItem[] | null {
     .map(row => ({ id: String(row.no), title: row.name || '没有公开名称', note: row.region === provinceCode.value ? '' : regionOf(row.region)?.name ?? '' }));
 }
 function show(id: string) {
+  const own = records.value.find(row => row.id === id);
+  if (own) { target.value = pointOf(own)!; showRecord(own); return; }
   const firm = companies.value.find(row => row.id === id), place = firm ? undefined : provinces.get(provinceCode.value)?.places.find(row => String(row.no) === id);
   if (firm) { target.value = seen(firm.region)?.bounds ?? null; showCompany(firm); }
   else if (place) { target.value = place.at as Point; void open(place.no); }
@@ -248,7 +286,7 @@ const example = computed(() => regionOf(overview.value?.example)?.name);
     <p v-else-if="!overview!.version" class="empty" role="status">地图内容还没有发布。</p>
     <template v-else>
       <div class="picture">
-        <BaseMap :key="mapSource && !broken ? 'map' : 'plain'" ref="stage" :source="broken ? null : mapSource" :look="photo ? 'photo' : 'plan'" :region="region" :fit="target" :zoom="12" :layers="layers" :marks="marks" :max-zoom="13" :inset="[48, 0, 0, 0]" label="电力地图" @view="moved" @pick="pick" @press="chosen = null" @failed="broken = true">
+        <BaseMap :key="mapSource && !broken ? 'map' : 'plain'" ref="stage" :source="broken ? null : mapSource" :look="photo ? 'photo' : 'plan'" :region="region" :fit="target" :zoom="12" :layers="layers" :marks="marks" :max-zoom="13" :inset="[48, 0, 0, 0]" label="电力地图" @view="moved" @pick="pick" @press="press" @failed="broken = true">
           <template #mark="{ mark }"><i v-if="!mark.code" class="spot" /><button v-else type="button" class="name" :class="{ plain: !mark.value }" @click="go(mark.code)">{{ mark.name }}<b v-if="mark.value">{{ mark.value }}</b></button></template>
           <template #legend><button v-if="mapSource && !broken" type="button" class="look" @click="photo = !photo">{{ photo ? '看地图' : '看卫星影像' }}</button></template>
         </BaseMap>
@@ -259,7 +297,7 @@ const example = computed(() => regionOf(overview.value?.example)?.name);
             <dl><div v-for="[key, value] in row.rows" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></div></dl>
             <template v-if="row.hours"><div class="hours" role="img" aria-label="24 小时平均电价"><i v-for="(value, hour) in row.hours" :key="hour" :style="{ height: `${Math.max(2, Math.max(0, value) / Math.max(1, ...row.hours) * 100)}%` }" :title="`${hour} 时 ${value} 元/MWh`" /></div><p class="soft scale"><span>0 时</span><span>12 时</span><span>23 时</span></p></template>
             <p class="soft">{{ [row.source, row.asOf].filter(Boolean).join('，') }}</p></section>
-          <p v-if="chosen.link"><a :href="chosen.link" target="_blank" rel="noopener noreferrer">打开官网</a></p><p v-if="chosen.note" class="soft">{{ chosen.note }}</p></div>
+          <p v-if="chosen.link"><a :href="chosen.link" target="_blank" rel="noopener noreferrer">打开官网</a></p><p v-if="chosen.note" class="soft">{{ chosen.note }}</p><button v-if="chosen.build" type="button" class="primary build" data-build-here @click="build(chosen.build)">在这里建项目</button></div>
         <p v-if="loading || fault" class="busy" role="status">{{ loading ? '正在加载这个省…' : fault }}</p>
       </div>
       <Teleport v-if="host || !hosted" :to="host ?? undefined" :disabled="!hosted"><EnergyMapMenu v-model:words="words" v-model:only="only" :here="here" :up="regionOf(here.parent)" :below="regionsBelow" :groups="menu" :off="off" :figures="figures" :unplaced="unplaced" :found="found" :secrets="secretGroups" :secret-fault="secretFault" @secret="showSecret" :items-of="itemsOf"
@@ -300,6 +338,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .soft { font-size: 13px; color: #6b8196; }
 .locked p { margin: 0 0 8px; }
 .word { padding: 0 2px; color: #0d64b8; background: none; border: 0; }
+.build { margin-top: 10px; }
 .primary { padding: 6px 14px; color: #fff; background: #0d64b8; border: 0; border-radius: 8px; }
 .secret { margin-top: 10px; padding-top: 8px; border-top: 1px solid #dbe5ee; } .secret h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; } .secret em { margin-left: 8px; font-size: 12px; font-style: normal; color: #a3560b; }
 .hours { display: flex; gap: 2px; align-items: flex-end; height: 56px; margin-top: 6px; } .hours i { flex: 1; background: #0d64b8; border-radius: 2px 2px 0 0; } .scale { display: flex; justify-content: space-between; margin: 2px 0 4px; }
