@@ -32,11 +32,11 @@ onMounted(() => run(settlement.load));
 watch(part, () => { error.value = done.value = ''; });
 
 // 收费规则
-const ruleForm = reactive({ tiers: [] as { name: string; licence: string; rate: string }[], dueDays: 15, carry: '100' });
+const ruleForm = reactive({ tiers: [] as { name: string; licence: string; rate: string }[], dueDays: 15, carry: '100', minimum: '0', stopDays: 30, waitDays: 10 });
 const ruleOpen = ref(false);
 function editRule() {
   const rule = saved.value!.rule;
-  Object.assign(ruleForm, { tiers: rule.tiers.map(tier => ({ name: tier.name, licence: String(tier.licenceFen / 100), rate: String(tier.rateBps / 100) })), dueDays: rule.dueDays, carry: String(rule.carryFen / 100) });
+  Object.assign(ruleForm, { tiers: rule.tiers.map(tier => ({ name: tier.name, licence: String(tier.licenceFen / 100), rate: String(tier.rateBps / 100) })), dueDays: rule.dueDays, carry: String(rule.carryFen / 100), minimum: String(rule.minimumBps / 100), stopDays: rule.stopDays, waitDays: rule.waitDays });
   if (!ruleForm.tiers.length) ruleForm.tiers.push({ name: '', licence: '', rate: '' });
   ruleOpen.value = true;
 }
@@ -46,9 +46,10 @@ const typedTiers = computed<Tier[] | null>(() => {
 });
 const turning = (tiers: readonly Tier[]) => tiers.slice(1).map((tier, index) => ({ from: tiers[index]!.name, to: tier.name, fen: turningFen(tiers[index]!, tier) })).filter(row => row.fen !== null);
 const saveRule = async () => {
-  const carryFen = toFen(ruleForm.carry);
+  const carryFen = toFen(ruleForm.carry), minimumBps = toFen(ruleForm.minimum);
+  if (minimumBps === null || minimumBps > 10000) { error.value = '每年保底的比例请填 0 到 100 之间的数，0 表示不设保底。'; return; }
   if (!typedTiers.value || carryFen === null) { error.value = '每一档都要填名称、授权费和比例，名称不能重复，比例不超过 30%。'; return; }
-  if (await run(() => settlement.rule({ tiers: typedTiers.value!, dueDays: ruleForm.dueDays, carryFen, expectedRevision: saved.value!.rule.revision }), '已保存。已签的合同不受影响，新签和换档时用新的档位。')) ruleOpen.value = false;
+  if (await run(() => settlement.rule({ tiers: typedTiers.value!, dueDays: ruleForm.dueDays, carryFen, minimumBps, stopDays: ruleForm.stopDays, waitDays: ruleForm.waitDays, expectedRevision: saved.value!.rule.revision }), '已保存。已签的合同不受影响，新签和换档时用新的档位。')) ruleOpen.value = false;
 };
 
 // 客户合同
@@ -56,6 +57,8 @@ const creating = ref(false), form = reactive({ name: '', grantIds: [] as string[
 const changing = ref<{ id: string; name: string; endsOn: string; note: string; revision: number } | null>(null);
 const upgrading = ref<{ id: string; tier: string; fromDay: string } | null>(null), adding = ref<{ id: string; grantId: string } | null>(null);
 const paying = ref<{ kind: 'term' | 'bill'; id: string; day: string; title: string; paidOn: string; receipt: string; invoiceNo: string } | null>(null);
+const stopping = ref('');
+const stop = async (id: string) => { if (await run(() => settlement.stop(id), '已停用这家客户的数据更新。')) stopping.value = ''; };
 const tierNamed = (name: string) => saved.value!.rule.tiers.find(tier => tier.name === name);
 const current = (contract: Contract): Term | undefined => contract.terms.find(term => term.from <= saved.value!.today) ?? contract.terms.at(-1);
 const coming = (contract: Contract) => contract.terms.find(term => term.from > saved.value!.today);
@@ -105,6 +108,9 @@ watch([ruleOpen, creating, changing, upgrading, adding, paying, busy], () => emi
             <tbody><tr v-for="tier in saved.rule.tiers" :key="tier.name"><td>{{ tier.name }}</td><td>{{ fen(tier.licenceFen) }}</td><td>{{ percent(tier.rateBps) }}</td></tr></tbody></table></div>
           <p v-for="row in turning(saved.rule.tiers)" :key="row.to" class="muted">累计收入超过 {{ fen(row.fen) }} 的客户，选“{{ row.to }}”比“{{ row.from }}”划算。</p>
           <dl><dt>付款期限</dt><dd>账单出来后 {{ saved.rule.dueDays }} 天内</dd><dt>小额账单</dt><dd>不到 {{ fen(saved.rule.carryFen) }} 的并入下个月</dd>
+            <dt>每年保底</dt><dd>{{ saved.rule.minimumBps ? `从第二年起，全年技术服务费不到授权费的 ${percent(saved.rule.minimumBps)} 时补足` : '不设保底' }}</dd>
+            <dt>出账时间</dt><dd>客户的网站都报完上月的订单就出账；有网站一直没报的，月底后最多等 {{ saved.rule.waitDays }} 天</dd>
+            <dt>逾期停用</dt><dd>账单逾期 {{ saved.rule.stopDays }} 天后，您可以停用这家客户的数据更新（不会自动停）</dd>
             <template v-if="saved.rule.changedBy"><dt>最近修改</dt><dd>{{ minute(saved.rule.changedAt) }}，{{ saved.rule.changedBy }}</dd></template></dl>
           <div class="actions"><button type="button" class="primary" data-edit-rule @click="editRule">{{ saved.rule.tiers.length ? '修改' : '填写档位' }}</button></div>
         </section>
@@ -119,7 +125,10 @@ watch([ruleOpen, creating, changing, upgrading, adding, paying, busy], () => emi
           <p v-if="typedTiers"><span v-for="row in turning(typedTiers)" :key="row.to" class="muted">累计收入超过 {{ fen(row.fen) }} 的客户，选“{{ row.to }}”比“{{ row.from }}”划算。</span></p>
           <p><button v-if="ruleForm.tiers.length < 10" type="button" class="quiet" data-add-tier @click="ruleForm.tiers.push({ name: '', licence: '', rate: '' })">加一档</button></p>
           <div class="fields"><label>账单出来后几天内付清<input v-model.number="ruleForm.dueDays" type="number" min="1" max="90" required></label>
-            <label>不到多少元的账单并入下个月<input v-model="ruleForm.carry" inputmode="decimal"></label></div>
+            <label>不到多少元的账单并入下个月<input v-model="ruleForm.carry" inputmode="decimal"></label>
+            <label>每年保底：授权费的百分之几<input v-model="ruleForm.minimum" inputmode="decimal" data-minimum><small>从合同第二年起，全年技术服务费不到这个数就补足。填 0 表示不设</small></label>
+            <label>逾期多少天后可以停用<input v-model.number="ruleForm.stopDays" type="number" min="1" max="365" required><small>到时由您决定点不点，不会自动停</small></label>
+            <label>出账最多等几天<input v-model.number="ruleForm.waitDays" type="number" min="1" max="60" required><small>客户网站没报上月订单时，月底后等这么多天再出账</small></label></div>
           <div class="actions"><button class="primary" :disabled="busy" data-save-rule>保存</button><button type="button" class="quiet" :disabled="busy" @click="ruleOpen = false">取消</button></div>
         </form>
       </PagePart>
@@ -147,11 +156,15 @@ watch([ruleOpen, creating, changing, upgrading, adding, paying, busy], () => emi
         <section v-for="contract in saved.contracts" :key="contract.id" class="card" :data-contract="contract.id">
           <h3>{{ contract.name }}</h3>
           <p v-if="contract.sample" class="muted">虚构的客户和订单，用来试用，不会向任何人收费。</p>
+          <p v-if="contract.stoppedAt" class="notice error" data-stopped>{{ minute(contract.stoppedAt) }} 已由{{ contract.stoppedBy }}停用数据更新。对方已有的数据照常使用，不能再下载和更新。收到欠款后请点“恢复”。</p>
+          <p v-else-if="contract.canStop" class="notice error">有账单逾期超过 {{ saved.rule.stopDays }} 天。您可以先联系对方，也可以停用他们的数据更新。</p>
           <form v-if="changing?.id === contract.id" data-change @submit.prevent="change">
             <div class="fields"><label>公司名称<input v-model="changing.name" required maxlength="80"></label><label>结束日<input v-model="changing.endsOn" type="date" :min="contract.startsOn"><small>不填就一直有效。结束日之后付款的订单不再计算</small></label>
               <label>备注<input v-model="changing.note" maxlength="500"></label></div>
             <div class="actions"><button class="primary" :disabled="busy">保存</button><button type="button" class="quiet" :disabled="busy" @click="changing = null">取消</button></div>
           </form>
+          <div v-else-if="stopping === contract.id" role="group" aria-label="确认停用"><p>停用后，这家客户的所有网站不能再下载和更新数据，已有的数据照常使用。账单和订单上报不受影响，随时可以恢复。</p>
+            <div class="actions"><button type="button" class="danger" :disabled="busy" data-stop-confirm @click="stop(contract.id)">确认停用</button><button type="button" class="quiet" @click="stopping = ''">取消</button></div></div>
           <form v-else-if="upgrading?.id === contract.id" data-upgrade @submit.prevent="upgrade">
             <div class="fields"><label>换到<select v-model="upgrading.tier" required><option v-for="tier in saved.rule.tiers" :key="tier.name" :value="tier.name">{{ tier.name }}：{{ fen(tier.licenceFen) }} + {{ percent(tier.rateBps) }}</option></select></label>
               <label>从哪天开始<input v-model="upgrading.fromDay" type="date" :min="tomorrow" required><small>最早明天。授权费只补差价</small></label></div>
@@ -162,6 +175,7 @@ watch([ruleOpen, creating, changing, upgrading, adding, paying, busy], () => emi
               <dt>现在的档位</dt><dd>{{ current(contract)?.tier }}，技术服务费 {{ percent(current(contract)?.rateBps ?? 0) }}<template v-if="coming(contract)">；{{ coming(contract)!.from }} 起换到“{{ coming(contract)!.tier }}”（{{ percent(coming(contract)!.rateBps) }}）</template></dd>
               <dt>合同期</dt><dd>{{ contract.startsOn }} 起{{ contract.endsOn ? `，到 ${contract.endsOn}` : '，一直有效' }}</dd>
               <template v-if="contract.note"><dt>备注</dt><dd>{{ contract.note }}</dd></template>
+              <template v-if="contract.invoice"><dt>开票信息</dt><dd data-invoice>{{ contract.invoice.kind === 'SPECIAL' ? '增值税专用发票' : '增值税普通发票' }}，{{ contract.invoice.title }}，税号 {{ contract.invoice.taxNo }}<small v-if="contract.invoice.kind === 'SPECIAL'">{{ [contract.invoice.address, contract.invoice.phone, contract.invoice.bank, contract.invoice.account].filter(Boolean).join('，') }}</small><small v-if="contract.invoice.email">发到 {{ contract.invoice.email }}</small></dd></template>
             </dl>
             <h4>网站</h4>
             <ul class="history"><li v-for="site in contract.sites" :key="site.id" data-site><span>{{ site.name }}<small v-if="site.hint"> 授权码末四位 {{ site.hint }}</small>
@@ -178,6 +192,8 @@ watch([ruleOpen, creating, changing, upgrading, adding, paying, busy], () => emi
             <div class="actions">
               <template v-if="!contract.sample"><button type="button" class="quiet" data-change-open @click="changing = { id: contract.id, name: contract.name, endsOn: contract.endsOn ?? '', note: contract.note, revision: contract.revision }">修改</button>
                 <button v-if="saved.grants.length" type="button" class="quiet" data-add-site-open @click="adding = { id: contract.id, grantId: saved.grants[0]!.id }">加入网站</button>
+                <button v-if="contract.stoppedAt" type="button" class="quiet" :disabled="busy" data-reopen @click="run(() => settlement.reopen(contract.id), '已恢复，对方可以继续下载和更新数据。')">恢复数据更新</button>
+                <button v-else-if="contract.canStop" type="button" class="danger" :disabled="busy" data-stop @click="stopping = contract.id">停用数据更新</button>
                 <button v-if="!coming(contract)" type="button" class="quiet" data-upgrade-open @click="upgrading = { id: contract.id, tier: '', fromDay: tomorrow }">换档</button></template>
               <button v-else type="button" class="danger" :disabled="busy" data-no-sample @click="run(settlement.noSample, '示例客户已删除。')">删除示例客户</button>
             </div>
@@ -188,15 +204,15 @@ watch([ruleOpen, creating, changing, upgrading, adding, paying, busy], () => emi
       <PagePart :active="part === 'bills'">
         <section v-if="detail" class="card" data-detail>
           <div class="toolbar-line"><h3>{{ detail.bill.name }} {{ monthName(detail.bill.month) }}</h3><button type="button" class="quiet" @click="detail = null">返回账单列表</button></div>
-          <dl><dt>订单</dt><dd>{{ detail.bill.orders }} 笔，收入 {{ fen(detail.bill.incomeFen) }}（已减去退款）</dd><dt>本月技术服务费</dt><dd>{{ fen(detail.bill.feeFen) }}</dd>
+          <dl><dt>订单</dt><dd>{{ detail.bill.orders }} 笔，收入 {{ fen(detail.bill.incomeFen) }}（已减去退款）</dd><dt>本月技术服务费</dt><dd>{{ fen(detail.bill.feeFen) }}<template v-if="detail.bill.minimumFen">，其中补足全年保底 {{ fen(detail.bill.minimumFen) }}</template></dd>
             <template v-if="detail.bill.broughtFen"><dt>上月转来</dt><dd>{{ fen(detail.bill.broughtFen) }}</dd></template><dt>应付</dt><dd>{{ fen(detail.bill.totalFen) }}，{{ billState(detail.bill) }}</dd></dl>
           <template v-if="detail.bill.sites.length > 1"><h4>各网站</h4>
             <ul class="history"><li v-for="share in detail.bill.sites" :key="share.site"><span>{{ share.site }}：{{ share.orders }} 笔，收入 {{ fen(share.incomeFen) }}，技术服务费 {{ fen(share.feeFen) }}</span></li></ul></template>
           <h4>明细</h4>
           <p v-if="!detail.entries" class="muted">正在读取…</p>
           <div v-else class="table-scroll" tabindex="0"><table><thead><tr><th>时间</th><th>网站</th><th>订单号</th><th>金额</th><th>比例</th><th>技术服务费</th></tr></thead>
-            <tbody><tr v-for="entry in detail.entries" :key="entry.site + entry.ref + entry.refund" data-entry><td>{{ minute(entry.at) }}</td><td>{{ entry.site }}</td><td>{{ entry.ref }}<small v-if="entry.refund">退款</small></td>
-              <td>{{ fen(entry.amountFen) }}</td><td>{{ percent(entry.rateBps) }}</td><td>{{ fen(entry.feeFen) }}</td></tr></tbody></table></div>
+            <tbody><tr v-for="entry in detail.entries" :key="entry.site + entry.ref + entry.refund" data-entry><td>{{ minute(entry.at) }}</td><td>{{ entry.minimum ? '—' : entry.site }}</td><td>{{ entry.minimum ? '补足全年保底' : entry.ref }}<small v-if="entry.refund">退款</small></td>
+              <td>{{ entry.minimum ? '—' : fen(entry.amountFen) }}</td><td>{{ entry.minimum ? '—' : percent(entry.rateBps) }}</td><td>{{ fen(entry.feeFen) }}</td></tr></tbody></table></div>
           <p v-if="detail.entries?.length === 2000" class="muted">只显示最近的 2000 行。</p>
         </section>
         <section v-else class="card">

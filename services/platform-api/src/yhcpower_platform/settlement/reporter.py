@@ -17,7 +17,7 @@ import httpx
 from ..admin_staff.routes import person_of
 from ..data_supply.receiver import SOURCE
 from ..database import connect
-from .issuer import MOST_ORDERS, PREFIX
+from .issuer import MOST_ORDERS, PREFIX, InvoiceProfile
 
 LOG = logging.getLogger(__name__)
 ADMIN = "/api/v2/admin/service-fee"
@@ -65,6 +65,14 @@ class Reporter:
                 return {"contract": None, "terms": [], "bills": []}
             if response.status_code == 401:
                 raise NotReported("授权码不对，请到“数据更新”里核对。")
+            if response.status_code == 409:
+                raise NotReported("这张账单已经付过，或者不需要付。")
+            if response.status_code == 429:
+                raise NotReported("这张账单的付款码要得太多了，请按合同上的账户转账。")
+            if response.status_code == 503 and path.startswith("/bills/"):
+                raise NotReported("对方暂时不能扫码收款，请按合同上的账户转账。")
+            if response.status_code == 422:
+                raise NotReported("有内容没有填对，请核对后再试。")
             if response.status_code != 200:
                 raise NotReported("对方服务器暂时不能接收，明天会自动补报。")
             value = response.json()
@@ -126,6 +134,25 @@ class Reporter:
         return {"issuing": False, "hasCode": self.receiver.code.read() is not None, "reportedAt": state.get("reportedAt"), "triedAt": state.get("triedAt"), "error": state.get("error"),
                 **(state.get("account") or {"contract": None, "terms": [], "bills": []})}
 
+    async def invoice(self, body: dict) -> dict:
+        """What goes on this site's invoices; kept at the other side, with the contract."""
+        await self.keep(account=await self._call("PUT", "/invoice", body))
+        return await self.view()
+
+    async def code(self, month: str) -> dict:
+        """The code to scan for one bill."""
+        answer = await self._call("POST", f"/bills/{month}/code")
+        if not answer.get("qrImage"):
+            raise NotReported("对方暂时不能扫码收款，请按合同上的账户转账。")
+        return {key: answer.get(key) for key in ("month", "amountFen", "qrImage", "expiresAt")}
+
+    async def check(self, month: str) -> dict:
+        """Reads the bills again while a code is on the screen."""
+        account = await self._call("POST", f"/bills/{month}/check")
+        if account.get("contract"):
+            await self.keep(account=account)
+        return await self.view()
+
     async def entries(self, month: str) -> dict:
         return {"entries": (await self._call("GET", f"/entries/{month}")).get("entries", [])}
 
@@ -159,10 +186,25 @@ def create_account_router(reporter: Reporter | None, *, issuing: bool) -> APIRou
             return await reporter.view()
         return await answer(request, response, action)
 
-    @router.get("/entries/{month}")
-    async def entries(month: str, request: Request, response: Response):
+    @router.put("/invoice")
+    async def invoice(body: InvoiceProfile, request: Request, response: Response):
+        return await answer(request, response, lambda: reporter.invoice(body.model_dump()))
+
+    def known(month: str) -> str:
         if not re.fullmatch(r"\d{4}-\d{2}", month):
             raise HTTPException(422, "FEE_MONTH")
-        return await answer(request, response, lambda: reporter.entries(month))
+        return month
+
+    @router.get("/entries/{month}")
+    async def entries(month: str, request: Request, response: Response):
+        return await answer(request, response, lambda: reporter.entries(known(month)))
+
+    @router.post("/bills/{month}/code")
+    async def code(month: str, request: Request, response: Response):
+        return await answer(request, response, lambda: reporter.code(known(month)))
+
+    @router.post("/bills/{month}/check")
+    async def check(month: str, request: Request, response: Response):
+        return await answer(request, response, lambda: reporter.check(known(month)))
 
     return router

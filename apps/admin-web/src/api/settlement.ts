@@ -2,24 +2,27 @@ import { catalogFetch } from '../lib/acceptanceSession';
 
 /** Money is whole 分, rates are basis points (500 = 5%). */
 export type Tier = Readonly<{ name: string; licenceFen: number; rateBps: number }>;
-export type FeeRule = Readonly<{ revision: number; tiers: readonly Tier[]; dueDays: number; carryFen: number; changedAt: string | null; changedBy: string }>;
+export type FeeRule = Readonly<{ revision: number; tiers: readonly Tier[]; dueDays: number; carryFen: number; minimumBps: number; stopDays: number; waitDays: number; changedAt: string | null; changedBy: string }>;
 export type Term = Readonly<{ from: string; tier: string; licenceFen: number; rateBps: number; dueFen: number; paidOn: string | null; receipt: string; invoiceNo: string }>;
 export type SiteShare = Readonly<{ site: string; orders: number; incomeFen: number; feeFen: number }>;
 export type Month = Readonly<{ month: string; orders: number; incomeFen: number; feeFen: number; sites: readonly SiteShare[] }>;
-export type Bill = Readonly<{ id: string; month: string; orders: number; incomeFen: number; feeFen: number; broughtFen: number; totalFen: number; state: 'CARRIED' | 'DUE' | 'PAID';
+export type Bill = Readonly<{ id: string; month: string; orders: number; incomeFen: number; feeFen: number; minimumFen: number; broughtFen: number; totalFen: number; state: 'CARRIED' | 'DUE' | 'PAID';
   dueOn: string | null; overdue: boolean; paidOn: string | null; receipt: string; invoiceNo: string }>;
 export type ContractSite = Readonly<{ id: string; name: string; hint: string; lastReportAt: string | null; dataActive: boolean | null }>;
+/** What a customer wants on its invoices. */
+export type InvoiceProfile = Readonly<{ kind: 'NORMAL' | 'SPECIAL'; title: string; taxNo: string; address: string; phone: string; bank: string; account: string; email: string }>;
 export type Contract = Readonly<{ id: string; name: string; sample: boolean; startsOn: string; endsOn: string | null; note: string; revision: number;
+  stoppedAt: string | null; stoppedBy: string; canStop: boolean; invoice: InvoiceProfile | null;
   sites: readonly ContractSite[]; terms: readonly Term[]; running: readonly Month[] }>;
 export type OwnedBill = Bill & Readonly<{ contractId: string; name: string; sample: boolean; sites: readonly SiteShare[] }>;
 export type Settlement = Readonly<{ issuing: false } | { issuing: true; today: string; rule: FeeRule; contracts: readonly Contract[]; bills: readonly OwnedBill[];
   grants: readonly Readonly<{ id: string; name: string; hint: string }>[] }>;
-export type Entry = Readonly<{ site: string; ref: string; refund: string; at: string; amountFen: number; rateBps: number; feeFen: number }>;
+export type Entry = Readonly<{ site: string; minimum: boolean; ref: string; refund: string; at: string; amountFen: number; rateBps: number; feeFen: number }>;
 export type Payment = Readonly<{ paidOn: string | null; receipt: string; invoiceNo: string }>;
 
 /** What this site owes under its own contract. */
 export type ServiceFee = Readonly<{ issuing: true } | { issuing: false; hasCode: boolean; reportedAt: string | null; triedAt: string | null; error: string | null;
-  contract: Readonly<{ name: string; site: string; startsOn: string; endsOn: string | null }> | null; terms: readonly Term[]; bills: readonly Bill[] }>;
+  contract: Readonly<{ name: string; site: string; startsOn: string; endsOn: string | null; stopped: boolean; invoice: InvoiceProfile | null }> | null; terms: readonly Term[]; bills: readonly Bill[] }>;
 
 const refusals: Readonly<Record<string, string>> = {
   SETTLEMENT_OFF: '这个网站不对外收取技术服务费。',
@@ -36,6 +39,8 @@ const refusals: Readonly<Record<string, string>> = {
   FEE_TERM_PAST: '新档位最早从明天开始。',
   FEE_TERM_ORDER: '开始日要晚于上一次换档的日期。',
   FEE_PAID_IN_FUTURE: '收款日期不能晚于今天。',
+  FEE_NOT_OVERDUE: '这家客户没有逾期够久的账单，不能停用。',
+  FEE_CONTRACT_STOPPED: '这家客户已停用数据更新。请先恢复，再给它加网站。',
   FEE_BILL_UNKNOWN: '没有找到这张账单，请刷新页面。',
   ADMIN_OWNER_REQUIRED: '这一项由负责人操作。',
 };
@@ -55,11 +60,13 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 const base = 'settlement';
 export const settlement = {
   load: () => request<Settlement>(base),
-  rule: (input: { tiers: readonly Tier[]; dueDays: number; carryFen: number; expectedRevision: number }) => request<Settlement>(base + '/rule', 'PUT', input),
+  rule: (input: { tiers: readonly Tier[]; dueDays: number; carryFen: number; minimumBps: number; stopDays: number; waitDays: number; expectedRevision: number }) => request<Settlement>(base + '/rule', 'PUT', input),
   create: (input: { name: string; grantIds: readonly string[]; tier: Tier; startsOn: string; note: string }) => request<Settlement>(base + '/contracts', 'POST', input),
   change: (id: string, input: { name: string; endsOn: string | null; note: string; expectedRevision: number }) => request<Settlement>(`${base}/contracts/${id}`, 'PUT', input),
   addSite: (id: string, grantId: string) => request<Settlement>(`${base}/contracts/${id}/sites`, 'POST', { grantId }),
   removeSite: (id: string, site: string) => request<Settlement>(`${base}/contracts/${id}/sites/${site}`, 'DELETE'),
+  stop: (id: string) => request<Settlement>(`${base}/contracts/${id}/stop`, 'POST'),
+  reopen: (id: string) => request<Settlement>(`${base}/contracts/${id}/stop`, 'DELETE'),
   term: (id: string, fromDay: string, tier: Tier) => request<Settlement>(`${base}/contracts/${id}/terms`, 'POST', { fromDay, tier }),
   licencePaid: (id: string, day: string, payment: Payment) => request<Settlement>(`${base}/contracts/${id}/terms/${day}/payment`, 'PUT', payment),
   billPaid: (bill: string, payment: Payment) => request<Settlement>(`${base}/bills/${bill}/payment`, 'PUT', payment),
@@ -70,8 +77,13 @@ export const settlement = {
 export const serviceFee = {
   load: () => request<ServiceFee>('service-fee'),
   run: () => request<ServiceFee>('service-fee/run', 'POST'),
+  invoice: (input: InvoiceProfile) => request<ServiceFee>('service-fee/invoice', 'PUT', input),
   entries: (month: string) => request<{ entries: Entry[] }>(`service-fee/entries/${month}`).then(value => value.entries),
+  code: (month: string) => request<PayCode>(`service-fee/bills/${month}/code`, 'POST'),
+  check: (month: string) => request<ServiceFee>(`service-fee/bills/${month}/check`, 'POST'),
 };
+/** The code to scan for one bill. The money goes straight to the other side of the contract. */
+export type PayCode = Readonly<{ month: string; amountFen: number; qrImage: string; expiresAt: string }>;
 
 /** 500 → 5%, 250 → 2.5% */
 export const percent = (bps: number): string => `${bps / 100}%`;
