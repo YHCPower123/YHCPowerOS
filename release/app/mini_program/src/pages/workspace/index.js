@@ -256,6 +256,7 @@ Page({
     if(view!=='knowledge'&&!known)return this.openAccount();
     this.navigate('browse='+view+(view==='knowledge'&&known?'&member=1':''));
   },
+  openBuild(){wx.navigateTo({url:'/pages/build/index',fail:()=>this.setData({message:'暂时打不开，请返回后重试。'})})},
   openTeam(){wx.navigateTo({url:'/pages/team/index',fail:()=>this.setData({message:'暂时打不开，请返回后重试。'})})},
   followTap(){
     const view=this.tapped;

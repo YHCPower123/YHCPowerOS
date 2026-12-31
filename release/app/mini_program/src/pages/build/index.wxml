@@ -1,0 +1,59 @@
+<view class="build">
+  <view wx:if="{{state==='loading'}}" class="note">正在读取…</view>
+  <block wx:elif="{{state==='failed'}}"><view class="note">{{message}}</view><button class="main" bindtap="again">重试</button></block>
+  <block wx:elif="{{state==='signin'}}"><view class="big">请先登录</view><view class="note">回到首页，在“用户管理”里登录后再打开工程记录。</view><button class="main" bindtap="home">去登录</button></block>
+  <block wx:else>
+    <view wx:if="{{busy}}" class="hint">{{busy}}</view>
+    <view wx:elif="{{message}}" class="hint">{{message}}</view>
+    <block wx:if="{{level==='projects'}}">
+      <view wx:if="{{orders.length}}" class="group">要做的工单</view>
+      <view wx:for="{{orders}}" wx:key="id" class="card line" data-id="{{item.id}}" bindtap="openOrder">
+        <view class="title">{{item.title}}<text wx:if="{{item.mine}}" class="tag">交给我的</text><view class="soft">{{item.where}}</view><view class="soft">{{item.about}}</view></view><text class="tag {{item.key}}">{{item.state}}</text>
+      </view>
+      <view wx:if="{{projects.length}}" class="group">施工中的项目</view>
+      <view wx:if="{{!projects.length && !orders.length}}" class="note">还没有工单，也没有开工的项目。项目负责人在电脑上的“项目库 → 项目档案”里开工后，这里就能看到。</view>
+      <view wx:for="{{projects}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="openProject">
+        <view class="title">{{item.name}}</view><view class="soft">{{item.code}}<text wx:if="{{item.place}}"> · {{item.place}}</text></view><view class="soft">{{item.progress}}</view>
+      </view>
+    </block>
+    <block wx:elif="{{level==='steps'}}">
+      <view wx:if="{{title}}" class="group">{{title}}</view>
+      <view wx:for="{{steps}}" wx:key="id" class="card line" data-id="{{item.id}}" bindtap="openStep">
+        <text class="number">{{item.position}}</text><view class="title">{{item.name}}<view wx:if="{{item.files}}" class="soft">{{item.files}} 个文件</view></view><text class="tag {{item.key}}">{{item.state}}</text>
+      </view>
+    </block>
+    <block wx:elif="{{step}}">
+      <view wx:if="{{title}}" class="group">{{title}}</view>
+      <view class="card">
+        <view class="line"><view class="title">{{step.name}}</view><text class="tag">{{step.state}}</text></view>
+        <view wx:if="{{step.hint}}" class="soft">{{step.hint}}</view>
+        <view wx:if="{{step.locked}}" class="soft">已经确认，不能再修改。</view>
+      </view>
+      <view class="card">
+        <view class="title">{{step.sign?'签署件':'现场照片'}}</view>
+        <view wx:if="{{keepDays}}" class="soft">照片在云端保存 {{keepDays}} 天，请负责人在电脑上打开项目，自动存到电脑里。</view>
+        <block wx:if="{{!step.locked}}">
+          <view class="pair"><button class="main" bindtap="camera" disabled="{{busy}}">拍照</button><button class="second" bindtap="album" disabled="{{busy}}">从相册选</button></view>
+          <label class="line place"><view>拍照时记下地点</view><switch checked="{{place}}" bindchange="placeOn" color="#0f766e"/></label>
+        </block>
+        <view wx:for="{{step.files}}" wx:key="id" class="file">
+          <view class="grow" data-id="{{item.id}}" bindtap="view"><view>{{item.name}}<text wx:if="{{item.mark}}" class="tag">{{item.mark}}</text></view><view class="soft">{{item.by}} {{item.day}}</view><view class="soft {{item.soon?'soon':''}}">{{item.left}}</view></view>
+          <text class="link" data-id="{{item.id}}" bindtap="view">查看</text><text wx:if="{{!step.locked}}" class="link" data-id="{{item.id}}" bindtap="drop">作废</text>
+        </view>
+        <view wx:if="{{step.gone}}" class="soft">另有 {{step.gone}} 个文件已从云端清理，请在电脑上查看。</view>
+      </view>
+      <view class="card">
+        <view class="title">填写</view>
+        <view wx:for="{{step.fields}}" wx:key="label" class="field"><view class="soft">{{item.label}}</view>
+          <picker wx:if="{{item.type==='DATE'}}" mode="date" value="{{answers[item.label]}}" data-label="{{item.label}}" bindchange="answer" disabled="{{step.locked}}"><view class="input">{{answers[item.label]||'请选择日期'}}</view></picker>
+          <input wx:else class="input" type="{{item.type==='NUMBER'?'digit':'text'}}" maxlength="300" value="{{answers[item.label]}}" data-label="{{item.label}}" bindinput="answer" disabled="{{step.locked}}"/>
+        </view>
+        <view class="field"><view class="soft">备注</view><textarea class="input area" maxlength="1000" value="{{note}}" bindinput="write" disabled="{{step.locked}}" auto-height/></view>
+        <view wx:if="{{!step.locked}}" class="pair">
+          <button class="second" bindtap="save" disabled="{{busy}}">保存</button>
+          <button wx:if="{{!step.done}}" class="main" bindtap="finish" disabled="{{busy}}">标为完成</button><button wx:else class="second" bindtap="reopen" disabled="{{busy}}">改回进行中</button>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

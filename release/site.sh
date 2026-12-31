@@ -74,7 +74,9 @@ CONNECT='
 # 新装的网站不用填写 api.env；填写过的以 api.env 为准。
 api_defaults() {
   local item
-  for item in YHCPOWER_PRODUCT_WECHAT_OFFICIAL=true YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR=/srv/secrets/wechat YHCPOWER_TEMPORARY_PROJECTS=1; do
+  # 到期的云端临时文件真正删除、不能恢复。源和储自己的两个网站由负责人确认打开；其他网站要用时自己写进 api.env。
+  local purge=; case $YHC_ORIGIN in https://yhcpower.com|https://staging.example.com) purge=YHCPOWER_TEMPORARY_PURGE=1;; esac
+  for item in YHCPOWER_PRODUCT_WECHAT_OFFICIAL=true YHCPOWER_WECHAT_LOGIN_CREDENTIALS_DIR=/srv/secrets/wechat YHCPOWER_TEMPORARY_PROJECTS=1 $purge; do
     grep -q "^${item%%=*}=" "$ROOT/api.env" || printf -- '-e %s ' "$item"
   done
 }
@@ -89,7 +91,7 @@ start_api() {
     -e "YHCPOWER_KNOWLEDGE_MEDIA_ROOT=$([ -d "$folder/knowledge-v2" ] && echo /srv/release || echo /srv/data/content)/knowledge-v2" \
     -e YHCPOWER_CONTENT_DIR=/srv/data/content -e YHCPOWER_DATA_SUPPLY_DIR=/srv/data/supply -e YHCPOWER_DESKTOP_DIR=/srv/data/desktop -e YHCPOWER_MINI_PROGRAM_DIR=/srv/data/mini-program -e YHCPOWER_CATALOG_ARTIFACT_DIR=/srv/data/catalog \
     -e YHCPOWER_SITE_CONFIG_DIR=/srv/data/site-config -e YHCPOWER_SITE_CONFIG_KEY_FILE=/srv/secrets/site-config.key \
-    -e YHCPOWER_CLOUD_PROJECT_DIR=/srv/data/cloud-projects -e YHCPOWER_DATABASE_POOL_SIZE=8 -e YHCPOWER_TRUSTED_PROXY=1 \
+    -e YHCPOWER_CLOUD_PROJECT_DIR=/srv/data/cloud-projects -e YHCPOWER_BUILD_FILES_DIR=/srv/data/build-files -e YHCPOWER_DATABASE_POOL_SIZE=8 -e YHCPOWER_TRUSTED_PROXY=1 \
     $([ ! -d "$folder/app" ] || printf -- '-e PYTHONPATH=/srv/release/app') \
     $([ ! -d "${YHC_BACKUP_DIR:-}" ] || printf -- '-e YHC_BACKUP_DIR=/srv/backup -v %s:/srv/backup:ro' "$YHC_BACKUP_DIR") \
     -v "$ROOT/secrets:/srv/secrets:ro" -v "$ROOT/data:/srv/data" -v "$folder:/srv/release:ro" \
@@ -192,10 +194,10 @@ site_config_folder() {
   chown "$YHC_UID:$YHC_GID" "$key.new"; chmod 400 "$key.new"; mv "$key.new" "$key"
 }
 
-# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。data/desktop：在「多端生成管理」生成的桌面安装包。data/mini-program：微信的小程序上传工具。
+# 程序保存文件的文件夹，缺的才新建。data/supply：准备好、等其他网站来下载的数据。data/content：从「数据更新」收到的图片和三维模型。data/desktop：在「多端生成管理」生成的桌面安装包。data/mini-program：微信的小程序上传工具。data/build-files：工程记录的照片和文件在云端的临时副本，填了对象存储时改存到那里；不进每日备份。
 data_folders() {
   local name; chmod 755 "$ROOT/data"
-  for name in supply content catalog cloud-projects ai desktop mini-program; do
+  for name in supply content catalog cloud-projects ai desktop mini-program build-files; do
     [ -d "$ROOT/data/$name" ] || { mkdir "$ROOT/data/$name"; chown "$YHC_UID:$YHC_GID" "$ROOT/data/$name"; }
   done
 }

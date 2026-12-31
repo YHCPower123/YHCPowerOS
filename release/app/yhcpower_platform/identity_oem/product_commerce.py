@@ -35,6 +35,7 @@ MONTHLY = "PERSONAL_MONTHLY"
 PROJECT_INPUT_EXPORT_POINTS = 300
 CASH_TOPUP = "CASH_TOPUP"
 PROJECT_PACK = "PROJECT_PACK"
+SPACE_PACK = "SPACE_PACK"
 FUNDS_CONTRACT = "x-yhc-account-funds-contract"
 MIN_RECHARGE_FEN = 100
 MAX_RECHARGE_FEN = 300_000
@@ -52,6 +53,7 @@ DESCRIPTIONS = {
     "PERSONAL": "源和储个人 OEM", "TEAM": "源和储团队 OEM",
     "POINTS": "源和储源力点充值", MONTHLY: "源和储个人 OEM 月费",
     CASH_TOPUP: "源和储账户资金充值", PROJECT_PACK: "源和储云端项目加购一年",
+    SPACE_PACK: "源和储工程记录空间一年",
 }
 OEM_PERSONAL_BONUS_POINTS = 50_000
 ORDER_FIELDS = (
@@ -169,6 +171,15 @@ def project_pack_offers(state):
     return {sku: quote, **({sku + "-RENEW": quote} if renewable else {})}
 
 
+def space_pack_offers(state):
+    """More room for the files of 工程记录 for a year; renewed in the same way."""
+    offer = state and state["offer"]
+    if not offer:
+        return {}
+    sku, quote = f"SPACE-{offer['gb']}", (SPACE_PACK, offer["yearlyPriceFen"], 0)
+    return {sku: quote, **({sku + "-RENEW": quote} if any(not pack["renewed"] for pack in state["packs"]) else {})}
+
+
 def cash_offer(sku):
     match = re.fullmatch(r"CASH-([1-9][0-9]{2,5})", sku)
     if match:
@@ -241,7 +252,7 @@ def term_start(start, end):
 
 class ProductCommerce:
     def __init__(self, billing, settings, provider, *, monthly_enabled=True, alipay=None, funds_enabled=False,
-                 invite_root=None, wechat_wallet_recharge_enabled=False, project_packs=False, virtual=None):
+                 invite_root=None, wechat_wallet_recharge_enabled=False, project_packs=False, space_packs=False, virtual=None):
         self.billing = billing
         self.virtual = virtual
         self.settings = settings
@@ -251,6 +262,7 @@ class ProductCommerce:
         self.prepaid_enabled = funds_enabled or wechat_wallet_recharge_enabled
         self.invite_root = invite_root
         self.project_packs = project_packs
+        self.space_packs = space_packs
 
     def available_offers(self, settings):
         result = offers(settings)
@@ -273,6 +285,12 @@ class ProductCommerce:
             projects, price = (pack["projects"] or 100, pack["price"] or 9900) if pack else (100, 9900)
             prices[f"PROJECTS-{projects}"] = price
             titles[f"PROJECTS-{projects}"] = f"云端项目加购 {projects} 个"
+        if self.space_packs and self.space_can_grow():
+            async with self.billing.connect() as connection:
+                pack = await self.space_state(connection, None)
+            for sku, (_, amount, _) in space_pack_offers(pack).items():
+                prices[sku] = amount
+                titles[sku] = f"工程记录空间 {pack['offer']['gb']} GB"
         result = [{"id": goods(sku, amount)[0], "name": titles.get(sku) or branded(DESCRIPTIONS[sku]), "amountFen": amount}
                   for sku, amount in prices.items()]
         if self.prepaid_enabled:
@@ -284,9 +302,23 @@ class ProductCommerce:
             return None
         return json.loads(await connection.fetchval("SELECT public.cloud_project_pack_state($1)", owner))
 
+    @staticmethod
+    def space_can_grow():
+        """The disk of the server is shared by the whole site and small: more room is sold only when files go to a bucket."""
+        from ..build_records import storage
+        return storage.place_now() != storage.DISK
+
+    async def space_state(self, connection, owner):
+        if not self.space_packs:
+            return None
+        state = json.loads(await connection.fetchval("SELECT public.build_space_state($1)", owner))
+        return state if self.space_can_grow() else {**state, "offer": None}
+
     async def current_offer(self, connection, owner, settings, sku):
         if sku.startswith("PROJECTS-"):
             return project_pack_offers(await self.project_state(connection, owner)).get(sku)
+        if sku.startswith("SPACE-"):
+            return space_pack_offers(await self.space_state(connection, owner)).get(sku)
         return self.available_offers(settings).get(sku)
 
     async def overview(self, owner, *, include_monthly=True, modern=True, web_checkout=True, include_funds=False,
@@ -321,7 +353,7 @@ class ProductCommerce:
                 'FROM public.product_wallet_ledger WHERE user_id=$1 ORDER BY recorded_at DESC LIMIT 20', owner,
             )
             funds = await self.funds_view(connection, owner, settings) if include_funds else None
-            projects = await self.project_state(connection, owner)
+            projects, space = await self.project_state(connection, owner), await self.space_state(connection, owner)
         channels = {
             name: bool(provider) and settings.paymentEnabled and (web_checkout or name == "WECHAT")
             for name, provider in self.providers.items()
@@ -337,10 +369,11 @@ class ProductCommerce:
             "offers": [
                 {"sku": sku, "kind": kind, "amountFen": amount,
                  "points": 0 if kind == MONTHLY and not modern else points}
-                for sku, (kind, amount, points) in {**self.available_offers(settings), **project_pack_offers(projects)}.items()
+                for sku, (kind, amount, points) in {**self.available_offers(settings), **project_pack_offers(projects), **space_pack_offers(space)}.items()
                 if kind != MONTHLY or (include_monthly and (modern or amount == LEGACY_MONTHLY_PRICE_FEN))
             ],
             **({"projects": {key: projects[key] for key in ("limit", "added", "used", "keepDays", "packs")}} if projects else {}),
+            **({"buildSpace": {key: space[key] for key in ("usedBytes", "mostBytes", "addedBytes", "keepDays", "packs")}} if space else {}),
             "grants": [dict(grant) for grant in grants], "ledger": [dict(entry) for entry in ledger],
             "orders": [order_view(row, legacy=not modern) for row in orders],
         }
@@ -1272,6 +1305,8 @@ class ProductCommerce:
             )
         elif kind == PROJECT_PACK:
             await connection.execute("SELECT public.cloud_project_pack_add($1)", identity)
+        elif kind == SPACE_PACK:
+            await connection.execute("SELECT public.build_space_pack_add($1)", identity)
         elif kind != "POINTS" and not await connection.fetchval(
             # An edition with an end was a gift. What is held for good is held once.
             "INSERT INTO public.product_oem_entitlement AS held(organization_id,administrator_id,edition,order_id) "

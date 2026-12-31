@@ -26,11 +26,16 @@ async def deliver_user(connection, sender) -> None:
         await user_messages.deliver(connection, sender)
 
 
+async def remind(connection) -> None:
+    """Days that are watched in the projects. The database does it once a day, whoever asks."""
+    await connection.execute("SELECT public.project_due_remind()")
+
+
 async def round_once(database_url: str, sender) -> None:
     connection = await connect(database_url, timeout=5, command_timeout=30)
     try:
         for step in (lambda: collect_customers(connection), lambda: collect_work(connection), lambda: work_notices.deliver(connection),
-                     lambda: user_messages.collect(connection), lambda: deliver_user(connection, sender)):
+                     lambda: remind(connection), lambda: user_messages.collect(connection), lambda: deliver_user(connection, sender)):
             try:
                 await step()
             except Exception as error:  # One failing part must not stop the others; the next round tries again.

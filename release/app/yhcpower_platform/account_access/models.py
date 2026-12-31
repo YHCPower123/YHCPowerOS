@@ -112,9 +112,32 @@ class AddOn(Strict):
     yearlyPriceFen: Annotated[StrictInt, Field(ge=1, le=10_000_000)]
 
 
+class SpaceMb(Strict):
+    REGISTERED: Annotated[StrictInt, Field(ge=1, le=10_000_000)]
+    OEM: Annotated[StrictInt, Field(ge=1, le=10_000_000)]
+    TEAM_OEM: Annotated[StrictInt, Field(ge=1, le=10_000_000)]
+
+
+class SpaceAddOn(Strict):
+    """More room for files, for every signed-in user, bought for one year at a time."""
+    gb: Annotated[StrictInt, Field(ge=1, le=1000)]
+    yearlyPriceFen: Annotated[StrictInt, Field(ge=1, le=10_000_000)]
+
+
+class BuildFiles(Strict):
+    """The photos and files of 工程记录 on the server. build_space_terms in the database has the same numbers for a rule without them."""
+    fileMb: Annotated[StrictInt, Field(ge=1, le=20)]   # build_records/limits.py
+    spaceMb: SpaceMb
+    addOn: SpaceAddOn
+
+
+BUILD_FILES = {"fileMb": 6, "spaceMb": {REGISTERED: 100, OEM: 1024, TEAM_OEM: 5120}, "addOn": {"gb": 10, "yearlyPriceFen": 9900}}
+
+
 class AccountAccessRule(Strict):
     tiers: TierTerms
     addOn: AddOn = AddOn(projects=100, yearlyPriceFen=9900)  # versions before add-ons existed have none
+    buildFiles: BuildFiles = BuildFiles.model_validate(BUILD_FILES)  # as above
     rules: Annotated[list[AccessRule], Field(min_length=1, max_length=20)]
     modules: dict[str, ModuleRules]
 
@@ -145,6 +168,7 @@ def default_rule() -> dict:
         "tiers": {REGISTERED: {"projects": 10, "keepDays": 15}, OEM: {"projects": 100, "keepDays": None},
                   TEAM_OEM: {"projects": 300, "keepDays": None}},
         "addOn": {"projects": 100, "yearlyPriceFen": 9900},
+        "buildFiles": BUILD_FILES,   # not published by a migration
         "rules": [rule("everyone", "所有人可用", "USE", "USE", "USE", "USE"),
                   rule("signed-in", "登录后可用", "VIEW", "USE", "USE", "USE"),
                   rule("oem", "OEM 用户可用", "VIEW", "VIEW", "USE", "USE"),
