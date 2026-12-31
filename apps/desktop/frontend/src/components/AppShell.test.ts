@@ -13,7 +13,7 @@ describe("approved desktop shell", () => {
     const wrapper = mount(AppShell, { props: { screen: "start", mode: "ai" } });
 
     expect(wrapper.findAll('.approved-rail-nav button[data-screen]').map((item) => item.find('span:last-child').text())).toEqual([
-      "工作台", "项目库", "电价库", "知识库", "产品库", "能碳管理", "项目大厅", "工具库",
+      "工作台", "项目库", "电价库", "知识库", "产品库", "能碳管理", "工具库",
     ]);
     expect(wrapper.find("header.approved-topbar").exists()).toBe(true);
     expect(wrapper.find("aside.approved-context-sidebar").exists()).toBe(true);

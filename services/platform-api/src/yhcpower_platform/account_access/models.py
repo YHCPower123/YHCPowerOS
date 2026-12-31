@@ -36,6 +36,7 @@ MODULES: tuple[Module, ...] = (
     Module("knowledge", "知识库", "资料库"),
     Module("products", "产品库", "资料库"),
     Module("energy-map", "电力地图", "资料库"),
+    Module("project-hall", "项目大厅", "资料库"),
     Module("climate-resource", "气候资源数据", "资料库", display_on_web=True),
     Module("esg-basic-data", "碳排放及ESG基础数据", "资料库", display_on_web=True),
     Module("iot-operations", "能碳管理", "能碳管理", display_on_web=True),
@@ -57,6 +58,8 @@ MODULES: tuple[Module, ...] = (
     Module("proposal-companies", "企业信息及名片管理", "方案与工具", display_on_web=True),
 )
 MODULE_KEYS = tuple(module.key for module in MODULES)
+# Hidden until the owner opens them: the map once it may be shown, the hall while it is a demonstration.
+CLOSED_AT_FIRST = ("energy-map", "project-hall")
 SIMULATIONS = tuple(module.key for module in MODULES if module.key.endswith("-simulation-tool")) + ("coupling-workspace",)
 
 Level = Literal["USE", "VIEW", "HIDE"]
@@ -135,7 +138,7 @@ class AccountAccessRule(Strict):
 
 
 def default_rule() -> dict:
-    """What the clients did before this rule existed; migrations 000147, 000150, 000159 and 000183 publish it."""
+    """What the clients did before this rule existed; migrations 000147, 000150, 000159, 000183 and 000186 publish it."""
     def rule(key, name, *levels):
         return {"key": key, "name": name, "levels": dict(zip(TIERS, levels))}
     return {
@@ -151,6 +154,6 @@ def default_rule() -> dict:
         "modules": {module.key: {
             "desktop": "signed-in" if "desktop" in module.sign_in else "everyone",
             "web": "display" if module.display_on_web else "signed-in" if "web" in module.sign_in else "everyone",
-        } if module.key != "energy-map" else {"desktop": "hidden", "web": "hidden"}   # opened by the owner, once it may be shown
+        } if module.key not in CLOSED_AT_FIRST else {"desktop": "hidden", "web": "hidden"}
             for module in MODULES},
     }

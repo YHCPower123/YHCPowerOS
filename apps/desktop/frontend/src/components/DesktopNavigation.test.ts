@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+import { computed } from "vue";
 import App from "../App.vue";
+import { accountAccessKey } from "../application/accountAccess";
 import AppShell from "./AppShell.vue";
 import { desktopModules } from "../../../../../packages/ui-components/src/desktopModules";
 import { availableNavigation, normalizeOrder, preferenceKey, fontPreferenceKey } from "../app/desktopNavigation";
 
-const shell = () => mount(AppShell, { props: { screen: "start", mode: "ai" } });
+const shell = (provide = {}) => mount(AppShell, { props: { screen: "start", mode: "ai" }, global: { provide } });
+/** An account that the owner has opened the project hall for. */
+const withHall = () => shell({ [accountAccessKey as symbol]: computed(() => ({ revision: 1, tier: "REGISTERED", modules: { "project-hall": "USE" }, need: {}, projects: null })) });
 beforeEach(() => localStorage.clear());
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
@@ -28,9 +32,9 @@ it("keeps default layout, supports pin, hide, reorder, cancel, restart, expert a
   await w.get(".admin-entry").trigger("click");
   expect(w.get("[data-settings-page]").text()).toContain("桌面导航");
   expect(w.find(".approved-global-rail,.approved-context-sidebar,.approved-topbar,.navigation-dialog").exists()).toBe(false);
-  expect(w.findAll("[data-nav-item]")).toHaveLength(7);
+  expect(w.findAll("[data-nav-item]")).toHaveLength(6);
   await w.get('[data-category="regular"]').trigger("click");
-  expect(w.findAll("[data-nav-item]")).toHaveLength(7);
+  expect(w.findAll("[data-nav-item]")).toHaveLength(6);
   await w.get('[data-category="plugins"]').trigger("click");
   expect(w.findAll("[data-nav-item]")).toHaveLength(20);
   await w.get('[data-category="order"]').trigger("click");
@@ -46,7 +50,7 @@ it("keeps default layout, supports pin, hide, reorder, cancel, restart, expert a
   await w.get("[data-return-desktop]").trigger("click");
   await w.setProps({mode:"expert"});
   expect(w.findAll(".approved-global-rail [data-screen]").map(b=>b.attributes("data-screen"))).toEqual(
-    ["start","price-library","library","knowledge","products","iot-operations","project-hall","ai-rules","data-recognition","proposal-companies","account"]);
+    ["start","price-library","library","knowledge","products","iot-operations","ai-rules","data-recognition","proposal-companies","account"]);
   w.unmount();
   const r=shell();
   expect(r.find('[data-screen="tools"]').exists()).toBe(false);
@@ -104,7 +108,7 @@ it("cannot persist a privileged route or change a mode by loading a legacy list"
   localStorage.setItem(preferenceKey,JSON.stringify(["admin","project-ai","export","local","recognition","ai-rules"]));
   const w=shell();
   expect(w.findAll(".approved-global-rail [data-screen]").map(b=>b.attributes("data-screen")))
-    .toEqual(["start","data-recognition","ai-rules","project-hall","account"]);
+    .toEqual(["start","data-recognition","ai-rules","account"]);
   await w.get(".admin-entry").trigger("click");
   expect(w.find('[data-open-nav="admin"]').exists()).toBe(false);
   expect(w.emitted("mode-change")).toBeUndefined();
@@ -195,7 +199,7 @@ it("rolls back the navigation value if persisting the second preference fails",a
 it("ignores fixed entries in old preferences, keeps the remaining order and saves shortcuts only",async()=>{
   const legacy=JSON.stringify({version:1,visible:["price","account","start","tools","account","price-library","library","start"]});
   localStorage.setItem(preferenceKey,legacy);
-  const w=shell();
+  const w=withHall();
   const rail=()=>w.findAll(".approved-global-rail [data-screen]").map(item=>item.attributes("data-screen"));
   expect(rail()).toEqual(["start","price-library","project-hall","tools","library","account"]);
   expect(localStorage.getItem(preferenceKey)).toBe(legacy);
@@ -215,6 +219,19 @@ it("ignores fixed entries in old preferences, keeps the remaining order and save
   w.unmount();
 });
 
+it("shows the project hall only to accounts it is open for, also after an order was saved without it",async()=>{
+  const rail=(w:ReturnType<typeof shell>)=>w.findAll(".approved-global-rail [data-screen]").map(item=>item.attributes("data-screen"));
+  const w=shell();
+  expect(rail(w)).not.toContain("project-hall");
+  await w.get(".admin-entry").trigger("click");
+  expect(w.find('[data-nav-item="project-hall"]').exists()).toBe(false);
+  await w.get('[data-nav-item="price-library"] [data-up]').trigger("click");
+  await w.get("[data-save-nav]").trigger("click");
+  w.unmount();
+  expect(rail(shell())).not.toContain("project-hall");
+  expect(rail(withHall())).toContain("project-hall");
+});
+
 it("always renders workbench and account outside the shortcut scroller, even with no shortcuts",async()=>{
   localStorage.setItem(preferenceKey,JSON.stringify({version:1,visible:[]}));
   const w=shell();
@@ -229,10 +246,10 @@ it("always renders workbench and account outside the shortcut scroller, even wit
   await w.get(".admin-entry").trigger("click");
   expect(w.findAll("[data-nav-item]")).toHaveLength(0);
   await w.get("[data-reset-nav]").trigger("click");
-  expect(w.findAll("[data-nav-item]")).toHaveLength(7);
+  expect(w.findAll("[data-nav-item]")).toHaveLength(6);
   await w.get("[data-save-nav]").trigger("click");
   await w.get("[data-return-desktop]").trigger("click");
-  expect(w.findAll(".approved-rail-shortcuts [data-screen]").map(i=>i.attributes("data-screen"))).toEqual(["library","price-library","knowledge","products","iot-operations","project-hall","tools"]);
+  expect(w.findAll(".approved-rail-shortcuts [data-screen]").map(i=>i.attributes("data-screen"))).toEqual(["library","price-library","knowledge","products","iot-operations","tools"]);
   expect(w.findAll(".approved-account-entry")).toHaveLength(1);
   w.unmount();
 });

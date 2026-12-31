@@ -161,7 +161,9 @@ function save() {
     error.value=checked.problem;return false;
   }
   const writes=checked.writes;
-  if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, hall:true, visible:next })]);
+  // `hall`: the project hall was on offer when this was saved, so its absence is the user's own choice.
+  const hall = itemsById.value.has("project-hall") ? { hall:true } : {};
+  if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, ...hall, visible:next })]);
   if (size.value !== props.size) writes.push([fontPreferenceKey,size.value]);
   const problem=writeAll(writes);
   if(problem){error.value=problem;return false}

@@ -85,6 +85,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'map-sections': page(() => import('./views/MapPrivateView.vue')),
   'map-release': page(() => import('./views/MapReleaseView.vue')),
   'map-contributions': page(() => import('./views/MapLaterView.vue')),
+  hall: page(() => import('./views/ProjectHallView.vue')),
   clients: page(() => import('./views/MultiClientView.vue')),
   'system-update': page(() => import('./views/SystemUpdateView.vue')),
   versions: page(() => import('./views/VersionStatusView.vue')),

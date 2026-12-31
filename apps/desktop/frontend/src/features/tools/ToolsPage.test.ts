@@ -1,6 +1,36 @@
 import { mount } from "@vue/test-utils";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
+import { desktopModules } from "../../../../../../packages/ui-components/src/desktopModules";
+import { chosenCategory, toolCategories } from "../../app/toolCategories";
+import ToolMenu from "./ToolMenu.vue";
 import ToolsPage from "./ToolsPage.vue";
+
+beforeEach(() => { chosenCategory.value = null; });
+
+it("gives every tool exactly one category", () => {
+  const icons = toolCategories.flatMap(category => category.tools.map(tool => tool.icon));
+  expect([...icons].sort()).toEqual([...desktopModules.map(module => module.id), "message"].sort());
+});
+
+it("shows only the tools of the category chosen in the sidebar", async () => {
+  const page = mount(ToolsPage), menu = mount(ToolMenu, { props: { screen: "tools" } });
+  expect(page.findAll("[data-category]")).toHaveLength(6);
+  expect(menu.find("[data-tool-link]").exists()).toBe(false);
+  await menu.get("[data-tool-category=returns]").trigger("click");
+  expect(page.findAll("button[data-tool]").map(card => card.attributes("data-tool"))).toEqual(["finance", "optimization"]);
+  await menu.get("[data-tool-link=finance]").trigger("click");
+  expect(menu.emitted("navigate")).toEqual([["finance-tool"]]);
+  await menu.get("[data-tool-category=all]").trigger("click");
+  expect(page.findAll("[data-category]")).toHaveLength(6);
+});
+
+it("keeps the category of an open tool in view and leads back to the list", async () => {
+  const menu = mount(ToolMenu, { props: { screen: "wind-simulation-tool" } });
+  expect(menu.get("[aria-current=page]").text()).toBe("风电模拟仿真");
+  await menu.get("[data-tool-category=data]").trigger("click");
+  expect(menu.emitted("navigate")).toEqual([["tools"]]);
+  expect(chosenCategory.value).toBe("data");
+});
 
 it("shows tool cards without version numbers and keeps existing tool entry points", async () => {
   const wrapper = mount(ToolsPage);

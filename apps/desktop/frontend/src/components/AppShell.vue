@@ -8,6 +8,8 @@ import DesktopWindowControls from './DesktopWindowControls.vue';
 import './desktopFrame.css';
 import DesktopSettingsPage from "./DesktopSettingsPage.vue";
 import { workbench, availableNavigation, savedOrder, isToolPanel, fontPreferenceKey, type FontSize } from "../app/desktopNavigation";
+import { showsToolMenu } from "../app/toolCategories";
+import ToolMenu from "../features/tools/ToolMenu.vue";
 import WorkspaceSplitter from "./WorkspaceSplitter.vue";
 import PlatformContactDialog from "./PlatformContactDialog.vue";
 import { guardDesktopOnly, guardPreview, isWebEdition, webGuideKey } from "../application/webEdition";
@@ -194,6 +196,7 @@ const label = computed(() => screenLabel(props.screen));
 const sidebarTitle = computed(() => {
   if (energyPage.value) return "园区与项目";
   if (onAssets.value) return "3D资产";
+  if (showsToolMenu(props.screen)) return "工具库";
   return props.screen === 'project-workspace' || props.screen === 'project-ai' ? (props.activeProjectName || '项目测算') : props.screen === "start" ? "AI智能工作台" : props.screen === "price-library" ? "地区列表" : props.mode === "expert" && expertScreens.has(props.screen) ? "项目对话" : label.value;
 });
 const isExpertPage = computed(() => props.mode === "expert" && expertScreens.has(props.screen));
@@ -306,6 +309,7 @@ async function selectPriceCountry(event: Event) {
       <nav v-if="onAssets" class="price-region-list" aria-label="3D资产" data-assets-navigation>
         <button v-for="page in assetPages" :key="page" type="button" :aria-pressed="screen === page" :aria-current="screen === page ? 'page' : undefined" :data-asset-page="page" @click="navigate(page)">{{ screenLabel(page) }}</button>
       </nav>
+      <ToolMenu v-if="showsToolMenu(screen)" :screen="screen" @navigate="navigate" />
       <slot v-if="screen === 'products'" name="product-categories" />
       <slot v-if="screen === 'project-hall'" name="hall-navigation" />
       <slot v-if="screen === 'account'" name="account-navigation" />

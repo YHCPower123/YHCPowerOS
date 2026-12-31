@@ -181,6 +181,11 @@ export const adminMenu: readonly MenuGroup[] = [
     { key: 'map-contributions', role: 'DATA', icon: 'account', text: '审核用户提交的电站、更正和公司资料', section: '更新和管理',
       title: '共建审核', help: ['用户提交的内容先在这里审核，通过后随下一次发布进入地图。'] },
   ] },
+  { key: 'hall', title: '项目大厅管理', icon: 'scene', pages: [
+    { key: 'hall', role: 'OWNER', icon: 'scene', text: '项目大厅给谁看，给演示账号单独打开',
+      title: '项目大厅管理', help: ['项目大厅默认不显示，桌面端和网页端都没有入口。', '给客户演示时，在“演示账号”里找到要用的账号并打开，只有这个账号能看到，可以设到期日。', '“显示范围”决定所有用户能不能看到，和“用户权限与云端项目”里是同一个设置。',
+        '大厅里现在是示例项目，用户还不能发布自己的项目。'] },
+  ] },
   { key: 'clients', title: '多端生成管理', icon: 'product', pages: [
     { key: 'clients', role: 'OWNER', icon: 'product', text: '生成桌面端安装包，生成和上传小程序',
       title: '多端生成管理', help: ['网页端、桌面端和小程序都在这里管理，名称和 LOGO 用“品牌设置”里的。', '桌面端：先在“生成设置”选好安装包带什么，保存后点“生成桌面端”，系统会放入本站的网址、名称和 LOGO。先下载试装，没有问题再发布到下载页。', '安装包不带基础数据时，用户登录后从本站获取。', '发布后，已经装了旧版的用户启动软件时会看到更新公告。', '小程序：按“小程序”一栏里的“上传步骤”做。前期设置只做一次，以后点“上传到微信”，再到微信公众平台设为体验版。'] },
@@ -214,7 +219,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

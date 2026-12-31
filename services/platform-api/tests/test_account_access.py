@@ -52,6 +52,8 @@ def test_migration_publishes_the_same_rule_the_server_describes():
     first["modules"]["project"]["web"] = "signed-in"
     # 000183 adds the map, out of sight until the owner opens it.
     first["modules"]["energy-map"] = {"desktop": "hidden", "web": "hidden"}
+    # 000186 adds the project hall in the same way.
+    first["modules"]["project-hall"] = {"desktop": "hidden", "web": "hidden"}
     assert first | {"addOn": default_rule()["addOn"]} == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, first) == default_rule()
     assert CalculationRuleService.validate(RULE_KEY, default_rule()) == default_rule()
@@ -111,7 +113,7 @@ def test_several_kinds_of_access_give_the_best_of_each_and_a_newer_module_stays_
         assert both["tier"] == "TEAM_OEM" and both["modules"]["optimization-tool"] == both["modules"]["finance-tool"] == "USE"
         assert both["ownProjects"] == {"projects": 300, "keepDays": None}
         single = await service.current(plain, "desktop")
-        assert single["need"] == {"energy-map": None, "optimization-tool": "TEAM_OEM", "finance-tool": "OEM"}
+        assert single["need"] == {"energy-map": None, "project-hall": None, "optimization-tool": "TEAM_OEM", "finance-tool": "OEM"}
         assert single["ownProjects"] == {"projects": 10, "keepDays": 15}
         visitor = await service.current(None, "web")
         assert visitor["tier"] == "VISITOR" and visitor["ownProjects"] is None
@@ -120,6 +122,21 @@ def test_several_kinds_of_access_give_the_best_of_each_and_a_newer_module_stays_
         assert evaluate(content, ["VISITOR"], "web")["modules"]["cable-loss"] == "VIEW"
         empty = await AccountAccessService(InMemoryCalculationRuleRepository(), Held()).current(plain, "desktop")
         assert empty["modules"] == {} and empty["revision"] == 0
+    asyncio.run(run())
+
+
+def test_a_demonstration_account_sees_what_is_hidden_from_everybody_else():
+    async def run():
+        chosen, other = uuid4(), uuid4()
+
+        async def opened(user):
+            return ("project-hall",) if user == chosen else ()
+        service = AccountAccessService(await published(), Held(), opened=opened)
+        for client in ("desktop", "web"):
+            mine = await service.current(chosen, client)
+            assert mine["modules"]["project-hall"] == "USE" and "project-hall" not in mine["need"] and mine["modules"]["energy-map"] == "HIDE"
+            for user in (other, None):
+                assert (await service.current(user, client))["modules"]["project-hall"] == "HIDE"
     asyncio.run(run())
 
 

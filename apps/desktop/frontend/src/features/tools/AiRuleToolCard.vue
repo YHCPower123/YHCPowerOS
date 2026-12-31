@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import ModuleCard from "../../../../../../packages/ui-components/src/ModuleCard.vue";
 import type { AiRuleRelease } from "../../application/aiRules";
 
 const props = defineProps<{
   current?: AiRuleRelease | null | undefined;
-  open?: boolean;
   busy?: boolean | undefined;
   message?: string | undefined;
 }>();
-const emit = defineEmits<{ open: []; check: []; tryQuestion: [question: string] }>();
+const emit = defineEmits<{ check: []; tryQuestion: [question: string] }>();
 
 const trialQuestion = computed(() => {
   const rules = props.current?.config.project ?? [];
@@ -20,10 +18,7 @@ const trialQuestion = computed(() => {
 </script>
 
 <template>
-  <ModuleCard v-if="!open" data-tool="ai-rules" title="AI 问答规则" icon="recognition"
-    description="更新 AI 问答和资料识别的规则"
-    interactive @click="emit('open')" />
-  <section v-else class="ai-rule-detail" aria-labelledby="ai-rule-detail-title">
+  <section class="ai-rule-detail" aria-labelledby="ai-rule-detail-title">
     <h2 id="ai-rule-detail-title">AI 问答规则</h2>
     <p data-ai-rule-current>{{ current ? '已可使用' : '还没有更新，请点“检查更新”' }}</p>
     <p v-if="current?.config.notes.trim()" class="ai-rule-message">{{ current.config.notes }}</p>
