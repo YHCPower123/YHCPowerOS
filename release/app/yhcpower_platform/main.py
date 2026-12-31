@@ -854,6 +854,8 @@ def create_app(
             from .build_records.routes import create_build_mini_router
             app.include_router(create_build_mini_router(database_url, web.mini_account))
         app.include_router(create_team_admin_router(database_url))
+        from .teams.library import create_team_library_router
+        app.include_router(create_team_library_router(database_url, account_service, web))
         from .projects.routes import create_project_router
         app.include_router(create_project_router(database_url, account_service, web))
         from .build_records.routes import create_build_admin_router, create_build_router

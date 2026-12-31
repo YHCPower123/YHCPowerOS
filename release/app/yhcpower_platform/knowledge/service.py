@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from .reading import anchored
 from .models import Excerpt, KnowledgeError
+from ..teams.library import PREFIX
 from .visual_references import VisualReference, visual_references, visual_topic_matches
 
 
@@ -354,7 +355,8 @@ def reader_allows(row, authenticated, *, member=False):
     visibility = row.get("visibility", "LOGIN")
     # The current identity provider verifies sign-in. OEM membership requires
     # a separate verified entitlement before it can unlock any detail.
-    return visibility == "GUEST" or authenticated and (visibility == "LOGIN" or visibility == "MEMBER" and member)
+    # Articles of a team are only ever read for that team (KnowledgeService.articles).
+    return visibility == "GUEST" or authenticated and (visibility == "LOGIN" or visibility in ("MEMBER", "TEAM") and member)
 
 
 def outline(card):
@@ -387,6 +389,15 @@ class KnowledgeService:
         self._home = None
         self._readings = {}
         self.models3d = None
+
+    async def team_of(self, owner):
+        """The team whose own articles the AI may use for this person now, or None."""
+        return await self.repository.team_of(owner) if owner else None
+
+    async def articles(self, team=None):
+        """What is published, and with it the articles of this one team."""
+        published = (await self.repository.publication())["articles"]
+        return published if team is None else [*published, *await self.repository.team_articles(team)]
 
     async def scene_names(self):
         """The 3D scenes the admin shows; None when that cannot be told, and then every scene shows."""
@@ -513,21 +524,20 @@ class KnowledgeService:
         best = max((rank for rank, _ in ranked), default=0)
         return bool(best) and all(not reader_allows(row, True, member=member) for rank, row in ranked if rank == best)
 
-    async def titles_to_choose_from(self, query, aliases, *, member=False):
+    async def titles_to_choose_from(self, query, aliases, *, member=False, team=None):
         """The articles this reader may open, or nothing when a title already answers the question."""
-        publication = await self.repository.publication()
-        eligible = {row["id"]: row for row in publication["articles"]
+        eligible = {row["id"]: row for row in await self.articles(team)
                     if row["ai"] and row["excerpts"] and reader_allows(row, True, member=member)}
         ranked, _ = _ranked_ai_candidates(eligible, query, aliases, body=False)
         if max((rank for rank, _ in ranked), default=0) > _UNSURE_TITLE_RANK:
             return []
         return [{"id": row["id"], "title": row["title"]} for _, row in ranked
-                if (row.get("reader") or {}).get("order") or row.get("visibility") == "MEMBER"]
+                if (row.get("reader") or {}).get("order") or row.get("visibility") in ("MEMBER", "TEAM")]
 
-    async def search_for_ai(self, query, aliases, *, member=False, exact=False, quote_question=None,
+    async def search_for_ai(self, query, aliases, *, member=False, team=None, exact=False, quote_question=None,
                             chosen=(), rephrased=""):
-        publication = await self.repository.publication()
-        eligible = {row["id"]: row for row in publication["articles"]
+        articles = await self.articles(team)
+        eligible = {row["id"]: row for row in articles
                     if row["ai"] and reader_allows(row, True, member=member)}
         # A related turn may locate the article but cannot relax this turn's body constraint.
         body_query = quote_question or query
@@ -537,11 +547,11 @@ class KnowledgeService:
             query_key = compact_search_text(query)
             if explicit:
                 labels = {normalize(label.strip()) for label in explicit}
-                named = [row for row in publication["articles"] if normalize(row["title"].strip()) in labels]
+                named = [row for row in articles if normalize(row["title"].strip()) in labels]
                 if len(labels) != 1 or len(named) != 1:
                     return [], {}
             else:
-                named = [row for row in publication["articles"]
+                named = [row for row in articles
                          if (title := compact_search_text(row["title"])) and title in query_key]
                 names = [compact_search_text(row["title"]) for row in named]
                 named = [row for row, title in zip(named, names)
@@ -571,7 +581,7 @@ class KnowledgeService:
                 })
         references = {
             identifier: {"articleId": identifier, "version": row["version"], "excerptId": row["excerpts"][0]["id"]}
-            for identifier, row in eligible.items() if row["excerpts"] and row.get("visibility") != "MEMBER"
+            for identifier, row in eligible.items() if row["excerpts"] and row.get("visibility") not in ("MEMBER", "TEAM")
         }
         return results, references
 
@@ -612,6 +622,8 @@ class KnowledgeService:
         return images
 
     async def save_article(self, identifier, value, actor):
+        if identifier.upper().startswith(PREFIX):   # These numbers belong to the articles of the teams.
+            raise KnowledgeError("KNOWLEDGE_ID_RESERVED", 422)
         content = value.model_dump(mode="json", exclude={"expectedRevision"})
         if value.reader is None:
             content.pop("reader")

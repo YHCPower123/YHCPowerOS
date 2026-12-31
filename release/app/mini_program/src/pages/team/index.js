@@ -11,7 +11,7 @@ const refused={
   TEAM_NONE:'你现在不在团队里。'
 };
 Page({
-  data:{state:'loading',message:'',team:null,members:[],manages:false,invitedTo:'',share:null,canCreate:false},
+  data:{state:'loading',message:'',team:null,points:null,members:[],manages:false,invitedTo:'',share:null,canCreate:false},
   onLoad(options={}){
     this.invite=/^[A-Za-z0-9-]{8,20}$/.test(options.invite||'')?options.invite:'';
     if(!getApp().miniEntryEnabled)return this.stop('请从“用户管理”进入。');
@@ -39,6 +39,8 @@ Page({
     const team=data.team;
     this.setData({state:'ready',message,canCreate:!!data.canCreate,
       team:team?{name:team.name,role:roles[team.role]||'成员',count:team.members.length+' / '+team.seats,active:!!team.active}:null,
+      // The wallet of the team, and what is left of the own monthly limit; no limit is null.
+      points:team&&data.points?{balance:data.points.balance,left:data.points.left===null?'不限':Math.min(data.points.left,data.points.balance)+' 点'}:null,
       members:team?team.members.map(row=>({id:row.id,name:row.name+(row.me?'（我）':''),role:roles[row.role]||'成员'})):[],
       manages:!!team&&(team.role==='OWNER'||team.role==='ADMIN'),
       invitedTo:!team&&this.invite?(data.invitedTo||''):'',

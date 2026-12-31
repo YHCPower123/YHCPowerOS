@@ -25,6 +25,7 @@ from .ai_rules import RulesFile, create_ai_rules_router
 from .chat_prompt_history import HISTORY_WIRE_BYTES, assemble, budget_grounding, estimate
 from .consumption_billing import metered_ai_route, metering_token, site_visual_quote
 from .knowledge.reading import authorized_references, reader_scope, reference
+from .teams.library import PREFIX
 from .knowledge.service import compact_search_text, exact_quote_request, select_answer_media, system_guide_id
 from .knowledge.visual_references import visual_topic_matches
 from . import bill_reading, site_visual_ai, assistant_intent as intents
@@ -453,6 +454,15 @@ def insufficient(version: int):
 def answer_label(text: str, label: str) -> str:
     marked = re.match(r"^(?:#{1,6}\s*)?" + re.escape(label) + r"(?:\s*[:：]|\s*\n|$)", text.lstrip())
     return text if marked else label + "\n\n" + text
+
+
+def knowledge_label(text: str, citations) -> str:
+    """Says before the answer which library it rests on: the platform's, the one of the reader's team, or both."""
+    own = [row["articleId"].startswith(PREFIX) for row in citations]
+    if not any(own):
+        return answer_label(text, "知识库资料")
+    text = re.sub(r"^(?:#{1,6}\s*)?知识库资料\s*(?:[:：]\s*|\n\s*|$)", "", text.lstrip())
+    return answer_label(text, "来自团队知识库" if all(own) else "来自团队知识库和平台知识库")
 
 
 def knowledge_only_request(message: str) -> bool:
@@ -918,7 +928,8 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         aliases = {rule.articleId: rule.aliases for rule in release.config.knowledge}
         owner, deadline = await reader_scope(knowledge, request, subject) if config.knowledgeEnabled else (None, None)
         exact = exact_quote_request(body.message)
-        options = {"member": bool(deadline), "exact": exact, "quote_question": body.message if exact else None}
+        team = await knowledge.team_of(owner) if deadline else None
+        options = {"member": bool(deadline), "team": team, "exact": exact, "quote_question": body.message if exact else None}
         rows, eligible = await knowledge.search_for_ai(query, aliases, **options) if config.knowledgeEnabled else ([], {})
         # A current recognized topic takes precedence over a previous knowledge turn.
         if config.knowledgeEnabled and not rows and body.relatedQuestion and (body.history is None or contextual_question):
@@ -929,7 +940,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             query, aliases, member=bool(deadline))
         if (config.knowledgeEnabled and not (trial or exact or restricted or previous_question or contextual_question)
                 and asks_for_information(body.message, boundary) and system_guide_id(body.message) is None):
-            titles = await knowledge.titles_to_choose_from(query, aliases, member=bool(deadline))
+            titles = await knowledge.titles_to_choose_from(query, aliases, member=bool(deadline), team=team)
             choice = await choose_articles(request, config, body.message, titles) if titles else None
             if choice:
                 options.update(choice)
@@ -994,7 +1005,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             if current_subject["subject"]["user"]["userId"] != actor or current_owner != owner:
                 return insufficient(release.version)
             current_rows, current_eligible = await knowledge.search_for_ai(
-                query, aliases, **{**options, "member": bool(until)}
+                query, aliases, **{**options, "member": bool(until), "team": await knowledge.team_of(current_owner) if until else None}
             )
             current = collect_citations(current_rows)
             grounding = citations if exact else sources
@@ -1011,7 +1022,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             restricted = any(row["memberOnly"] for row in grounding)
             if exact:
                 text = "\n\n".join(row["text"] for row in citations)
-            return {"kind": "KNOWLEDGE", "text": answer_label(text, "知识库资料"), "citations": citations,
+            return {"kind": "KNOWLEDGE", "text": knowledge_label(text, grounding), "citations": citations,
                     **({"validUntilEpochSeconds": until} if restricted else {}),
                     "references": provenance, "ruleVersion": release.version, **related,
                     **select_answer_media(query, citations, media, visual)}
@@ -1116,8 +1127,9 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         subject = await access.require_platform_subject(request)
         if not store.read().knowledgeEnabled:
             return []
-        _, deadline = await reader_scope(knowledge, request, subject)
-        allowed = await authorized_references(knowledge, body.references, member=bool(deadline))
+        owner, deadline = await reader_scope(knowledge, request, subject)
+        allowed = await authorized_references(knowledge, body.references, member=bool(deadline),
+                                              team=await knowledge.team_of(owner) if deadline else None)
         if body.includeLease:
             return {"references": allowed, "validUntilEpochSeconds": deadline}
         return allowed

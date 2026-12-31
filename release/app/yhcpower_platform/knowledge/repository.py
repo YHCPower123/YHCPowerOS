@@ -6,6 +6,7 @@ from uuid import UUID
 
 import asyncpg
 
+from ..teams.library import TeamArticles, team_to_ask
 from .models import KnowledgeError
 from .wechat_sync import SOURCE_FIELDS, source_digest
 
@@ -21,6 +22,15 @@ WECHAT_SYNC_LOCK = 903_102
 class PostgresKnowledgeRepository:
     def __init__(self, database_url):
         self.database_url = database_url
+        self.teams = TeamArticles()
+
+    async def team_of(self, owner):
+        async with self.connection() as connection:
+            return await team_to_ask(connection, owner)
+
+    async def team_articles(self, team):
+        async with self.connection() as connection:
+            return await self.teams.of(connection, team)
 
     @asynccontextmanager
     async def connection(self):

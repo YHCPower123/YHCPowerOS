@@ -42,13 +42,14 @@ def iso(value):
 
 
 def who(row) -> str:
-    """OWNER: the owner of the project or who manages its team. TEAM: another member. OPEN: deposit received or invited, may quote.
+    """OWNER: the owner of the project or who manages its team. TEAM: another member. OPEN: deposit received or invited, may quote;
+    also whom the owner chose, for good and without the deposit, unless the choice is taken back before signing (the quote is then OPEN again).
     ROLE: holds a role and has confirmed it; sees the project it works on, but may not quote. OTHER: everybody else, also who was only offered a role."""
     if row["own"] or row["team_role"] in ("OWNER", "ADMIN"):
         return "OWNER"
     if row["team_role"]:
         return "TEAM"
-    if row["invited"] or row["held_fen"] >= row["deposit_fen"]:
+    if row["chosen"] or row["invited"] or row["held_fen"] >= row["deposit_fen"]:
         return "OPEN"
     return "ROLE" if row["works"] else "OTHER"
 

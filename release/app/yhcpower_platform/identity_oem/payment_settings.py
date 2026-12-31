@@ -31,6 +31,9 @@ PROMOTION_RATE_SQL = """COALESCE((SELECT promotion_rate_bps FROM public.payment_
 PROMOTION_WAIT_SQL = """COALESCE((SELECT promotion_wait_days FROM public.payment_settings
     WHERE promotion_wait_days IS NOT NULL ORDER BY revision DESC LIMIT 1), 7)"""
 
+TEAM_POINTS_SQL = """COALESCE((SELECT team_points FROM public.payment_settings
+    WHERE team_points IS NOT NULL ORDER BY revision DESC LIMIT 1), 0)"""
+
 
 class PaymentRechargeTier(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
@@ -53,6 +56,8 @@ class PaymentSettingsValues(BaseModel):
     teamOemPriceFen: PositiveInteger = 298_000
     personalOemMonthlyPriceFen: PositiveInteger = 990
     personalOemMonthlyBonusPoints: WelcomeLoginPoints = 8_000
+    # What a new team edition brings for the wallet of the team; 0: nothing, and the pages do not mention it.
+    teamOemTeamPoints: WelcomeLoginPoints = 0
     promotionRateBps: Annotated[int, Field(strict=True, ge=0, le=10_000)] = 3000
     promotionWaitDays: Annotated[int, Field(strict=True, ge=0, le=365)] = 7
 
@@ -86,7 +91,7 @@ class PaymentSettingsRepository(PostgresBillingRepository):
                 f"SELECT revision, settings, {WELCOME_POINTS_SQL} AS welcome_login_points, "
                 f"{REFERRAL_POINTS_SQL} AS referral_reward_points, "
                 f"{MONTHLY_PRICE_SQL} AS monthly_price_fen, {MONTHLY_POINTS_SQL} AS monthly_bonus_points, "
-                f"{PROMOTION_RATE_SQL} AS promotion_rate_bps, {PROMOTION_WAIT_SQL} AS promotion_wait_days "
+                f"{PROMOTION_RATE_SQL} AS promotion_rate_bps, {PROMOTION_WAIT_SQL} AS promotion_wait_days, {TEAM_POINTS_SQL} AS team_points "
                 "FROM public.payment_settings ORDER BY revision DESC LIMIT 1"
             )
         if row is None:
@@ -100,14 +105,15 @@ class PaymentSettingsRepository(PostgresBillingRepository):
             referralRewardPoints=row["referral_reward_points"],
             personalOemMonthlyPriceFen=row["monthly_price_fen"],
             personalOemMonthlyBonusPoints=row["monthly_bonus_points"],
-            promotionRateBps=row["promotion_rate_bps"], promotionWaitDays=row["promotion_wait_days"], **values,
+            promotionRateBps=row["promotion_rate_bps"], promotionWaitDays=row["promotion_wait_days"],
+            teamOemTeamPoints=row["team_points"], **values,
         )
 
     async def update(self, update: PaymentSettingsUpdate, administrator: UUID) -> PaymentSettings | None:
         # Columns keep the JSON payload compatible with older administration services.
         values = update.model_dump(exclude={
             "expectedRevision", "welcomeLoginPoints", "referralRewardPoints", "personalOemMonthlyPriceFen", "personalOemMonthlyBonusPoints",
-            "promotionRateBps", "promotionWaitDays",
+            "promotionRateBps", "promotionWaitDays", "teamOemTeamPoints",
         })
         changed = update.model_dump(include=update.model_fields_set)
         welcome_points = changed.get("welcomeLoginPoints")
@@ -117,15 +123,15 @@ class PaymentSettingsRepository(PostgresBillingRepository):
             row = await connection.fetchrow(
                 f"""INSERT INTO public.payment_settings
                        (revision, settings, updated_by, welcome_login_points, monthly_price_fen, monthly_bonus_points,
-                        promotion_rate_bps, promotion_wait_days, referral_reward_points)
+                        promotion_rate_bps, promotion_wait_days, referral_reward_points, team_points)
                    SELECT $1::integer + 1, $2::jsonb, $3, COALESCE($4, {WELCOME_POINTS_SQL}),
                           COALESCE($5, {MONTHLY_PRICE_SQL}), COALESCE($6, {MONTHLY_POINTS_SQL}),
-                          COALESCE($7, {PROMOTION_RATE_SQL}), COALESCE($8, {PROMOTION_WAIT_SQL}), COALESCE($9, {REFERRAL_POINTS_SQL})
+                          COALESCE($7, {PROMOTION_RATE_SQL}), COALESCE($8, {PROMOTION_WAIT_SQL}), COALESCE($9, {REFERRAL_POINTS_SQL}), COALESCE($10, {TEAM_POINTS_SQL})
                    WHERE $1 = (SELECT max(revision) FROM public.payment_settings)
                    ON CONFLICT DO NOTHING RETURNING revision, welcome_login_points, monthly_price_fen, monthly_bonus_points,
-                                                     promotion_rate_bps, promotion_wait_days, referral_reward_points""",
+                                                     promotion_rate_bps, promotion_wait_days, referral_reward_points, team_points""",
                 update.expectedRevision, json.dumps(values), administrator, welcome_points, monthly_price, monthly_points,
-                changed.get("promotionRateBps"), changed.get("promotionWaitDays"), changed.get("referralRewardPoints"),
+                changed.get("promotionRateBps"), changed.get("promotionWaitDays"), changed.get("referralRewardPoints"), changed.get("teamOemTeamPoints"),
             )
         return self.from_row(row, values) if row is not None else None
 

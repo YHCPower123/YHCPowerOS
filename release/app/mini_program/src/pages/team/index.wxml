@@ -14,6 +14,7 @@
     <block wx:if="{{team}}">
       <view class="big">{{team.name}}</view>
       <view class="facts"><text>我的身份：{{team.role}}</text><text>人数：{{team.count}}</text></view>
+      <view wx:if="{{points}}" class="facts"><text>团队源力点：{{points.balance}} 点</text><text>我本月还能用：{{points.left}}</text></view>
       <view wx:if="{{!team.active}}" class="hint">团队版已到期，成员暂时用不了团队功能。负责人续费后恢复。</view>
       <view class="list"><view wx:for="{{members}}" wx:key="id" class="row"><text>{{item.name}}</text><text class="role">{{item.role}}</text></view></view>
       <block wx:if="{{manages}}">

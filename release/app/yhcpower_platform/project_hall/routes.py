@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 from typing import Annotated, Literal
-from urllib.parse import quote as quoted
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -13,8 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..account_access.routes import signed_in
 from ..build_records import storage
-from ..build_records.limits import MOST_FILE, SITE
-from ..build_records.routes import KINDS as MIMES, decoded, refuse, role_in, room_of, with_connection
+from ..build_records.limits import MOST_FILE
+from ..build_records.routes import KINDS as MIMES, decoded, refuse, role_in, room_for, room_of, send_file, with_connection
 from ..settlement.rules import today
 from ..teams.routes import digest, new_code
 from . import flow, rules
@@ -70,19 +69,6 @@ class CodeBody(Strict):
 
 class FileBody(Strict):
     released: bool
-
-
-async def send_file(row) -> Response:
-    if row is None:
-        refuse(404, "BUILD_FILE_UNKNOWN")
-    if row["content_gone_at"] is not None:
-        refuse(410, "BUILD_FILE_NOT_ON_SERVER")
-    try:
-        data = await storage.fetch(row["place"], row["sha256"])
-    except storage.ContentError:
-        refuse(503, "BUILD_FILE_UNREADABLE")
-    return Response(data, media_type=row["mime"], headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-                    "Content-Disposition": f"{'inline' if row['mime'].startswith('image/') else 'attachment'}; filename*=UTF-8''{quoted(row['name'])}"})
 
 
 async def work_on(connection, row, holder: UUID, body: WorkBody, user: UUID | None, by: str):
@@ -370,17 +356,9 @@ def create_hall_router(url: str, accounts, web, hall) -> APIRouter:
                 if not await connection.fetchval("SELECT 1 FROM public.hall_quote WHERE quote_id=$1 AND listing_id=$2 AND user_id=$3 AND state='OPEN'", quote, listing, user):
                     refuse(404, "PROJECT_HALL_QUOTE_UNKNOWN")
                 room = decoded(await connection.fetchval("SELECT public.build_space_terms($1)", user)) | {"payer": user, "usedBytes": await connection.fetchval("SELECT public.build_space_used($1)", user)}
-            await connection.execute("SELECT pg_advisory_xact_lock(192)")
+            await room_for(connection, room["payer"], len(data), place, sha256)
             if await connection.fetchval("SELECT count(*) FROM public.hall_file WHERE listing_id=$1 AND account_id=$2", listing, room["payer"]) >= MOST_FILES:
                 refuse(409, "PROJECT_HALL_TOO_MANY")
-            if len(data) > room["fileBytes"]:
-                refuse(413, "BUILD_FILE_TOO_LARGE")
-            if await connection.fetchval("SELECT public.build_space_used($1)", room["payer"]) + len(data) > room["mostBytes"]:
-                refuse(409, "BUILD_STORAGE_FULL")
-            if place == storage.DISK:
-                site = await connection.fetchval("SELECT coalesce(sum(bytes),0) FROM (SELECT DISTINCT sha256,bytes FROM public.kept_file WHERE place=$1 AND sha256<>$2 AND content_gone_at IS NULL) kept", place, sha256)
-                if site + len(data) > SITE:
-                    refuse(409, "BUILD_SITE_STORAGE_FULL")
             return room, await connection.fetchval("SELECT clock_timestamp()")
 
         async def keep():

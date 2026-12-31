@@ -113,6 +113,35 @@ def decoded(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
+async def room_for(connection, payer: UUID, size: int, place: str, sha256: str) -> dict:
+    """Refuses a file that whoever pays for the space has no room for. One upload at a time decides about the shared room."""
+    await connection.execute("SELECT pg_advisory_xact_lock(192)")
+    room = decoded(await connection.fetchval("SELECT public.build_space_terms($1)", payer))
+    if size > room["fileBytes"]:
+        refuse(413, "BUILD_FILE_TOO_LARGE")
+    if await connection.fetchval("SELECT public.build_space_used($1)", payer) + size > room["mostBytes"]:
+        refuse(409, "BUILD_STORAGE_FULL")
+    if place == storage.DISK:
+        site = await connection.fetchval("SELECT coalesce(sum(bytes),0) FROM (SELECT DISTINCT sha256,bytes FROM public.kept_file WHERE place=$1 AND sha256<>$2 AND content_gone_at IS NULL) kept", place, sha256)
+        if site + size > SITE:
+            LOG.warning("build records: the room of the whole site is used up")
+            refuse(409, "BUILD_SITE_STORAGE_FULL")
+    return room
+
+
+async def send_file(row) -> Response:
+    if row is None:
+        refuse(404, "BUILD_FILE_UNKNOWN")
+    if row["content_gone_at"] is not None:
+        refuse(410, "BUILD_FILE_NOT_ON_SERVER")
+    try:
+        data = await storage.fetch(row["place"], row["sha256"])
+    except storage.ContentError:
+        refuse(503, "BUILD_FILE_UNREADABLE")
+    return Response(data, media_type=row["mime"], headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+                    "Content-Disposition": f"{'inline' if row['mime'].startswith('image/') else 'attachment'}; filename*=UTF-8''{quote(row['name'])}"})
+
+
 def template_view(row, team: UUID | None = None) -> dict:
     return {"id": str(row["template_id"]), "name": row["name"], "kind": row["kind"], "use": row["use"], "steps": decoded(row["steps"]), "own": row["team_id"] is not None,
             "updatedAt": row["updated_at"].isoformat()}
@@ -369,18 +398,7 @@ def create_build_router(url: str, accounts, web=None, owner=None) -> APIRouter:
             row = await step_of(connection, project, step)
             if row["confirmed_at"] is not None:
                 refuse(409, "BUILD_STEP_CONFIRMED")
-            # One upload at a time decides about the shared room.
-            await connection.execute("SELECT pg_advisory_xact_lock(192)")
-            room = await room_of(connection, project)
-            if len(data) > room["fileBytes"]:
-                refuse(413, "BUILD_FILE_TOO_LARGE")
-            if room["usedBytes"] + len(data) > room["mostBytes"]:
-                refuse(409, "BUILD_STORAGE_FULL")
-            if place == storage.DISK:
-                site = await connection.fetchval("SELECT coalesce(sum(bytes),0) FROM (SELECT DISTINCT sha256,bytes FROM public.kept_file WHERE place=$1 AND sha256<>$2 AND content_gone_at IS NULL) kept", place, sha256)
-                if site + len(data) > SITE:
-                    LOG.warning("build records: the room of the whole site is used up")
-                    refuse(409, "BUILD_SITE_STORAGE_FULL")
+            room = await room_for(connection, (await room_of(connection, project))["payer"], len(data), place, sha256)
             return row, room["keepDays"], await connection.fetchval("SELECT clock_timestamp()")
         # First whether it may be kept, then the content, then the entry: an entry never lacks its content,
         # and nobody waits for the lock while a file travels to the bucket.
