@@ -15,6 +15,8 @@ upload() {
   # shellcheck disable=SC2064
   trap "for pid in \$(cat '$state/pids'); do kill -- -\$pid 2>/dev/null || true; done" EXIT
   while [ ! -e "$state/ok" ]; do
+    # 仓库满了，再试也没有用
+    if grep -qs 'size exceeds limit' "$state"/log-*; then touch "$shim/full"; return 1; fi
     bad=$(wc -l < "$state/bad")
     if [ "$bad" -ge 3 ] && [ "$bad" -ge "$started" ]; then # 还有一条在传就继续等
       # 有人同时在 Gitee 页面点了同步时，这里会被拒绝，但内容已经是新的
@@ -23,7 +25,7 @@ upload() {
     fi
     if [ $((started - bad)) -lt "$lines" ] && [ "$started" -lt 40 ]; then
       # shellcheck disable=SC2016
-      setsid bash -c 'if "$@"; then touch "$0/ok"; else echo >> "$0/bad"; fi' "$state" \
+      setsid bash -c 'log=$0/log-$$; if "$@" > "$log" 2>&1; then touch "$0/ok"; else echo >> "$0/bad"; fi; cat "$log"' "$state" \
         git --exec-path="$shim" -c http.lowSpeedLimit=500 -c "http.lowSpeedTime=${YHC_GITEE_STILL:-300}" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
         push "$target" "$3$1:refs/heads/$2" &
       echo $! >> "$state/pids"
@@ -61,6 +63,14 @@ pieces() {
   sed 's/^^//' "$shim/known" | git rev-list --objects --missing=allow-any --stdin | cut -c1-40 | sort -u > "$shim/has-$branch"
   git rev-list --objects "refs/gitee/$branch" | cut -c1-40 | sort -u | comm -23 - "$shim/has-$branch" |
     git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize)' | awk -v least="${YHC_GITEE_PIECE:-1000000}" '$1 == "blob" && $3 >= least' > "$shim/large-$branch"
+  # 以前几版没传完留下的，这一版用不到，先删掉，免得占地方
+  if [ "$(wc -l < "$shim/large-$branch")" -gt 1 ]; then
+    cp "$shim/old-$branch" "$shim/all-$branch"
+    awk -v name="piece-$branch-" '{print name substr($2, 1, 16)}' "$shim/large-$branch" > "$shim/wanted-$branch"
+    grep -vxFf "$shim/wanted-$branch" "$shim/all-$branch" > "$shim/old-$branch" || true
+    tidy "$branch"
+    grep -xFf "$shim/wanted-$branch" "$shim/all-$branch" > "$shim/old-$branch" || true
+  fi
   # 没有要单独传的，也不碰那边的临时分支：可能是另一个任务正在传的
   [ "$(wc -l < "$shim/large-$branch")" -gt 1 ] || { : > "$shim/old-$branch"; return 0; }
   while read -r _ blob size; do
@@ -77,6 +87,12 @@ pieces() {
   [ "$running" = 0 ] || wait
   [ ! -e "$shim/arrived-$branch" ] || { cut -d' ' -f1 "$shim/arrived-$branch" >> "$shim/known"; cut -d' ' -f2 "$shim/arrived-$branch" >> "$shim/old-$branch"; }
   echo "$branch：$(wc -l < "$shim/large-$branch") 个大文件单独传，这次传成 $(cat "$shim/arrived-$branch" 2>/dev/null | wc -l) 个"
+}
+# 没有地方放时，马上停下来说清楚，不空等
+room() {
+  [ -e "$shim/full" ] || return 0
+  echo "::error::Gitee 仓库超过容量上限，拒绝上传。请仓库主人在 https://gitee.com/yhcpower/YHCPowerOS/settings#git-gc 点「存储库 GC」，等容量降下来后再运行 sync-gitee.yml"
+  exit 1
 }
 # 分支传好了，临时分支就不需要了。删不掉也不要紧，下次再删
 tidy() {
@@ -123,10 +139,12 @@ for branch in "${ready[@]}"; do
   if [ "$branch" = main ]; then force=; else force=+; fi
   cp "$shim/known" "$shim/before"
   case $branch in desktop*) pieces "$branch" ;; esac
+  room
   if ! upload "refs/gitee/$branch" "$branch" "$force"; then
+    room
     cmp -s "$shim/known" "$shim/before" && exit 1
     cp "$shim/before" "$shim/known" # 单独传到的靠不住，就整个传
-    upload "refs/gitee/$branch" "$branch" "$force"
+    upload "refs/gitee/$branch" "$branch" "$force" || { room; exit 1; }
   fi
   case $branch in desktop*) tidy "$branch" ;; esac
 done

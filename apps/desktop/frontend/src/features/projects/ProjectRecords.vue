@@ -3,10 +3,13 @@ import { computed, inject, nextTick, reactive, ref, shallowRef, watch } from 'vu
 import { kindNames } from '../../../../../../packages/ui-components/src/ledger/format';
 import type { ProjectKind } from '../../../../../../packages/ui-components/src/ledger/types';
 import { comesLate, placeOf, projectRecordsKey, recordFault, sizeText, stageTitles, type OpenedStage, type ProjectRecord, type ProjectRecords, type Stage } from '../../application/projectRecords';
+import { hall, hallPortKey, openHallKey, readHall } from '../../application/projectHall';
 import { buildPortKey, daysText, dueKinds } from '../../application/buildRecords';
 import BuildRecord from './BuildRecord.vue';
 import WorkOrders from './WorkOrders.vue';
 import ProjectUpkeep from './ProjectUpkeep.vue';
+import ProjectSale from './ProjectSale.vue';
+import OwnShares from './OwnShares.vue';
 import BuildTemplates from './BuildTemplates.vue';
 import PlaceForm from '../tools/PlaceForm.vue';
 import type { Place } from '../tools/projectPlaces';
@@ -35,7 +38,7 @@ async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', tail = '', body?:
   } finally { if (own === turn) busy.value = false; }
 }
 // Another account: nothing of the one before stays on the page.
-watch(() => port?.value ?? null, () => { turn++; busy.value = false; answer.value = null; form.value = null; asking.value = ''; building.value = null; code.value = null; receiving.value = null; void call('GET'); });
+watch(() => port?.value ?? null, () => { turn++; busy.value = false; answer.value = null; form.value = null; asking.value = ''; building.value = null; investing.value = false; code.value = null; receiving.value = null; void call('GET'); });
 
 const rows = computed(() => {
   const text = words.value.trim().toLowerCase();
@@ -47,15 +50,21 @@ const day = (value: string) => new Date(value).toLocaleDateString('zh-CN');
 const openStage = (row: ProjectRecord, stage: Stage, title: string) => call('POST', `/${row.id}/stages`, { stage }, `「${row.name}」已开通${title}。`);
 
 // 工程记录 of one project, its work orders, one of them, or the templates, in place of the cards.
-const buildPort = inject(buildPortKey, null), building = shallowRef<{ project: ProjectRecord | null; templates: boolean; orders?: boolean; order?: string | undefined; upkeep?: boolean } | null>(null);
+const dueWords = { ...dueKinds, BILL: '电费' }, investing = ref(false);
+const buildPort = inject(buildPortKey, null), building = shallowRef<{ project: ProjectRecord | null; templates: boolean; orders?: boolean; order?: string | undefined; upkeep?: boolean; sale?: boolean } | null>(null);
 function back() {
   const now = building.value!;
   building.value = now.templates && now.project ? { ...now, templates: false } : now.order ? { ...now, order: undefined } : null;
   if (!building.value) void call('GET');   // Beginning the work opens the building stage.
 }
 
+// 进入大厅, for accounts that were let into the hall.
+const hallPort = inject(hallPortKey, null), openHall = inject(openHallKey, null);
+watch(() => hallPort?.value ?? null, now => { if (now && !(hall.overview && hall.epoch === now.epoch)) void readHall(now); }, { immediate: true });
+const inHall = (row: ProjectRecord) => hall.overview?.listings.find(item => item.projectId === row.id && item.state !== 'ENDED' && item.state !== 'WITHDRAWN');
+
 const dues = computed(() => (answer.value?.dues ?? []).flatMap(due => { const project = answer.value!.projects.find(row => row.id === due.project); return project ? [{ ...due, row: project }] : []; }));
-const dueCount = (id: string) => dues.value.filter(due => due.project === id).length, allDues = ref(false);
+const dueCount = (id: string, bill = false) => dues.value.filter(due => due.project === id && (due.kind === 'BILL') === bill).length, allDues = ref(false);
 
 // Giving a project away, receiving one, and taking one out of service. The code is in the answer that made it and nowhere else.
 const code = ref<{ project: string; code: string } | null>(null), receiving = ref<{ code: string; found: ProjectRecords['found'] | undefined } | null>(null), closing = ref({ day: '', reason: '' }), copied = ref(false);
@@ -107,14 +116,16 @@ void call('GET');
 <template>
   <div v-if="building && buildPort" data-project-records data-web-allow>
     <BuildTemplates v-if="building.templates" :key="buildPort.epoch" :port="buildPort" @back="back" />
+    <ProjectSale v-else-if="building.sale" :key="`${buildPort.epoch}:${building.project!.id}:sale`" :project="building.project!" :port="buildPort" @back="back" />
     <ProjectUpkeep v-else-if="building.upkeep" :key="`${buildPort.epoch}:${building.project!.id}:upkeep`" :project="building.project!" :port="buildPort" @back="back" />
     <WorkOrders v-else-if="building.orders && !building.order" :key="`${buildPort.epoch}:${building.project!.id}:orders`" :project="building.project!" :port="buildPort" @back="back" @open="building = { ...building, order: $event }" @templates="building = { ...building, templates: true }" />
     <BuildRecord v-else :key="`${buildPort.epoch}:${building.project!.id}:${building.order ?? ''}`" :order="building.order" :project="building.project!" :port="buildPort" @back="back" @templates="building = { ...building, templates: true }" />
   </div>
+  <div v-else-if="investing && buildPort" data-project-records data-web-allow><OwnShares :key="buildPort.epoch" :port="buildPort" @back="investing = false" /></div>
   <div v-else class="records" data-project-records data-web-allow>
     <header class="library-heading">
       <div><h1>项目档案</h1><p>一个项目一份档案，从规划到投运都记在这里。可以从任一阶段开始，再补前后的阶段。</p></div>
-      <div v-if="answer && !form && !receiving" class="actions"><button type="button" data-record-receive @click="receiving = { code: '', found: undefined }; done = fault = ''">接收项目</button><button v-if="buildPort && answer.team" type="button" data-record-templates @click="building = { project: null, templates: true }">工程模板</button><button type="button" class="library-primary" data-record-new @click="edit(null)">新建项目档案</button></div>
+      <div v-if="answer && !form && !receiving" class="actions"><button type="button" data-record-receive @click="receiving = { code: '', found: undefined }; done = fault = ''">接收项目</button><button v-if="buildPort" type="button" data-record-invested @click="investing = true">我出资的项目</button><button v-if="buildPort && answer.team" type="button" data-record-templates @click="building = { project: null, templates: true }">工程模板</button><button type="button" class="library-primary" data-record-new @click="edit(null)">新建项目档案</button></div>
     </header>
     <div v-if="!port" class="library-guest-access"><p>登录后可以建立项目档案，并查看团队共享的项目。</p><button type="button" class="library-primary" data-record-sign-in @click="emit('signIn')">登录</button></div>
     <p v-else-if="!answer && !fault" role="status">正在读取…</p>
@@ -146,7 +157,7 @@ void call('GET');
 
     <template v-else-if="answer">
       <section v-if="buildPort && dues.length" class="card" data-dues><h2>即将到期 <em class="count">{{ dues.length }}</em></h2>
-        <ul class="dues"><li v-for="due in allDues ? dues : dues.slice(0, 5)" :key="due.id"><button type="button" @click="building = { project: due.row, templates: false, upkeep: true }"><b>{{ dueKinds[due.kind] }}：{{ due.title }}</b><span>{{ due.row.name }}</span><span>{{ due.dueOn }}</span><em class="left" :class="{ over: due.days <= 0 }">{{ daysText(due.days) }}</em></button></li></ul>
+        <ul class="dues"><li v-for="due in allDues ? dues : dues.slice(0, 5)" :key="due.id"><button type="button" @click="building = { project: due.row, templates: false, [due.kind === 'BILL' ? 'sale' : 'upkeep']: true }"><b>{{ dueWords[due.kind] }}：{{ due.title }}</b><span>{{ due.row.name }}</span><span>{{ due.dueOn }}</span><em class="left" :class="{ over: due.days <= 0 }">{{ daysText(due.days) }}</em></button></li></ul>
         <button v-if="dues.length > 5" type="button" class="more" @click="allDues = !allDues">{{ allDues ? '只看前 5 项' : `查看全部 ${dues.length} 项` }}</button></section>
       <div v-if="answer.projects.length" class="project-library-toolbar">
         <div class="project-scope-tabs" role="group" aria-label="查看范围"><button v-for="[key, title] in ([['ALL', '全部'], ['MINE', '我建的'], ['TEAM', '共享给团队的'], ['RETIRED', '已退役']] as const)" v-show="key === 'TEAM' ? answer.team : key !== 'RETIRED' || answer.projects.some(row => row.retiredOn)" :key="key" type="button" :aria-pressed="whose === key" @click="whose = key">{{ title }}</button></div>
@@ -164,7 +175,7 @@ void call('GET');
             <b>{{ i + 1 }} {{ item.title }}</b>
             <span v-if="opened(row, item.key)">{{ day(opened(row, item.key)!.openedAt) }}<em v-if="opened(row, item.key)!.late">后补</em></span>
             <button v-else-if="row.canChange" type="button" :disabled="busy" :aria-label="`开通${item.title}`" @click="asking = `${row.id}:${item.key}`">开通</button><span v-else>未开通</span></li></ol>
-          <div v-if="buildPort" class="actions"><button type="button" data-record-build @click="building = { project: row, templates: false }">工程记录</button><button type="button" data-record-orders @click="building = { project: row, templates: false, orders: true }">运维工单<em v-if="row.openOrders && !row.retiredOn" class="count" :aria-label="`${row.openOrders} 个没有完成`">{{ row.openOrders }}</em></button><button type="button" data-record-upkeep @click="building = { project: row, templates: false, upkeep: true }">设备和到期<em v-if="dueCount(row.id)" class="count" :aria-label="`${dueCount(row.id)} 项即将到期`">{{ dueCount(row.id) }}</em></button></div>
+          <div v-if="buildPort" class="actions"><button v-if="openHall && hall.overview && (inHall(row) || row.canChange && !row.retiredOn)" type="button" data-record-hall @click="inHall(row) ? openHall({ listing: inHall(row)!.id }) : openHall({ project: { id: row.id, name: row.name } })">{{ inHall(row) ? '在大厅里' : '进入大厅' }}</button><button type="button" data-record-build @click="building = { project: row, templates: false }">工程记录</button><button type="button" data-record-orders @click="building = { project: row, templates: false, orders: true }">运维工单<em v-if="row.openOrders && !row.retiredOn" class="count" :aria-label="`${row.openOrders} 个没有完成`">{{ row.openOrders }}</em></button><button type="button" data-record-upkeep @click="building = { project: row, templates: false, upkeep: true }">设备和到期<em v-if="dueCount(row.id)" class="count" :aria-label="`${dueCount(row.id)} 项即将到期`">{{ dueCount(row.id) }}</em></button><button type="button" data-record-sale @click="building = { project: row, templates: false, sale: true }">电费结算<em v-if="dueCount(row.id, true)" class="count" :aria-label="`${dueCount(row.id, true)} 张电费单没有收齐`">{{ dueCount(row.id, true) }}</em></button></div>
           <div v-if="row.mine" class="actions quiet"><template v-if="row.retiredOn"><button type="button" data-reopen @click="ask(`${row.id}:reopen`)">重新启用</button></template>
             <template v-else><button type="button" data-transfer @click="ask(`${row.id}:transfer`)">转让</button><button type="button" data-retire @click="askRetire(row)">退役</button></template>
             <small v-if="row.transferUntil">转让码有效到 {{ day(row.transferUntil) }}</small></div>

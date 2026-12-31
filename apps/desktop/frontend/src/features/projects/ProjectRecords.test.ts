@@ -4,6 +4,7 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import { loadRegions, type Bounds } from '../../../../../../packages/ui-components/src/map/regions';
 import counties from '../../../../../../packages/ui-components/src/map/counties.json';
 import { comesLate, projectRecordsKey, recordFault, regionNear, sizeText, type ProjectRecord, type ProjectRecords as Answer, type RecordsPort } from '../../application/projectRecords';
+import { buildPortKey } from '../../application/buildRecords';
 import ProjectRecords from './ProjectRecords.vue';
 import ProjectLibrary from '../../components/ProjectLibrary.vue';
 
@@ -190,4 +191,17 @@ it('keeps a project that is out of service under its own filter, and opens it ag
   expect(w.find('[data-record=b] [data-stage] button, [data-record=b] [data-transfer]').exists()).toBe(false);
   await w.get('[data-reopen]').trigger('click'); await w.get('[data-reopen-sure]').trigger('click'); await flushPromises();
   expect(port).toHaveBeenLastCalledWith('DELETE', '/b/retired', undefined);
+});
+it('leads from an electricity bill that was not paid in time to 电费结算', async () => {
+  const sale = vi.fn().mockRejectedValue(Error('PROJECT_UNKNOWN')), upkeep = vi.fn();
+  const port = vi.fn<RecordsPort>().mockResolvedValue({ ...answer([record()]), dues: [{ id: 'd', project: 'a', kind: 'BILL', title: '2026年11月电费未收齐', dueOn: '2026-12-20', days: -11 }] });
+  const w = mount(ProjectRecords, { global: { provide: { [projectRecordsKey as symbol]: shallowRef(port), [buildPortKey as symbol]: shallowRef({ epoch: 1, sale, upkeep }) } } });
+  await flushPromises();
+  expect(w.get('[data-dues]').text()).toContain('电费：2026年11月电费未收齐');
+  expect(w.get('[data-record-sale]').find('.count').exists()).toBe(true);
+  expect(w.get('[data-record-upkeep]').find('.count').exists()).toBe(false);
+  await w.get('[data-dues] button').trigger('click');
+  await flushPromises();
+  expect(sale).toHaveBeenCalledWith('a', 'GET', '', undefined);
+  expect(upkeep).not.toHaveBeenCalled();
 });

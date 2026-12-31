@@ -1,7 +1,7 @@
 import type { ModuleIcon } from '../../../../packages/ui-components/src/moduleIcons';
 
 /** The one list of admin pages. The sidebar, the cards, page titles, help texts and staff roles all read it. */
-export type AdminRole = 'DATA' | 'RULES' | 'PRODUCTS' | 'CONTENT' | 'OPERATIONS' | 'CUSTOMERS';
+export type AdminRole = 'DATA' | 'RULES' | 'PRODUCTS' | 'CONTENT' | 'OPERATIONS' | 'CUSTOMERS' | 'FINANCE';
 /** `role`: who besides the owner may open the page; null is everybody, OWNER nobody else. `tools`: the desktop tools that use it. */
 export type MenuPage = Readonly<{ key: string; title: string; help: readonly string[]; role: AdminRole | 'OWNER' | null; icon: ModuleIcon; text: string;
   section?: string; tools?: readonly ModuleIcon[] }>;
@@ -9,7 +9,7 @@ export type MenuPage = Readonly<{ key: string; title: string; help: readonly str
 export const importedPages: ReadonlySet<string> = new Set(['proxy-tariffs', 'grid-prices', 'carbon', 'weather']);
 export type MenuGroup = Readonly<{ key: string; title: string; icon: ModuleIcon; pages: readonly MenuPage[] }>;
 
-export const roleTitles: Readonly<Record<AdminRole, string>> = { DATA: '基础数据', RULES: '测算规则与参数', PRODUCTS: '产品与场景', CONTENT: '方案与知识', OPERATIONS: '用户与运营', CUSTOMERS: '客户跟进' };
+export const roleTitles: Readonly<Record<AdminRole, string>> = { DATA: '基础数据', RULES: '测算规则与参数', PRODUCTS: '产品与场景', CONTENT: '方案与知识', OPERATIONS: '用户与运营', CUSTOMERS: '客户跟进', FINANCE: '财务登记' };
 
 const draftFirst = '修改后先保存草稿，核对无误再发布。发布前，用户看到的还是原来的内容。';
 const oldProjects = '发布后只影响新的测算。已保存的项目保留原来的结果，打开时会提示有新规则可用。';
@@ -190,9 +190,16 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '共建审核', help: ['用户提交的内容先在这里审核，通过后随下一次发布进入地图。'] },
   ] },
   { key: 'hall', title: '项目大厅管理', icon: 'scene', pages: [
-    { key: 'hall', role: 'OWNER', icon: 'scene', text: '打开或关闭项目大厅，给演示账号单独打开',
+    { key: 'hall', role: 'OWNER', icon: 'scene', text: '显示开关、演示账号，居间费怎么分、收款账户和示例项目',
       title: '项目大厅管理', help: ['项目大厅默认关闭，桌面端和网页端都没有入口。在“显示开关”里打开后，固定显示在左侧导航栏，用户可以调顺序，不能隐藏。', '只想给个别客户演示时，不用打开开关，在“演示账号”里找到要用的账号并打开，可以设到期日。', '显示开关和“用户权限与云端项目”里的项目大厅是同一个设置。',
-        '大厅里现在是示例项目，用户还不能发布自己的项目。'] },
+        '打开开关的用户看到的是示例介绍；能发布、报价的真实流程只给“演示账号”里打开的账号。', '“大厅规则”里填角色、比例、技术服务费和收款账户，先保存草稿，再发布。已签约的项目按签约当天的规则，不受后来的修改影响。',
+        '钱都由双方在银行转账，这里只登记，不在线收款。'] },
+    { key: 'hall-projects', role: 'OPERATIONS', icon: 'table', text: '核实业主提交的项目，登记签约和完工，安排各个角色',
+      title: '大厅项目', help: ['业主提交后先在这里核实：看资料、位置和容量对不对，再上架。退回时写明原因，业主改好后可以再提交。', '没交保证金、也没被业主邀请的人，只能看到“地区 + 类型 + 容量”和区县，看不到真实名称、位置、业主和资料。',
+        '业主选定报价后，在这里登记签约，各角色的比例从这天起锁定。', '登记完工要等工程记录里的“并网验收”确认。', '角色的工作确认后，它的份额才能付。'] },
+    { key: 'hall-money', role: 'FINANCE', icon: 'billing', text: '照银行流水登记保证金、居间费到账和付给各角色的钱',
+      title: '到账和付款', help: ['照银行流水登记，每笔填流水号，同一个流水号不能登记两次。这里只登记，不会转账。', '保证金到账够了，对方马上能看到项目的真实资料；退回后又看不到了。', '居间费每登记一次到账，先扣技术服务费，再按签约时锁定的比例分给各角色，写明最晚付款日。',
+        '录错时点“冲销”，会加一笔相反的记录。已经付给角色的钱，要先冲销付款，再冲销到账。'] },
   ] },
   { key: 'settlement', title: '结算中心', icon: 'billing', pages: [
     { key: 'settlement', role: 'OWNER', icon: 'billing', text: '签了商业合同的客户：收费规则、合同和每月的技术服务费账单',
@@ -239,6 +246,9 @@ export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'pa
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);
+
+/** Pages of one role that take effect at once, without the owner. */
+export const roleActs: ReadonlySet<string> = new Set(['hall-projects', 'hall-money']);
 
 export type AdminPerson = Readonly<{ owner: boolean; roles: readonly AdminRole[] }>;
 /** Before the person is known everything shows; the server decides what they may do in any case. */

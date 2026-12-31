@@ -839,6 +839,10 @@ def create_app(
         hall_accounts = DemoAccounts(database_url)
         account_access = AccountAccessService(calculation_rule_repository, PostgresEntitlements(database_url), opened=hall_accounts.modules)
         app.include_router(create_project_hall_admin_router(hall_accounts))
+        from .project_hall.admin import create_hall_admin_router
+        from .project_hall.routes import create_hall_router
+        app.include_router(create_hall_router(database_url, account_service, web, hall_accounts))
+        app.include_router(create_hall_admin_router(database_url))
         app.include_router(create_account_access_router(
             account_access, account_service, access_gate, web, PostgresProjectUsage(database_url)))
         install_account_access(app, account_access, account_service, web)
@@ -893,6 +897,10 @@ def create_app(
         app.include_router(create_residential_book_router(ResidentialBook(
             PostgresBookStore(resolved_settings.database_url.get_secret_value()), catalog_service), access_gate))
     app.include_router(create_catalog_router(catalog_service, delete_gate, access_gate=access_gate))
+    if resolved_settings.database_url is not None:
+        from .power_sale.prices import PublishedPrices
+        from .power_sale.routes import create_power_sale_router
+        app.include_router(create_power_sale_router(resolved_settings.database_url.get_secret_value(), account_service, web, PublishedPrices(catalog_service)))
     if data_import_service is None and resolved_settings.database_url is not None:
         from .data_import.month_range import areas_reader
         from .data_import.proxy_tariff import ProxyTariffMonth

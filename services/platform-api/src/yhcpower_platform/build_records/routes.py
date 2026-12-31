@@ -377,7 +377,7 @@ def create_build_router(url: str, accounts, web=None, owner=None) -> APIRouter:
             if room["usedBytes"] + len(data) > room["mostBytes"]:
                 refuse(409, "BUILD_STORAGE_FULL")
             if place == storage.DISK:
-                site = await connection.fetchval("SELECT coalesce(sum(bytes),0) FROM (SELECT DISTINCT sha256,bytes FROM public.build_file WHERE place=$1 AND sha256<>$2 AND content_gone_at IS NULL) kept", place, sha256)
+                site = await connection.fetchval("SELECT coalesce(sum(bytes),0) FROM (SELECT DISTINCT sha256,bytes FROM public.kept_file WHERE place=$1 AND sha256<>$2 AND content_gone_at IS NULL) kept", place, sha256)
                 if site + len(data) > SITE:
                     LOG.warning("build records: the room of the whole site is used up")
                     refuse(409, "BUILD_SITE_STORAGE_FULL")
@@ -393,7 +393,7 @@ def create_build_router(url: str, accounts, web=None, owner=None) -> APIRouter:
         async def work(connection):
             row, days, _ = await allowed(connection)
             # The same content of an older entry was cleared while this one was on its way: put it back, under the lock.
-            if await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.build_file WHERE place=$1 AND sha256=$2 AND content_gone_at>=$3)", place, sha256, asked):
+            if await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.kept_file WHERE place=$1 AND sha256=$2 AND content_gone_at>=$3)", place, sha256, asked):
                 try:
                     await storage.keep(place, sha256, data)
                 except storage.ContentError:

@@ -4,7 +4,7 @@ import { fetchAdminProfile, type AdminProfile } from './api/adminStaff';
 import AdminPageLoadState from './components/AdminPageLoadState.vue';
 import PageHelp from './components/PageHelp.vue';
 import { chooseTrialIdentity, tryingIdentity } from './lib/trialIdentity';
-import { adminMenu, adminPages, groupKey, importedPages, mayOpen, movedPages, savesDirectly, worksDirectly } from './lib/adminMenu';
+import { adminMenu, adminPages, groupKey, importedPages, mayOpen, movedPages, roleActs, savesDirectly, worksDirectly } from './lib/adminMenu';
 import GroupView from './views/GroupView.vue';
 import { pagePartShell, type PagePart } from './lib/pageParts';
 import { loadSiteName, siteName } from './lib/siteBrand';
@@ -87,6 +87,8 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'map-release': page(() => import('./views/MapReleaseView.vue')),
   'map-contributions': page(() => import('./views/MapLaterView.vue')),
   hall: page(() => import('./views/ProjectHallView.vue')),
+  'hall-projects': page(() => import('./views/HallProjectsView.vue')),
+  'hall-money': page(() => import('./views/HallMoneyView.vue')),
   settlement: page(() => import('./views/SettlementView.vue')),
   teams: page(() => import('./views/TeamsView.vue')),
   'build-templates': page(() => import('./views/BuildTemplatesView.vue')),
@@ -174,7 +176,7 @@ onUnmounted(() => {
         <button v-if="canImport" type="button" class="primary" data-open-import :disabled="blocked" @click="open('imports')">表格导入</button>
         <PageHelp v-if="info" :title="info.title" :help="info.help" />
       </header>
-      <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ onlyCustomers || worksDirectly.has(current) ? '您看到的是自己负责的和还没有负责人的客户' : savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" class="link" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
+      <p v-if="profile && !profile.owner && info" class="identity" role="status">{{ profile.displayName }}，{{ onlyCustomers || worksDirectly.has(current) ? '您看到的是自己负责的和还没有负责人的客户' : roleActs.has(current) ? '您在这一页的操作立即生效，并记入日志' : savesDirectly.has(current) ? '这一页保存后立即生效，由负责人修改，您可以查看' : '您可以修改和试算，发布由负责人操作' }}。<button v-if="tryingIdentity()" type="button" class="link" @click="chooseTrialIdentity('')">结束试用，回到负责人</button></p>
       <main :key="current" class="page-body">
         <GroupView v-if="!info" :pages="groupPages" />
         <component v-else :is="pages[current]!.view" v-bind="pages[current]!.props"

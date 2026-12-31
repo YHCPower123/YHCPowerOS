@@ -3,6 +3,7 @@ import { shallowRef } from 'vue';
 import { expect, it, vi } from 'vitest';
 import type { MapLayer } from '../../../../../../packages/ui-components/src/map/types';
 import { projectRecordsKey, type RecordsPort } from '../../application/projectRecords';
+import { hallPortKey, openHallKey } from '../../application/projectHall';
 import EnergyMapPage from './EnergyMapPage.vue';
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -58,4 +59,22 @@ it('asks a visitor to sign in first and shows no layer', async () => {
   await w.get('[data-build-here]').trigger('click');
   expect(w.emitted('build')).toBeUndefined();
   expect(w.emitted('signIn')).toHaveLength(1);
+});
+
+it('shows a masked listing of the hall in its district only, and a known one where it is', async () => {
+  const open = vi.fn(), row = { kind: 'CI', size: '1 MW', state: 'LISTED', sought: 'EPC', sample: false, regionCode: '320506', region: '江苏省苏州市吴中区' };
+  const points = [{ ...row, id: 'm1', title: '苏州市吴中区 工商业光伏 1 MW', clear: false }, { ...row, id: 'm2', title: '苏州市吴中区 储能 2 MWh', clear: false }, { ...row, id: 'c1', title: '示例车间', clear: true, longitude: 120.61, latitude: 31.21 }];
+  invoke.mockResolvedValue({ version: 1, view: 'BACKBONE', need: null, files: {}, provinces: [] });
+  const w = mount(EnergyMapPage, { props: { epoch: 1 }, global: { provide: { [hallPortKey as symbol]: shallowRef({ epoch: 1, points: async () => ({ points }) }), [openHallKey as symbol]: open } } });
+  await vi.waitFor(() => { if (!w.find('[data-map]').exists()) throw Error('not yet'); }); await flushPromises();
+  const layer = () => (w.getComponent({ name: 'BaseMap' }).props('layers') as MapLayer[]).find(item => item.id === 'hall:all')!;
+  const at = Object.fromEntries(layer().data.features.map(item => [item.properties.id, item.geometry.coordinates as [number, number]]));
+  expect(at.c1).toEqual([120.61, 31.21]);
+  expect(at.m1).not.toEqual(at.m2);
+  w.getComponent({ name: 'BaseMap' }).vm.$emit('pick', { layer: 'hall:all', id: 'm1', at: at.m1 }); await flushPromises();
+  expect(w.get('[data-chosen]').text()).toContain('不是项目的真实位置');
+  await w.get('[data-open-hall]').trigger('click');
+  expect(open).toHaveBeenCalledWith({ listing: 'm1' });
+  await w.get('[data-group=hall] .kind input').setValue(false);
+  expect(layer().hidden).toBe(true);
 });

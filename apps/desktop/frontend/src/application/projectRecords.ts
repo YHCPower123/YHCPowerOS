@@ -16,7 +16,7 @@ export interface ProjectRecord {
   /** Work orders that are not done. */ openOrders?: number;
 }
 /** What is about to end, or has ended, in one of the projects. */
-export interface Due { id: string; project: string; kind: DueKind; title: string; dueOn: string; days: number }
+export interface Due { id: string; project: string; kind: DueKind | 'BILL'; title: string; dueOn: string; days: number }
 /** A project that changed hands; for the one who gave it and the one who got it. */
 export interface Transfer { id: string; project: string; code: string; from: string; to: string; given: boolean; at: string }
 export interface ProjectRecords {
@@ -46,6 +46,7 @@ export const pointOf = (row: Pick<ProjectRecord, 'longitude' | 'latitude'>): Poi
 const faults: Readonly<Record<string, string>> = {
   PROJECT_NO_TEAM: '您现在不在团队里，不能共享给团队。', PROJECT_TOO_MANY: '项目档案已达到 500 个，不能再新建。',
   PROJECT_UNKNOWN: '没有找到这个项目，可能已不再共享给您。请刷新后再看。', PROJECT_STAGE_OPEN: '这个阶段已经开通了，请刷新后再看。',
+  PROJECT_IN_HALL: '项目还在项目大厅里，不能转让或退役。请先在大厅里撤回，或等合作结束。',
   PROJECT_RETIRED: '项目已经退役，只能查看。需要修改时，请项目创建人先重新启用。',
   PROJECT_TRANSFER_UNKNOWN: '转让码不对，或者已经过期、撤回、用过了。请向对方要一个新的。', PROJECT_TRANSFER_SELF: '这是您自己的项目，请把转让码发给接收的人。',
   PROJECT_TRANSFER_NO_ROOM: '您的文件空间不够，放不下这个项目的照片和文件。请先购买空间或清理后再接收，转让码在有效期内仍然可用。',

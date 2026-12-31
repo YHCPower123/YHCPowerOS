@@ -40,6 +40,8 @@ import { models3d } from './infrastructure/models3dBridge';
 import { powerLedgerKey, type LedgerRead } from './features/tools/powerLedgerPort';
 import { buildPortKey, type BuildPort } from './application/buildRecords';
 import { createBuildPort } from './infrastructure/buildRecords';
+import { hall, hallPortKey, openHallKey, type HallPort } from './application/projectHall';
+import { createHallPort } from './infrastructure/projectHall';
 import { projectRecordsKey, type RecordsPort } from './application/projectRecords';
 import type { Place } from './features/tools/projectPlaces';
 import HallMenu from "./features/hall/HallMenu.vue";
@@ -422,6 +424,15 @@ provide(buildPortKey,computed<BuildPort|null>(()=>{
   const {connected,epoch}=productAccountState.value;
   return connected?createBuildPort(epoch):null;
 }));
+// Only where 项目大厅 shows at all; whether the hall itself opens is the server's answer.
+provide(hallPortKey,computed<HallPort|null>(()=>{
+  const {connected,epoch}=productAccountState.value;
+  return connected&&accessTo(accountAccess.value,'project-hall').level==='USE'?createHallPort(epoch):null;
+}));
+provide(openHallKey,({listing='',project=null as {id:string;name:string}|null})=>{
+  Object.assign(hall,{page:project?'own':'market',listing,project});
+  void navigate('project-hall');
+});
 /** 在这里建项目 on 电力地图: the form of 项目档案 opens in 项目库 with the place filled in. */
 const recordPlace=shallowRef<Place|null>(null);
 async function buildProjectAt(place:Place){

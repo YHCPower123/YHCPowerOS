@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { productApi, type AccountPublicRow } from '../api/products';
 import { projectHallApi, type HallGrant } from '../api/projectHall';
+import HallRuleForm from '../components/hall/HallRuleForm.vue';
 import ModuleSwitch from '../components/ModuleSwitch.vue';
 import PageCards from '../components/PageCards.vue';
 import PagePart from '../components/PagePart.vue';
@@ -9,11 +10,12 @@ import { usePageParts, type PagePart as PagePartInfo } from '../lib/pageParts';
 
 /** Who sees 项目大厅: the switch for everybody and single accounts above it. */
 const emit = defineEmits<{ guard: [value: boolean] }>();
-const grants = shallowRef<readonly HallGrant[]>(), shown = ref(''), switching = ref(false);
+const grants = shallowRef<readonly HallGrant[]>(), shown = ref(''), switching = ref(false), ruling = ref(false), ruleState = ref(''), ruleTodo = ref(false);
 const busy = ref(false), error = ref(''), done = ref('');
 const { part, parts, openPart } = usePageParts(computed<PagePartInfo[]>(() => [
   { key: 'switch', title: '显示开关', icon: 'settings', text: '在桌面端和网页端的导航栏里打开或关闭项目大厅', ...shown.value ? { state: shown.value } : {} },
   { key: 'accounts', title: '演示账号', icon: 'account', text: '开关关闭时，只给选定的账号打开，用来给客户演示', ...grants.value ? { state: grants.value.some(row => !row.ended) ? `已打开 ${grants.value.filter(row => !row.ended).length} 个账号` : '还没有打开' } : {} },
+  { key: 'rule', title: '大厅规则', icon: 'finance', text: '角色和分配比例、技术服务费、收款账户，以及示例项目', ...ruleState.value ? { state: ruleState.value, todo: ruleTodo.value } : {} },
 ]));
 
 async function run(work: () => Promise<void>) {
@@ -26,7 +28,7 @@ watch(part, () => { error.value = done.value = ''; });
 
 const search = ref(''), accounts = shallowRef<readonly AccountPublicRow[] | null>(null);
 const editing = ref<{ userId: string; name: string; until: string; note: string } | null>(null);
-watch([switching, editing, busy], () => emit('guard', switching.value || !!editing.value || busy.value));
+watch([switching, ruling, editing, busy], () => emit('guard', switching.value || ruling.value || !!editing.value || busy.value));
 const find = () => run(async () => { accounts.value = (await productApi('CN').accounts({ search: search.value.trim(), status: '', brand: '', offset: 0 })).items; });
 function edit(userId: string, name: string, old = grants.value?.find(row => row.userId === userId)) { editing.value = { userId, name, until: old?.until ?? '', note: old?.note ?? '' }; }
 const give = () => run(async () => {
@@ -43,7 +45,8 @@ const stop = (row: HallGrant) => run(async () => { grants.value = await projectH
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="done" class="notice" role="status">{{ done }}</p>
     <!-- Always there: its card says what is set. -->
-    <ModuleSwitch v-show="part === 'switch'" module="project-hall" name="项目大厅" @guard="switching = $event" @state="shown = $event">点了马上生效。打开后固定显示在左侧导航栏，关闭后没有入口。大厅里现在是示例项目，用户还不能发布自己的项目。</ModuleSwitch>
+    <ModuleSwitch v-show="part === 'switch'" module="project-hall" name="项目大厅" @guard="switching = $event" @state="shown = $event">点了马上生效。打开后固定显示在左侧导航栏，关闭后没有入口。打开后，没有单独开通的用户看到的是示例介绍，不能发布和报价。</ModuleSwitch>
+    <div v-show="part === 'rule'" class="rule-panel"><HallRuleForm @guard="ruling = $event" @state="(text, todo) => { ruleState = text; ruleTodo = todo; }" /></div>
     <PagePart :active="part === 'accounts'">
       <section v-if="!editing" class="card"><h3>查找账号</h3>
         <form class="toolbar-line" @submit.prevent="find"><label>用户名称或账号<input v-model="search" name="account-search" maxlength="120"></label><button class="primary" :disabled="busy">查找</button></form>

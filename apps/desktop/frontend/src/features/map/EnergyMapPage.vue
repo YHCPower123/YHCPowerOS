@@ -9,6 +9,7 @@ import { categoryTitles, features, figureTitles, groups, kindColours, kindTitles
   type Company, type Detail, type MapOverview, type Place, type PrivateEntry, type Province, type Totals } from '../../application/energyMap';
 import { mapSource, readMapSource } from '../../application/mapSource';
 import { pointOf, projectRecordsKey, regionNear, sizeText, stageTitles, type ProjectRecord } from '../../application/projectRecords';
+import { hallPortKey, hallStates, openHallKey, soughtNames, type HallPoint } from '../../application/projectHall';
 import { kindNames } from '../../../../../../packages/ui-components/src/ledger/format';
 import type { Place as Spot } from '../tools/projectPlaces';
 import { membershipKey } from '../../application/membership';
@@ -102,6 +103,7 @@ const layers = computed<MapLayer[]>(() => {
       .map(row => ({ id: String(row.no), colour: row.kind === 'STATION' ? voltageColour(row.kv) : kindColours[row.kind]!, at: row.at }))), { minZoom: key === 'stations' ? 6.4 : near });
   }
   if (recordLayer.value) all.push({ ...recordLayer.value, hidden: off.value.has('RECORD') });
+  if (hallLayer.value) all.push({ ...hallLayer.value, hidden: off.value.has('HALL') });
   if (companyLayer.value) all.push({ ...companyLayer.value, hidden: off.value.has('COMPANY') });
   return all;
 });
@@ -127,6 +129,39 @@ const recordLayer = computed<MapLayer | null>(() => {
   const rows = ready.value ? recordsIn(only.value ? viewed.value : country) : [];
   return rows.length ? { id: 'records:own', kind: 'point', grouped: true, color: recordColour, width: 14, data: features(rows.map(row => ({ id: row.id, colour: '', at: pointOf(row)! }))) } : null;
 });
+
+/** 大厅项目, for accounts that were let in. The server gives a place only for what they may see; a masked one stands in the middle of its district. */
+const hallPort = inject(hallPortKey, null), openHall = inject(openHallKey, null), hallPoints = shallowRef<readonly HallPoint[]>([]), hallColour = '#7a3fc2';
+watch(() => hallPort?.value ?? null, async (port, _, cleanup) => {
+  let current = true;
+  cleanup(() => { current = false; });
+  hallPoints.value = [];
+  if (port) try { const { points } = await port.points(); if (current) hallPoints.value = points; } catch { /* No access, or no answer: the map stays as it is. */ }
+}, { immediate: true });
+const hallAt = computed(() => {
+  const met = new Map<string, number>(), at = new Map<string, Point>();
+  if (ready.value) for (const row of hallPoints.value) {
+    if (row.clear && row.longitude != null && row.latitude != null) { at.set(row.id, [row.longitude, row.latitude]); continue; }
+    const box = counties[row.regionCode] ?? seen(row.regionCode)?.bounds, n = met.get(row.regionCode) ?? 0;
+    if (!box) continue;
+    met.set(row.regionCode, n + 1);
+    // Several in one district stand around its middle, so that each can be chosen.
+    const far = Math.min(.02, (box[2] - box[0]) / 12) * Math.sqrt(n);
+    at.set(row.id, [(box[0] + box[2]) / 2 + far * Math.cos(n * 2.4), (box[1] + box[3]) / 2 + far * .8 * Math.sin(n * 2.4)]);
+  }
+  return at;
+});
+const hallIn = (code: string) => hallPoints.value.filter(row => hallAt.value.has(row.id) && (code === country || isIn(row.regionCode, code)));
+const hallLayer = computed<MapLayer | null>(() => {
+  const rows = hallIn(only.value ? viewed.value : country);
+  return rows.length ? { id: 'hall:all', kind: 'point', grouped: true, color: hallColour, width: 14, data: features(rows.map(row => ({ id: row.id, colour: '', at: hallAt.value.get(row.id)! }))) } : null;
+});
+const hallGroup = computed<MenuGroup>(() => ({ key: 'hall', title: '大厅项目', unit: '个', own: true, rows: [{ key: 'HALL', title: '项目大厅里的项目', colour: hallColour, n: hallIn(viewed.value).length, line: false }] }));
+function showHall(row: HallPoint) {
+  turn++; spot.value = hallAt.value.get(row.id) ?? null;
+  chosen.value = { title: row.title, type: row.sample ? '大厅项目，示例' : '大厅项目', rows: [['地区', row.region], ['类型', kindNames[row.kind]], ['容量', row.size], ['寻求', soughtNames[row.sought]], ['状态', hallStates[row.state]]], hall: row.id,
+    ...(row.clear ? {} : { note: '只显示到所在区县，不是项目的真实位置。' }) };
+}
 function showRecord(row: ProjectRecord) {
   turn++; spot.value = pointOf(row) ?? null;
   chosen.value = { title: row.name, type: '项目档案', rows: ([['编号', row.code], ['类型', kindNames[row.kind]], ['地址', row.place], ['容量', sizeText(row)], ['阶段', stageTitles.filter(item => row.stages.some(own => own.stage === item.key)).map(item => item.title).join('、')]] as [string, string][]).filter(([, value]) => value),
@@ -149,7 +184,7 @@ const marks = computed<Mark[]>(() => [...names.value, ...spot.value && chosen.va
 const names = computed<Mark[]>(() => !ready.value || zoom.value > 6.5 || mapSource.value && !broken.value && overview.value?.view !== 'TOTALS' ? [] : below(country).filter(row => row.center).map(row => ({ id: row.code, code: row.code, at: row.center!,
   name: row.name.replace(/(壮族|回族|维吾尔)?自治区|特别行政区|省|市/, ''), value: overview.value?.view === 'TOTALS' && totals.value[row.code] ? `${sum(totals.value[row.code]!.stations)} 座` : '' })));
 
-type Chosen = { title: string; type: string; rows: [string, string][]; note?: string; link?: string; secret?: readonly PrivateEntry[]; build?: Spot };
+type Chosen = { title: string; type: string; rows: [string, string][]; note?: string; link?: string; secret?: readonly PrivateEntry[]; build?: Spot; hall?: string };
 const chosen = shallowRef<Chosen | null>(null);
 /** Only accounts with a grant have any of this; it is read when a province is opened and never kept. */
 const secrets = shallowRef<{ code: string; entries: readonly PrivateEntry[] }>({ code: '', entries: [] }), secretFault = ref(false);
@@ -188,6 +223,7 @@ function showCompany(row: Company) {
 }
 function pick({ layer, id }: Picked) {
   if (layer === 'records:own') { const row = records.value.find(item => item.id === id); if (row) showRecord(row); }
+  else if (layer === 'hall:all') { const row = hallPoints.value.find(item => item.id === id); if (row) showHall(row); }
   else if (layer === 'companies:all') { const row = companies.value.find(item => item.id === id); if (row) showCompany(row); }
   else if (id.startsWith('b')) { turn++; spot.value = null; chosen.value = { title: `${id.split('-')[1]} kV ${layer.startsWith('grid') ? '主干线路' : '变电站'}`, type: '主干电网', rows: [], note: overview.value?.view === 'FULL' ? '放大后可以查看名称和详情。' : '主干电网不显示名称。' }; }
   else void open(Number(id));
@@ -202,7 +238,8 @@ const found = computed(() => {
   const things = [...provinces.values()].flatMap(row => row.places).filter(row => row.name.includes(text)).slice(0, 8).map((row: Place) => ({ key: String(row.no), title: row.name, type: kindTitles[row.kind]!, act: () => { target.value = row.at as Point; void open(row.no); } }));
   const firms = companies.value.filter(row => row.name.includes(text) || row.products.includes(text)).slice(0, 5).map(row => ({ key: row.id, title: row.name, type: '产业链公司', act: () => { target.value = null; go(pathTo(row.region).filter(part => part.bounds).at(-1)!.code); showCompany(row); } }));
   const own = records.value.filter(row => row.name.includes(text) || row.code.includes(text.toUpperCase())).slice(0, 5).map(row => ({ key: row.id, title: row.name, type: '项目档案', act: () => show(row.id) }));
-  return [...own, ...areas, ...things, ...firms];
+  const offers = hallPoints.value.filter(row => row.title.includes(text)).slice(0, 5).map(row => ({ key: row.id, title: row.title, type: '大厅项目', act: () => show(row.id) }));
+  return [...own, ...offers, ...areas, ...things, ...firms];
 });
 
 /** The figures beside the map: the country, or the province or city in sight. */
@@ -218,7 +255,7 @@ const counts = computed(() => {
 });
 /** The steps of voltage, as they are coloured on the map. */
 const unplaced = computed(() => inCity.value ? provinces.get(provinceCode.value)!.places.filter(row => row.region === provinceCode.value).length : 0);
-const menu = computed<MenuGroup[]>(() => [...recordsPort?.value ? [recordGroup.value] : [], ...groups.flatMap((group): MenuGroup[] => {
+const menu = computed<MenuGroup[]>(() => [...recordsPort?.value ? [recordGroup.value] : [], ...hallPoints.value.length ? [hallGroup.value] : [], ...groups.flatMap((group): MenuGroup[] => {
   const { kinds, stations, lines } = counts.value, isGrid = group.key === 'grid' || group.key === 'stations', unit = group.key === 'grid' ? '条' : group.key === 'stations' ? '座' : group.key === 'companies' ? '家' : '个';
   // A city still has its lines, only nobody counted them; then the steps of the whole province stand without a number.
   const byStep = new Map<string, number>(), from = group.key === 'grid' && inCity.value ? totals.value[provinceCode.value]?.lines ?? {} : group.key === 'grid' ? lines : stations;
@@ -239,6 +276,7 @@ const regionsBelow = computed(() => {
 /** What one line of the menu stands for, one by one. Lines have no names, and a country has too many of everything. */
 function itemsOf(key: string): MenuItem[] | null {
   if (key === 'RECORD') return recordsIn(viewed.value).map(row => ({ id: row.id, title: row.name, note: regionOf(row.regionCode ?? undefined)?.name ?? '' }));
+  if (key === 'HALL') return hallIn(viewed.value).map(row => ({ id: row.id, title: row.title, note: row.sample ? '示例' : hallStates[row.state] }));
   if (key === 'COMPANY') return companies.value.filter(row => isIn(row.region, viewed.value)).map(row => ({ id: row.id, title: row.name, note: seen(row.region)?.name ?? '' }));
   const found = provinces.get(provinceCode.value);
   if (key.startsWith('LINE') || !found) return null;
@@ -248,6 +286,8 @@ function itemsOf(key: string): MenuItem[] | null {
 function show(id: string) {
   const own = records.value.find(row => row.id === id);
   if (own) { target.value = pointOf(own)!; showRecord(own); return; }
+  const offer = hallPoints.value.find(row => row.id === id);
+  if (offer) { target.value = hallAt.value.get(id) ?? null; showHall(offer); return; }
   const firm = companies.value.find(row => row.id === id), place = firm ? undefined : provinces.get(provinceCode.value)?.places.find(row => String(row.no) === id);
   if (firm) { target.value = seen(firm.region)?.bounds ?? null; showCompany(firm); }
   else if (place) { target.value = place.at as Point; void open(place.no); }
@@ -297,7 +337,7 @@ const example = computed(() => regionOf(overview.value?.example)?.name);
             <dl><div v-for="[key, value] in row.rows" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></div></dl>
             <template v-if="row.hours"><div class="hours" role="img" aria-label="24 小时平均电价"><i v-for="(value, hour) in row.hours" :key="hour" :style="{ height: `${Math.max(2, Math.max(0, value) / Math.max(1, ...row.hours) * 100)}%` }" :title="`${hour} 时 ${value} 元/MWh`" /></div><p class="soft scale"><span>0 时</span><span>12 时</span><span>23 时</span></p></template>
             <p class="soft">{{ [row.source, row.asOf].filter(Boolean).join('，') }}</p></section>
-          <p v-if="chosen.link"><a :href="chosen.link" target="_blank" rel="noopener noreferrer">打开官网</a></p><p v-if="chosen.note" class="soft">{{ chosen.note }}</p><button v-if="chosen.build" type="button" class="primary build" data-build-here @click="build(chosen.build)">在这里建项目</button></div>
+          <p v-if="chosen.link"><a :href="chosen.link" target="_blank" rel="noopener noreferrer">打开官网</a></p><p v-if="chosen.note" class="soft">{{ chosen.note }}</p><button v-if="chosen.hall && openHall" type="button" class="primary build" data-open-hall @click="openHall({ listing: chosen.hall })">在项目大厅里查看</button><button v-if="chosen.build" type="button" class="primary build" data-build-here @click="build(chosen.build)">在这里建项目</button></div>
         <p v-if="loading || fault" class="busy" role="status">{{ loading ? '正在加载这个省…' : fault }}</p>
       </div>
       <Teleport v-if="host || !hosted" :to="host ?? undefined" :disabled="!hosted"><EnergyMapMenu v-model:words="words" v-model:only="only" :here="here" :up="regionOf(here.parent)" :below="regionsBelow" :groups="menu" :off="off" :figures="figures" :unplaced="unplaced" :found="found" :secrets="secretGroups" :secret-fault="secretFault" @secret="showSecret" :items-of="itemsOf"

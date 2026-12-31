@@ -74,7 +74,13 @@ TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:in
 # The own projects, in the same way.
 PROJECTS = re.compile(r"(?:GET|POST) /api/v2/account/projects|PUT /api/v2/account/projects/[0-9a-f-]{36}|POST /api/v2/account/projects/[0-9a-f-]{36}/stages"
                       r"|(?:PUT|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/retired|(?:POST|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/transfer|POST /api/v2/account/projects/transfer/(?:look|accept)")
+# 项目大厅, for the accounts that were let in.
+HALL = re.compile(r"GET {b}(?:/map|/listings/{u}(?:/files/{u})?)?|PUT {b}/listings/{u}(?:/(?:files|roles)/{u})?|DELETE {b}/listings/{u}/(?:files|roles|quotes)/{u}"
+                  r"|POST {b}/(?:accept|listings(?:/{u}/(?:submit|withdraw|invite|choose|roles|deposit|quotes|files))?)".format(b="/api/v2/account/hall", u="[0-9a-f-]{36}"))
 # 工程记录 of a project, its files, and the templates.
+SALE = re.compile(r"(?:GET|PUT) {b}/bills/{u}|GET {b}(?:/prices/[0-9]{{4}}-[0-9]{{2}})?|POST {b}/(?:agreements|bills|shares)|POST {b}/bills/{u}/(?:state|receipts(?:/{u}/back)?)|PUT {b}/bills/{u}/invoice"
+                  r"|POST {b}/parties/{u}/(?:code|payouts(?:/{u}/back)?)|DELETE {b}/parties/{u}/link|GET /api/v2/account/project-shares|POST /api/v2/account/project-shares/(?:look|accept)"
+                  .format(b="/api/v2/account/projects/[0-9a-f-]{36}/sale", u="[0-9a-f-]{36}"))
 BUILD = re.compile(r"(?:GET|POST) /api/v2/account/projects/[0-9a-f-]{36}/build|POST /api/v2/account/projects/[0-9a-f-]{36}/build/steps(?:/[0-9a-f-]{36}/files)?"
                    r"|PUT /api/v2/account/projects/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}|(?:GET|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/build/files/[0-9a-f-]{36}"
                    r"|(?:GET|POST) /api/v2/account/build-templates|(?:PUT|DELETE) /api/v2/account/build-templates/[0-9a-f-]{36}"
@@ -184,7 +190,7 @@ class WebLogin:
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
                 or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
-                or TEAM.fullmatch(" ".join(pair)) or PROJECTS.fullmatch(" ".join(pair)) or BUILD.fullmatch(" ".join(pair))
+                or TEAM.fullmatch(" ".join(pair)) or PROJECTS.fullmatch(" ".join(pair)) or BUILD.fullmatch(" ".join(pair)) or SALE.fullmatch(" ".join(pair)) or HALL.fullmatch(" ".join(pair))
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")
                     or re.fullmatch(r"/api/v2/account/wechat-demo/mobile/[a-f0-9]{32}", request.url.path)))

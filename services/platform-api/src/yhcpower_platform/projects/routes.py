@@ -160,6 +160,10 @@ def create_project_router(url: str, accounts, web=None) -> APIRouter:
             refuse(404, "PROJECT_UNKNOWN")
         return row
 
+    async def not_in_hall(connection, project: UUID):
+        if await connection.fetchval("SELECT 1 FROM public.hall_listing WHERE project_id=$1 AND state NOT IN ('DRAFT','ENDED','WITHDRAWN')", project):
+            refuse(409, "PROJECT_IN_HALL")
+
     async def offered(connection, user: UUID, code: str):
         """The project behind a code, held until the end of the call. An offer ends when its project got another owner in the meantime."""
         found = await connection.fetchval("SELECT project_id FROM public.project_transfer WHERE code_sha256=$1", digest(code))
@@ -221,6 +225,7 @@ def create_project_router(url: str, accounts, web=None) -> APIRouter:
         """Out of service: read only from now on. Nothing is deleted, and an open offer ends."""
         async def action(connection, user):
             await owned(connection, user, project)
+            await not_in_hall(connection, project)
             await connection.execute("UPDATE public.platform_project SET retired_on=$2,retired_reason=$3,updated_at=now() WHERE project_id=$1", project, body.retiredOn, body.reason)
             await connection.execute("DELETE FROM public.project_transfer WHERE project_id=$1 AND accepted_at IS NULL", project)
         return await run(request, response, action)
@@ -238,6 +243,7 @@ def create_project_router(url: str, accounts, web=None) -> APIRouter:
         async def action(connection, user):
             if (await owned(connection, user, project))["retired_on"]:
                 refuse(409, "PROJECT_RETIRED")
+            await not_in_hall(connection, project)
             code, until = new_code(), datetime.now(timezone.utc) + timedelta(days=TRANSFER_DAYS)
             await connection.execute("DELETE FROM public.project_transfer WHERE project_id=$1 AND accepted_at IS NULL", project)
             await connection.execute("INSERT INTO public.project_transfer(project_id,code_sha256,from_user,expires_at) VALUES($1,$2,$3,$4)", project, digest(code), user, until)
@@ -267,6 +273,7 @@ def create_project_router(url: str, accounts, web=None) -> APIRouter:
             if await connection.fetchval("SELECT count(*) FROM public.platform_project WHERE owner_user_id=$1", user) >= MOST:
                 refuse(409, "PROJECT_TOO_MANY")
             row, transfer = await offered(connection, user, body.code)
+            await not_in_hall(connection, row["project_id"])
             # The lock of the uploads (build_records/routes.py): nobody fills the room meanwhile.
             await connection.execute("SELECT pg_advisory_xact_lock(192)")
             size = await connection.fetchval("SELECT coalesce(sum(f.bytes),0) FROM public.build_file f JOIN public.build_step s USING(step_id) WHERE s.project_id=$1 AND f.content_gone_at IS NULL", row["project_id"])

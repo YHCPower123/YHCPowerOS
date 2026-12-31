@@ -16,6 +16,8 @@ use tauri::Manager;
 use uuid::Uuid;
 
 const PROJECTS: &str = "/api/v2/account/projects/";
+const SHARES: &str = "/api/v2/account/project-shares";
+const HALL: &str = "/api/v2/account/hall";
 const TEMPLATES: &str = "/api/v2/account/build-templates";
 /// The website decides how large a file may be; this only keeps a wrong answer or a wrong file from filling the memory.
 const MAX_FILE: usize = 20 * 1024 * 1024;
@@ -43,7 +45,16 @@ pub(crate) fn allowed(method: &Method, path: &str, body: Option<&Value>, query: 
             _ => false,
         };
     }
+    if let Some(tail) = path.strip_prefix(SHARES) {
+        return match (method.as_str(), tail) {
+            ("GET", "") => none,
+            ("POST", "/look" | "/accept") => only(&["code"], "code"),
+            _ => false,
+        };
+    }
+    if let Some(tail) = path.strip_prefix(HALL) { return hall(method, tail, &only, none); }
     let Some(tail) = path.strip_prefix(PROJECTS) else { return false };
+    if let Some((project, tail)) = tail.split_once("/sale") { return id(project) && sale(method, tail, &only, none); }
     let device = || only(&["kind", "name", "brand", "model", "serials", "quantity", "deliveredOn", "warrantyUntil", "note"], "name");
     let date = || only(&["kind", "title", "dueOn", "daysBefore"], "dueOn");
     match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
@@ -64,6 +75,50 @@ pub(crate) fn allowed(method: &Method, path: &str, body: Option<&Value>, query: 
         ("PUT", [project, "upkeep", "devices" | "dates", key, "handled"]) => id(project) && id(key) && only(&["handled"], "handled"),
         ("DELETE", [project, "upkeep", "devices" | "dates", key]) => id(project) && id(key) && none,
         ("PUT", [project, "orders", order]) => id(project) && id(order) && only(&["kind", "title", "plannedOn", "assignedTo"], "title"),
+        _ => false,
+    }
+}
+
+/// 电费结算和分配: only written down on the website, no payment.
+fn sale(method: &Method, tail: &str, only: &dyn Fn(&[&str], &str) -> bool, none: bool) -> bool {
+    let money = || only(&["amountFen", "day", "note"], "amountFen");
+    let month = |text: &str| text.len() == 7 && text.bytes().enumerate().all(|(at, byte)| if at == 4 { byte == b'-' } else { byte.is_ascii_digit() });
+    match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
+        ("GET", [""]) => none,
+        ("GET", ["", "prices", of]) => month(of) && none,
+        ("POST", ["", "agreements"]) => only(&["fromDay", "userName", "userContact", "mode", "discounts", "fixedPrice", "savingBps", "priceKey", "surplusPrice", "billDay", "payDays", "account"], "mode"),
+        ("POST", ["", "bills"]) => only(&["month"], "month"),
+        ("GET", ["", "bills", bill]) => id(bill) && none,
+        ("PUT", ["", "bills", bill]) => id(bill) && only(&["kwh", "surplusKwh", "prices"], "prices"),
+        ("POST", ["", "bills", bill, "state"]) => id(bill) && only(&["state", "note"], "state"),
+        ("PUT", ["", "bills", bill, "invoice"]) => id(bill) && only(&["invoiced", "note"], "invoiced"),
+        ("POST", ["", "bills", bill, "receipts"]) => id(bill) && money(),
+        ("POST", ["", "bills", bill, "receipts", receipt, "back"]) => id(bill) && id(receipt) && only(&["note"], "note"),
+        ("POST", ["", "shares"]) => only(&["fromDay", "parties", "deductions"], "parties"),
+        ("POST", ["", "parties", party, "code"]) => id(party) && none,
+        ("DELETE", ["", "parties", party, "link"]) => id(party) && none,
+        ("POST", ["", "parties", party, "payouts"]) => id(party) && money(),
+        ("POST", ["", "parties", party, "payouts", payout, "back"]) => id(party) && id(payout) && only(&["note"], "note"),
+        _ => false,
+    }
+}
+
+/// 项目大厅: only written down on the website, no payment. Files go through add_hall_file and read_hall_file.
+fn hall(method: &Method, tail: &str, only: &dyn Fn(&[&str], &str) -> bool, none: bool) -> bool {
+    const TERMS: [&str; 8] = ["sought", "brokerageFen", "firstBps", "depositFen", "quoteUntil", "note", "noTender", "projectId"];
+    match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
+        ("GET", [""] | ["", "map"]) => none,
+        ("POST", ["", "accept"]) => only(&["code"], "code"),
+        ("POST", ["", "listings"]) => only(&TERMS, "projectId"),
+        ("GET", ["", "listings", key]) => id(key) && none,
+        ("PUT", ["", "listings", key]) => id(key) && only(&TERMS[..7], "noTender"),
+        ("POST", ["", "listings", key, "submit" | "withdraw" | "invite" | "deposit"]) => id(key) && none,
+        ("POST", ["", "listings", key, "choose"]) => id(key) && only(&["quoteId"], "quoteId"),
+        ("POST", ["", "listings", key, "roles"]) => id(key) && only(&["role", "userId"], "role"),
+        ("POST", ["", "listings", key, "quotes"]) => id(key) && only(&["amountFen", "days", "note"], "amountFen"),
+        ("PUT", ["", "listings", key, "roles", holder]) => id(key) && id(holder) && only(&["step", "on"], "step"),
+        ("PUT", ["", "listings", key, "files", file]) => id(key) && id(file) && only(&["released"], "released"),
+        ("DELETE", ["", "listings", key, "files" | "roles" | "quotes", one]) => id(key) && id(one) && none,
         _ => false,
     }
 }
@@ -228,12 +283,44 @@ pub async fn add_build_file(app: tauri::AppHandle, account_epoch: u64, project: 
     }).await
 }
 
-fn add(folder: &Folder, project: &str, step: String, name: String, mime: String, signed: bool, base64: &str) -> Result<Waiting, String> {
-    if !id(&step) || !KINDS.contains(&mime.as_str()) { return Err("BUILD_FILE_KIND".into()); }
+/// A file of the hall is kept here like the others and sent at once; when that fails the page says so and it is chosen again.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn add_hall_file(app: tauri::AppHandle, account_epoch: u64, listing: String, quote: Option<String>, kind: Option<String>, name: String, mime: String, base64: String) -> Result<Value, String> {
+    with_folder(app, account_epoch, listing, move |folder, client, origin, listing| {
+        let bytes = checked(&name, &mime, &base64)?;
+        let part = match (&quote, &kind) {
+            (Some(quote), None) if id(quote) => ("quote", quote.as_str()),
+            (None, Some(kind)) if ["REPORT", "BILL", "PHOTO", "CONTRACT", "OTHER"].contains(&kind.as_str()) => ("kind", kind.as_str()),
+            _ => return Err("ACCOUNT_ENDPOINT_REFUSED".into()),
+        };
+        folder.keep(&portable::digest(&bytes), &bytes)?;
+        let url = reqwest::Url::parse_with_params(&format!("{origin}{HALL}/listings/{listing}/files"), [("name", name.as_str()), part]).map_err(|_| "BUILD_LOCAL_FAILED")?;
+        let answer = exchange(client.post(url).header(reqwest::header::CONTENT_TYPE, &mime).body(bytes), MAX_ANSWER)?;
+        serde_json::from_slice(&answer).map_err(|_| "ACCOUNT_RESPONSE_INVALID".into())
+    }).await
+}
+
+/// One file of a listing. The website is always asked: whoever may no longer see the project does not get it from here either.
+#[tauri::command]
+pub async fn read_hall_file(app: tauri::AppHandle, account_epoch: u64, listing: String, file: String) -> Result<tauri::ipc::Response, String> {
+    if !id(&file) { return Err("ACCOUNT_ENDPOINT_REFUSED".into()); }
+    with_folder(app, account_epoch, listing, move |_, client, origin, listing|
+        exchange(client.get(format!("{origin}{HALL}/listings/{listing}/files/{file}")), MAX_FILE).map(tauri::ipc::Response::new)).await
+}
+
+fn checked(name: &str, mime: &str, base64: &str) -> Result<Vec<u8>, String> {
+    if !KINDS.contains(&mime) { return Err("BUILD_FILE_KIND".into()); }
     if name.trim().is_empty() || name.chars().count() > 120 || name.chars().any(char::is_control) { return Err("BUILD_FILE_NAME".into()); }
     if base64.len() > MAX_FILE.div_ceil(3) * 4 { return Err("BUILD_FILE_TOO_LARGE".into()); }
     let bytes = STANDARD.decode(base64).map_err(|_| "BUILD_LOCAL_FAILED")?;
     if bytes.is_empty() { return Err("BUILD_FILE_EMPTY".into()); }
+    Ok(bytes)
+}
+
+fn add(folder: &Folder, project: &str, step: String, name: String, mime: String, signed: bool, base64: &str) -> Result<Waiting, String> {
+    if !id(&step) { return Err("BUILD_FILE_KIND".into()); }
+    let bytes = checked(&name, &mime, base64)?;
     let item = Waiting { id: Uuid::new_v4().to_string(), project: project.into(), step, name, mime, signed, sha256: portable::digest(&bytes), bytes: bytes.len() as u64 };
     folder.keep(&item.sha256, &bytes)?;
     folder.wait(&item)?;
@@ -310,6 +397,38 @@ mod tests {
         assert!(ask("PUT", &format!("{orders}/{TWO}"), Some(json!({"kind":"CLEAN","title":"清洗","plannedOn":null,"assignedTo":null}))) && !ask("DELETE", &format!("{orders}/{TWO}"), None) && !ask("PUT", &orders, Some(json!({"title":"清洗"}))));
         assert!(!ask("GET", &format!("{base}/files/{TWO}"), None) && !ask("POST", &format!("{base}/steps/{TWO}/files"), Some(json!({}))) && !ask("DELETE", &base, None));
         assert!(!ask("POST", &base, Some(json!({"templateId":ONE,"owner":TWO}))) && !ask("GET", &format!("{PROJECTS}../build"), None) && !ask("GET", "/api/v2/admin/build-templates", None) && !ask("GET", &format!("{TEMPLATES}s"), None));
+    }
+
+    #[test]
+    fn sale_calls_are_exactly_those_of_the_page() {
+        let ask = |method: &str, path: &str, body: Option<Value>| allowed(&Method::from_bytes(method.as_bytes()).unwrap(), path, body.as_ref(), &[]);
+        let sale = format!("{PROJECTS}{ONE}/sale");
+        let (bill, party) = (format!("{sale}/bills/{TWO}"), format!("{sale}/parties/{TWO}"));
+        let money = json!({"amountFen":100,"day":"2026-12-01","note":""});
+        assert!(ask("GET", &sale, None) && ask("GET", &format!("{sale}/prices/2026-11"), None) && ask("GET", &bill, None) && ask("GET", SHARES, None));
+        assert!(ask("POST", &format!("{sale}/agreements"), Some(json!({"mode":"FIXED","fixedPrice":"0.5"}))) && ask("POST", &format!("{sale}/bills"), Some(json!({"month":"2026-11"}))));
+        assert!(ask("PUT", &bill, Some(json!({"kwh":null,"surplusKwh":null,"prices":{}}))) && ask("POST", &format!("{bill}/state"), Some(json!({"state":"ISSUED","note":""}))) && ask("PUT", &format!("{bill}/invoice"), Some(json!({"invoiced":true,"note":""}))));
+        assert!(ask("POST", &format!("{bill}/receipts"), Some(money.clone())) && ask("POST", &format!("{bill}/receipts/{ONE}/back"), Some(json!({"note":""}))) && ask("POST", &format!("{sale}/shares"), Some(json!({"fromDay":"2026-01-01","parties":[],"deductions":[]}))));
+        assert!(ask("POST", &format!("{party}/code"), None) && ask("DELETE", &format!("{party}/link"), None) && ask("POST", &format!("{party}/payouts"), Some(money.clone())) && ask("POST", &format!("{party}/payouts/{ONE}/back"), Some(json!({"note":""}))));
+        assert!(ask("POST", &format!("{SHARES}/look"), Some(json!({"code":"ABCD"}))) && ask("POST", &format!("{SHARES}/accept"), Some(json!({"code":"ABCD"}))));
+        assert!(!ask("DELETE", &sale, None) && !ask("DELETE", &bill, None) && !ask("GET", &format!("{sale}s"), None) && !ask("GET", &format!("{sale}/prices/2026-1x"), None) && !ask("GET", &format!("{SHARES}/look"), None));
+        assert!(!ask("POST", &format!("{bill}/receipts"), Some(json!({"amountFen":1,"owner":TWO}))) && !ask("GET", &format!("{PROJECTS}../sale"), None) && !ask("PUT", &format!("{bill}/receipts/{ONE}"), Some(money)));
+    }
+
+    #[test]
+    fn hall_calls_are_exactly_those_of_the_page() {
+        let ask = |method: &str, tail: &str, body: Option<Value>| allowed(&Method::from_bytes(method.as_bytes()).unwrap(), &format!("{HALL}{tail}"), body.as_ref(), &[]);
+        let one = format!("/listings/{ONE}");
+        assert!(ask("GET", "", None) && ask("GET", "/map", None) && ask("GET", &one, None) && ask("POST", "/accept", Some(json!({"code":"ABCD"}))));
+        assert!(ask("POST", "/listings", Some(json!({"projectId":TWO,"sought":"EPC","noTender":true}))) && ask("PUT", &one, Some(json!({"sought":"EPC","noTender":true}))));
+        for step in ["submit", "withdraw", "invite", "deposit"] { assert!(ask("POST", &format!("{one}/{step}"), None)); }
+        assert!(ask("POST", &format!("{one}/choose"), Some(json!({"quoteId":null}))) && ask("POST", &format!("{one}/roles"), Some(json!({"role":"SURVEY"}))) && ask("POST", &format!("{one}/quotes"), Some(json!({"amountFen":1,"days":1,"note":""}))));
+        assert!(ask("PUT", &format!("{one}/roles/{TWO}"), Some(json!({"step":"DONE","on":true}))) && ask("PUT", &format!("{one}/files/{TWO}"), Some(json!({"released":true}))) && ask("DELETE", &format!("{one}/quotes/{TWO}"), None));
+        // Nothing of the admin, no money, and files have commands of their own.
+        for (method, tail, body) in [("POST", format!("{one}/sign"), None), ("POST", format!("{one}/receipts"), Some(json!({"amountFen":1}))), ("DELETE", one.clone(), None), ("GET", "s".into(), None), ("GET", "/rule".into(), None),
+            ("GET", format!("{one}/files/{TWO}"), None), ("POST", format!("{one}/files"), Some(json!({}))), ("PUT", one.clone(), Some(json!({"noTender":true,"projectId":TWO}))), ("POST", format!("{one}/choose"), Some(json!({"quoteId":null,"by":ONE})))] {
+            assert!(!ask(method, &tail, body), "{method} {tail}");
+        }
     }
 
     #[test]

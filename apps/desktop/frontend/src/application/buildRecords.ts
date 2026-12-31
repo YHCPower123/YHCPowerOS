@@ -1,4 +1,5 @@
 import type { InjectionKey, Ref } from 'vue';
+import type { BillDetail, OwnShares, PriceChoice, ProjectSale } from './projectSale';
 import type { ProjectKind } from '../../../../../packages/ui-components/src/ledger/types';
 
 /** 工程记录 of a project (server: build_records/routes.py): steps with a form, photos and files. */
@@ -56,6 +57,11 @@ export interface BuildPort {
   /** `tail` begins with /; every change answers with everything as it is afterwards. */
   upkeep(project: string, method?: 'GET' | 'POST' | 'PUT' | 'DELETE', tail?: string, body?: Record<string, unknown>): Promise<Upkeep>;
   serials(project: string, device: string): Promise<{ serials: string[] }>;
+  /** 电费结算: every change answers with everything as it is afterwards. */
+  sale(project: string, method?: 'GET' | 'POST' | 'PUT' | 'DELETE', tail?: string, body?: Record<string, unknown>): Promise<ProjectSale>;
+  saleBill(project: string, bill: string): Promise<{ bill: BillDetail }>;
+  salePrices(project: string, month: string): Promise<{ choices: readonly PriceChoice[] }>;
+  ownShares(tail?: '' | '/look' | '/accept', code?: string): Promise<OwnShares>;
   change(project: string, method: 'POST' | 'PUT' | 'DELETE', tail: string, body?: Record<string, unknown>): Promise<BuildRecord>;
   templates(method?: 'GET' | 'POST' | 'PUT' | 'DELETE', id?: string, body?: Record<string, unknown>): Promise<BuildTemplates>;
   add(project: string, step: string, file: NewFile): Promise<BuildRecord>;

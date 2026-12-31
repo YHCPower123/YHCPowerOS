@@ -26,7 +26,7 @@ watch(() => props.here.code, () => { shown.value = 30; });
 const list = computed(() => listed.value && !listed.value.startsWith('secret-') ? props.itemsOf(listed.value) : null);
 function look(key: string) { listed.value = listed.value === key ? '' : key; shown.value = 30; }
 const keys = (group: MenuGroup) => group.rows.map(row => row.key), on = (group: MenuGroup) => group.rows.some(row => !props.off.has(row.key));
-const listable = (key: string) => !key.startsWith('LINE') && (key === 'COMPANY' || key === 'RECORD' || props.detailed && props.here.level !== 'country');
+const listable = (key: string) => !key.startsWith('LINE') && (key === 'COMPANY' || key === 'RECORD' || key === 'HALL' || props.detailed && props.here.level !== 'country');
 const count = (n: number) => n.toLocaleString('zh-CN');
 function choose(row: { act: () => void }) { words.value = ''; row.act(); }
 function openItem(id: string) { picked.value = id; emit('show', id); }

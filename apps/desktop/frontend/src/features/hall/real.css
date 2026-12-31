@@ -1,0 +1,14 @@
+/* The hall itself, on top of projects/sale.css. */
+.pair label, .wide { display: grid; gap: 4px; align-content: start; color: #2b465f; }
+select { width: auto; max-width: 100%; } .pair select { width: 100%; }
+textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; font: inherit; color: #16263a; background: #fff; border: 1px solid #c9dbee; border-radius: 8px; resize: vertical; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cards button.card { width: 100%; height: 100%; align-content: start; font: inherit; color: inherit; text-align: left; cursor: pointer; } .cards button.card:hover { border-color: #245ba7; }
+.cards b { font-size: 1.05rem; overflow-wrap: anywhere; } .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; } .filters > form { display: flex; gap: 8px; margin-left: auto; } .filters form input { width: 13rem; }
+.code { font-size: 1.2rem; letter-spacing: .12em; user-select: all; }
+/* The library's own buttons only exist inside the library. */
+button:not(.card) { min-height: 34px; padding: 0 14px; font: inherit; color: #245ba7; white-space: nowrap; background: #fff; border: 1px solid #c9dbee; border-radius: 8px; cursor: pointer; } button:not(.card, :disabled):hover { background: #eaf3fc; }
+button.library-primary { color: #fff; background: #245ba7; border-color: #245ba7; } button.library-primary:not(:disabled):hover { background: #1d4b8c; } button.danger { color: #fff; background: #b42318; border-color: #b42318; } button:disabled { opacity: .55; cursor: default; }
+.library-heading { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; } .library-heading p { margin-top: 4px; color: #5a6b7f; } h1 { margin: 0; font-size: 1.25rem; }
+th, td { font-size: 14px; }
