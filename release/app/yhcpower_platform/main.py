@@ -830,7 +830,10 @@ def create_app(
         from .account_access.service import AccountAccessService, PostgresEntitlements
         from .account_access.usage import PostgresProjectUsage
         database_url = resolved_settings.database_url.get_secret_value()
-        account_access = AccountAccessService(calculation_rule_repository, PostgresEntitlements(database_url))
+        from .project_hall.demo import DemoAccounts, create_project_hall_admin_router
+        hall_accounts = DemoAccounts(database_url)
+        account_access = AccountAccessService(calculation_rule_repository, PostgresEntitlements(database_url), opened=hall_accounts.modules)
+        app.include_router(create_project_hall_admin_router(hall_accounts))
         app.include_router(create_account_access_router(
             account_access, account_service, access_gate, web, PostgresProjectUsage(database_url)))
         install_account_access(app, account_access, account_service, web)
