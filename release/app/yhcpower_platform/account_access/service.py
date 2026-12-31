@@ -40,8 +40,9 @@ def evaluate(content: dict, tiers: list[str], client: str) -> dict:
 
 class AccountAccessService:
     """Reads the published rule. Without one nothing is restricted, so an older database keeps working."""
-    def __init__(self, repository, entitlements, *, now=time.monotonic, keep_seconds=5):
-        self.repository, self.entitlements = repository, entitlements
+    def __init__(self, repository, entitlements, *, opened=None, now=time.monotonic, keep_seconds=5):
+        """`opened`: modules that single accounts may use whatever the rule says."""
+        self.repository, self.entitlements, self.opened = repository, entitlements, opened
         self.now, self.keep_seconds, self.cached = now, keep_seconds, None
 
     async def rule(self):
@@ -61,10 +62,15 @@ class AccountAccessService:
         row, (tiers, until) = await self.rule(), await self.tiers(owner)
         answer = {"contractVersion": "1.0.0", "client": client, "tier": max(tiers, key=list(TIERS).index),
                   "validUntil": until.isoformat() if until else None}
+        own = await self.opened(owner) if self.opened and owner is not None else ()
         if row is None:
-            return {**answer, "revision": 0, "modules": {}, "need": {}, "projects": None}
+            return {**answer, "revision": 0, "modules": dict.fromkeys(own, "USE"), "need": {}, "projects": None}
         terms = [row["published"]["tiers"][tier] for tier in tiers if tier != VISITOR]
-        return {**answer, "revision": row["publishedRevision"], **evaluate(row["published"], tiers, client),
+        found = evaluate(row["published"], tiers, client)
+        for module in own:
+            found["modules"][module] = "USE"
+            found["need"].pop(module, None)
+        return {**answer, "revision": row["publishedRevision"], **found,
                 "projects": {kind: row["published"]["tiers"][kind] for kind in (REGISTERED, OEM, TEAM_OEM)},
                 "ownProjects": {"projects": max(term["projects"] for term in terms),
                                 "keepDays": None if any(term["keepDays"] is None for term in terms)
