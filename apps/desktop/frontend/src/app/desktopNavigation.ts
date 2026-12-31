@@ -48,17 +48,19 @@ export function normalizeOrder(value: unknown, available: readonly NavEntry[]): 
   return Array.from(ids);
 }
 export function savedOrder(available: readonly NavEntry[]): ScreenId[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(preferenceKey) ?? "null"), order = normalizeOrder(saved, available);
-    // An order saved before the project hall existed says nothing about it: show it once, until the user saves again.
-    if (saved && order.length && !(typeof saved === "object" && "hall" in saved) && !order.includes("project-hall")
-      && available.some(item => item.id === "project-hall")) {
-      const tools = order.indexOf("tools");
-      order.splice(tools < 0 ? order.length : tools, 0, "project-hall");
-    }
-    return order;
-  }
+  try { return normalizeOrder(JSON.parse(localStorage.getItem(preferenceKey) ?? "null"), available); }
   catch { return normalizeOrder(null, available); }
+}
+/** Opened by the owner of the website. While open they always stand in the rail: a user may move them, not hide them. */
+export const fixedEntries: ReadonlySet<ScreenId> = new Set<ScreenId>(["energy-map", "project-hall"]);
+/** The order with every fixed entry that is on offer; one that was not saved stands before the next entry of the default order. */
+export function withFixedEntries(order: readonly ScreenId[], items: readonly NavEntry[]): ScreenId[] {
+  const result = [...order];
+  for (const id of defaultOrder.filter(id => fixedEntries.has(id) && !result.includes(id) && items.some(item => item.id === id))) {
+    const next = defaultOrder.slice(defaultOrder.indexOf(id) + 1).map(later => result.indexOf(later)).find(at => at >= 0);
+    result.splice(next ?? result.length, 0, id);
+  }
+  return result;
 }
 export type ToolPanel = "ai-rules" | "data-recognition" | "proposal-templates" | "proposal-companies";
 export function isToolPanel(id: ScreenId): id is ToolPanel {

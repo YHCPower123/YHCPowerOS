@@ -83,6 +83,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   'map-storage': page(() => import('./views/MapItemsView.vue'), { contents: ['STORAGE'], figures: ['STORAGE_HOME_KWH'] }),
   'map-companies': page(() => import('./views/MapCompaniesView.vue')),
   'map-sections': page(() => import('./views/MapPrivateView.vue')),
+  'map-switch': page(() => import('./views/MapSwitchView.vue')),
   'map-release': page(() => import('./views/MapReleaseView.vue')),
   'map-contributions': page(() => import('./views/MapLaterView.vue')),
   hall: page(() => import('./views/ProjectHallView.vue')),

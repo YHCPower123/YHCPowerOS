@@ -175,15 +175,17 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '产业链公司', help: ['新能源产业链上的公司，在地图上只显示到区县。', '对照国家企业信用信息公示系统和公司官网核对后，勾选“资料已核对”。没有核对的公司不会给用户看。', '电话只填公司公开的，不要填写个人手机号。公司要求撤下时，关闭“在地图上显示”，再发布。', '只写事实和来源，不评分，也不评价信用。'] },
     { key: 'map-sections', role: 'OWNER', icon: 'coupling', text: '节点电价、断面和主变容量，只给您逐个开通的账号看', section: '地图内容',
       title: '内部资料', help: ['这里的资料不进地图，也不随“发布地图”发出。没有开通的账号看不到，也不会知道有这些内容，OEM 和团队版也一样。', '在“开通账号”里查找用户，选择能看哪几类，可以设到期日。对方重新打开电力地图后，在左侧栏选一个省就能看到。', '只有负责人能打开这一页。', '断面和主变容量属于电力设施的数据，请先问清主管部门能不能保存，再导入。不需要时可以按类别全部删除。'] },
+    { key: 'map-switch', role: 'OWNER', icon: 'settings', text: '在桌面端和网页端打开或关闭电力地图', section: '更新和管理',
+      title: '显示开关', help: ['电力地图默认关闭。打开后固定显示在左侧导航栏，用户可以调顺序，不能隐藏。桌面端和网页端分开设置。', '关闭后没有入口，已经导入和发布的地图、内部资料和开通的账号都保留。', '这里和“用户权限与云端项目”里的电力地图是同一个设置。打开以后各类用户能看到多少，在“数据更新和展示范围”里设置。', '对外开放前，要先完成地图审核。'] },
     { key: 'map-release', role: 'DATA', icon: 'release', text: '导入和核对数据，发布地图，设置各类用户能看多少', section: '更新和管理', tools: ['energy-map'],
       title: '数据更新和展示范围', help: ['先导入表格或数据包，核对新增、变化和可能重复的内容，再导入，最后由负责人发布。发布前，用户看到的还是原来的地图。', '地图按省分开，用户看到哪里才下载哪里。发布后只有变化的省需要重新下载。',
-        '各类用户能不能打开地图，在“账号管理”的“用户权限与云端项目”里设置；打开以后能看到多少，在这里的“展示范围”设置。', '对外开放前，要先完成地图审核。'] },
+        '各类用户能不能打开地图，由负责人在“显示开关”里设置；打开以后能看到多少，在这里的“展示范围”设置。', '对外开放前，要先完成地图审核。'] },
     { key: 'map-contributions', role: 'DATA', icon: 'account', text: '审核用户提交的电站、更正和公司资料', section: '更新和管理',
       title: '共建审核', help: ['用户提交的内容先在这里审核，通过后随下一次发布进入地图。'] },
   ] },
   { key: 'hall', title: '项目大厅管理', icon: 'scene', pages: [
-    { key: 'hall', role: 'OWNER', icon: 'scene', text: '项目大厅给谁看，给演示账号单独打开',
-      title: '项目大厅管理', help: ['项目大厅默认不显示，桌面端和网页端都没有入口。', '给客户演示时，在“演示账号”里找到要用的账号并打开，只有这个账号能看到，可以设到期日。', '“显示范围”决定所有用户能不能看到，和“用户权限与云端项目”里是同一个设置。',
+    { key: 'hall', role: 'OWNER', icon: 'scene', text: '打开或关闭项目大厅，给演示账号单独打开',
+      title: '项目大厅管理', help: ['项目大厅默认关闭，桌面端和网页端都没有入口。在“显示开关”里打开后，固定显示在左侧导航栏，用户可以调顺序，不能隐藏。', '只想给个别客户演示时，不用打开开关，在“演示账号”里找到要用的账号并打开，可以设到期日。', '显示开关和“用户权限与云端项目”里的项目大厅是同一个设置。',
         '大厅里现在是示例项目，用户还不能发布自己的项目。'] },
   ] },
   { key: 'clients', title: '多端生成管理', icon: 'product', pages: [
@@ -219,7 +221,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

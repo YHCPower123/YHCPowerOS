@@ -16,7 +16,7 @@ import type { ScreenId } from "../app/screen";
 import { guardPreview, isWebEdition, webGuideKey } from "../application/webEdition";
 import WebPreviewNotice from "./WebPreviewNotice.vue";
 import { accessNotice, accessTo, accountAccessKey, missingAccess } from "../application/accountAccess";
-import { defaultOrder, normalizeOrder, preferenceKey, fontPreferenceKey, type FontSize, type NavEntry } from "../app/desktopNavigation";
+import { defaultOrder, fixedEntries, normalizeOrder, preferenceKey, fontPreferenceKey, type FontSize, type NavEntry } from "../app/desktopNavigation";
 
 const props = defineProps<{
   items: readonly NavEntry[];
@@ -161,9 +161,7 @@ function save() {
     error.value=checked.problem;return false;
   }
   const writes=checked.writes;
-  // `hall`: the project hall was on offer when this was saved, so its absence is the user's own choice.
-  const hall = itemsById.value.has("project-hall") ? { hall:true } : {};
-  if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, ...hall, visible:next })]);
+  if (navDirty.value) writes.push([preferenceKey, JSON.stringify({ version:1, visible:next })]);
   if (size.value !== props.size) writes.push([fontPreferenceKey,size.value]);
   const problem=writeAll(writes);
   if(problem){error.value=problem;return false}
@@ -271,7 +269,7 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
               </div>
               <button v-else type="button" class="jump" :data-open-nav="item.id" :aria-label="'打开'+item.label" @click="leave(item.id)">打开</button>
               <label class="switch">
-                <input type="checkbox" :aria-label="'在左栏显示'+item.label" :checked="order.includes(item.id)" @change="toggle(item.id)" />
+                <input type="checkbox" :aria-label="'在左栏显示'+item.label" :checked="order.includes(item.id)" :disabled="fixedEntries.has(item.id)" :title="fixedEntries.has(item.id)?'固定显示，只能调整顺序':undefined" @change="toggle(item.id)" />
               </label>
             </div>
           </div>
@@ -343,7 +341,7 @@ onUnmounted(() => window.removeEventListener("beforeunload",beforeExit));
 .switch input::before { content:""; display:block; width:14px; height:14px; background:white; border-radius:50%; }
 .switch input:checked { background:#146cc0; }
 .switch input:checked::before { transform:translateX(16px); }
-.switch input:disabled { cursor:not-allowed; }
+.switch input:disabled { cursor:not-allowed; opacity:.55; }
 .actions { border-top:1px solid #d9e2ec; }
 .actions .reset { margin-right:auto; padding-inline:2px; }
 .actions span { color:#55728d; }

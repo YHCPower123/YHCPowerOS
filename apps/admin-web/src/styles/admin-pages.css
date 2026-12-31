@@ -104,7 +104,7 @@ h1, h2, p { margin-top: 0; }
 .filter-fields > .end { display: flex; flex-wrap: wrap; gap: .6rem; margin-left: auto; }
 .chip-list { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
 .page-body .chip-list button { min-height: 32px; padding: .2rem .65rem; color: #526d80; font-size: var(--yhc-text-hint); white-space: nowrap; background: var(--yhc-surface); border: 1px solid var(--yhc-line); }
-.page-body .chip-list button:hover:not(:disabled) { background: var(--yhc-selected-soft); }
+.page-body .chip-list button:not([aria-pressed="true"]):hover:not(:disabled) { background: var(--yhc-selected-soft); }
 .page-body .chip-list button.muted { color: var(--yhc-text-muted); background: var(--yhc-surface-muted, #f1f4f7); }
 .page-body .chip-list button[aria-pressed=true] { color: #fff; background: var(--yhc-blue-700); border-color: var(--yhc-blue-700); }
 .page-body .chip-list select { min-height: 32px; max-width: 100%; padding: .2rem .5rem; font-size: var(--yhc-text-hint); }

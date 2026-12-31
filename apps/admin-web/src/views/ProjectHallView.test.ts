@@ -29,7 +29,7 @@ beforeEach(() => {
 async function open(part: string) {
   const w = mount(ProjectHallView);
   await flushPromises();
-  expect(w.text()).toContain('桌面端：不显示，网页端：不显示');
+  expect(w.text()).toContain('桌面端已关闭，网页端已关闭');
   await w.get(`[data-part=${part}]`).trigger('click');
   await flushPromises();
   return w;
@@ -47,16 +47,30 @@ it('opens the hall for one account and closes it again', async () => {
   expect(w.find('[data-granted]').exists()).toBe(false);
 });
 
-it('changes only the hall in the shared rule, and never sends out the draft of somebody else', async () => {
-  const w = await open('range');
-  await w.get('[name=web]').setValue('everyone');
+it('turns the hall on and off for one client, at once, and never sends out the draft of somebody else', async () => {
+  const w = await open('switch'), press = async (to: string) => { await w.get(`[data-switch=desktop] [data-value=${to}]`).trigger('click'); await flushPromises(); };
   state = { ...state, draft: rule('hidden') };
-  await w.get('[data-range]').trigger('submit'); await flushPromises();
+  await press('open');
   expect(w.get('[role=alert]').text()).toContain('还没发布的修改');
   expect(sent).toEqual([]);
   state = { ...state, draft: null };
-  await w.get('[data-range]').trigger('submit'); await flushPromises();
+  await press('open');
   expect(sent.map(([method]) => method)).toEqual(['PUT', 'POST']);
-  expect((sent[0]![2] as { content: ReturnType<typeof rule> }).content.modules).toEqual({ knowledge: { desktop: 'everyone', web: 'everyone' }, 'project-hall': { desktop: 'hidden', web: 'everyone' } });
-  expect(w.get('[role=status]').text()).toContain('已保存');
+  expect((sent[0]![2] as { content: ReturnType<typeof rule> }).content.modules).toEqual({ knowledge: { desktop: 'everyone', web: 'everyone' }, 'project-hall': { desktop: 'everyone', web: 'hidden' } });
+  expect(w.get('[role=status]').text()).toContain('已打开，桌面端');
+  expect(w.findAll('[name=who-desktop] option').map(row => row.text())).toEqual(['所有人可用']);
+  await press('closed');
+  expect(w.get('[role=status]').text()).toContain('已关闭');
+  expect(w.find('[name=who-desktop]').exists()).toBe(false);
+  expect(sent).toHaveLength(4);
+});
+
+it('can close a module even when no rule hides any more', async () => {
+  state = { ...state, published: { ...rule('everyone'), rules: rule('everyone').rules.slice(0, 1) } };
+  const w = mount(ProjectHallView);
+  await flushPromises();
+  await w.get('[data-switch=desktop] [data-value=closed]').trigger('click'); await flushPromises();
+  const content = (sent[0]![2] as { content: ReturnType<typeof rule> }).content;
+  expect(content.modules['project-hall']).toEqual({ desktop: 'closed', web: 'everyone' });
+  expect(content.rules[1]).toMatchObject({ key: 'closed', levels: levels('HIDE') });
 });

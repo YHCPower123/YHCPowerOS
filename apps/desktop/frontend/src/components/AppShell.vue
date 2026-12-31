@@ -7,7 +7,7 @@ import { useDesktopFrame, useGlobalRail } from './desktopFrame';
 import DesktopWindowControls from './DesktopWindowControls.vue';
 import './desktopFrame.css';
 import DesktopSettingsPage from "./DesktopSettingsPage.vue";
-import { workbench, availableNavigation, savedOrder, isToolPanel, fontPreferenceKey, type FontSize } from "../app/desktopNavigation";
+import { workbench, availableNavigation, savedOrder, withFixedEntries, isToolPanel, fontPreferenceKey, type FontSize } from "../app/desktopNavigation";
 import { showsToolMenu } from "../app/toolCategories";
 import ToolMenu from "../features/tools/ToolMenu.vue";
 import WorkspaceSplitter from "./WorkspaceSplitter.vue";
@@ -94,7 +94,7 @@ async function returnToDesktop(target?: ScreenId) {
   else settingsButton.value?.focus({preventScroll:true});
 }
 const shownDestinations = computed(() => destinations.filter(item => toolEntry(access.value, item.id) !== null));
-const railItems = computed(() => navOrder.value.flatMap(id => shownDestinations.value.filter(item => item.id === id)));
+const railItems = computed(() => withFixedEntries(navOrder.value, shownDestinations.value).flatMap(id => shownDestinations.value.filter(item => item.id === id)));
 function isCurrent(id: ScreenId) {
   if (id === "start") return inWorkbench.value;
   if (id === "tools" && isToolPanel(props.screen) && !navOrder.value.includes(props.screen)) return true;
@@ -103,7 +103,7 @@ function isCurrent(id: ScreenId) {
 }
 /** 3D资产 is one tool with three pages. */
 /** A page without an entry is not a choice in the settings either, and must not count as a change there. */
-const shownOrder = computed(() => navOrder.value.filter(id => shownDestinations.value.some(item => item.id === id)));
+const shownOrder = computed(() => withFixedEntries(navOrder.value, shownDestinations.value).filter(id => shownDestinations.value.some(item => item.id === id)));
 const onAssets = computed(() => assetScreens.includes(props.screen));
 const assetPages = computed(() => shownAssets(access.value));
 const parkSidebar = shallowRef<HTMLElement | null>(null);

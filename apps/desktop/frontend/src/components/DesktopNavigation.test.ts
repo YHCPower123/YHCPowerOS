@@ -9,7 +9,7 @@ import { availableNavigation, normalizeOrder, preferenceKey, fontPreferenceKey }
 
 const shell = (provide = {}) => mount(AppShell, { props: { screen: "start", mode: "ai" }, global: { provide } });
 /** An account that the owner has opened the project hall for. */
-const withHall = () => shell({ [accountAccessKey as symbol]: computed(() => ({ revision: 1, tier: "REGISTERED", modules: { "project-hall": "USE" }, need: {}, projects: null })) });
+const withHall = (more = {}) => shell({ [accountAccessKey as symbol]: computed(() => ({ revision: 1, tier: "REGISTERED", modules: { "project-hall": "USE", ...more }, need: {}, projects: null })) });
 beforeEach(() => localStorage.clear());
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
@@ -210,12 +210,12 @@ it("ignores fixed entries in old preferences, keeps the remaining order and save
     expect(w.find('[data-nav-item="start"],[data-nav-item="account"]').exists()).toBe(false);
   }
   expect(w.findAll("[data-nav-item]").map(item=>item.attributes("data-nav-item"))).toEqual(["price-library","project-hall","tools","library"]);
-  await w.get('[data-nav-item="project-hall"] input').setValue(false);
+  expect(w.get('[data-nav-item="project-hall"] input').attributes("disabled")).toBeDefined();
   await w.get('[data-nav-item="price-library"] [data-down]').trigger("click");
   await w.get("[data-save-nav]").trigger("click");
-  expect(JSON.parse(localStorage.getItem(preferenceKey)!)).toEqual({version:1,hall:true,visible:["tools","price-library","library"]});
+  expect(JSON.parse(localStorage.getItem(preferenceKey)!)).toEqual({version:1,visible:["project-hall","price-library","tools","library"]});
   await w.get("[data-return-desktop]").trigger("click");
-  expect(rail()).toEqual(["start","tools","price-library","library","account"]);
+  expect(rail()).toEqual(["start","project-hall","price-library","tools","library","account"]);
   w.unmount();
 });
 
@@ -230,6 +230,10 @@ it("shows the project hall only to accounts it is open for, also after an order 
   w.unmount();
   expect(rail(shell())).not.toContain("project-hall");
   expect(rail(withHall())).toContain("project-hall");
+  localStorage.setItem(preferenceKey,JSON.stringify({version:1,visible:["tools","library"]}));
+  expect(rail(withHall({"energy-map":"USE"}))).toEqual(["start","energy-map","project-hall","tools","library","account"]);
+  localStorage.setItem(preferenceKey,JSON.stringify({version:1,visible:[]}));
+  expect(rail(withHall())).toEqual(["start","project-hall","account"]);
 });
 
 it("always renders workbench and account outside the shortcut scroller, even with no shortcuts",async()=>{
