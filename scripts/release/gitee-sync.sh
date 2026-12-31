@@ -91,6 +91,9 @@ pieces() {
 # 没有地方放时，马上停下来说清楚，不空等
 room() {
   [ -e "$shim/full" ] || return 0
+  # 单独传的临时分支全部删掉，腾地方时才清得掉；满了的时候别的任务也传不成，不会碍着谁
+  git ls-remote "$target" 'refs/heads/piece-*' 2>/dev/null | cut -d/ -f3 > "$shim/old-all" || true
+  tidy all
   echo "::error::Gitee 仓库超过容量上限，拒绝上传。请仓库主人在 https://gitee.com/yhcpower/YHCPowerOS/settings#git-gc 点「存储库 GC」，等容量降下来后再运行 sync-gitee.yml"
   exit 1
 }
