@@ -23,7 +23,7 @@ const cards = computed(() => (props.request?.team ? ['team'] as const : ['monthl
   return {
     id, offer, name: accountEditions[id].name, price: yuan(offer?.amountFen ?? accountEditions[id].amountFen),
     term: { monthly: '每月，手动续费', personal: '一次付费，长期使用', team: '起，可再选增配服务' }[id],
-    points: [...editionHighlights(id, access.value?.projects),
+    points: [...editionHighlights(id, access.value?.projects, offer?.teamPoints),
       ...(id === 'monthly' ? [`每次付款赠送 ${(offer?.points ?? accountEditions.monthly.points).toLocaleString('zh-CN')} 源力点`] : [])],
   };
 }));

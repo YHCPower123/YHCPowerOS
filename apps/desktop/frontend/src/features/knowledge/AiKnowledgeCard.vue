@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import type { AiCitation, HomeAiAnswer } from "../../application/homeConversation";
 import { knowledgeBrandText, knowledgeSourceTitle } from "../../application/knowledgeBrand";
 import { knowledgeReaderImage, type KnowledgeVisualReference } from "../../../../../../packages/domain/src/platformKnowledge";
+import { isTeamArticle, teamCategory } from "../../infrastructure/teamLibrary";
 import KnowledgeMarkdown from "./KnowledgeMarkdown.vue";
 import NativeKnowledgeImage from "./NativeKnowledgeImage.vue";
 import ScenePicture from '../assets3d/ScenePicture.vue';
@@ -49,7 +50,7 @@ function follow(id: string) {
         <div v-if="references.length" class="knowledge-answer-sources" aria-label="参考知识">
           <div v-for="group in references" :key="group.citation.articleId + ':' + group.citation.version" class="knowledge-answer-source">
             <div class="knowledge-source-heading">
-              <h3>{{ knowledgeBrandText(group.citation.title, brandName, group.citation.articleId) }}</h3>
+              <h3>{{ knowledgeBrandText(group.citation.title, brandName, group.citation.articleId) }} <small v-if="isTeamArticle(group.citation.articleId)" class="knowledge-team-mark" data-team-source>{{ teamCategory.label }}</small></h3>
               <button type="button" @click="emit('openReference', group.citation)">查看原文</button>
             </div>
             <details class="knowledge-answer-point">
@@ -96,6 +97,7 @@ function follow(id: string) {
 .knowledge-answer-source { padding-top: 10px; }
 .knowledge-source-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
 .knowledge-source-heading h3 { margin:0; font-weight:500;font-size:var(--desktop-font-body); }
+.knowledge-team-mark { padding:2px 8px;border-radius:99px;background:#e3f1ea;color:#1b6b3a;white-space:nowrap; }
 .knowledge-source-heading button { min-height:36px;padding:6px 10px;border:1px solid #d2dfe9;border-radius:8px;background:#fff;color:#275574;cursor:pointer; }
 h4 { margin: 12px 0 6px; font-size: var(--desktop-font-body); font-weight:500; line-height: 1.4; }
 .knowledge-answer-point { margin-top: 6px; }

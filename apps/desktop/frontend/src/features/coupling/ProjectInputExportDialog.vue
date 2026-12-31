@@ -25,9 +25,10 @@ const connected=computed(()=>Boolean(account?.value.connected&&account.value.use
 const payment=ref<InstanceType<typeof ProductPayment>|null>(null);
 const paymentView=ref<PaymentView|null>(null),paymentFailed=ref(false);
 const pending=ref<PendingInputExport|null>(null),pendingLoading=ref(false),pendingFailed=ref(false);
-const canExportFree=computed(()=>paymentView.value?.grants.some(grant=>grant.active&&
- (grant.edition===oemSkus.personal||grant.edition===oemSkus.monthly))===true);
-const insufficient=computed(()=>!canExportFree.value&&paymentView.value!==null&&paymentView.value.balance<pointsPerExport);
+// The website says who has the member rights: with an own edition, or as a member of a team.
+const canExportFree=computed(()=>paymentView.value?.member??paymentView.value?.grants.some(grant=>grant.active)??false);
+const available=computed(()=>(paymentView.value?.balance??0)+(paymentView.value?.teamPoints??0));
+const insufficient=computed(()=>!canExportFree.value&&paymentView.value!==null&&available.value<pointsPerExport);
 const plans=[
  {sku:oemSkus.monthly,title:'月付会员',term:'每月',price:accountEditions.monthly.amountFen/100,detail:'按月开通，手动续费'},
  {sku:oemSkus.personal,title:'买断会员',term:'一次付费',price:accountEditions.personal.amountFen/100,detail:'开通长期会员权益'},
@@ -138,7 +139,7 @@ async function run(){
       <strong v-else-if="paymentView">您当前为免费会员，本次导出将需 <span>{{pointsPerExport}} 点源力点</span>。</strong>
       <strong v-else-if="!connected">登录后可查看导出权益。</strong>
       <strong v-else>{{paymentFailed?'暂时无法查询导出权益。':'正在查询导出权益…'}}</strong>
-      <p v-if="paymentView&&!canExportFree">可用余额 {{paymentView.balance.toLocaleString('zh-CN')}} 点
+      <p v-if="paymentView&&!canExportFree">可用余额 {{available.toLocaleString('zh-CN')}} 点
        <span v-if="insufficient" class="export-insufficient"> · 余额不足</span>
       </p>
       <button v-if="paymentFailed" class="export-retry" type="button" @click="paymentFailed=false;payment?.refresh()">重新查询</button>

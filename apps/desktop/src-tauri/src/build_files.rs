@@ -4,7 +4,7 @@
 //! to the folder first and sent afterwards, so that nothing is lost without a network: what was not sent waits in a list.
 //! A file of a colleague is fetched when the record is opened and kept only if its content has the promised sha256.
 //! Every account has a folder of its own beside the local database.
-use crate::{loopback_access::Profile, portable, product_account::{AccountAccess, command}};
+use crate::{loopback_access::Profile, portable, product_account::{AccountAccess, TEAM, command, team_article}};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use reqwest::{Client, Method, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -191,7 +191,7 @@ fn answered(status: StatusCode, bytes: &[u8]) -> Result<(), String> {
     if status.is_success() { return Ok(()); }
     let value: Value = serde_json::from_slice(bytes).unwrap_or(Value::Null);
     let code = value["detail"].as_str().unwrap_or("");
-    if (code.starts_with("BUILD_") || code.starts_with("PROJECT_")) && code.len() <= 40 && code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_') { return Err(code.into()); }
+    if ["BUILD_", "PROJECT_", "TEAM_"].iter().any(|start| code.starts_with(start)) && code.len() <= 40 && code.bytes().all(|b| b.is_ascii_uppercase() || b == b'_') { return Err(code.into()); }
     Err(match status.as_u16() { 401 => "ACCOUNT_SESSION_REQUIRED", 413 => "BUILD_FILE_TOO_LARGE", _ => "ACCOUNT_NETWORK_FAILED" }.into())
 }
 
@@ -307,6 +307,25 @@ pub async fn read_hall_file(app: tauri::AppHandle, account_epoch: u64, listing: 
     if !id(&file) { return Err("ACCOUNT_ENDPOINT_REFUSED".into()); }
     with_folder(app, account_epoch, listing, move |_, client, origin, listing|
         exchange(client.get(format!("{origin}{HALL}/listings/{listing}/files/{file}")), MAX_FILE).map(tauri::ipc::Response::new)).await
+}
+
+/// A picture or file of an article of the team. It stays on the website, in the team's room, and is not kept here.
+#[tauri::command]
+pub async fn add_team_file(app: tauri::AppHandle, account_epoch: u64, article: String, name: String, mime: String, base64: String) -> Result<Value, String> {
+    let article = team_article(&article).ok_or("ACCOUNT_ENDPOINT_REFUSED")?.to_string();
+    with_folder(app, account_epoch, article, move |_, client, origin, article| {
+        let bytes = checked(&name, &mime, &base64)?;
+        let url = reqwest::Url::parse_with_params(&format!("{origin}{TEAM}/knowledge/TEAM-{article}/files"), [("name", name.as_str())]).map_err(|_| "BUILD_LOCAL_FAILED")?;
+        let answer = exchange(client.post(url).header(reqwest::header::CONTENT_TYPE, &mime).body(bytes), MAX_ANSWER)?;
+        serde_json::from_slice(&answer).map_err(|_| "ACCOUNT_RESPONSE_INVALID".into())
+    }).await
+}
+
+#[tauri::command]
+pub async fn read_team_file(app: tauri::AppHandle, account_epoch: u64, article: String, file: String) -> Result<tauri::ipc::Response, String> {
+    let article = team_article(&article).filter(|_| id(&file)).ok_or("ACCOUNT_ENDPOINT_REFUSED")?.to_string();
+    with_folder(app, account_epoch, article, move |_, client, origin, article|
+        exchange(client.get(format!("{origin}{TEAM}/knowledge/TEAM-{article}/files/{file}")), MAX_FILE).map(tauri::ipc::Response::new)).await
 }
 
 fn checked(name: &str, mime: &str, base64: &str) -> Result<Vec<u8>, String> {

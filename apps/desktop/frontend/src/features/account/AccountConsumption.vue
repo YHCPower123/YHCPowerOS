@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch } from 'vue';
+import { consumptionNames } from './consumptionNames';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 
 interface Row {
@@ -9,6 +10,7 @@ interface Row {
   estimatedPoints: number | null;
   totalAmountCny: string | null;
   deductedPoints: number;
+  /** Paid by the team, of deductedPoints. */ teamPoints?: number;
   deductedAmountCny: string;
   settlementStatus?: 'SIMULATED_DEBIT' | 'DEBITED' | 'INCLUDED';
 }
@@ -20,10 +22,6 @@ const loaded = ref(false);
 const error = ref('');
 let generation = 0;
 onUnmounted(() => { generation++; });
-const titles: Record<string, string> = {
-  chat: 'AI 对话', bill: '电费单识别', 'bill-archive-review': '账单复核', load: '负荷数据识别',
-  'site-recognize': 'AI 底图识别', 'site-render': 'AI 效果图美化', 'knowledge-article-export': '\u77e5\u8bc6\u6587\u7ae0\u5bfc\u51fa', 'project-input-export': '基础数据导出',
-};
 
 async function load(append = false) {
   if (!props.connected || busy.value) return;
@@ -66,8 +64,8 @@ watch(() => [props.epoch, props.connected], () => {
           <th scope="col">金额（折合）</th><th scope="col">状态</th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id">
-            <td>{{ new Date(row.at).toLocaleString('zh-CN') }}</td><td>{{ titles[row.operation] ?? '平台服务' }}</td>
-            <td>{{ row.settlementStatus ? `${row.deductedPoints} 点` : row.estimatedPoints === null ? '待核对' : `${row.estimatedPoints} 点` }}</td>
+            <td>{{ new Date(row.at).toLocaleString('zh-CN') }}</td><td>{{ consumptionNames[row.operation] ?? '平台服务' }}</td>
+            <td>{{ row.settlementStatus ? `${row.deductedPoints} 点${row.teamPoints ? (row.teamPoints === row.deductedPoints ? '（团队付）' : `（团队付 ${row.teamPoints} 点）`) : ''}` : row.estimatedPoints === null ? '待核对' : `${row.estimatedPoints} 点` }}</td>
             <td>{{ row.settlementStatus ? `¥${row.deductedAmountCny}` : row.totalAmountCny === null ? '待核对' : `¥${row.totalAmountCny}` }}</td>
             <td>{{ row.settlementStatus === 'DEBITED' ? '已扣点' : row.settlementStatus === 'SIMULATED_DEBIT' ? '模拟已扣' : row.settlementStatus === 'INCLUDED' ? '无需扣点' : '试算，未扣点' }}</td>
           </tr>

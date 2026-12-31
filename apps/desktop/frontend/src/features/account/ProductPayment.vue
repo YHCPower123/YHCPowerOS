@@ -8,7 +8,7 @@ import type { AccountSection } from './accountSections';
 type Kind = ProductOemEdition | 'POINTS' | 'CASH_TOPUP' | 'PROJECT_PACK' | 'SPACE_PACK';
 type ExternalChannel = 'WECHAT' | 'ALIPAY';
 type Channel = ExternalChannel | 'BALANCE';
-export type Offer = { sku: string; kind: Kind; amountFen: number; points: number };
+export type Offer = { sku: string; kind: Kind; amountFen: number; points: number; /** Of the team edition: for the wallet of the team. */ teamPoints?: number };
 type Withdrawal = { id: string; state: 'SUBMITTED' | 'PAID' | 'REJECTED'; amountFen: number; createdAt: string; note?: string };
 type Order = Offer & { id: string; channel?: Channel; state: 'WAITING' | 'FULFILLED' | 'CLOSED'; qrImage: string | null; checkoutReady?: boolean; expiresAt: string };
 /** Cloud projects of this account; `packs` are the ones bought for a year. */
@@ -30,6 +30,8 @@ export type PaymentView = {
     inviteEnabled?: boolean; inviteUrl?: string | null; inviteRewardPoints?: number;
     withdrawals?: Withdrawal[];
   };
+  /** Has a paid edition now, an own one or as a member of a team. */ member?: boolean;
+  /** What this person may still use of the team's points; null without a team. */ teamPoints?: number | null;
   enabled: boolean; channels?: Record<ExternalChannel, boolean>; balance: number; offers: Offer[]; orders: Order[]; grants: ProductOemGrant[];
 };
 

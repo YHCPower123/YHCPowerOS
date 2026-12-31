@@ -76,6 +76,47 @@ describe("knowledge library", () => {
       expect(view.text()).toContain('仅此会话的合成精选正文');
     }finally{view.unmount();vi.useRealTimers();}
   });
+  it('shows the articles of the own team as a group of their own, reads them from the team and keeps none for the next person',async()=>{
+    HTMLDialogElement.prototype.close=function(){this.open=false;};
+    HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+    localStorage.clear();
+    const id='TEAM-00000000-0000-4000-8000-000000000001';
+    let library:object|null={manages:false,active:true,most:500,mostFiles:20,articles:[
+      {id,title:'示例源和储验收要求',summary:'',shown:true,version:2,updatedAt:'2026-12-31T00:00:00Z',files:1},
+      {id:id.replace(/1$/,'2'),title:'已经隐藏的文章',summary:'',shown:false,version:1,updatedAt:'2026-12-31T00:00:00Z',files:0}]};
+    invoke.mockReset().mockImplementation(async(command:string,args:{tail?:string}={})=>{
+      if(command==='read_pending_knowledge_export')return null;
+      if(command!=='account_team')return snapshot;
+      if(!library)throw 'TEAM_NONE';
+      return args.tail==='/knowledge'?library:{shown:true,files:[{id:'f',name:'示例.pdf',mime:'application/pdf',bytes:9}],
+        card:{...snapshot.cards[0]!,id,version:2,title:'示例源和储验收要求',summary:'',categoryId:'TEAM',layers:[{id:'ARTICLE',text:'只有团队看得到的正文'}],sources:[]}};
+    });
+    const view=mount(KnowledgeWorkspace,{props:{category:'',connected:true,available:true,accountEpoch:1,brandName:'示例品牌'}});
+    try{
+      await flushPromises();
+      expect(view.findAll('.knowledge-filters button').map(button=>button.text())).toContain('团队知识库');
+      expect(view.get('[data-cover-theme="team"]').text()).toContain('团队知识库');
+      expect(view.emitted('navigation')!.at(-1)![0]).toEqual([expect.objectContaining({id:'TEAM',label:'团队知识库'}),expect.objectContaining({id:'CH-01'})]);
+      // The platform library has no reader edition here, and its articles stay.
+      expect(view.findAll('.knowledge-card').map(card=>card.attributes('aria-label')).join()).toContain('MW和MWh');
+      expect(view.text()).not.toContain('已经隐藏的文章');
+      await view.findAll('.knowledge-card').find(card=>card.attributes('aria-label')!.includes('验收要求'))!.trigger('click');
+      await flushPromises();
+      const reader=view.get('.knowledge-reader');
+      // What a team wrote is not renamed to the brand.
+      expect(reader.get('h2').text()).toBe('示例源和储验收要求');
+      expect(reader.text()).toContain('只有团队看得到的正文');
+      expect(reader.text()).toContain('示例.pdf');
+      expect(JSON.stringify(localStorage)).not.toMatch(/TEAM-|验收要求|正文/);
+      // Out of the team: gone with the next reading.
+      library=null;
+      await view.setProps({accountEpoch:2});
+      await flushPromises();
+      expect(view.html()).not.toContain('验收要求');
+      expect(view.text()).not.toContain('团队知识库');
+    }finally{view.unmount();}
+  });
+
   it("keeps earlier articles out of the new-edition grid and navigation while retaining deep links", async () => {
     const old = { ...snapshot.cards[0]!, visibility: "GUEST" as const };
     const curated = { ...old, id: "BF-ARTICLE-01", title: "必须记住的单位和名词", reader: { order: 1 } };

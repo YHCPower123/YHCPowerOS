@@ -11,11 +11,13 @@ type PaymentSettingsValues = {
   teamOemPriceFen: number;
 };
 type MonthlyOemSettings = { personalOemMonthlyPriceFen: number; personalOemMonthlyBonusPoints: number };
+/** Go to the wallet of the team with every purchase or renewal of the team edition. */
+type TeamPointSettings = { teamOemTeamPoints: number };
 type PromotionSettings = { promotionRateBps: number; promotionWaitDays: number };
-export type PaymentSettings = PaymentSettingsValues & Partial<MonthlyOemSettings & PromotionSettings> & {
+export type PaymentSettings = PaymentSettingsValues & Partial<MonthlyOemSettings & PromotionSettings & TeamPointSettings> & {
   revision: number; wechatConfigured: boolean; alipayConfigured?: boolean;
 };
-export type PaymentSettingsUpdate = PaymentSettingsValues & MonthlyOemSettings & Partial<PromotionSettings> & { expectedRevision: number };
+export type PaymentSettingsUpdate = PaymentSettingsValues & MonthlyOemSettings & Partial<PromotionSettings & TeamPointSettings> & { expectedRevision: number };
 
 const endpoint = '/api/v2/admin/system/payment';
 

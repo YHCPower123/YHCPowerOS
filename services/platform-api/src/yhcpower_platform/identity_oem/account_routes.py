@@ -24,6 +24,12 @@ def is_sale_request(method,path):
     return bool(method in ways and re.fullmatch(SALE+ways[method].replace('ID',UUID_TEXT),path)
         or method=='GET' and path=='/api/v2/account/project-shares' or method=='POST' and path in ('/api/v2/account/project-shares/look','/api/v2/account/project-shares/accept'))
 
+def is_team_request(method,path):
+    """团队钱包 and 团队知识库; each route looks up the team of whoever is signed in."""
+    article='TEAM-'+UUID_TEXT
+    ways={'GET':'/wallet|/knowledge(?:/A(?:/files/ID)?)?','PUT':'/wallet(?:/members/ID)?|/knowledge/A(?:/shown)?','POST':'/knowledge(?:/A/files)?','DELETE':'/knowledge/A(?:/files/ID)?'}
+    return bool(method in ways and re.fullmatch('/api/v2/team(?:'+ways[method].replace('ID',UUID_TEXT).replace('/A','/'+article)+')',path))
+
 HALL='/api/v2/account/hall'
 def is_hall_request(method,path):
     """项目大厅; each route signs the caller in, asks whether the account was let in, and masks what it may not see."""
@@ -53,6 +59,7 @@ def is_account_consumer_request(request, *, local_checkout=False):
     if method=='GET' and re.fullmatch(r'/api/v2/account/power-ledger(?:/'+uuid+r'(?:/days/\d{4}-\d{2}-\d{2}|/readings/[A-Z]{2,9}/\d{1,16})?)?',path):return True
     # The own team and the own projects; each route signs the caller in and checks what is theirs.
     if (method in ('GET','POST','PUT','DELETE') and path=='/api/v2/team' or (method,path) in (('POST','/api/v2/team/invites'),('POST','/api/v2/team/join'))
+            or is_team_request(method,path)
             or method=='DELETE' and re.fullmatch(r'/api/v2/team/invites/'+uuid,path) or method in ('PUT','DELETE') and re.fullmatch(r'/api/v2/team/members/'+uuid,path)):
         return True
     if (method in ('GET','POST') and path=='/api/v2/account/projects' or method=='PUT' and re.fullmatch(r'/api/v2/account/projects/'+uuid,path)

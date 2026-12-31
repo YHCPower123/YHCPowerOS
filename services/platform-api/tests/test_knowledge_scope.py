@@ -49,6 +49,9 @@ class Publication:
         self.rows = []
         self.pending = {}
 
+    async def team_of(self, owner):
+        return None
+
     async def save_article(self, key, content, revision, external, actor):
         self.pending[key] = {"id": key, **content}
 

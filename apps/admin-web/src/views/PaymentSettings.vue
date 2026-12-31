@@ -15,6 +15,7 @@ const personalOemPrice = ref('');
 const personalOemMonthlyPrice = ref('');
 const personalOemMonthlyBonusPoints = ref('');
 const teamOemPrice = ref('');
+const teamOemTeamPoints = ref('');
 const promotionRate = ref('');
 const promotionDays = ref('');
 const tiers = ref<TierDraft[]>([]);
@@ -56,6 +57,9 @@ const validation = computed(() => {
   if (personalOemMonthlyBonusPoints.value !== '0' && positiveInteger(personalOemMonthlyBonusPoints.value) === null) {
     return '请输入有效的个人 OEM 月费赠点，填 0 可停发。';
   }
+  if (teamOemTeamPoints.value !== '0' && positiveInteger(teamOemTeamPoints.value) === null) {
+    return '请输入有效的团队源力点，填 0 表示不送。';
+  }
   const rate = amountInFen(promotionRate.value, 0);
   if (rate === null || rate > 10_000) return '推广佣金比例须在 0% 至 100% 之间，最多两位小数。';
   if (!/^[0-9]{1,3}$/.test(promotionDays.value) || Number(promotionDays.value) > 365) return '推广结算天数须在 0 至 365 之间。';
@@ -81,6 +85,7 @@ function adopt(value: PaymentSettings) {
   personalOemMonthlyPrice.value = ((value.personalOemMonthlyPriceFen ?? 990) / 100).toFixed(2);
   personalOemMonthlyBonusPoints.value = String(value.personalOemMonthlyBonusPoints ?? 8_000);
   teamOemPrice.value = (value.teamOemPriceFen / 100).toFixed(2);
+  teamOemTeamPoints.value = String(value.teamOemTeamPoints ?? 0);
   promotionRate.value = String((value.promotionRateBps ?? 3000) / 100);
   promotionDays.value = String(value.promotionWaitDays ?? 7);
   tiers.value = value.rechargeTiers.map(tier => ({
@@ -115,6 +120,7 @@ async function save() {
       personalOemMonthlyPriceFen: amountInFen(personalOemMonthlyPrice.value)!,
       personalOemMonthlyBonusPoints: Number(personalOemMonthlyBonusPoints.value),
       teamOemPriceFen: amountInFen(teamOemPrice.value)!,
+      ...(settings.value.teamOemTeamPoints === undefined ? {} : { teamOemTeamPoints: Number(teamOemTeamPoints.value) }),
       ...(settings.value.promotionRateBps === undefined && promotionRate.value === '30' && promotionDays.value === '7' ? {} : {
         promotionRateBps: amountInFen(promotionRate.value, 0)!,
         promotionWaitDays: Number(promotionDays.value),
@@ -177,6 +183,10 @@ watch(() => props.part, () => { if (settings.value && !busy.value) adopt(setting
         </label>
         <label>团队 OEM 价格（元）
           <input v-model.trim="teamOemPrice" name="teamOemPrice" inputmode="decimal" maxlength="11" required :disabled="busy">
+        </label>
+        <label v-if="settings.teamOemTeamPoints !== undefined">团队版送的团队源力点
+          <input v-model.trim="teamOemTeamPoints" name="teamOemTeamPoints" inputmode="numeric" maxlength="10" required :disabled="busy" aria-describedby="team-points-hint">
+          <small id="team-points-hint">每次购买或续费团队版后，进入团队钱包，不进购买人的个人余额。填 0 不送，价格页面也不写。只对以后的付款有效。</small>
         </label>
         <label>个人 OEM 月费（元）
           <input v-model.trim="personalOemMonthlyPrice" name="personalOemMonthlyPrice" inputmode="decimal" maxlength="11" required :disabled="busy">

@@ -16,7 +16,7 @@ it('edits the payment settings from the live system settings view', async () => 
   const route = '/api/v2/admin/system/payment';
   let initial = { revision: 1, wechatConfigured: true, paymentEnabled: false, aiDebitEnabled: false,
     rechargeTiers: [], maxAiPoints: null, welcomeLoginPoints: 3_000, referralRewardPoints: 2_000,
-    personalOemPriceFen: 98_000, teamOemPriceFen: 398_000 };
+    personalOemPriceFen: 98_000, teamOemPriceFen: 398_000, teamOemTeamPoints: 0 };
   const saves: unknown[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === route) {
@@ -59,6 +59,9 @@ it('edits the payment settings from the live system settings view', async () => 
     await field('personalOemMonthlyBonusPoints').setValue('-1');
     expect(refused()).toBe(true);
     await field('personalOemMonthlyBonusPoints').setValue('0');
+    await field('teamOemTeamPoints').setValue('1.5');
+    expect(refused()).toBe(true);
+    await field('teamOemTeamPoints').setValue('1234');
     await save();
     await cards();
 
@@ -77,7 +80,7 @@ it('edits the payment settings from the live system settings view', async () => 
     await save();
     expect(saves).toHaveLength(4);
     expect(saves.at(-1)).toEqual({ expectedRevision: 4, paymentEnabled: true, aiDebitEnabled: true,
-      welcomeLoginPoints: 2300, referralRewardPoints: 1900, personalOemPriceFen: 98123, teamOemPriceFen: 398234,
+      welcomeLoginPoints: 2300, referralRewardPoints: 1900, personalOemPriceFen: 98123, teamOemPriceFen: 398234, teamOemTeamPoints: 1234,
       personalOemMonthlyPriceFen: 1234, personalOemMonthlyBonusPoints: 0,
       rechargeTiers: [{ code: 'TIER_1', amountFen: 1234, points: 100 }] });
     expect(wrapper.text()).toContain('已保存');

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
+import TeamLibrary from './TeamLibrary.vue';
+import TeamWallet from './TeamWallet.vue';
 
 /** The team of the team edition: its owner opens it and invites people; members use the team edition while they are in it. */
 interface Member { id: string; name: string; role: 'OWNER' | 'ADMIN' | 'MEMBER'; joinedAt: string; me: boolean }
@@ -94,7 +96,10 @@ watch(() => [props.epoch, props.connected], () => {
         <div><dt>我的身份</dt><dd>{{ roles[team.role] }}</dd></div>
         <div><dt>人数</dt><dd>{{ team.members.length }} / {{ team.seats }}</dd></div>
       </dl>
-      <p v-if="!team.active" class="team-error">团队版已到期，成员暂时用不了团队功能。负责人续费后恢复。</p>
+      <p v-if="!team.active" class="team-error">团队版已到期，成员暂时用不了团队功能。负责人续费后恢复。团队源力点和团队知识库都会保留。</p>
+
+      <TeamWallet :epoch="epoch" :role="team.role" :people="team.members.map(member => member.id + member.role).join()" />
+      <TeamLibrary :key="team.role" :epoch="epoch" />
 
       <h3>成员</h3>
       <ul class="team-list">
@@ -124,7 +129,7 @@ watch(() => [props.epoch, props.connected], () => {
         </ul>
       </template>
       <p v-if="team.role === 'OWNER' && team.members.length === 1" class="team-actions">
-        <template v-if="asking === 'close'">确定解散团队吗？<button type="button" class="secondary" :disabled="busy" @click="call('DELETE', '', undefined, '团队已解散。')">确定</button>
+        <template v-if="asking === 'close'">确定解散团队吗？团队知识库会一起删除，不能恢复；剩下的团队源力点不会转到个人。<button type="button" class="secondary" :disabled="busy" @click="call('DELETE', '', undefined, '团队已解散。')">确定</button>
           <button type="button" class="secondary" @click="asking = ''">取消</button></template>
         <button v-else type="button" class="secondary" @click="asking = 'close'">解散团队</button></p>
     </template>
@@ -150,4 +155,8 @@ watch(() => [props.epoch, props.connected], () => {
 .team-code strong { margin-right: 10px; font-size: 1.3rem; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .team-error { color: #b42318; }
 .team-done { color: #1b6b3a; }
+button:is(.primary, .secondary) { min-height: 36px; padding: 4px 14px; border: 1px solid #155b93; border-radius: 8px; background: #155b93; color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: #fff; color: #155b93; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible { outline: 3px solid #278acb; outline-offset: 2px; }
 </style>

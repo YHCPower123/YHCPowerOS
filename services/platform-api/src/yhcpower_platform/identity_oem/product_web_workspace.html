@@ -1432,6 +1432,33 @@
     if (entries.some(item => item.regionObjectId === selected)) city.value = selected;
     else if (entries.length === 1) city.value = entries[0].regionObjectId;
   }
+  // Until the user picks a month, a place opens on its latest month with prices: those of this month may not be out yet.
+  let monthPicked = false, pricesAt = null;
+  function monthText(value) { return Number(value.slice(0, 4)) + ' 年 ' + Number(value.slice(5)) + ' 月'; }
+  // Another place may have prices for this month already.
+  function openPlace() {
+    if (monthPicked || month.value === thisMonth()) return query();
+    month.value = thisMonth();
+    return loadGeo(province.value, city.value);
+  }
+  function thisMonth() { return new Date().toLocaleDateString('sv-SE').slice(0, 7); }
+  function showMonth(value) {
+    monthPicked = true;
+    month.value = value;
+    loadGeo(province.value, city.value);
+  }
+  // This month has no prices: goes to the latest one that has, or offers it to who chose this month.
+  async function latestPrices(area, ticket) {
+    const place = JSON.stringify([province.value, city.value, area]);
+    if (pricesAt?.place !== place) {
+      const found = await request(catalog + '/proxy-tariffs/current?' + new URLSearchParams({countryCode:country.value, scopeType:'GLOBAL',
+        projection:'business-1', priceAreaObjectId:area, latestValidMonth:'true', priceComponent:'TOTAL_RETAIL_TOU', taxIncluded:'true'})).catch(() => null);
+      if (ticket !== generation) return '';
+      const usable = (found?.items || []).some(item => item.status === 'RESOLVED');
+      pricesAt = {place, month:usable && /^\d{4}-\d{2}$/.test(found.simulationMonth || '') ? found.simulationMonth : ''};
+    }
+    return pricesAt.month === month.value ? '' : pricesAt.month;
+  }
   async function loadGeo(selectedProvince, selectedCity) {
     const ticket = ++generation;
     if (!month.value) return;
@@ -1457,9 +1484,7 @@
   function moveMonth(step) {
     const [year, number] = month.value.split('-').map(Number);
     if (!year) return;
-    const next = new Date(Date.UTC(year, number - 1 + step, 1));
-    month.value = next.toISOString().slice(0, 7);
-    loadGeo(province.value, city.value);
+    showMonth(new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7));
   }
   function hour(minute) {
     return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
@@ -1603,14 +1628,22 @@
       // Most business users are supplied at 10 kV, so that is shown until they choose.
       const usual = tariffItems.map(item => item.dimensions?.voltageLevel).find(value => /^(1\D+)?10(\D|$)/.test(value ?? ''));
       tariffChoice = nearestClass(remembered(classKey) || {voltageLevel:usual});
+      const latest = tariffItems.length || !tariffArea.priceAreaObjectId ? '' : await latestPrices(tariffArea.priceAreaObjectId, ticket);
+      if (ticket !== generation) return;
+      if (latest && !monthPicked) {
+        month.value = latest;
+        return loadGeo(province.value, city.value);
+      }
+      const goTo = latest ? ['看 ' + monthText(latest), () => showMonth(latest)] : [];
       if (!periods.length && !tariffItems.length) {
+        if (latest) return say('这里当月还没有电价数据。', ...goTo);
         return say('这里当月还没有电价数据。', '看上个月', () => moveMonth(-1));
       }
       const area = areaName(tariffArea.priceAreaObjectId || resolved.priceAreaObjectId);
       tariffAreas = (area ? '电价区域：' + area + '。' : '')
         + (plan?.dataScope === 'STANDARD_DAY_BASE' ? '节假日等特殊日期的时段可能不同。' : '');
       renderTariff();
-      say('');
+      say(latest ? monthText(input.businessMonth) + '的代理购电价还没有公布。' : '', ...goTo);
       result.hidden = false;
       history.replaceState(null, '', '/workspace?' + new URLSearchParams({...input, ...(city.value ? {cityObjectId:city.value} : {})}));
     } catch (error) {
@@ -1624,15 +1657,18 @@
   byId('filters').addEventListener('submit', event => event.preventDefault());
   byId('month-before').addEventListener('click', () => moveMonth(-1));
   byId('month-after').addEventListener('click', () => moveMonth(1));
-  month.addEventListener('change', () => loadGeo(province.value, city.value));
+  month.addEventListener('change', () => {
+    monthPicked = true;
+    loadGeo(province.value, city.value);
+  });
   province.addEventListener('change', () => {
     generation++;
     result.hidden = true;
     cities();
-    if (province.value) return query();
+    if (province.value) return openPlace();
     say('选择省份，马上看到电价。');
   });
-  city.addEventListener('change', query);
+  city.addEventListener('change', openPlace);
   byId('edit-account-name').addEventListener('click', () => {
     if (!currentAccount) return;
     byId('account-status').textContent = '';
@@ -1676,7 +1712,8 @@
   window.addEventListener('pageshow', event => {
     if (event.persisted) location.reload();
   });
-  month.value = saved.get('businessMonth') || new Date().toLocaleDateString('sv-SE').slice(0, 7);
+  month.value = saved.get('businessMonth') || thisMonth();
+  monthPicked = month.value !== thisMonth();
   const views = {knowledge:'knowledge-panel', tariff:'tariff-panel', products:'product-panel', account:'account-panel', projects:'projects-panel'};
   checkSession().then(() => {
     if (currentAccount && miniEntry && saved.get('return') === '1') {

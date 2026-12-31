@@ -31,6 +31,10 @@ export const knowledgeVisibilityLabels = {
 } as const;
 export type KnowledgeVisibility = keyof typeof knowledgeVisibilityLabels;
 
+/** How the number of an article of a team begins; the platform has none like it. */
+export const teamArticlePrefix = "TEAM-";
+export const knowledgeReaderText = (visibility: KnowledgeVisibility | "TEAM" = "LOGIN") => visibility === "TEAM" ? "本团队成员可见" : knowledgeVisibilityLabels[visibility];
+
 export interface KnowledgeDemo {
   path: string;
   inline: Array<{ id: string; anchor: string; caption: string }>;
@@ -114,7 +118,7 @@ export interface KnowledgeVisualReference {
 
 export type KnowledgeCard = KnowledgePublication &
   Pick<KnowledgeDraft, "kind" | "summary" | "coverImage" | "layers" | "sources" | "externalSource" | "reader"> &
-  { publishedAt: string; visibility?: KnowledgeVisibility; canRead?: boolean; visualReferences?: KnowledgeVisualReference[];
+  { publishedAt: string; /** TEAM: an article of the reader's own team, never of the platform. */ visibility?: KnowledgeVisibility | "TEAM"; canRead?: boolean; visualReferences?: KnowledgeVisualReference[];
     /** The article itself is not here yet; it is read when somebody opens it. */ contents?: "OUTLINE" };
 export type KnowledgeRetrieval = KnowledgePublication & Pick<KnowledgeDraft, "aliases" | "excerpts">;
 

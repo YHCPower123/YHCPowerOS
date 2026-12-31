@@ -156,6 +156,12 @@ const redundantCounty = computed(()=>countyRows.value.length===1 && countyRows.v
   && countyRows.value[0]?.label===cityRows.value.find(city=>city.id===cityId.value)?.label);
 const initialLocationMissing=computed(()=>!!props.initialSelection?.cityId&&cityId.value!==props.initialSelection.cityId||!!props.initialSelection?.countyId&&countyId.value!==props.initialSelection.countyId);
 const selectedRegionId = computed(() => initialLocationMissing.value?'':countyId.value || cityId.value || props.regionObjectId);
+// The latest year with prices of the chosen place, once it was looked for. Null: there is none.
+const priceMemory=shallowRef<{place:string;year:number|null}|null>(null);
+const pricePlace=computed(()=>JSON.stringify([props.countryCode,props.regionObjectId,cityId.value,countyId.value,manualPriceAreaId.value]));
+const pricedYear=computed(()=>priceMemory.value?.place===pricePlace.value?priceMemory.value.year:undefined);
+// A year that the user picked stays, also when it has no prices.
+let yearPicked=!!initialMonth;
 const years = computed(() => {
   const values = new Set<number>(props.queryYears ?? []);
   if (initialMonth) values.add(Number(initialMonth.slice(0,4)));
@@ -169,9 +175,12 @@ const years = computed(() => {
     if (row.release.businessEndMonth == null) values.add(new Date().getFullYear());
     else values.add(Number(row.release.businessEndMonth.slice(0, 4)));
   }
-  // With no local year metadata, retain a current-calendar query; do not invent
+  // With no local year metadata, retain a current-calendar query and the year before it; do not invent
   // a fixed coverage range or use technical publication timestamps as years.
-  if(!values.size&&(geoInput.value||props.geoNavigation)&&props.queryPort)values.add(new Date().getFullYear());
+  if(!values.size&&(geoInput.value||props.geoNavigation)&&props.queryPort){const now=new Date().getFullYear();values.add(now);values.add(now-1);}
+  if (pricedYear.value) values.add(pricedYear.value);
+  // The installed package is read year by year: this year stays in the list while it is read.
+  if (props.installedClient && values.size) values.add(new Date().getFullYear());
   return [...values].filter(Number.isInteger).sort((a, b) => b - a);
 });
 watch(years, (values) => { if (!values.includes(year.value ?? -1)&&!initialMonth) year.value = values[0] ?? null; }, { immediate: true });
@@ -311,6 +320,7 @@ const result=computed<PriceLibraryResult|null>(()=>{
 });
 function queryMonths():string[]{return year.value===null?[]:month.value?[month.value]:Array.from({length:12},(_,i)=>`${year.value}-${String(i+1).padStart(2,'0')}`);}
 function queryConditionKey(){return JSON.stringify([props.countryCode,props.regionObjectId,selectedRegionId.value,cityId.value,countyId.value,manualPriceAreaId.value,selectedPriceAreaId.value,year.value,month.value,userCategory.value,userType.value,billingMode.value,voltageLevel.value,props.queryScope,libraryTab.value,priceKind.value,props.initialSelection]);}
+const onlineRead=ref(false);
 async function readMissingMonths(){
  if(initialLocationMissing.value){monthlyReads.value=[];queryMessage.value='原查询地区当前不可用，请返回对话重新确认地区。';return;}
   if(props.installedClient)return;
@@ -349,14 +359,14 @@ async function readMissingMonths(){
       timing.stage('month-ready',++timingReady);return read;
     }));
     if(ticket!==queryEpoch||key!==queryConditionKey()){timingOutcome='stale';return;}
-    monthlyReads.value=reads.filter((r):r is MonthlyRead=>r!==null);
+    monthlyReads.value=reads.filter((r):r is MonthlyRead=>r!==null);onlineRead.value=true;
     timing.stage('assigned',monthlyReads.value.length);timingOutcome='ok';
   }catch{if(ticket===queryEpoch&&key===queryConditionKey())queryMessage.value='电价读取失败，请稍后重试。';}
   finally{if(ticket===queryEpoch&&key===queryConditionKey())queryBusy.value=false;
     if(timing.enabled)void nextTick().then(()=>{timing.stage('render',monthlyReads.value.length);timing.finish(ticket!==queryEpoch||key!==queryConditionKey()?'stale':timingOutcome);});}
 }
 watch(()=>[catalogInput.value,priceBrowser.value,props.geoCatalog,props.geoNavigation,props.queryPort,JSON.stringify(props.queryScope),props.countryCode,props.regionObjectId,cityId.value,countyId.value,manualPriceAreaId.value,selectedPriceAreaId.value,year.value,month.value,libraryTab.value,priceKind.value],()=>{
-  queryEpoch++;queryWorkflow.value?.reset();monthlyReads.value=[];queryBusy.value=false;queryMessage.value='';void readMissingMonths();
+  queryEpoch++;queryWorkflow.value?.reset();monthlyReads.value=[];onlineRead.value=false;queryBusy.value=false;queryMessage.value='';void readMissingMonths();
 },{flush:'post',immediate:true});
 watch([userCategory,userType,billingMode,voltageLevel],()=>{queryEpoch++;queryWorkflow.value?.reset();queryBusy.value=false;void readMissingMonths();},{flush:'post'});
 const idle=()=>new Promise<void>(done=>{if(typeof requestIdleCallback==='function')requestIdleCallback(()=>done(),{timeout:1000});else setTimeout(done,16);});
@@ -375,7 +385,62 @@ watch(()=>[props.installedClient,props.geoCatalog,props.countryCode,props.region
  // What is on screen stays; the next place or month is answered from the whole year.
  if(ticket===rangeEpoch&&!rangeMessage.value)void nextTick().then(idle).then(()=>ticket===rangeEpoch?readYearAhead(client,place,idle):undefined);
 },{immediate:true,flush:'post'});
-onUnmounted(()=>{rangeEpoch++;queryEpoch++;queryWorkflow.value?.reset();});
+// In January the periods already go on while no price of the year is published yet: the page opens on the latest year that has some.
+function hasPrices(browser:ReturnType<typeof createPriceLibraryBrowser>,value:number):boolean{
+  const country=props.countryCode;if(!country||!props.regionObjectId||!selectedRegionId.value)return false;
+  const found=browser.areas(props.regionObjectId,selectedRegionId.value,value,null,country).filter(a=>!manualPriceAreaId.value||a.objectId===manualPriceAreaId.value);
+  const usable=found.some(a=>a.compatible)?found.filter(a=>a.compatible):found;
+  return usable.some(a=>browser.project({countryCode:country,regionObjectId:selectedRegionId.value,year:value,month:null,priceAreaObjectId:a.objectId},props.regionObjectId)[country==='VN'?'retail':'tariff'].length>0);
+}
+const localPricedYear=computed(()=>!props.installedClient&&catalogInput.value&&priceBrowser.value?years.value.find(value=>hasPrices(priceBrowser.value!,value)):undefined);
+const yearWithoutPrices=computed(()=>{
+  const view=result.value,rows=props.countryCode==='VN'?retailDimensionRows.value:dimensionRows.value;
+  if(year.value===null||month.value!==null||!props.regionObjectId||!props.countryCode||queryBusy.value||rangeBusy.value||queryMessage.value||rangeMessage.value)return false;
+  if(props.installedClient?!scopedInstalled.value:!localResult.value&&!onlineRead.value)return false;
+  if(priceBrowser.value&&!actualPriceAreas.value.length)return false;
+  return !rows.length&&!view?.tariff.length&&!view?.retail.length&&!view?.ambiguous.length&&!view?.geoAmbiguousMonths.length;
+});
+async function findPricedYear():Promise<number|null>{
+  if(localPricedYear.value)return localPricedYear.value;
+  const client=props.installedClient?toRaw(props.installedClient):null,geo=props.geoCatalog,country=props.countryCode??'',empty=year.value;
+  if(client){
+    if(geo)for(const value of years.value.filter(value=>value!==empty)){
+      const place={geo,countryCode:country,region:props.regionObjectId,year:value,month:null};
+      const read=keptInstalledPrices(client,place)??await readInstalledPrices(client,place);
+      if(hasPrices(read.browser,value))return value;
+    }
+    return null;
+  }
+  const scope=props.queryScope,area=monthlyReads.value.find(read=>read.area)?.area;
+  if(!props.queryPort||!scope||!area)return null;
+  const workflow=new CatalogQueryWorkflow(props.queryPort);
+  if(country!=='VN'&&props.queryPort.readLatestTariffs){
+    const latest=(await workflow.latestTariffs(scope,{catalogType:'proxy-tariffs',priceAreaObjectId:area,latestValidMonth:true,dimensions:{}})).response.simulationMonth;
+    return latest?Number(latest.slice(0,4)):null;
+  }
+  const before=new Date().getFullYear()-1;
+  for(let number=12;number>0&&before!==empty;number--){
+    const month=`${before}-${String(number).padStart(2,'0')}`;
+    if((await workflow.collection(scope,{catalogType:country==='VN'?'retail-tou-tariffs':'proxy-tariffs',priceAreaObjectId:area,month,dimensions:{}})).response.items.length)return before;
+  }
+  return null;
+}
+let priceSearch=0;
+watch(()=>[props.installedClient,props.geoCatalog,props.catalog,props.queryPort,JSON.stringify(props.queryScope)],()=>{priceSearch++;priceMemory.value=null;},{flush:'sync'});
+watch([yearWithoutPrices,pricePlace],async([empty,place])=>{
+  const ticket=++priceSearch;
+  if(!empty||pricedYear.value!==undefined)return;
+  // Not found out is not the same as none: then the page only says that this year has no prices.
+  try{const found=await findPricedYear();if(ticket===priceSearch)priceMemory.value={place,year:found};}catch{/* The year stays selectable by hand. */}
+},{immediate:true,flush:'post'});
+watch([pricePlace,pricedYear,localPricedYear,years],()=>{
+  if(yearPicked||month.value!==null)return;
+  const opening=pricedYear.value??localPricedYear.value??(props.installedClient&&props.queryYears?.length?Math.max(...props.queryYears):years.value[0])??null;
+  if(opening!==year.value)year.value=opening;
+},{immediate:true});
+function pickYear(value:number){yearPicked=true;year.value=value;month.value=null;}
+function pickMonth(value:string|null){if(value)yearPicked=true;month.value=value;}
+onUnmounted(()=>{rangeEpoch++;queryEpoch++;priceSearch++;queryWorkflow.value?.reset();});
 // Defaults may only come from real candidates in the resolved month/area scope.
 watch([categories,userTypes,billingModes,voltages], ([cs,us,bs,vs]) => {
   if(props.installedClient&&!catalogInput.value)return;
@@ -703,12 +768,12 @@ async function confirmDelete() {
         <span v-if="!actualPriceAreas.length" role="status">{{ !props.regionObjectId ? '请选择适用区域' : seatCity ? `没有选城市，显示的是省会${seatCity}的电价` : priceBrowser ? '当前查询范围没有适用的实际电价区域' : '按所选地区显示' }}</span>
         <button v-for="area in actualPriceAreas" :key="area.objectId" type="button" :data-actual-price-area="area.objectId" :aria-pressed="selectedPriceAreaId === area.objectId" @click="selectPriceArea(area.objectId)">{{ area.label }}</button>
       </div></div>
-      <div class="price-filter-row"><span>查询年度</span><div class="price-chip-list"><button v-for="value in years" :key="value" type="button" :data-year="value" :aria-pressed="year === value" @click="year = value; month = null">{{ value }}</button></div></div>
-      <div class="price-filter-row"><span>查询月份</span><div class="price-chip-list"><button type="button" :aria-pressed="month === null" @click="month = null">全年</button><button v-for="number in monthNumbers" :key="number" type="button" :data-month="monthKey(number)" :aria-pressed="month === monthKey(number)" @click="month = monthKey(number)">{{ number }}月</button></div></div>
-      <div class="price-filter-row"><span>用电分类</span><div class="price-chip-list" role="group" aria-label="用电分类"><button v-for="item in categories" :key="item" type="button" :aria-pressed="userCategory === item" @click="userCategory = item">{{ item === 'PRODUCTION' ? '生产用电' : item }}</button></div></div>
-      <div class="price-filter-row"><span>用户类型</span><div class="price-chip-list" role="group" aria-label="用户类型"><button v-for="item in userTypes" :key="item" type="button" :aria-pressed="userType === item" @click="userType = item">{{ item }}</button></div></div>
-      <div class="price-filter-row"><span>计价方式</span><div class="price-chip-list" role="group" aria-label="计价方式"><button v-for="item in billingModes" :key="item" type="button" :aria-pressed="billingMode === item" @click="billingMode = item">{{ item }}</button></div></div>
-      <div class="price-filter-row"><span>电压等级</span><div class="price-chip-list" role="group" aria-label="电压等级"><button v-for="item in voltages" :key="item" type="button" :aria-pressed="voltageLevel === item" @click="voltageLevel = item">{{ voltageLabel(item) }}</button></div></div>
+      <div class="price-filter-row"><span>查询年度</span><div class="price-chip-list"><button v-for="value in years" :key="value" type="button" :data-year="value" :aria-pressed="year === value" @click="pickYear(value)">{{ value }}</button></div></div>
+      <div class="price-filter-row"><span>查询月份</span><div class="price-chip-list"><button type="button" :aria-pressed="month === null" @click="pickMonth(null)">全年</button><button v-for="number in monthNumbers" :key="number" type="button" :data-month="monthKey(number)" :aria-pressed="month === monthKey(number)" @click="pickMonth(monthKey(number))">{{ number }}月</button></div></div>
+      <div v-if="!yearWithoutPrices" class="price-filter-row"><span>用电分类</span><div class="price-chip-list" role="group" aria-label="用电分类"><button v-for="item in categories" :key="item" type="button" :aria-pressed="userCategory === item" @click="userCategory = item">{{ item === 'PRODUCTION' ? '生产用电' : item }}</button></div></div>
+      <div v-if="!yearWithoutPrices" class="price-filter-row"><span>用户类型</span><div class="price-chip-list" role="group" aria-label="用户类型"><button v-for="item in userTypes" :key="item" type="button" :aria-pressed="userType === item" @click="userType = item">{{ item }}</button></div></div>
+      <div v-if="!yearWithoutPrices" class="price-filter-row"><span>计价方式</span><div class="price-chip-list" role="group" aria-label="计价方式"><button v-for="item in billingModes" :key="item" type="button" :aria-pressed="billingMode === item" @click="billingMode = item">{{ item }}</button></div></div>
+      <div v-if="!yearWithoutPrices" class="price-filter-row"><span>电压等级</span><div class="price-chip-list" role="group" aria-label="电压等级"><button v-for="item in voltages" :key="item" type="button" :aria-pressed="voltageLevel === item" @click="voltageLevel = item">{{ voltageLabel(item) }}</button></div></div>
     </section>
     <section class="price-library-data" aria-label="电价数据">
       <header><div><h2>{{ props.countryCode === 'VN' ? '分时时段与零售分时电价' : '分时时段与代理购电价' }}</h2></div><div class="price-data-actions"><span>{{ result?.tou.length ?? 0 }} 条分时 · {{ props.countryCode === 'VN' ? result?.retail.length ?? 0 : result?.tariff.length ?? 0 }} 条电价；{{ month ?? `${year ?? '未选'}年全年` }}</span></div></header>
@@ -722,7 +787,9 @@ async function confirmDelete() {
       <p v-if="hasMixedAreas" class="price-library-notice" role="status">全年按各月实际电价区域展示；保存个人电价时请选择具体月份，避免把不同价区合为一份。</p>
       <p v-if="result?.ambiguous.length" class="price-library-warning" role="alert">找到多条相同条件的电价，请进一步筛选后再保存。</p>
       <p v-for="warning in sourceWarnings" :key="warning.month" class="price-library-warning" role="status">{{ warning.month }} 的分时时段生效依据存在差异，请核对适用日期。</p>
-      <div v-if="props.countryCode !== 'VN'" class="price-matrix-scroll" role="region" tabindex="0" aria-label="代理购电价矩阵">
+      <p v-if="yearWithoutPrices" class="price-library-notice" role="status" data-year-without-prices>{{ pricedYear === null ? '这个地区还没有电价。' : `这个地区 ${year} 年还没有电价。` }}
+        <button v-if="pricedYear && pricedYear !== year" type="button" @click="pickYear(pricedYear)">查看 {{ pricedYear }} 年</button></p>
+      <div v-else-if="props.countryCode !== 'VN'" class="price-matrix-scroll" role="region" tabindex="0" aria-label="代理购电价矩阵">
         <table class="price-matrix price-tariff-table"><caption>代理购电价 · 12个月</caption>
           <thead><tr><th scope="col">月份</th><th scope="col">代理购电价</th><th v-for="tier in ['SHARP','PEAK','FLAT','VALLEY','DEEP_VALLEY']" :key="tier" scope="col" :data-tier="tier">{{ tierLabels[tier] }}</th><th v-for="component in tariffComponents" :key="component.code" scope="col">{{ component.label }}</th><th scope="col">容量价</th><th scope="col">需量价</th></tr></thead>
           <tbody><template v-for="number in monthNumbers" :key="number">

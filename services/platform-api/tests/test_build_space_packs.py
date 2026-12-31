@@ -27,7 +27,11 @@ def test_room_is_bought_like_more_projects(owned_database, monkeypatch):
         async with fixture_admin(owned_database) as db:
             await add_account_access(db)
             await db.execute("SET check_function_bodies=off")
-            for name in ("000182_power_ledger", "000190_teams", "000191_project_stages", "000192_build_records"):
+            # The teams are there already, with a stand-in for the projects (team_tables.py).
+            await db.execute("DROP TABLE public.platform_project")
+            await db.execute((MIGRATIONS / "000182_power_ledger.up.sql").read_text(encoding="utf-8"))
+            await db.execute("ALTER TABLE public.platform_project ADD COLUMN team_id uuid REFERENCES public.team(team_id) ON DELETE SET NULL")
+            for name in ("000191_project_stages", "000192_build_records"):
                 await db.execute((MIGRATIONS / f"{name}.up.sql").read_text(encoding="utf-8"))
             await db.execute("UPDATE public.calculation_rule_release SET content=content||'{\"buildFiles\":{\"fileMb\":1,\"spaceMb\":{\"REGISTERED\":1,\"OEM\":2,\"TEAM_OEM\":3},"
                              "\"addOn\":{\"gb\":3,\"yearlyPriceFen\":700}}}' WHERE rule_key='ACCOUNT_ACCESS'")

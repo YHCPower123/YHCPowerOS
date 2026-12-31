@@ -2,7 +2,7 @@
 import {articleAnchor,articleDigest,focusArticleText} from "../../../../../../services/platform-api/src/yhcpower_platform/identity_oem/knowledge_identity.js";
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowReactive, shallowRef, watch } from "vue";
 import type { AiCitation } from "../../application/homeConversation";
-import { knowledgeSourceUrl, knowledgeVisibilityLabels, knowledgeReaderImage, knowledgeDemoPath, isValidKnowledgeVisualReference, type KnowledgeCard, type KnowledgeCategory, type KnowledgeSnapshot, type KnowledgeVisualReference }
+import { knowledgeSourceUrl, knowledgeReaderText, knowledgeReaderImage, knowledgeDemoPath, isValidKnowledgeVisualReference, type KnowledgeCard, type KnowledgeCategory, type KnowledgeSnapshot, type KnowledgeVisualReference }
   from "../../../../../../packages/domain/src/platformKnowledge";
 import { invokeDesktopCommand } from "../../infrastructure/desktopBridge";
 import { defaultDesktopBrandName } from "../../application/desktopBrand";
@@ -21,6 +21,8 @@ import { articleMatches, knowledgeTopics, orderedKnowledgeCards } from "./knowle
 import { acceptKnowledgeHome, keepKnowledgeHome, knowledgeHomeOf, readKnowledgeHome, type KnowledgeHome } from "./knowledgeHome";
 import { membershipKey } from "../../application/membership";
 import { isWebEdition } from "../../application/webEdition";
+import { isTeamArticle, teamCategory, teamLibrary, withTeamArticles, type TeamEntry, type TeamFile } from "../../infrastructure/teamLibrary";
+import TeamArticleFiles from "../account/TeamArticleFiles.vue";
 
 type NativeKnowledgeSnapshot = KnowledgeSnapshot & { accessUntil?: number; audience?: "GUEST" };
 type DemoCatalogue = { assets: Record<string, [string, string]>; groups: string[][] };
@@ -174,6 +176,21 @@ watch([snapshot, () => props.brandName, home], ([value]) => {
   })));
 }, { immediate: home.value !== null });
 
+// The articles of the reader's own team, asked for anew with every update; none are kept on this computer.
+let teamEntries: TeamEntry[] | null = null;
+const teamFiles = shallowReactive(new Map<string, TeamFile[]>());
+const teamCount = computed(() => snapshot.value?.cards.filter(card => isTeamArticle(card.id)).length ?? 0);
+async function readTeam(ticket: number) {
+  const epoch = props.accountEpoch;
+  if (epoch === undefined || !props.connected) return;
+  // Without a team, or without an answer, the platform library stands alone.
+  const entries = await teamLibrary.list(epoch).then(library => library.articles, () => null);
+  if (ticket !== requestId || !snapshot.value) return;
+  teamEntries = entries;
+  if (!entries) teamFiles.clear();
+  snapshot.value = withTeamArticles(snapshot.value, entries);
+}
+
 let basicCards=new Map<string,KnowledgeCard>();
 function accept(value: NativeKnowledgeSnapshot | null) {
   if (value && (value.schemaVersion !== 1 || !Array.isArray(value.cards) || !Array.isArray(value.categories)
@@ -190,6 +207,8 @@ function accept(value: NativeKnowledgeSnapshot | null) {
   }) };
   const current = value?.cards.find(card => card.id === articleId.value);
   basicCards=new Map((value?.cards??[]).map(card=>[card.id,card]));
+  if (!value || !props.connected || value.audience === "GUEST") { teamEntries = null; teamFiles.clear(); }
+  else if (teamEntries) value = withTeamArticles({ ...value, cards: [...value.cards, ...(snapshot.value?.cards.filter(card => isTeamArticle(card.id)) ?? [])] }, teamEntries);
   snapshot.value = value;
   if (current?.contents === "OUTLINE") open(current);
 }
@@ -200,7 +219,12 @@ const textKey = (card: KnowledgeCard) => `${requestId}:${card.id}:${card.version
 async function readArticle(card: KnowledgeCard): Promise<boolean> {
   const ticket = requestId;
   readingText = textKey(card);
-  const full = await invokeDesktopCommand<KnowledgeCard>("read_knowledge_article", { id: card.id }).catch(() => null);
+  const full = isTeamArticle(card.id) && props.accountEpoch !== undefined
+    ? await teamLibrary.read(props.accountEpoch, card.id).then(({ card: text, files }) => {
+      if (ticket === requestId) teamFiles.set(card.id, files);
+      return { ...text, ...(card.reader ? { reader: card.reader } : {}) };
+    }, () => null)
+    : await invokeDesktopCommand<KnowledgeCard>("read_knowledge_article", { id: card.id }).catch(() => null);
   if (ticket === requestId && readingText === textKey(card)) readingText = "";
   if (ticket !== requestId || !snapshot.value) return true;
   if (full?.id !== card.id || !Array.isArray(full.layers)) return false;
@@ -270,6 +294,8 @@ async function load(refresh: boolean, first = false) {
     if (ticket !== requestId) return;
     accept(online);
     await readMembers(ticket);
+    if (ticket !== requestId) return;
+    await readTeam(ticket);
     if(ticket!==requestId)return;
     if (pendingArticle && !pendingArticle.citation && online.audience !== "GUEST") {
       const requested = pendingArticle;
@@ -516,7 +542,7 @@ onBeforeUnmount(() => {
       <article v-if="article" ref="readerElement" class="knowledge-panel knowledge-reader">
         <div class="knowledge-reader-bar">
           <button type="button" @click="browse">返回知识列表</button>
-          <KnowledgeArticleExport v-if="accountEpoch !== undefined" :article-id="article.id" :article-version="article.version" :source-version="article.sourceVersion" :article="article" :account-epoch="accountEpoch" :brand-name="brandName" :connected="connected" />
+          <KnowledgeArticleExport v-if="accountEpoch !== undefined && !isTeamArticle(article.id)" :article-id="article.id" :article-version="article.version" :source-version="article.sourceVersion" :article="article" :account-epoch="accountEpoch" :brand-name="brandName" :connected="connected" />
         </div>
         <KnowledgeBanner class="knowledge-reader-title" :category="article.categoryId">
           <template #words>
@@ -569,6 +595,7 @@ onBeforeUnmount(() => {
               :clip="clip.id" :caption="clip.caption" @ratio="setClipRatio(clip.anchor, $event)" />
           </template>
         </KnowledgeMarkdown>
+        <TeamArticleFiles v-if="accountEpoch !== undefined && teamFiles.has(article.id)" :epoch="accountEpoch" :article="article.id" :files="teamFiles.get(article.id)!" />
         <section v-if="article.sources.length">
           <h3>出处</h3><ul class="knowledge-sources"><li v-for="source in article.sources" :key="source.id">
             {{ source.id }} · {{ knowledgeSourceTitle(source, brandName, article.id, article.kind) }}<span v-if="source.locator"> · {{ source.locator }}</span>
@@ -602,6 +629,10 @@ onBeforeUnmount(() => {
         <template v-if="atHome && home">
           <h2>先选一个方向</h2>
           <div class="knowledge-categories">
+            <button v-if="teamCount" type="button" class="knowledge-category-card" data-team-group @click="emit('category', teamCategory.id)">
+              <KnowledgeCover :card="categoryCover({ ...teamCategory, count: teamCount })" :brand-name="brandName" />
+              <span><strong>{{ teamCategory.label }}</strong><small>{{ teamCount }} 篇</small></span>
+            </button>
             <button v-for="row in home.categories" :key="row.id" type="button" class="knowledge-category-card" @click="emit('category', row.id)">
               <KnowledgeCover :card="categoryCover(row)" :brand-name="brandName" />
               <span><strong>{{ row.label }}</strong><small>{{ row.count }} 篇</small></span>
@@ -612,12 +643,12 @@ onBeforeUnmount(() => {
         <h2 v-else>{{ searchInput.trim() ? '搜索结果' : topic || categoryNames.get(category) || '全部知识' }}</h2>
         <div class="knowledge-grid">
           <button v-for="card in shownCards" :key="card.id" type="button" class="knowledge-card"
-            :aria-label="`查看${display(card, card.title)}`" :aria-description="[knowledgeVisibilityLabels[card.visibility ?? 'LOGIN'], display(card, card.summary)].filter(Boolean).join(' · ')"
+            :aria-label="`查看${display(card, card.title)}`" :aria-description="[knowledgeReaderText(card.visibility), display(card, card.summary)].filter(Boolean).join(' · ')"
             :aria-haspopup="snapshot && !canRead(card) ? 'dialog' : undefined" @click="openArticle(card.id)">
             <KnowledgeCover :card="card" :brand-name="brandName" :category="categoryNames.get(card.categoryId)" :keywords="canRead(card) ? coverKeywords.get(card.id) : undefined"
               :available="available" :connected="connected" />
             <span class="knowledge-card-visibility" :data-visibility="card.visibility ?? 'LOGIN'"
-              :title="knowledgeVisibilityLabels[card.visibility ?? 'LOGIN']" aria-hidden="true">
+              :title="knowledgeReaderText(card.visibility)" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                 <template v-if="card.visibility === 'GUEST'">
                   <circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" />

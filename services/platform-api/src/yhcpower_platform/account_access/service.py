@@ -8,9 +8,6 @@ from ..database import connect
 from .models import CLIENTS, LEVELS, MODULES, OEM, REGISTERED, RULE_KEY, TEAM_OEM, TIERS, VISITOR
 
 EDITIONS = {"PERSONAL": OEM, "PERSONAL_MONTHLY": OEM, "TEAM": TEAM_OEM}
-# While someone is in a team, the team edition of the team's owner counts for them too.
-IN_A_TEAM = ("SELECT e.edition,e.monthly_expires_at FROM public.team_member m JOIN public.team t USING(team_id) "
-             "JOIN public.product_oem_active_entitlement e ON e.administrator_id=t.owner_user_id AND e.edition='TEAM' WHERE m.user_id=$1 AND m.role<>'OWNER'")
 
 
 class PostgresEntitlements:
@@ -21,8 +18,9 @@ class PostgresEntitlements:
         """Editions the user holds now, each with the time it ends (None: no end)."""
         connection = await connect(self.database_url, timeout=5, command_timeout=10)
         try:
+            # While someone is in a team, the team edition of the team's owner counts for them too.
             return [(row["edition"], row["monthly_expires_at"]) for row in await connection.fetch(
-                "SELECT edition,monthly_expires_at FROM public.product_oem_active_entitlement WHERE administrator_id=$1 UNION ALL " + IN_A_TEAM, owner)]
+                "SELECT edition,monthly_expires_at FROM public.product_held_edition WHERE user_id=$1", owner)]
         finally:
             await connection.close()
 

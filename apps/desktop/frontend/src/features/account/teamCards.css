@@ -1,0 +1,16 @@
+.team-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--approved-line); border-radius: 12px; background: #fbfdfe; min-width: 0; }
+.team-card h3, .team-card p { margin: 0; }
+.team-card h3 { font-size: 1.05rem; }
+.team-card small, .hint { color: var(--approved-muted); }
+.team-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.team-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--approved-line); border-radius: 8px; background: #fff; }
+.team-list li > span:first-child { min-width: 0; flex: 1 1 14rem; }
+.team-list small { display: block; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actions input[type="search"], .limit input, .limit select { min-height: 36px; padding: 0 10px; border: 1px solid var(--approved-line); border-radius: 8px; background: #fff; font: inherit; }
+.fault { color: #b42318; }
+.done { color: #1b6b3a; }
+button:is(.primary, .secondary) { min-height: 36px; padding: 4px 14px; border: 1px solid #155b93; border-radius: 8px; background: #155b93; color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: #fff; color: #155b93; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible { outline: 3px solid #278acb; outline-offset: 2px; }

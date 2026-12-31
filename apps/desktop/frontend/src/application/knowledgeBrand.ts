@@ -1,3 +1,4 @@
+import { teamArticlePrefix } from "../../../../../packages/domain/src/platformKnowledge";
 import { shippedName } from "./desktopBrand";
 
 export const knowledgeBrandToken = "{{brandName}}";
@@ -11,7 +12,8 @@ const legacyPlatformGuides = new Set([
 ]);
 
 export function knowledgeBrandText(text: string, brandName: string, articleId: string, kind?: "KNOWLEDGE" | "WECHAT") {
-  if (kind === "WECHAT") return text;
+  // What a team wrote itself stays as it is.
+  if (kind === "WECHAT" || articleId.startsWith(teamArticlePrefix)) return text;
   const template = legacyPlatformGuides.has(articleId) ? text.replaceAll(shippedName, knowledgeBrandToken) : text;
   return template.replaceAll(knowledgeBrandToken, () => brandName);
 }

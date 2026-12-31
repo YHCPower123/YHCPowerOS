@@ -111,7 +111,7 @@ describe("ProductAccountPage", () => {
       expect(selector.findAll("article")).toHaveLength(3);
       expect(selector.get(".edition-option-personal").text()).toContain("个人OEM 买断版");
       expect(selector.get(".edition-option-personal").text()).toContain("云端同步 100 个项目");
-      expect(selector.get(".edition-option-team").text()).toContain("团队协作与团队知识库（待接通）");
+      expect(selector.get(".edition-option-team").text()).toContain("团队知识库，只有本团队看得到");
       await selector.get(".edition-option-team button").trigger("click");
       expect(wrapper.get('dialog[aria-labelledby="team-plan-title"]').text()).toContain("选配预付款");
       await select("version");
@@ -345,7 +345,7 @@ describe("ProductAccountPage", () => {
       showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true; } },
       close: { configurable: true, value(this: HTMLDialogElement) { this.open = false; } },
     });
-    const teamOffer = { sku: "TEAM", kind: "TEAM", amountFen: 298_000, points: 50_000 };
+    const teamOffer = { sku: "TEAM", kind: "TEAM", amountFen: 298_000, points: 50_000, teamPoints: 0 };
     let amountFen = 398_000;
     invoke.mockReset();
     invoke.mockImplementation(async (_command, args) => args.sku
@@ -369,7 +369,15 @@ describe("ProductAccountPage", () => {
       await flushPromises();
       await wrapper.findAll("button").find(button => button.text().includes("选择服务"))!.trigger("click");
       dialog = wrapper.get('dialog[aria-labelledby="team-plan-title"]');
-      expect(dialog.text()).toContain("另含 10 万团队源力点");
+      // The amount is set in the admin: without one nothing is promised.
+      expect(dialog.text()).not.toMatch(/另含|待接通|接通后/);
+      teamOffer.teamPoints = 1_234;
+      await wrapper.setProps({ productHttps: false });
+      await wrapper.setProps({ productHttps: true });
+      await flushPromises();
+      expect(wrapper.text()).toContain("另含 1,234 团队源力点，进入团队钱包");
+      if (!wrapper.find('dialog[aria-labelledby="team-plan-title"]').exists()) await wrapper.findAll("button").find(button => button.text().includes("选择服务"))!.trigger("click");
+      dialog = wrapper.get('dialog[aria-labelledby="team-plan-title"]');
       await dialog.get('input[value="wechat"]').setValue(true);
       await dialog.get('input[value="template"]').setValue(true);
       await dialog.get('input[value="custom"]').setValue(true);

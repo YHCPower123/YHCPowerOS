@@ -26,6 +26,16 @@ test('a member sees the team but cannot invite',()=>{
  const {p,sent}=open([team('MEMBER')]);
  assert.equal(p.data.manages,false);p.prepare();assert.equal(sent.length,1);
 });
+test('shows the wallet of the team and what is left for the own use',()=>{
+ let {p}=open([{...team('MEMBER'),points:{balance:500,left:120}}]);
+ assert.deepEqual(p.data.points,{balance:500,left:'120 点'});
+ ({p}=open([{...team('MEMBER'),points:{balance:80,left:120}}]));
+ assert.equal(p.data.points.left,'80 点');
+ ({p}=open([{...team('OWNER'),points:{balance:500,left:null}}]));
+ assert.equal(p.data.points.left,'不限');
+ ({p}=open([team('OWNER')]));
+ assert.equal(p.data.points,null);
+});
 test('a card names the team and joins only after a tap',()=>{
  const {p,sent}=open([{team:null,canCreate:false,invitedTo:'某某新能源'},team('MEMBER')],{invite:'ABCDEFGHJK'});
  assert.equal(p.data.invitedTo,'某某新能源');assert.equal(sent.length,1);

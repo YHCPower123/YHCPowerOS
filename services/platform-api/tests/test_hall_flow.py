@@ -95,7 +95,7 @@ def test_postgres_from_the_draft_to_the_last_share(monkeypatch, tmp_path):
     monkeypatch.setenv(storage.FOLDER, str(tmp_path))
     monkeypatch.setattr(storage, "place_now", lambda: storage.DISK)
     monkeypatch.setattr(admin, "person_of", lambda request: Person("1", "示例财务", owner=True))
-    owner, payer, guest, stranger, surveyor, outsider, mate = everybody = [uuid4() for _ in range(7)]
+    owner, payer, guest, stranger, surveyor, outsider, mate, loser = everybody = [uuid4() for _ in range(8)]
     secret = ("三号车间", "示例路 77 号", "120.6312", "31.2645", "大厅测试0", "仅供内部的说明", "电费单原件")
 
     async def run():
@@ -252,6 +252,23 @@ def test_postgres_from_the_draft_to_the_last_share(monkeypatch, tmp_path):
                 assert holder["SURVEY"] and holder["REFERRER"] and not holder["AERIAL"] and roles
                 assert not [role for role in (await ask(owner, tail=one))["roles"] if not role["mine"] and "bps" in role]
 
+                # Another one pays a deposit and quotes, and is not chosen: masked again once the deposit is back.
+                await ask(loser, "POST", one + "/deposit")
+                other = next(row["id"] for row in next(row for row in (await desk(tail="/money"))["listings"] if row["id"] == listing)["deposits"] if row["id"] != access)
+                await desk("POST", f"/money/{listing}/deposits", line(50_000, "A3", accessId=other))
+                await ask(loser, "POST", one + "/quotes", {"amountFen": 890_000_00, "days": 70})
+                await clear(loser)
+                assert (await ask(owner, "POST", one + "/choose", {"quoteId": quote[0]["id"]}))["state"] == "CHOSEN"
+                await desk("POST", f"/money/{listing}/deposits/back", line(50_000, "E0", accessId=other))
+                await masked_after(ask, loser, one, 1)
+                # Chosen: the full view stays without the deposit, until the choice is taken back.
+                await desk("POST", f"/money/{listing}/deposits/back", line(50_000, "E2", accessId=access))
+                assert not (await clear(payer))["canQuote"]
+                assert (await ask(owner, "POST", one + "/choose", {"quoteId": None}))["state"] == "LISTED"
+                await masked(payer)
+                await desk("POST", f"/money/{listing}/deposits", line(50_000, "A4", accessId=access))
+                await clear(payer)
+
                 # Chosen, signed: from here on the ratios are fixed.
                 assert (await ask(owner, "POST", one + "/choose", {"quoteId": quote[0]["id"]}))["state"] == "CHOSEN"
                 assert (await ask(owner, "PUT", f"/api/v2/account/projects/{project}/retired", {"retiredOn": today().isoformat()}, 409, ""))["detail"] == "PROJECT_IN_HALL"
@@ -335,8 +352,12 @@ def test_postgres_from_the_draft_to_the_last_share(monkeypatch, tmp_path):
                         await desk("POST", payouts, line(role["openFen"], f"D{number}", holderId=None if role["us"] else role["holder"]))
                 assert (await desk("POST", f"/money/{listing}/deposits/back", line(50_001, "E1", accessId=access), 409))["detail"] == "PROJECT_HALL_TOO_MUCH"
                 await desk("POST", f"/money/{listing}/deposits/back", line(50_000, "E1", accessId=access))
-                await masked_after(ask, payer, one)
+                # The chosen party keeps the full view when the deposit is back and after the end; the other one does not get it back.
+                await clear(payer)
                 assert (await desk("POST", one + "/end"))["state"] == "ENDED"
+                ended = await clear(payer)
+                assert ended["owner"] == "大厅测试0" and ended["chosen"] and not ended["canQuote"] and len(ended["quotes"]) == 2
+                await masked_after(ask, loser, one, 1)
                 await ask(owner, "PUT", f"/api/v2/account/projects/{project}/retired", {"retiredOn": today().isoformat()}, base="")
 
                 # The invented listings: marked, in several states, and gone with one button.
@@ -367,8 +388,9 @@ def test_postgres_from_the_draft_to_the_last_share(monkeypatch, tmp_path):
             await db.execute("DELETE FROM project_hall_grant WHERE user_id=ANY($1::uuid[])", everybody)
             await db.close()
 
-    async def masked_after(ask, person, one):
-        """The deposit went back: the real name goes too, the own quote stays."""
+    async def masked_after(ask, person, one, quotes):
+        """Not chosen and the deposit went back: the real name goes too, the own quote stays."""
         found = await ask(person, tail=one)
-        assert not found["clear"] and "三号车间" not in json.dumps(found, ensure_ascii=False) and len(found["quotes"]) == 2
+        assert not found["clear"] and not [word for word in secret if word in json.dumps(found, ensure_ascii=False)] and len(found["quotes"]) == quotes
+        assert "三号车间" not in json.dumps([await ask(person), await ask(person, tail="/map")], ensure_ascii=False)
     asyncio.run(run())

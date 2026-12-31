@@ -25,6 +25,7 @@ import pytest
 
 from yhcpower_platform.acceptance.policy import PROFILES
 from yhcpower_platform.commerce_wallet import LiveCommerceWallet
+from team_tables import team_tables
 from yhcpower_platform.consumption_billing import PostgresBillingRepository, RuleUpdate, SiteVisualPrices, create_billing_router
 from yhcpower_platform.identity_oem.account_repository import PostgresAccountRepository
 from yhcpower_platform.identity_oem.account_service import AccountService
@@ -99,6 +100,7 @@ def owned_database():
         # Only parts of the replaced report functions have their tables in this small database.
         for name in ("000178_product_gifts", "000180_gift_terms"):
             apply(b"SET check_function_bodies=off;" + (MIGRATIONS / f"{name}.up.sql").read_bytes())
+        apply(team_tables())
         port = docker("port", container, "5432/tcp").split(":")[-1]
         yield f"postgresql://postgres@127.0.0.1:{port}/postgres"
     finally:
@@ -934,6 +936,7 @@ def test_oem_order_funds_the_personal_wallet_once_and_expands_cloud_quota(owned_
         async with fixture_admin(owned_database) as admin:
             owner = await seed_account(admin)
             await configure(settings, owner, team_price=298_000)
+            await admin.execute("UPDATE public.payment_settings SET team_points=700")
             projects = [uuid4() for _ in range(11)]
             for project in projects[:10]:
                 await admin.fetchval(
@@ -966,6 +969,10 @@ def test_oem_order_funds_the_personal_wallet_once_and_expands_cloud_quota(owned_
             assert view["balance"] == 50_000
             assert [entry["delta"] for entry in view["ledger"]] == [50_000]
             assert [entry["edition"] for entry in view["grants"]] == [sku]
+            # What comes with the team edition for the team is kept for it, once, and is not the buyer's own.
+            waiting = await admin.fetch("SELECT points,arrived_at FROM public.team_points_waiting WHERE user_id=$1", owner)
+            assert [tuple(row) for row in waiting] == ([(700, None)] if sku == "TEAM" else [])
+            await admin.execute("UPDATE public.payment_settings SET team_points=0")
             quota = await admin.fetchval("SELECT public.cloud_project_upload_state($1)->>'limit'", owner)
             assert quota == "100"
             assert await admin.fetchval("SELECT count(*) FROM public.cloud_project WHERE owner_user_id=$1", owner) == 11

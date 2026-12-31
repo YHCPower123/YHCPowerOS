@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { knowledgeCoverImage, knowledgeReaderImage, type KnowledgeCard } from "../../../../../../packages/domain/src/platformKnowledge";
 import { shippedName } from "../../application/desktopBrand";
 import { knowledgeBrandToken } from "../../application/knowledgeBrand";
+import { teamCategory } from "../../infrastructure/teamLibrary";
 import KnowledgeScene from "./figure/KnowledgeScene.vue";
 import NativeKnowledgeImage from "./NativeKnowledgeImage.vue";
 
@@ -40,9 +41,11 @@ const themes = {
   load: { label: '用电负荷', ink: '#235d83', tint: '#e4f2fa', icons: ['curve'], terms: /负荷|用电曲线/ },
   system: { label: '使用指南', ink: '#e0f7ff', tint: '#164d67', icons: ['book'], terms: /项目问答|方案|教程|知识引用/ },
   basics: { label: '基础知识', ink: '#286383', tint: '#e7eff7', icons: ['bars'], terms: /电量|功率|\b(?:mw|kwh|kw)\b/i },
+  team: { label: teamCategory.label, ink: '#1b6b3a', tint: '#e3f1ea', icons: ['book'] },
 } satisfies Record<string, Theme>;
 const priority = ['pv-storage-charge', 'pv-storage', 'vpp', 'transformer', 'grid', 'pv', 'storage', 'wind', 'charge', 'tariff', 'load', 'system', 'basics'] as const;
 const themeKey = computed(() => {
+  if (props.card.categoryId === teamCategory.id) return "team";
   for (const field of [props.card.title, props.category, ...props.keywords ?? [], props.card.summary]) {
     if (!field) continue;
     const normalized = field.normalize('NFKC');

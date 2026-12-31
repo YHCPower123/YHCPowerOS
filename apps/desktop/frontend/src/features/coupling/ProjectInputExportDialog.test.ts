@@ -95,3 +95,26 @@ it('opens the existing checkout in the project and refreshes export access after
   }
  }
 });
+
+it('lets the member of a team export without points, and counts the points of the team otherwise', async()=>{
+ const account=ref<ProductAccountStatus>({epoch:4,connected:true,user:{userId:'fixture',loginName:'test',displayName:'本机测试'}});
+ let view:object={enabled:true,channels:{WECHAT:true,ALIPAY:false},balance:100,offers:[],orders:[],grants:[],member:true,teamPoints:50};
+ const invoke=vi.spyOn(bridge,'invokeDesktopCommand').mockImplementation(async command=>command==='read_pending_project_input_export'?null:view);
+ const mounted=()=>mount(ProjectInputExportDialog,{props:{open:true,labels:['计量点1'],exportData:vi.fn()},global:{provide:{[projectInputExportAccountKey as symbol]:account}}});
+ const prototype=HTMLDialogElement.prototype,previous=Object.getOwnPropertyDescriptors(prototype);
+ Object.defineProperties(prototype,{showModal:{configurable:true,value(this:HTMLDialogElement){this.open=true;}},close:{configurable:true,value(this:HTMLDialogElement){this.open=false;}}});
+ try{
+  for(const [change,text,off] of [[{},'可免费导出',false],[{member:false},'余额不足',true],[{member:false,teamPoints:200},'可用余额 300 点',false],[{member:false,teamPoints:null,balance:299},'余额不足',true]] as const){
+   view={...view,...change};
+   const wrapper=mounted();
+   await wrapper.get('.input-export-action').trigger('click');
+   await flushPromises();
+   expect(wrapper.text()).toContain(text);
+   expect(wrapper.get<HTMLButtonElement>('[data-confirm-input-export]').element.disabled).toBe(off);
+   wrapper.unmount();
+  }
+ }finally{
+  invoke.mockRestore();
+  for(const name of ['showModal','close'])if(previous[name])Object.defineProperty(prototype,name,previous[name]!);else delete (prototype as unknown as Record<string,unknown>)[name];
+ }
+});

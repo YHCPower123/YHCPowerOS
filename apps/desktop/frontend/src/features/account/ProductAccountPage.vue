@@ -149,6 +149,7 @@ function submitFundsRecharge() {
   fundsDialog.value?.close();
   void payment.value?.openFundsCheckout(rechargeFen.value);
 }
+const teamOfferPoints = computed(() => paymentView.value?.offers.find(offer => offer.kind === 'TEAM')?.teamPoints);
 const activeGrants = computed(() => paymentView.value?.grants.filter(grant => grant.active) ?? []);
 const monthlyGrant = computed(() => paymentView.value?.grants.find(grant => grant.edition === oemSkus.monthly));
 const until = (expiresAt: string | null | undefined) => !expiresAt || !Number.isFinite(Date.parse(expiresAt)) ? ''
@@ -365,6 +366,7 @@ onUnmounted(()=>{
     </div>
     <div data-account-points>
       <dt>可用源力点</dt><dd>{{paymentView?.balance??localSourcePoints??'—'}}</dd>
+      <small v-if="paymentView?.teamPoints !== undefined && paymentView.teamPoints !== null" data-team-points>另可用团队源力点 {{ paymentView.teamPoints }}</small>
       <button v-if="productHttps && workflow.state.connected" type="button" class="secondary metric-action"
         aria-haspopup="dialog" @click="payment?.openRecharge()">购买</button>
     </div>
@@ -575,7 +577,7 @@ onUnmounted(()=>{
         <strong class="edition-option-price">{{edition === 'monthly' ? `${monthlyAmount}／月` : accountEditions[edition].price}}</strong>
         <p>{{accountEditions[edition].description}}</p>
         <ul>
-          <li v-for="highlight in editionHighlights(edition, access?.projects)" :key="highlight">{{highlight}}</li>
+          <li v-for="highlight in editionHighlights(edition, access?.projects, teamOfferPoints)" :key="highlight">{{highlight}}</li>
           <li v-if="edition === 'monthly' && (monthlyQuote?.points ?? accountEditions.monthly.points)">每次付款赠送 {{monthlyPoints}} 源力点</li>
         </ul>
         <button type="button" :class="{ secondary: edition === 'personal' }"
@@ -621,7 +623,7 @@ onUnmounted(()=>{
       <button type="submit" :disabled="withdrawing || !withdrawalFen || withdrawalFen > withdrawalLimit">提交申请</button>
     </form>
   </dialog>
-  <TeamPlanPage v-if="teamPlanOpen" modal :payment-status="teamStatus" :login-required="needsPaidEditionSignIn"
+  <TeamPlanPage v-if="teamPlanOpen" modal :team-points="teamOfferPoints" :payment-status="teamStatus" :login-required="needsPaidEditionSignIn"
     back-label="关闭" @back="teamPlanOpen=false" @purchase="purchaseTeam" @login="signInForTeam" />
  </section>
 </template>

@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markRaw, nextTick } from "vue";
 import formalFixture from "../../../../../../services/platform-api/tests/catalog_distribution_v1_formal.fixture.json";
 import type { VerifiedLocalCatalog } from "../../application/catalogTypes";
@@ -687,6 +687,48 @@ it("loads prices from the installed package as soon as the first sync provides b
   } finally {
     wrapper.unmount();
   }
+});
+
+describe("a January without prices of the new year", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date(2031, 0, 1, 9) }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const empty = (wrapper: ReturnType<typeof mount>) => wrapper.find("[data-year-without-prices]");
+  const pressed = (wrapper: ReturnType<typeof mount>) => wrapper.findAll("[data-year]").filter(button => button.attributes("aria-pressed") === "true").map(button => button.text());
+
+  async function chooses(wrapper: ReturnType<typeof mount>) {
+    await flushPromises(); await flushPromises();
+    expect(pressed(wrapper)).toEqual(["2026"]);
+    expect(wrapper.get('[aria-label="代理购电价矩阵"]').text()).toContain("0.030100");
+    await wrapper.get('[data-year="2031"]').trigger("click");
+    await flushPromises(); await flushPromises();
+    expect(pressed(wrapper)).toEqual(["2031"]);
+    expect(empty(wrapper).text()).toContain("这个地区 2031 年还没有电价。");
+    expect(wrapper.find('[aria-label="代理购电价矩阵"]').exists()).toBe(false);
+    expect(wrapper.find('[role="group"][aria-label="用电分类"]').exists()).toBe(false);
+    expect(empty(wrapper).get("button").text()).toBe("查看 2026 年");
+    await empty(wrapper).get("button").trigger("click");
+    await flushPromises(); await flushPromises();
+    expect(pressed(wrapper)).toEqual(["2026"]);
+    expect(empty(wrapper).exists()).toBe(false);
+    expect(wrapper.get('[aria-label="代理购电价矩阵"]').text()).toContain("0.030100");
+  }
+
+  it("opens the full catalogue on the latest year with prices", async () => {
+    const wrapper = mount(PriceLibraryPage, { props: { catalog: catalog(), catalogStatus: "READY", countryCode: "CN", regionObjectId: region } });
+    expect(pressed(wrapper)).toEqual(["2026"]);
+    try { await chooses(wrapper); } finally { wrapper.unmount(); }
+  });
+
+  it.each([[[2026, 2025]], [[2031, 2026, 2025]]])("opens the installed package on it too, with the years %j", async queryYears => {
+    const local = catalog();
+    const client = markRaw(new CatalogDistributionClient({
+      syncGlobal: async () => ({ packageId: local.packageId, formalRevision: local.formalRevision, queryYears }), activeIdentity: async () => null, readActive: async () => null,
+      readSelection: async (type, _scope, selection) => ({ kind: "INSTALLED_SELECTION", packageId: local.packageId, formalRevision: local.formalRevision, selection, content: local[type] }),
+    }));
+    await client.syncGlobalPackage("http://localhost:18302");
+    const wrapper = mount(PriceLibraryPage, { props: { catalog: null, installedClient: client, geoCatalog: markRaw(local), queryYears, countryCode: "CN", catalogStatus: "READY", regionObjectId: region } });
+    try { await chooses(wrapper); } finally { wrapper.unmount(); }
+  });
 });
 
 describe("installed prices of a whole year", () => {

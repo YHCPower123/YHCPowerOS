@@ -70,7 +70,9 @@ SIMULATION_READ = re.compile(
 WEB_PAYMENT = "/api/v2/account/payment"
 ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?")
 # The own team; the route signs the caller in and checks what is theirs.
-TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:invites|join)|DELETE /api/v2/team/invites/[0-9a-f-]{36}|(?:PUT|DELETE) /api/v2/team/members/[0-9a-f-]{36}")
+TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:invites|join)|DELETE /api/v2/team/invites/[0-9a-f-]{36}|(?:PUT|DELETE) /api/v2/team/members/[0-9a-f-]{36}|"
+                  + r"(?:GET|PUT) {b}/wallet|PUT {b}/wallet/members/{u}|(?:GET|POST) {b}/knowledge|(?:GET|PUT|DELETE) {b}/knowledge/{a}|PUT {b}/knowledge/{a}/shown"
+                  r"|POST {b}/knowledge/{a}/files|(?:GET|DELETE) {b}/knowledge/{a}/files/{u}".format(b="/api/v2/team", u="[0-9a-f-]{36}", a="TEAM-[0-9a-f-]{36}"))
 # The own projects, in the same way.
 PROJECTS = re.compile(r"(?:GET|POST) /api/v2/account/projects|PUT /api/v2/account/projects/[0-9a-f-]{36}|POST /api/v2/account/projects/[0-9a-f-]{36}/stages"
                       r"|(?:PUT|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/retired|(?:POST|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/transfer|POST /api/v2/account/projects/transfer/(?:look|accept)")

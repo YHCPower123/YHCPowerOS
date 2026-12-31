@@ -665,14 +665,17 @@ fn enquiry_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&
   &&[("key",36),("name",40),("phone",21),("wants",20),("region",40),("detail",500)].iter().all(|(field,longest)|
    object.get(*field).and_then(Value::as_str).is_some_and(|text|text.chars().count()<=*longest)))
 }
-const TEAM:&str="/api/v2/team";
-/// Exactly the calls of the team page; a body holds one short text and nothing else.
+pub(crate) const TEAM:&str="/api/v2/team";
+/// Exactly the calls of the team page, with exactly the fields of the page. The files of an article go through build_files.
 fn team_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
  if !query.is_empty(){return false;}
  let Some(tail)=path.strip_prefix(TEAM) else{return false};
  let id=|text:&str|uuid::Uuid::parse_str(text).is_ok_and(|uuid|uuid.to_string()==text);
  let text=|field:&str,longest:usize|body.and_then(Value::as_object).is_some_and(|object|object.len()==1
   &&object.get(field).and_then(Value::as_str).is_some_and(|value|value.chars().count()<=longest));
+ let fields=|names:&[&str]|body.and_then(Value::as_object).is_some_and(|object|object.len()==names.len()&&names.iter().all(|name|object.contains_key(*name)));
+ let points=||body.is_some_and(|body|body["limit"].is_null()||body["limit"].as_u64().is_some_and(|limit|limit<=100_000_000));
+ let article=||body.is_some_and(|body|[("title",180),("summary",180),("text",24_000)].iter().all(|(field,longest)|body[*field].as_str().is_some_and(|text|text.chars().count()<=*longest)));
  let parts=tail.split('/').collect::<Vec<_>>();
  match (method.as_str(),&parts[..]){
   ("GET"|"DELETE",[""])=>body.is_none(),
@@ -681,9 +684,20 @@ fn team_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&
   ("POST",["","join"])=>text("code",20),
   ("PUT",["","members",key])=>id(*key)&&text("role",6),
   ("DELETE",["","invites"|"members",key])=>body.is_none()&&id(*key),
+  ("GET",["","wallet"])=>body.is_none(),
+  ("PUT",["","wallet"])=>fields(&["limit"])&&points(),
+  ("PUT",["","wallet","members",key])=>id(*key)&&fields(&["limit","own"])&&points()&&body.is_some_and(|body|body["own"].is_boolean()),
+  ("GET",["","knowledge"])=>body.is_none(),
+  ("POST",["","knowledge"])=>fields(&["summary","text","title"])&&article(),
+  ("GET"|"DELETE",["","knowledge",key])=>body.is_none()&&team_article(key).is_some(),
+  ("PUT",["","knowledge",key])=>team_article(key).is_some()&&fields(&["expectedVersion","summary","text","title"])&&article()&&body.is_some_and(|body|body["expectedVersion"].is_u64()),
+  ("PUT",["","knowledge",key,"shown"])=>team_article(key).is_some()&&fields(&["shown"])&&body.is_some_and(|body|body["shown"].is_boolean()),
+  ("DELETE",["","knowledge",key,"files",file])=>body.is_none()&&team_article(key).is_some()&&id(*file),
   _=>false,
  }
 }
+/// The number of an article of a team: `TEAM-` and a uuid.
+pub(crate) fn team_article(key:&str)->Option<&str>{key.strip_prefix("TEAM-").filter(|text|uuid::Uuid::parse_str(text).is_ok_and(|uuid|uuid.to_string()==*text))}
 const PROJECTS:&str="/api/v2/account/projects";
 /// Exactly the calls of 项目档案. The body has the fields of the page and no others; the website checks what they say.
 fn projects_allowed(method:&reqwest::Method,path:&str,body:Option<&Value>,query:&[(&str,String)])->bool {
@@ -1372,6 +1386,11 @@ pub(crate) fn read_methods_local(access:&crate::loopback_access::LoopbackAccess,
   assert!(team("GET","",None)&&team("DELETE","",None)&&team("POST","",Some(json!({"name":"某某新能源"})))&&team("POST","/invites",None)&&team("POST","/join",Some(json!({"code":"ABCDEFGHJK"}))));
   assert!(team("PUT",&format!("/members/{member}"),Some(json!({"role":"ADMIN"})))&&team("DELETE",&format!("/members/{member}"),None)&&team("DELETE",&format!("/invites/{member}"),None));
   assert!(!team("GET","/invites",None)&&!team("POST","",None)&&!team("POST","",Some(json!({"name":"队","extra":1})))&&!team("DELETE","/members/x",None)&&!team("GET","s",None)&&!team("PUT","/seats",Some(json!({"extraSteps":9}))));
+  let key=format!("/knowledge/TEAM-{member}");let written=json!({"title":"送电规程","summary":"","text":"正文"});let mut changed=written.clone();changed["expectedVersion"]=json!(1);
+  assert!(team("GET","/wallet",None)&&team("PUT","/wallet",Some(json!({"limit":null})))&&team("PUT","/wallet",Some(json!({"limit":0})))&&team("PUT",&format!("/wallet/members/{member}"),Some(json!({"own":true,"limit":50}))));
+  assert!(!team("PUT","/wallet",Some(json!({"limit":-1})))&&!team("PUT","/wallet",Some(json!({"limit":1,"points":9})))&&!team("PUT",&format!("/wallet/members/{member}"),Some(json!({"limit":50})))&&!team("POST","/wallet",None));
+  assert!(team("GET","/knowledge",None)&&team("POST","/knowledge",Some(written.clone()))&&team("GET",&key,None)&&team("DELETE",&key,None)&&team("PUT",&key,Some(changed))&&team("PUT",&format!("{key}/shown"),Some(json!({"shown":false})))&&team("DELETE",&format!("{key}/files/{member}"),None));
+  assert!(!team("PUT",&key,Some(written))&&!team("GET",&format!("/knowledge/{member}"),None)&&!team("GET",&format!("{key}/files/{member}"),None)&&!team("DELETE","/knowledge",None)&&!team("PUT",&format!("{key}/shown"),Some(json!({"shown":1}))));
   let ask=|tail:&str|power_ledger_allowed(&get,&format!("{POWER_LEDGER}{tail}"),None,&[]);
   for tail in ["".into(),format!("/{id}"),format!("/{id}/days/2026-12-01"),format!("/{id}/readings/PV/123456")]{assert!(ask(&tail),"{tail}");}
   for tail in ["/".into(),"/companies".into(),"s".into(),format!("/{id}/"),format!("/{id}/rights"),format!("/{id}/days/2026-12-1"),format!("/{id}/days/../../x"),

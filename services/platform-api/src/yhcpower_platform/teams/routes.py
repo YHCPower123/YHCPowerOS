@@ -14,11 +14,12 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from ..account_access.routes import signed_in
 from ..admin_staff.routes import person_of
 from ..database import connect
+from . import library, wallet
 
 LOG = logging.getLogger(__name__)
 PATH, ADMIN = "/api/v2/team", "/api/v2/admin/teams"
@@ -53,6 +54,39 @@ class SeatsBody(Strict):
     extraSteps: Annotated[StrictInt, Field(ge=0, le=100)]
 
 
+# Points of a month: empty for no limit, 0 for none.
+MonthLimit = Annotated[StrictInt, Field(ge=0, le=100_000_000)] | None
+
+
+class LimitBody(Strict):
+    limit: MonthLimit
+
+
+class MemberLimitBody(Strict):
+    """`own` false: the member follows the default of the team."""
+    own: bool
+    limit: MonthLimit = None
+
+    @model_validator(mode="after")
+    def one_or_the_other(self):
+        if not self.own and self.limit is not None:
+            raise ValueError("A limit needs `own`")
+        return self
+
+
+class PointsBody(Strict):
+    """An entry of the admin; the number makes sure that it counts once."""
+    entryId: UUID
+    points: Annotated[StrictInt, Field(ge=-100_000_000, le=100_000_000)]
+    note: Annotated[str, Field(min_length=1, max_length=200, pattern=r"\S")]
+
+    @model_validator(mode="after")
+    def something(self):
+        if not self.points:
+            raise ValueError("Points are needed")
+        return self
+
+
 def seats(steps: int) -> int:
     return SEATS + STEP * steps
 
@@ -84,7 +118,8 @@ async def with_connection(url: str, action):
 
 
 async def holds_team_edition(connection, user: UUID) -> bool:
-    return await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.product_oem_active_entitlement WHERE administrator_id=$1 AND edition='TEAM')", user)
+    """Bought or given to this person: being in someone else's team does not count."""
+    return await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.product_held_edition WHERE user_id=$1 AND edition='TEAM' AND NOT through_team)", user)
 
 
 async def team_view(connection, user: UUID) -> dict:
@@ -179,6 +214,7 @@ def create_team_router(url: str, accounts, web=None) -> APIRouter:
                 refuse(403, "TEAM_EDITION_REQUIRED")
             team = await connection.fetchval("INSERT INTO public.team(name,owner_user_id) VALUES($1,$2) RETURNING team_id", body.name, user)
             await connection.execute("INSERT INTO public.team_member(user_id,team_id,role) VALUES($1,$2,'OWNER')", user, team)
+            await wallet.arrive(connection, user)
         return await run(request, response, action)
 
     @router.put(PATH)
@@ -240,8 +276,43 @@ def create_team_router(url: str, accounts, web=None) -> APIRouter:
             team = await managed(connection, user, owner_only=True)
             if await connection.fetchval("SELECT count(*) FROM public.team_member WHERE team_id=$1", team["team_id"]) > 1:
                 refuse(409, "TEAM_NOT_EMPTY")
+            # The wallet stays in the records with what is left in it; the library ends with the team.
+            await connection.execute("UPDATE public.team_wallet SET closed_at=now() WHERE team_id=$1", team["team_id"])
+            await library.close(connection, team["team_id"])
             await connection.execute("DELETE FROM public.team WHERE team_id=$1", team["team_id"])
         return await run(request, response, action)
+
+    @router.get(PATH + "/wallet")
+    async def read_wallet(request: Request, response: Response):
+        return await run_wallet(request, response)
+
+    async def run_wallet(request: Request, response: Response, action=None):
+        async def work(connection, user):
+            if action:
+                await action(connection, user)
+            mine = await connection.fetchrow("SELECT team_id,role FROM public.team_member WHERE user_id=$1", user)
+            if mine is None:
+                refuse(404, "TEAM_NONE")
+            return {"wallet": await wallet.view(connection, user, mine["role"], mine["team_id"])}
+        return await run(request, response, work)
+
+    @router.put(PATH + "/wallet")
+    async def usual_limit(body: LimitBody, request: Request, response: Response):
+        async def action(connection, user):
+            team = await managed(connection, user)
+            await connection.execute("UPDATE public.team_wallet SET month_limit=$2 WHERE team_id=$1", team["team_id"], body.limit)
+        return await run_wallet(request, response, action)
+
+    @router.put(PATH + "/wallet/members/{member}")
+    async def member_limit(member: UUID, body: MemberLimitBody, request: Request, response: Response):
+        async def action(connection, user):
+            team = await managed(connection, user)
+            # As with taking out: a manager decides about members, only the owner about managers.
+            allowed = ["MEMBER", "ADMIN"] if team["role"] == OWNER else ["MEMBER"]
+            if await connection.fetchval("UPDATE public.team_member SET own_limit=$4,month_limit=$5 WHERE user_id=$1 AND team_id=$2 AND role=ANY($3) RETURNING 1",
+                                         member, team["team_id"], allowed, body.own, body.limit) is None:
+                refuse(404, "TEAM_MEMBER_UNKNOWN")
+        return await run_wallet(request, response, action)
 
     return router
 
@@ -253,11 +324,12 @@ def create_team_admin_router(url: str) -> APIRouter:
         like = f"%{search.strip()}%"
         rows = await connection.fetch(
             "SELECT t.team_id,t.name,t.extra_steps,t.created_at,a.display_name AS owner,(SELECT count(*) FROM public.team_member m WHERE m.team_id=t.team_id) AS members,"
-            "EXISTS(SELECT 1 FROM public.product_oem_active_entitlement e WHERE e.administrator_id=t.owner_user_id AND e.edition='TEAM') AS active "
-            "FROM public.team t JOIN public.team_person a ON a.user_id=t.owner_user_id WHERE t.name ILIKE $1 OR a.display_name ILIKE $1 "
+            "EXISTS(SELECT 1 FROM public.product_held_edition e WHERE e.user_id=t.owner_user_id AND e.edition='TEAM' AND NOT e.through_team) AS active,"
+            "w.points+(SELECT coalesce(sum(h.points),0) FROM public.team_wallet_hold h WHERE h.team_id=t.team_id AND h.released_at IS NULL AND h.expires_at<=now())::bigint AS points "
+            "FROM public.team t JOIN public.team_wallet w USING(team_id) JOIN public.team_person a ON a.user_id=t.owner_user_id WHERE t.name ILIKE $1 OR a.display_name ILIKE $1 "
             "ORDER BY t.created_at DESC,t.team_id LIMIT $2 OFFSET $3", like, PAGE + 1, (page - 1) * PAGE)
         return {"teams": [{"id": str(row["team_id"]), "name": row["name"], "owner": row["owner"], "members": row["members"], "seats": seats(row["extra_steps"]),
-                           "extraSteps": row["extra_steps"], "active": row["active"], "createdAt": row["created_at"].isoformat()} for row in rows[:PAGE]],
+                           "extraSteps": row["extra_steps"], "active": row["active"], "points": row["points"], "createdAt": row["created_at"].isoformat()} for row in rows[:PAGE]],
                 "more": len(rows) > PAGE, "page": page, "included": SEATS, "step": STEP}
 
     @router.get("")
@@ -279,6 +351,31 @@ def create_team_admin_router(url: str) -> APIRouter:
                 refuse(409, "TEAM_SEATS_IN_USE")
             await connection.execute("UPDATE public.team SET extra_steps=$2,updated_at=now() WHERE team_id=$1", team, body.extraSteps)
             return await listing(connection, "", 1)
+        return await with_connection(url, action)
+
+    async def points_of(connection, team: UUID) -> dict:
+        balance = await wallet.balance_of(connection, team)
+        if balance is None:
+            refuse(404, "TEAM_UNKNOWN")
+        return {"balance": balance, "lines": await wallet.lines(connection, team, staff=True)}
+
+    @router.get("/{team}/points")
+    async def read_points(team: UUID, request: Request, response: Response):
+        person_of(request)
+        response.headers["Cache-Control"] = "no-store"
+        return await with_connection(url, lambda connection: points_of(connection, team))
+
+    @router.post("/{team}/points")
+    async def enter_points(team: UUID, body: PointsBody, request: Request, response: Response):
+        """Adds points to a team or takes back what was wrong. Only the owner of the admin (admin_staff.policy)."""
+        person = person_of(request)
+        response.headers["Cache-Control"] = "no-store"
+
+        async def action(connection):
+            reason = await wallet.entered(connection, team, body.entryId, body.points, body.note.strip(), person.name)
+            if reason:
+                refuse(404 if reason == "TEAM_UNKNOWN" else 409, reason)
+            return await points_of(connection, team)
         return await with_connection(url, action)
 
     return router
@@ -309,6 +406,10 @@ def create_team_mini_router(url: str, owner_of) -> APIRouter:
             elif body.invite:   # Opened from a card: which team asks, before anything is joined.
                 row = await invited_to(connection, body.invite)
                 return {"invitedTo": row["name"] if row else None}
+            mine = await connection.fetchrow("SELECT team_id,role FROM public.team_member WHERE user_id=$1", user)
+            if mine is not None:
+                points = await wallet.view(connection, user, MEMBER, mine["team_id"])
+                return {"points": {"balance": points["balance"], "left": points["me"]["left"]}}
         return await perform(url, user, action)
 
     return router

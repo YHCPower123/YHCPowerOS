@@ -1,4 +1,5 @@
 import type { KnowledgeCard, KnowledgeCategory, KnowledgeScene, KnowledgeSnapshot } from "../../../../../../packages/domain/src/platformKnowledge";
+import { withTeamArticles } from "../../infrastructure/teamLibrary";
 import { orderedKnowledgeCards } from "./knowledgeDiscovery";
 
 /** What the library shows before its articles have arrived: the same for every reader, and without any article text. */
@@ -31,7 +32,9 @@ export function acceptKnowledgeHome(value: unknown): KnowledgeHome | null {
   return { ...home, featured: home.featured.map(outline) };
 }
 
-export function knowledgeHomeOf(snapshot: KnowledgeSnapshot): KnowledgeHome | null {
+export function knowledgeHomeOf(library: KnowledgeSnapshot): KnowledgeHome | null {
+  // This is kept in the browser and shown to whoever comes next: nothing of a team's own articles.
+  const snapshot = withTeamArticles(library, null);
   const cards = orderedKnowledgeCards(snapshot);
   const chosen = snapshot.featured?.flatMap(id => snapshot.cards.find(card => card.id === id) ?? []) ?? [];
   const firsts = snapshot.categories.flatMap(row => cards.find(card => card.categoryId === row.id) ?? []).slice(0, 8);

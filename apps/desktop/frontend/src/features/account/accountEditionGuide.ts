@@ -38,17 +38,20 @@ export const accountEditions = {
     highlights: [
       "包含个人OEM 买断版核心权益，含 5 万个人源力点",
       "云端同步 300 个项目",
-      "团队协作与团队知识库（待接通）",
-      "另含 10 万团队源力点（团队钱包接通后可用）",
+      "20 人团队协作，成员在团队期间都能用团队版功能",
+      "团队知识库，只有本团队看得到，AI 回答时也会用",
+      "团队钱包，成员用源力点先扣团队的",
     ],
   },
 } as const;
 
 type EditionId = keyof typeof accountEditions;
 /** The sales points with the number of cloud projects that the platform has set. */
-export function editionHighlights(id: EditionId, projects: AccountAccess["projects"] = null): string[] {
+export function editionHighlights(id: EditionId, projects: AccountAccess["projects"] = null, teamPoints = 0): string[] {
   const terms = projects?.[id === "free" ? "REGISTERED" : id === "team" ? "TEAM_OEM" : "OEM"];
-  return accountEditions[id].highlights.map(item => terms && /^云端同步 \d+ 个项目$/.test(item)
+  // How many points a team gets is set in the admin; while nothing is set, nothing is promised.
+  const added = id === "team" && teamPoints > 0 ? [`另含 ${teamPoints.toLocaleString("zh-CN")} 团队源力点，进入团队钱包`] : [];
+  return [...accountEditions[id].highlights, ...added].map(item => terms && /^云端同步 \d+ 个项目$/.test(item)
     ? `云端${terms.keepDays === null ? "长期保存" : "临时保存"} ${terms.projects} 个项目${terms.keepDays === null ? "" : `，每个 ${terms.keepDays} 天`}` : item);
 }
 

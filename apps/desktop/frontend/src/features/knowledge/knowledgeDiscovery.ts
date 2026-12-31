@@ -24,8 +24,9 @@ export function orderedKnowledgeCards(snapshot: KnowledgeSnapshot | null) {
   const order = new Map(snapshot?.categories.map((item, index) => [item.id, index]));
   const guide = (card: KnowledgeCard) => card.title.includes("从入门到精通") ? 0 : 1;
   const cards = snapshot?.cards ?? [];
-  const publishedEdition = cards.filter(card => card.reader?.order !== undefined);
-  return (publishedEdition.length ? publishedEdition : [...cards]).sort((a, b) =>
+  // The articles of a team come on top and say nothing about the edition of the platform library.
+  const published = cards.some(card => card.visibility !== "TEAM" && card.reader?.order !== undefined);
+  return cards.filter(card => !published || card.reader?.order !== undefined).sort((a, b) =>
     (order.get(a.categoryId) ?? order.size) - (order.get(b.categoryId) ?? order.size)
     || (a.reader?.order ?? 1001) - (b.reader?.order ?? 1001) || guide(a) - guide(b));
 }

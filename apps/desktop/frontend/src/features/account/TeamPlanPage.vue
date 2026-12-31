@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { accountEditions, formatYuan, teamOptions } from "./accountEditionGuide";
+import { accountEditions, editionHighlights, formatYuan, teamOptions } from "./accountEditionGuide";
 import type { PermanentOemStatus } from "./ProductPayment.vue";
 
 const props = withDefaults(defineProps<{
@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   modal?: boolean;
   paymentStatus?: PermanentOemStatus;
   loginRequired?: boolean;
+  /** Comes with the edition, as set in the admin. */ teamPoints?: number | undefined;
 }>(), { backLabel: "返回项目库" });
 const emit = defineEmits<{ back: []; purchase: []; login: [] }>();
 const plan = accountEditions.team;
@@ -30,7 +31,7 @@ onMounted(() => { if (props.modal) dialog.value?.showModal?.(); });
         <h1 id="team-plan-title">{{ plan.title }}</h1>
         <p class="team-plan-price"><strong>{{ formatYuan(basePrice) }}</strong><span>一次性开通</span></p>
       </header>
-      <ul><li v-for="item in plan.highlights" :key="item">{{ item }}</li></ul>
+      <ul><li v-for="item in editionHighlights('team', null, teamPoints)" :key="item">{{ item }}</li></ul>
       <fieldset class="team-options">
         <legend>选配服务</legend>
         <label v-for="option in teamOptions" :key="option.id">
