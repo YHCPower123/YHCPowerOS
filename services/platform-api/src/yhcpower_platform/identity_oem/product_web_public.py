@@ -1,4 +1,4 @@
-"""The public pages of the website: product introduction and desktop download."""
+"""The public pages of the website: product introduction, desktop download and the check of 融资资料."""
 import base64
 import hashlib
 from html import escape
@@ -136,6 +136,12 @@ def create_public_pages_router(web, repository, credentials_dir=None, packages=N
     async def verify_page(request: Request):
         web.check(request)
         return page('product_web_download_verify.html')
+
+    @router.get('/workspace/check', include_in_schema=False)   # Below /workspace/, which the gateways of installed sites already let through.
+    async def check_page(request: Request):
+        """Reads the chosen file in the browser; only its fingerprint and the code are sent."""
+        web.check(request)
+        return page('product_web_check.html')
 
     @router.get(SIGNED_DOWNLOAD, include_in_schema=False)
     async def state(request: Request, response: Response):

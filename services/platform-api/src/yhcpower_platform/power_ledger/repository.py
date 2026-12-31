@@ -48,7 +48,8 @@ class PowerLedgerRepository:
             async with connection.transaction():
                 return await action(connection)
         except asyncpg.UniqueViolationError as error:
-            raise LedgerError({"industry_company_code": "COMPANY_EXISTS", "power_green_use_document": "POWER_GREEN_USED_TWICE"}.get(error.constraint_name, "POWER_LEDGER_CONFLICT"), 409) from None
+            raise LedgerError({"industry_company_code": "COMPANY_EXISTS", "power_green_use_document": "POWER_GREEN_USED_TWICE",
+                               "power_green_use_left": "POWER_GREEN_USED_TWICE", "power_green_use_spent": "POWER_GREEN_USED_TWICE"}.get(error.constraint_name, "POWER_LEDGER_CONFLICT"), 409) from None
         except (asyncpg.ForeignKeyViolationError, asyncpg.CheckViolationError, asyncpg.DataError):
             raise LedgerError("POWER_LEDGER_INVALID") from None
         except (asyncpg.PostgresError, OSError, TimeoutError):
@@ -174,8 +175,9 @@ class PowerLedgerRepository:
                                   source=value["factorSource"], release=str(row["release_id"]))
 
     async def _uses(self, c, project_id) -> dict[str, list]:
+        """The certificates that count in the carbon ledger; the other kinds are only registered (certificates.py)."""
         uses: dict[str, list] = {}
-        for row in await c.fetch("SELECT month,kind,wh,document FROM public.power_green_use WHERE project_id=$1 ORDER BY kind,document", project_id):
+        for row in await c.fetch("SELECT month,kind,wh,document FROM public.power_green_use WHERE project_id=$1 AND kind=ANY($2) AND void_at IS NULL ORDER BY kind,document", project_id, [carbon.SOLD, carbon.USED]):
             uses.setdefault(month_of(row["month"]), []).append((row["kind"], row["wh"], row["document"]))
         return uses
 
@@ -276,22 +278,23 @@ class PowerLedgerRepository:
             "SELECT company_id,full_name,check_level FROM public.industry_company WHERE company_id=ANY($1::uuid[])", list(ids))}
 
     async def project(self, project_id: str, user_id: str | None):
-        async def work(c):
-            row = await self._seen(c, project_id, user_id)
-            meters = await c.fetch("SELECT m.*,(SELECT max(end_wh) FROM public.power_reading r WHERE r.project_id=m.project_id AND r.role=m.role) AS reading "
-                                   "FROM public.power_meter m WHERE project_id=$1 ORDER BY array_position(ARRAY['PV','IN','OUT','CHARGE','DISCHARGE','LOAD'],role)", row["project_id"])
-            rights = [json.loads(r["body"]) for r in await c.fetch("SELECT body FROM public.power_right WHERE project_id=$1 ORDER BY valid_from", row["project_id"])]
-            days = await c.fetch("SELECT DISTINCT ON (day) day,revision,records,root,sums,outside_proof IS NOT NULL AS outside FROM public.power_day "
-                                 "WHERE project_id=$1 ORDER BY day DESC,revision DESC", row["project_id"])
-            open_day = await c.fetch("SELECT day,body FROM public.power_entry WHERE project_id=$1 AND day>coalesce($2::date,'0001-01-01'::date) ORDER BY seq", row["project_id"], days[0]["day"] if days else None)
-            bills = {month_of(b["month"]): b for b in await c.fetch("SELECT * FROM public.power_bill WHERE project_id=$1", row["project_id"])}
-            listed = [{"day": d["day"].isoformat(), "revision": d["revision"], "records": d["records"], "root": d["root"], "closed": True, "outside": d["outside"], "sums": decoded(d["sums"])} for d in days]
-            if open_day:
-                listed.insert(0, {"day": open_day[0]["day"].isoformat(), "revision": 0, "records": len(open_day), "root": None, "closed": False, "outside": False,
-                                  "sums": ledger.sums([json.loads(r["body"]) for r in open_day])})
-            return row, meters, rights, listed, bills, await self._names(c, rights), await self._carbon(c, row, listed, bills, rights)
         await self.keep_samples()
-        row, meters, rights, listed, bills, names, carbon_ = await self._run(work)
+        return await self._run(lambda c: self.view(c, project_id, user_id))
+
+    async def view(self, c, project_id: str, user_id: str | None) -> dict:
+        row = await self._seen(c, project_id, user_id)
+        meters = await c.fetch("SELECT m.*,(SELECT max(end_wh) FROM public.power_reading r WHERE r.project_id=m.project_id AND r.role=m.role) AS reading "
+                               "FROM public.power_meter m WHERE project_id=$1 ORDER BY array_position(ARRAY['PV','IN','OUT','CHARGE','DISCHARGE','LOAD'],role)", row["project_id"])
+        rights = [json.loads(r["body"]) for r in await c.fetch("SELECT body FROM public.power_right WHERE project_id=$1 ORDER BY valid_from", row["project_id"])]
+        days = await c.fetch("SELECT DISTINCT ON (day) day,revision,records,root,sums,outside_proof IS NOT NULL AS outside FROM public.power_day "
+                             "WHERE project_id=$1 ORDER BY day DESC,revision DESC", row["project_id"])
+        open_day = await c.fetch("SELECT day,body FROM public.power_entry WHERE project_id=$1 AND day>coalesce($2::date,'0001-01-01'::date) ORDER BY seq", row["project_id"], days[0]["day"] if days else None)
+        bills = {month_of(b["month"]): b for b in await c.fetch("SELECT * FROM public.power_bill WHERE project_id=$1", row["project_id"])}
+        listed = [{"day": d["day"].isoformat(), "revision": d["revision"], "records": d["records"], "root": d["root"], "closed": True, "outside": d["outside"], "sums": decoded(d["sums"])} for d in days]
+        if open_day:
+            listed.insert(0, {"day": open_day[0]["day"].isoformat(), "revision": 0, "records": len(open_day), "root": None, "closed": False, "outside": False,
+                              "sums": ledger.sums([json.loads(r["body"]) for r in open_day])})
+        names, carbon_ = await self._names(c, rights), await self._carbon(c, row, listed, bills, rights)
         months: dict[str, list] = {}
         for item in listed:
             months.setdefault(item["day"][:7], []).append((ledger.start_of(date.fromisoformat(item["day"])), item["sums"]))
@@ -416,7 +419,8 @@ class PowerLedgerRepository:
         await self._run(work, write=True)
 
     async def save_green(self, project_id: str, month: date, uses: list[tuple[str, int, str]]):
-        """All certificates of a month. One certificate is taken once on the whole platform, and never for more electricity than there was."""
+        """All sold and used certificates of a month. One certificate is taken once on the whole platform, and never for more electricity than there was.
+        What the owner registered can be repeated here, but only the owner takes it back."""
         async def work(c):
             row = await self._real(c, project_id)
             days = (await self._finished(c, row["project_id"])).get(month_of(month))
@@ -424,7 +428,14 @@ class PowerLedgerRepository:
                 raise LedgerError("POWER_GREEN_MONTH_OPEN", 409)
             if not carbon.green_fits({key: sum(json.loads(d["sums"])[key] for d in days) for key in ("IN", "pvOut")}, uses):
                 raise LedgerError("POWER_GREEN_TOO_MUCH", 409)
-            await c.execute("DELETE FROM public.power_green_use WHERE project_id=$1 AND month=$2", row["project_id"], month)
-            await c.executemany("INSERT INTO public.power_green_use(project_id,month,kind,wh,document) VALUES($1,$2,$3,$4,$5)", [(row["project_id"], month, *use) for use in uses])
+            have = {(old["kind"], old["wh"], old["document"]): old for old in await c.fetch(
+                "SELECT use_id,kind,wh,document,by_owner FROM public.power_green_use WHERE project_id=$1 AND month=$2 AND kind=ANY($3) AND void_at IS NULL", row["project_id"], month, [carbon.SOLD, carbon.USED])}
+            if len({(kind, document) for kind, _, document in uses}) != len(uses):
+                raise LedgerError("POWER_GREEN_USED_TWICE", 409)
+            gone = [old for use, old in have.items() if use not in uses]
+            if any(old["by_owner"] for old in gone):
+                raise LedgerError("POWER_GREEN_BY_OWNER", 409)
+            await c.execute("DELETE FROM public.power_green_use WHERE use_id=ANY($1)", [old["use_id"] for old in gone])
+            await c.executemany("INSERT INTO public.power_green_use(project_id,month,kind,wh,document) VALUES($1,$2,$3,$4,$5)", [(row["project_id"], month, *use) for use in uses if use not in have])
             await self._book(c, row["project_id"])
         await self._run(work, write=True)

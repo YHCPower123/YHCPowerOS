@@ -1,0 +1,459 @@
+{
+ "about": "Invented. Both programs must turn `seen` into `text`.",
+ "seen": {
+  "project": {
+   "id": "p",
+   "code": "YP00000042",
+   "name": "六号\"厂房\" ☀ é\\ 屋顶",
+   "kind": "CI",
+   "place": "示例园区",
+   "regionCode": null,
+   "pvKw": 999.5,
+   "windKw": 0.0,
+   "storageKwh": 215.123,
+   "stages": [
+    {
+     "stage": "BUILD",
+     "openedAt": "2025-12-31T16:30:00.12345+00:00",
+     "late": false
+    },
+    {
+     "stage": "RUN",
+     "openedAt": "2026-03-01T08:00:00+08:00",
+     "late": true
+    }
+   ]
+  },
+  "build": {
+   "steps": [
+    {
+     "id": "1",
+     "name": "组件安装",
+     "mark": null,
+     "state": "DONE",
+     "doneAt": "2026-02-01T00:00:00+00:00",
+     "confirmedAt": null,
+     "files": [
+      {
+       "id": "f",
+       "kind": "PHOTO",
+       "name": "a.png",
+       "mime": "image/png",
+       "bytes": 12,
+       "sha256": "abababababababababababababababababababababababababababababababab",
+       "void": false
+      },
+      {
+       "id": "f",
+       "kind": "PHOTO",
+       "name": "b.png",
+       "mime": "image/png",
+       "bytes": 12,
+       "sha256": "abababababababababababababababababababababababababababababababab",
+       "void": true
+      }
+     ]
+    },
+    {
+     "id": "2",
+     "name": "并网验收",
+     "mark": "GRID",
+     "state": "DONE",
+     "doneAt": "2026-02-20T17:00:00.5+00:00",
+     "confirmedAt": "2026-02-21T17:00:00.000001+00:00",
+     "files": [
+      {
+       "id": "f",
+       "kind": "PHOTO",
+       "name": "验收单.pdf",
+       "mime": "image/png",
+       "bytes": 12,
+       "sha256": "abababababababababababababababababababababababababababababababab",
+       "void": false
+      },
+      {
+       "id": "f",
+       "kind": "PHOTO",
+       "name": "旧.pdf",
+       "mime": "image/png",
+       "bytes": 12,
+       "sha256": "abababababababababababababababababababababababababababababababab",
+       "void": true
+      }
+     ]
+    }
+   ]
+  },
+  "upkeep": {
+   "devices": [
+    {
+     "id": "d",
+     "kind": "INVERTER",
+     "name": "逆变器",
+     "brand": "示例牌",
+     "model": "X-100",
+     "serialCount": 3,
+     "quantity": 3,
+     "deliveredOn": "2026-01-10",
+     "warrantyUntil": null,
+     "note": "内部备注"
+    }
+   ]
+  },
+  "sale": {
+   "bills": [
+    {
+     "id": "2026-05",
+     "month": "2026-05",
+     "state": "DRAFT",
+     "totalFen": null,
+     "receivedFen": 0,
+     "openFen": 0,
+     "issuedOn": null,
+     "dueOn": null,
+     "overdue": false,
+     "byHand": false
+    },
+    {
+     "id": "2026-04",
+     "month": "2026-04",
+     "state": "CONFIRMED",
+     "totalFen": 300,
+     "receivedFen": 100,
+     "openFen": 0,
+     "issuedOn": "2026-05-03",
+     "dueOn": "2026-05-18",
+     "overdue": false,
+     "byHand": true
+    },
+    {
+     "id": "2026-03",
+     "month": "2026-03",
+     "state": "ISSUED",
+     "totalFen": 400,
+     "receivedFen": 400,
+     "openFen": 0,
+     "issuedOn": "2026-05-03",
+     "dueOn": "2026-05-18",
+     "overdue": false,
+     "byHand": false
+    },
+    {
+     "id": "2026-02",
+     "month": "2026-02",
+     "state": "ISSUED",
+     "totalFen": 999,
+     "receivedFen": 0,
+     "openFen": 0,
+     "issuedOn": "2026-05-03",
+     "dueOn": "2026-05-18",
+     "overdue": false,
+     "byHand": false
+    },
+    {
+     "id": "2026-04",
+     "month": "2026-04",
+     "state": "VOID",
+     "totalFen": 1,
+     "receivedFen": 0,
+     "openFen": 0,
+     "issuedOn": "2026-05-03",
+     "dueOn": "2026-05-18",
+     "overdue": false,
+     "byHand": false
+    }
+   ],
+   "parties": [
+    {
+     "id": "a",
+     "name": "甲公司"
+    },
+    {
+     "id": "b",
+     "name": "乙公司"
+    }
+   ],
+   "shares": [
+    {
+     "id": "3",
+     "fromDay": "2026-07-01",
+     "parties": [],
+     "deductions": []
+    },
+    {
+     "id": "2",
+     "fromDay": "2026-04-15",
+     "parties": [
+      {
+       "party": "a",
+       "bps": 6000
+      },
+      {
+       "party": "b",
+       "bps": 4000
+      }
+     ],
+     "deductions": [
+      {
+       "name": "运维",
+       "fen": 100000
+      },
+      {
+       "name": "税",
+       "bps": 300
+      }
+     ]
+    },
+    {
+     "id": "1",
+     "fromDay": "2026-01-01",
+     "parties": [
+      {
+       "party": "a",
+       "bps": 10000
+      }
+     ],
+     "deductions": []
+    },
+    {
+     "id": "0",
+     "fromDay": "2025-01-01",
+     "parties": [
+      {
+       "party": "b",
+       "bps": 10000
+      }
+     ],
+     "deductions": []
+    }
+   ]
+  },
+  "review": {
+   "startDay": "2026-02-21",
+   "forecastId": "y",
+   "forecasts": [
+    {
+     "id": "x",
+     "version": 2,
+     "source": "HAND",
+     "yearWh": 1,
+     "watts": null
+    },
+    {
+     "id": "y",
+     "version": 1,
+     "source": "CALCULATION",
+     "yearWh": 1200000000,
+     "watts": 999500
+    }
+   ],
+   "months": [
+    {
+     "month": "2026-02-01",
+     "from": "HAND",
+     "wh": 9,
+     "selfWh": null,
+     "missingMinutes": 0,
+     "lack": null,
+     "included": false,
+     "counts": true,
+     "forecastWh": 100000000,
+     "ratio": 950000,
+     "verdict": "SAME",
+     "fen": null,
+     "fenFrom": null,
+     "typed": null
+    },
+    {
+     "month": "2026-03-01",
+     "from": "LEDGER",
+     "wh": 95000000,
+     "selfWh": 80000000,
+     "missingMinutes": 0,
+     "lack": null,
+     "included": false,
+     "counts": true,
+     "forecastWh": 100000000,
+     "ratio": 950000,
+     "verdict": "SAME",
+     "fen": 400,
+     "fenFrom": "BILL",
+     "typed": null
+    },
+    {
+     "month": "2026-04-01",
+     "from": "BILL",
+     "wh": 90000000,
+     "selfWh": null,
+     "missingMinutes": 0,
+     "lack": null,
+     "included": false,
+     "counts": true,
+     "forecastWh": 100000000,
+     "ratio": 950000,
+     "verdict": "SAME",
+     "fen": null,
+     "fenFrom": null,
+     "typed": null
+    },
+    {
+     "month": "2026-05-01",
+     "from": "HAND",
+     "wh": 88000000,
+     "selfWh": null,
+     "missingMinutes": 0,
+     "lack": null,
+     "included": true,
+     "counts": true,
+     "forecastWh": 100000000,
+     "ratio": 950000,
+     "verdict": "SAME",
+     "fen": null,
+     "fenFrom": null,
+     "typed": null
+    },
+    {
+     "month": "2026-06-01",
+     "from": null,
+     "wh": null,
+     "selfWh": null,
+     "missingMinutes": 0,
+     "lack": null,
+     "included": false,
+     "counts": false,
+     "forecastWh": 100000000,
+     "ratio": null,
+     "verdict": null,
+     "fen": null,
+     "fenFrom": null,
+     "typed": null
+    }
+   ],
+   "years": [
+    {
+     "year": 1,
+     "from": "2026-02-01",
+     "to": "2026-06-01",
+     "counted": 4,
+     "full": false,
+     "wh": 273000009,
+     "forecastWh": 330000000,
+     "ratio": 827273,
+     "verdict": null,
+     "causes": [
+      "DIRT"
+     ],
+     "note": "内部说明"
+    }
+   ]
+  },
+  "ledger": {
+   "months": [
+    {
+     "month": "2026-06",
+     "days": 30,
+     "sums": {
+      "PV": 95000000,
+      "load": 120000000,
+      "IN": 40000000,
+      "OUT": 15000000,
+      "pvOut": 15000000,
+      "greenLoad": 80000000,
+      "C": 3
+     },
+     "parties": [],
+     "bill": null,
+     "carbon": {
+      "state": "OPEN",
+      "revision": 0,
+      "fingerprint": null,
+      "grams": {
+       "use": 19896000,
+       "market": 24384000,
+       "onSite": 39792000,
+       "sold": 7461000
+      }
+     }
+    },
+    {
+     "month": "2026-03",
+     "days": 30,
+     "sums": {
+      "PV": 95000000,
+      "load": 120000000,
+      "IN": 40000000,
+      "OUT": 15000000,
+      "pvOut": 15000000,
+      "greenLoad": 80000000,
+      "C": 3
+     },
+     "parties": [],
+     "bill": null,
+     "carbon": {
+      "state": "BOOKED",
+      "revision": 2,
+      "fingerprint": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "grams": {
+       "use": 19896000,
+       "market": 24384000,
+       "onSite": 39792000,
+       "sold": 7461000
+      }
+     }
+    },
+    {
+     "month": "2026-01",
+     "days": 30,
+     "sums": {
+      "PV": 95000000,
+      "load": 120000000,
+      "IN": 40000000,
+      "OUT": 15000000,
+      "pvOut": 15000000,
+      "greenLoad": 80000000,
+      "C": 3
+     },
+     "parties": [],
+     "bill": null,
+     "carbon": {
+      "state": "BOOKED",
+      "revision": 2,
+      "fingerprint": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "grams": {
+       "use": 19896000,
+       "market": 24384000,
+       "onSite": 39792000,
+       "sold": 7461000
+      }
+     }
+    }
+   ]
+  },
+  "green": {
+   "items": [
+    {
+     "id": "g",
+     "kind": "CERT_ISSUED",
+     "month": "2026-03",
+     "document": "GEC-001",
+     "wh": 90000000,
+     "validUntil": "2028-03-31",
+     "void": false
+    },
+    {
+     "id": "h",
+     "kind": "CERT_SOLD",
+     "month": "2026-03",
+     "document": "GEC-002",
+     "wh": 1000000,
+     "validUntil": null,
+     "void": true
+    }
+   ]
+  }
+ },
+ "first": "2026-03",
+ "last": "2026-07",
+ "text": "{\"format\":\"yhc-financing-pack\",\"from\":\"2026-03\",\"sections\":{\"bills\":{\"billedFen\":700,\"collected\":714286,\"months\":[{\"billedFen\":400,\"byHand\":false,\"due\":\"2026-05-18\",\"issued\":\"2026-05-03\",\"month\":\"2026-03\",\"receivedFen\":400,\"state\":\"ISSUED\"},{\"billedFen\":300,\"byHand\":true,\"due\":\"2026-05-18\",\"issued\":\"2026-05-03\",\"month\":\"2026-04\",\"receivedFen\":100,\"state\":\"CONFIRMED\"}],\"receivedFen\":500},\"build\":{\"grid\":[{\"confirmed\":\"2026-02-22\",\"files\":[{\"bytes\":12,\"name\":\"验收单.pdf\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"}],\"name\":\"并网验收\"}],\"steps\":[{\"confirmed\":null,\"done\":\"2026-02-01\",\"files\":1,\"mark\":null,\"name\":\"组件安装\",\"state\":\"DONE\"},{\"confirmed\":\"2026-02-22\",\"done\":\"2026-02-21\",\"files\":1,\"mark\":\"GRID\",\"name\":\"并网验收\",\"state\":\"DONE\"}]},\"devices\":[{\"brand\":\"示例牌\",\"delivered\":\"2026-01-10\",\"kind\":\"INVERTER\",\"model\":\"X-100\",\"name\":\"逆变器\",\"quantity\":3,\"serials\":3,\"warranty\":null}],\"green\":[{\"document\":\"GEC-001\",\"kind\":\"CERT_ISSUED\",\"month\":\"2026-03\",\"valid\":\"2028-03-31\",\"wh\":90000000}],\"ledger\":[{\"boughtWh\":40000000,\"carbon\":{\"fingerprint\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"grams\":{\"market\":24384000,\"onSite\":39792000,\"sold\":7461000,\"use\":19896000},\"revision\":2,\"state\":\"BOOKED\"},\"days\":30,\"estimated\":3,\"loadWh\":120000000,\"month\":\"2026-03\",\"pvWh\":95000000,\"soldWh\":15000000},{\"boughtWh\":40000000,\"carbon\":{\"fingerprint\":null,\"grams\":null,\"revision\":0,\"state\":\"OPEN\"},\"days\":30,\"estimated\":3,\"loadWh\":120000000,\"month\":\"2026-06\",\"pvWh\":95000000,\"soldWh\":15000000}],\"project\":{\"code\":\"YP00000042\",\"kind\":\"CI\",\"name\":\"六号\\\"厂房\\\" ☀ é\\\\ 屋顶\",\"place\":\"示例园区\",\"pvW\":999500,\"regionCode\":null,\"storageWh\":215123,\"windW\":0},\"review\":{\"forecast\":{\"source\":\"CALCULATION\",\"version\":1,\"watts\":999500,\"yearWh\":1200000000},\"months\":[{\"counts\":true,\"fen\":400,\"fenFrom\":\"BILL\",\"forecastWh\":100000000,\"from\":\"LEDGER\",\"included\":false,\"lack\":null,\"missingMinutes\":0,\"month\":\"2026-03\",\"ratio\":950000,\"selfWh\":80000000,\"verdict\":\"SAME\",\"wh\":95000000},{\"counts\":true,\"fen\":null,\"fenFrom\":null,\"forecastWh\":100000000,\"from\":\"BILL\",\"included\":false,\"lack\":null,\"missingMinutes\":0,\"month\":\"2026-04\",\"ratio\":950000,\"selfWh\":null,\"verdict\":\"SAME\",\"wh\":90000000},{\"counts\":true,\"fen\":null,\"fenFrom\":null,\"forecastWh\":100000000,\"from\":\"HAND\",\"included\":true,\"lack\":null,\"missingMinutes\":0,\"month\":\"2026-05\",\"ratio\":950000,\"selfWh\":null,\"verdict\":\"SAME\",\"wh\":88000000},{\"counts\":false,\"fen\":null,\"fenFrom\":null,\"forecastWh\":100000000,\"from\":null,\"included\":false,\"lack\":null,\"missingMinutes\":0,\"month\":\"2026-06\",\"ratio\":null,\"selfWh\":null,\"verdict\":null,\"wh\":null}],\"start\":\"2026-02-21\",\"years\":[{\"causes\":[\"DIRT\"],\"counted\":4,\"forecastWh\":330000000,\"from\":\"2026-02\",\"full\":false,\"ratio\":827273,\"to\":\"2026-06\",\"verdict\":null,\"wh\":273000009,\"year\":1}]},\"shares\":[{\"before\":[],\"from\":\"2026-01-01\",\"parties\":[{\"bps\":10000,\"name\":\"甲公司\"}]},{\"before\":[{\"bps\":null,\"fen\":100000,\"name\":\"运维\"},{\"bps\":300,\"fen\":null,\"name\":\"税\"}],\"from\":\"2026-04-15\",\"parties\":[{\"bps\":6000,\"name\":\"甲公司\"},{\"bps\":4000,\"name\":\"乙公司\"}]},{\"before\":[],\"from\":\"2026-07-01\",\"parties\":[]}],\"sources\":{\"BILL\":1,\"HAND\":1,\"LEDGER\":2,\"NONE\":1,\"bills\":2,\"billsByHand\":1},\"stages\":[{\"day\":\"2026-01-01\",\"late\":false,\"stage\":\"BUILD\"},{\"day\":\"2026-03-01\",\"late\":true,\"stage\":\"RUN\"}]},\"to\":\"2026-07\",\"v\":1}",
+ "sha256": "114899438e6f84fc46ef815119c11feced47ce52b5c0de47994f844d92fc9850"
+}

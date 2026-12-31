@@ -25,6 +25,7 @@ from . import rules
 ADMIN = "/api/v2/admin/post-review"
 MOST_VERSIONS, MOST_LINES = 200, 5000
 FULL_YEAR = 12   # So many months a project needs before it counts in the summary.
+ENOUGH_FOR_SPREAD = 5   # Of fewer projects only the median is told: with three, the three numbers are the projects themselves.
 Wh = Annotated[int, Field(ge=0, le=10 ** 15)]
 Kwh = Annotated[Decimal, Field(ge=0, le=Decimal(10 ** 12), max_digits=16, decimal_places=3)]
 Fen = Annotated[int, Field(ge=0, le=MOST_FEN)]
@@ -323,8 +324,8 @@ def create_post_review_admin_router(url: str) -> APIRouter:
         enough = [row for row in rows if row["projects"] >= setting["minProjects"]]
         ppm = lambda value: round(value * rules.MILLION)
         return {"setting": setting, "region": region, "kind": kind, "tooFew": len(rows) - len(enough), "rows": [
-            {"region": row["region"], "projects": row["projects"], "low": ppm(row["ratio"][0]), "ratio": ppm(row["ratio"][1]), "high": ppm(row["ratio"][2]),
-             "factor": ppm(row["factor"]), "suggested": ppm(row["suggested"])} for row in enough]}
+            {"region": row["region"], "projects": row["projects"], "ratio": ppm(row["ratio"][1]), **({"low": ppm(row["ratio"][0]), "high": ppm(row["ratio"][2]),
+             "factor": ppm(row["factor"]), "suggested": ppm(row["suggested"])} if row["projects"] >= ENOUGH_FOR_SPREAD else {})} for row in enough]}
 
     @router.get(ADMIN)
     async def read(request: Request, response: Response, region: Annotated[str, StringConstraints(pattern=r"^([0-9]{4}00)?$")] = "", kind: Literal["PV", "WIND"] = "PV", counties: bool = False):

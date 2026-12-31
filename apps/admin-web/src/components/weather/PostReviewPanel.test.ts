@@ -8,7 +8,7 @@ enableAutoUnmount(afterEach);
 afterEach(() => vi.unstubAllGlobals());
 // All numbers are invented.
 const setting = { nearBps: 500, farBps: 1500, minProjects: 3 };
-function page(owner = true, rows = [{ region: '440000', projects: 4, low: 875_000, ratio: 950_000, high: 1_125_000, factor: 900_000, suggested: 855_000 }]) {
+function page(owner = true, rows = [{ region: '440000', projects: 6, low: 875_000, ratio: 950_000, high: 1_125_000, factor: 900_000, suggested: 855_000 }] as Record<string, unknown>[]) {
   const calls: [string, string, unknown][] = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = new URL(String(input), 'http://t');
@@ -24,7 +24,7 @@ it('shows the regions as a reference and offers nothing that writes into the res
   await settle();
   expect(calls[0]).toEqual(['GET', 'post-review?region=&kind=PV', undefined]);
   const row = w.get('[data-region="440000"]').text();
-  for (const text of ['广东', '95.0%', '87.5% ～ 112.5%', '0.9000', '0.8550', '4 个项目']) expect(row).toContain(text);
+  for (const text of ['广东', '95.0%', '87.5% ～ 112.5%', '0.9000', '0.8550', '6 个项目']) expect(row).toContain(text);
   expect(w.get('[data-only-reference]').text()).toContain('系统不会把这些数字写进');
   expect(w.get('[data-too-few]').text()).toContain('另有 2 个地区');
   expect(w.findAll('button').map(button => button.text()).filter(text => /采用|写入|复制|发布/.test(text))).toEqual([]);
@@ -34,8 +34,11 @@ it('shows the regions as a reference and offers nothing that writes into the res
   expect(w.get('[data-region="440000"]').text()).toContain('没有写明下一级地区');
 });
 it('goes straight to the districts where there are no cities', async () => {
-  const { w, calls } = page(true, [{ region: '110000', projects: 3, low: 1, ratio: 1, high: 1, factor: 1, suggested: 1 }]);
+  const { w, calls } = page(true, [{ region: '110000', projects: 3, ratio: 900_000 }]);
   await settle();
+  expect(w.get('[data-region="110000"]').text()).toContain('90.0%');
+  expect(w.get('[data-region="110000"]').text()).not.toMatch(/～|NaN|undefined/);
+  expect(w.get('[data-few]').text()).toContain('不到 5 个项目');
   await w.get('[data-open]').trigger('click');
   await settle();
   expect(calls.at(-1)![1]).toBe('post-review?region=110000&kind=PV&counties=true');

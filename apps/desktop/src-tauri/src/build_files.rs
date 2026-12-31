@@ -56,6 +56,8 @@ pub(crate) fn allowed(method: &Method, path: &str, body: Option<&Value>, query: 
     let Some(tail) = path.strip_prefix(PROJECTS) else { return false };
     if let Some((project, tail)) = tail.split_once("/sale") { return id(project) && sale(method, tail, &only, none); }
     if let Some((project, tail)) = tail.split_once("/review") { return id(project) && review(method, tail, &only, none); }
+    if let Some((project, tail)) = tail.split_once("/financing") { return id(project) && financing(method, tail, &only, none); }
+    if let Some((project, tail)) = tail.split_once("/green") { return id(project) && green(method, tail, &only, none); }
     let device = || only(&["kind", "name", "brand", "model", "serials", "quantity", "deliveredOn", "warrantyUntil", "note"], "name");
     let date = || only(&["kind", "title", "dueOn", "daysBefore"], "dueOn");
     match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
@@ -89,6 +91,27 @@ fn review(method: &Method, tail: &str, only: &dyn Fn(&[&str], &str) -> bool, non
         ("POST", ["", "forecasts"]) => only(&["source", "calculation", "watts", "months", "yearWh", "selfPpm", "years", "factors"], "years"),
         ("PUT", ["", "months", of]) => month(of) && only(&["generationKwh", "selfKwh", "receivedFen", "included"], "included"),
         ("PUT", ["", "years", year]) => (1..=2).contains(&year.len()) && year.bytes().all(|byte| byte.is_ascii_digit()) && only(&["causes", "note"], "causes"),
+        _ => false,
+    }
+}
+
+/// 融资资料: only the fingerprints go to the website, the pack itself stays here.
+fn financing(method: &Method, tail: &str, only: &dyn Fn(&[&str], &str) -> bool, none: bool) -> bool {
+    match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
+        ("GET", [""]) => none,
+        ("POST", [""]) => only(&["first", "last", "sha256", "sections"], "sha256"),
+        ("DELETE", ["", pack]) => id(pack) && none,
+        _ => false,
+    }
+}
+
+/// 绿证: a register, nothing is bought or sold. Files go through add_green_file and read_green_file.
+fn green(method: &Method, tail: &str, only: &dyn Fn(&[&str], &str) -> bool, none: bool) -> bool {
+    match (method.as_str(), &tail.split('/').collect::<Vec<_>>()[..]) {
+        ("GET", [""]) => none,
+        ("POST", [""]) => only(&["kind", "month", "document", "count", "day", "validUntil"], "document"),
+        ("PUT", ["", certificate]) => id(certificate) && only(&["handled"], "handled"),
+        ("DELETE", ["", certificate]) => id(certificate) && none,
         _ => false,
     }
 }
@@ -323,6 +346,33 @@ pub async fn read_hall_file(app: tauri::AppHandle, account_epoch: u64, listing: 
         exchange(client.get(format!("{origin}{HALL}/listings/{listing}/files/{file}")), MAX_FILE).map(tauri::ipc::Response::new)).await
 }
 
+/// The paper of a 绿证 is kept here like the others and sent at once; when that fails the page says so and it is chosen again.
+#[tauri::command]
+pub async fn add_green_file(app: tauri::AppHandle, account_epoch: u64, project: String, certificate: String, name: String, mime: String, base64: String) -> Result<Value, String> {
+    if !id(&certificate) { return Err("ACCOUNT_ENDPOINT_REFUSED".into()); }
+    with_folder(app, account_epoch, project, move |folder, client, origin, project| {
+        let bytes = checked(&name, &mime, &base64)?;
+        folder.keep(&portable::digest(&bytes), &bytes)?;
+        let url = reqwest::Url::parse_with_params(&format!("{origin}{PROJECTS}{project}/green/{certificate}/files"), [("name", name.as_str())]).map_err(|_| "BUILD_LOCAL_FAILED")?;
+        let answer = exchange(client.post(url).header(reqwest::header::CONTENT_TYPE, &mime).body(bytes), MAX_ANSWER)?;
+        serde_json::from_slice(&answer).map_err(|_| "ACCOUNT_RESPONSE_INVALID".into())
+    }).await
+}
+
+/// The website says whether this account may still see it; what it no longer has may be on this computer.
+#[tauri::command]
+pub async fn read_green_file(app: tauri::AppHandle, account_epoch: u64, project: String, file: String, sha256: String) -> Result<tauri::ipc::Response, String> {
+    if !id(&file) { return Err("ACCOUNT_ENDPOINT_REFUSED".into()); }
+    with_folder(app, account_epoch, project, move |folder, client, origin, project| certificate_file(folder, client, origin, project, &file, &sha256).map(tauri::ipc::Response::new)).await
+}
+
+fn certificate_file(folder: &Folder, client: &Client, origin: &str, project: &str, file: &str, sha256: &str) -> Result<Vec<u8>, String> {
+    match exchange(client.get(format!("{origin}{PROJECTS}{project}/green/files/{file}")), MAX_FILE) {
+        Err(code) if code == "BUILD_FILE_NOT_ON_SERVER" => folder.read(sha256)?.ok_or(code),
+        answer => answer,
+    }
+}
+
 /// A picture or file of an article of the team. It stays on the website, in the team's room, and is not kept here.
 #[tauri::command]
 pub async fn add_team_file(app: tauri::AppHandle, account_epoch: u64, article: String, name: String, mime: String, base64: String) -> Result<Value, String> {
@@ -458,6 +508,33 @@ mod tests {
         assert!(ask("PUT", &format!("{review}/years/2"), Some(json!({"causes":["DIRT"],"note":""}))));
         assert!(!ask("DELETE", &review, None) && !ask("GET", &format!("{review}s"), None) && !ask("POST", &review, Some(month.clone())) && !ask("PUT", &format!("{review}/months/2026-1x"), Some(month)));
         assert!(!ask("PUT", &format!("{review}/years/200"), Some(json!({"causes":[]}))) && !ask("PUT", &format!("{review}/years/1"), Some(json!({"causes":[],"owner":TWO}))) && !ask("GET", &format!("{PROJECTS}../review"), None));
+    }
+
+    #[test]
+    fn pack_and_certificate_calls_are_exactly_those_of_the_page() {
+        let ask = |method: &str, tail: &str, body: Option<Value>| allowed(&Method::from_bytes(method.as_bytes()).unwrap(), &format!("{PROJECTS}{ONE}{tail}"), body.as_ref(), &[]);
+        let pack = json!({"first":"2026-01","last":"2026-12","sha256":"ab","sections":{}});
+        assert!(ask("GET", "/financing", None) && ask("POST", "/financing", Some(pack.clone())) && ask("DELETE", &format!("/financing/{TWO}"), None));
+        assert!(!ask("PUT", "/financing", Some(pack.clone())) && !ask("GET", &format!("/financing/{TWO}"), None) && !ask("POST", "/financing", Some(json!({"sha256":"ab","text":"x"}))) && !ask("GET", "/financings", None) && !ask("DELETE", "/financing/x", None));
+        let one = json!({"kind":"CERT_SOLD","month":"2026-01","document":"GEC-1","count":1,"day":"2026-02-01","validUntil":null});
+        assert!(ask("GET", "/green", None) && ask("POST", "/green", Some(one.clone())) && ask("PUT", &format!("/green/{TWO}"), Some(json!({"handled":true}))) && ask("DELETE", &format!("/green/{TWO}"), None));
+        assert!(!ask("POST", "/green", Some(json!({"document":"GEC-1","price":1}))) && !ask("PUT", &format!("/green/{TWO}"), Some(one)) && !ask("DELETE", "/green", None) && !ask("GET", &format!("/green/files/{TWO}"), None) && !ask("POST", &format!("/green/{TWO}/files"), Some(json!({}))));
+    }
+
+    #[test]
+    fn a_certificate_file_asks_the_website_and_falls_back_to_this_computer_only_when_it_was_cleared() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = Folder::of(&place.path().join("local.sqlite3"), ONE).unwrap();
+        let hash = portable::digest(b"paper");
+        folder.keep(&hash, b"paper").unwrap();
+        let (origin, asked) = website(vec![(200, b"new".to_vec()), (410, br#"{"detail":"BUILD_FILE_NOT_ON_SERVER"}"#.to_vec()), (403, br#"{"detail":"BUILD_GREEN_NOT_ALLOWED"}"#.to_vec()), (410, br#"{"detail":"BUILD_FILE_NOT_ON_SERVER"}"#.to_vec())]);
+        let client = Client::new();
+        let read = |hash: &str| certificate_file(&folder, &client, &origin, ONE, TWO, hash);
+        assert_eq!(read(&hash).unwrap(), b"new");
+        assert_eq!(read(&hash).unwrap(), b"paper");
+        assert_eq!(read(&hash).unwrap_err(), "BUILD_GREEN_NOT_ALLOWED");
+        assert_eq!(read(&portable::digest(b"other")).unwrap_err(), "BUILD_FILE_NOT_ON_SERVER");
+        assert!(asked.join().unwrap()[0].0.starts_with(&format!("GET {PROJECTS}{ONE}/green/files/{TWO} ")));
     }
 
     #[test]

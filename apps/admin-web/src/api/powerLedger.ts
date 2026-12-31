@@ -12,6 +12,7 @@ const refusals: Readonly<Record<string, string>> = {
   POWER_RIGHT_SHARES_INVALID: '每种电量的比例合计要等于 100%，同一家公司只能写一次。',
   POWER_RIGHT_TOO_EARLY: '开始日期要晚于上一次登记和已经记好的台账。以前的权属不能改。',
   POWER_GREEN_USED_TWICE: '这份绿证已经登记过，同一份绿证只能用一次。',
+  POWER_GREEN_BY_OWNER: '有绿证是项目业主自己登记的，不能在这里删除或修改，请业主在项目档案的“绿证”里处理。',
   POWER_GREEN_TOO_MUCH: '绿证对应的电量不能超过当月卖出的光伏电量或买入的电量。',
   POWER_GREEN_MONTH_OPEN: '这个月还没有结束，或者还没有电量记录。',
   POWER_METER_IN_USE: '这块电表已经有记录，表号和倍率不能再改。',

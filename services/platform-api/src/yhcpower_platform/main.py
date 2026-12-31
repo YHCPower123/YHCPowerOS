@@ -866,6 +866,11 @@ def create_app(
         from .post_review.routes import create_post_review_admin_router, create_post_review_router
         app.include_router(create_post_review_router(database_url, account_service, web))
         app.include_router(create_post_review_admin_router(database_url))
+        from .power_ledger.certificates import create_certificate_router
+        app.include_router(create_certificate_router(database_url, account_service, web))
+        from .financing.routes import create_financing_admin_router, create_financing_router
+        app.include_router(create_financing_router(database_url, account_service, web))
+        app.include_router(create_financing_admin_router(database_url))
         from . import temporary_purge as purge_switch
         if background_tasks and purge_switch.enabled():
             from .build_records import clearing

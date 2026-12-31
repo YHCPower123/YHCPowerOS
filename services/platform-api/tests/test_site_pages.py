@@ -105,6 +105,21 @@ def test_introduction_and_download_page(tmp_path):
     assert web.get(PREFIX + '/download', headers=SIGNED_IN).status_code == 404
 
 
+def test_the_check_of_a_pack_needs_no_sign_in_and_only_the_own_page_may_ask(monkeypatch):
+    from yhcpower_platform.financing import routes
+
+    class Visitors(Accounts):
+        def throttle(self, key, limit=20):
+            raise AccountError('ACCOUNT_LOGIN_THROTTLED', 429)
+    web = site(lambda login: create_public_pages_router(login, Store()), lambda login: routes.create_financing_router('', Visitors(), login))
+    page = web.get('/workspace/check')
+    assert page.status_code == 200 and '核对融资资料' in page.text and "script-src 'nonce-" in page.headers['content-security-policy'] and '__NONCE__' not in page.text
+    body = {'code': 'ABCDE-FGHJK-MNPQR-23456', 'sha256': 'a' * 64}
+    assert web.post(routes.CHECK, json=body).status_code == web.post(routes.CHECK, json=body, headers={'origin': 'https://evil.test'}).status_code == 403
+    late = web.post(routes.CHECK, json=body, headers={'origin': ORIGIN})
+    assert (late.status_code, late.json()['detail']) == (429, 'FINANCING_CHECK_LIMIT')
+
+
 def test_the_page_stays_up_without_settings():
     class Broken:
         async def get(self):

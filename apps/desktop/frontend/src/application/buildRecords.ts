@@ -1,4 +1,5 @@
 import type { ProjectReview } from './postReview';
+import type { GreenFile, PackList, ProjectGreen } from './financing';
 import type { InjectionKey, Ref } from 'vue';
 import type { BillDetail, OwnShares, PriceChoice, ProjectSale } from './projectSale';
 import type { ProjectKind } from '../../../../../packages/ui-components/src/ledger/types';
@@ -36,10 +37,12 @@ export const overdue = (order: Pick<WorkOrder, 'plannedOn' | 'state'>, now = Dat
 export type DeviceKind = 'MODULE' | 'INVERTER' | 'STORAGE' | 'TRANSFORMER' | 'OTHER';
 export type DueKind = 'FILING' | 'PERMIT' | 'INSURANCE' | 'WARRANTY' | 'GREEN' | 'CONTRACT' | 'OTHER';
 export interface Device { id: string; kind: DeviceKind; name: string; brand: string; model: string; serialCount: number; quantity: number; deliveredOn: string | null; warrantyUntil: string | null; note: string; canChange: boolean }
-export interface DueDate { id: string; device: boolean; kind: DueKind; title: string; dueOn: string; daysBefore: number; /** Until the day; below 0 it is over. */ days: number; handledOn: string | null; canChange: boolean }
+export interface DueDate { id: string; device: boolean; kind: DueKind; title: string; dueOn: string; daysBefore: number; /** Until the day; below 0 it is over. */ days: number; handledOn: string | null; canChange: boolean; /** The end of a 绿证; dealt with on that page. */ certificate?: boolean }
 export interface Upkeep { retired?: boolean; devices: readonly Device[]; dates: readonly DueDate[] }
 export const deviceKinds: Readonly<Record<DeviceKind, string>> = { MODULE: '组件', INVERTER: '逆变器', STORAGE: '储能柜', TRANSFORMER: '变压器', OTHER: '其他' };
 export const dueKinds: Readonly<Record<DueKind, string>> = { FILING: '备案', PERMIT: '许可证', INSURANCE: '保险', WARRANTY: '质保', GREEN: '绿证', CONTRACT: '合同', OTHER: '其他' };
+/** The kind before the title, unless the title begins with it. */
+export const dueTitle = (kind: string, title: string) => title.startsWith(kind) ? title : `${kind}：${title}`;
 export const daysText = (days: number) => days > 0 ? `还有 ${days} 天` : days === 0 ? '今天到期' : `已过 ${-days} 天`;
 /** One serial number a line; a column copied from Excel comes like that, a row with tabs. */
 export const serialsFrom = (text: string) => text.split(/[\r\n\t]+/).map(row => row.trim()).filter(Boolean);
@@ -63,6 +66,11 @@ export interface BuildPort {
   saleBill(project: string, bill: string): Promise<{ bill: BillDetail }>;
   /** 后评估: every change answers with everything as it is afterwards. */
   review(project: string, method?: 'GET' | 'POST' | 'PUT', tail?: string, body?: Record<string, unknown>): Promise<ProjectReview>;
+  /** 融资资料 and 绿证: every change answers with everything as it is afterwards. */
+  packs(project: string, method?: 'GET' | 'POST' | 'DELETE', tail?: string, body?: Record<string, unknown>): Promise<PackList>;
+  green(project: string, method?: 'GET' | 'POST' | 'PUT' | 'DELETE', tail?: string, body?: Record<string, unknown>): Promise<ProjectGreen>;
+  addGreen(project: string, use: string, file: NewFile): Promise<ProjectGreen>;
+  readGreen(project: string, file: GreenFile): Promise<ArrayBuffer>;
   salePrices(project: string, month: string): Promise<{ choices: readonly PriceChoice[] }>;
   ownShares(tail?: '' | '/look' | '/accept', code?: string): Promise<OwnShares>;
   change(project: string, method: 'POST' | 'PUT' | 'DELETE', tail: string, body?: Record<string, unknown>): Promise<BuildRecord>;

@@ -50,10 +50,11 @@ void load();
       <template v-else-if="summary">
         <div v-if="summary.rows.length" class="table-scroll" tabindex="0" :aria-busy="busy"><table>
           <thead><tr><th>地区</th><th>项目数</th><th>实际 ÷ 预测（中位数）</th><th>中间一半项目的范围</th><th>{{ kind === 'PV' ? '测算用的修正系数' : '测算用的风切变系数' }}（中位数）</th><th v-if="kind === 'PV'">按实际推算的系数（参考）</th><th>操作</th></tr></thead>
-          <tbody><tr v-for="row in summary.rows" :key="row.region" :data-region="row.region"><td>{{ nameOf(row.region) }}</td><td>{{ row.projects }}</td><td>{{ share(row.ratio) }}</td><td>{{ share(row.low) }} ～ {{ share(row.high) }}</td><td>{{ factor(row.factor) }}</td><td v-if="kind === 'PV'">{{ factor(row.suggested) }}<small>{{ row.projects }} 个项目</small></td>
+          <tbody><tr v-for="row in summary.rows" :key="row.region" :data-region="row.region"><td>{{ nameOf(row.region) }}</td><td>{{ row.projects }}</td><td>{{ share(row.ratio) }}</td><td>{{ row.low === undefined ? '—' : `${share(row.low)} ～ ${share(row.high!)}` }}</td><td>{{ row.factor === undefined ? '—' : factor(row.factor) }}</td><td v-if="kind === 'PV'"><template v-if="row.suggested !== undefined">{{ factor(row.suggested) }}<small>{{ row.projects }} 个项目</small></template><template v-else>—</template></td>
             <td><button v-if="deeper(row.region)" type="button" class="quiet" data-open @click="open(row.region)">看下一级</button></td></tr></tbody></table></div>
         <p v-else class="empty" data-empty>还没有项目数够的地区。</p>
         <p v-if="summary.tooFew" class="muted" data-too-few>另有 {{ summary.tooFew }} 个地区有数据，但项目不到 {{ summary.setting.minProjects }} 个，不显示。</p>
+        <p v-if="summary.rows.some(row => row.low === undefined)" class="muted" data-few>不到 5 个项目的地区只显示中位数，避免看出单个项目的数据。</p>
         <p class="muted">只算满 12 个月数据、用平台资源数据测算过、并且只有光伏或只有风电的项目；示例项目不算。每个项目按最近一次打开后评估时的结果计算。看不到项目名称、业主和位置。</p>
       </template><p v-else role="status">正在读取…</p>
     </section>

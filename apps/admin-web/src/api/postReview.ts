@@ -2,7 +2,7 @@ import { catalogFetch } from '../lib/acceptanceSession';
 
 /** 后评估汇总: how far real projects are from their forecasts, per region. Shares and factors in millionths. */
 export type ReviewSetting = Readonly<{ nearBps: number; farBps: number; minProjects: number }>;
-export type ReviewRegion = Readonly<{ region: string; projects: number; low: number; ratio: number; high: number; factor: number; suggested: number }>;
+export type ReviewRegion = Readonly<{ region: string; projects: number; ratio: number; /** Only from five projects on. */ low?: number; high?: number; factor?: number; suggested?: number }>;
 export type ReviewSummary = Readonly<{ setting: ReviewSetting; region: string; kind: 'PV' | 'WIND'; tooFew: number; rows: readonly ReviewRegion[] }>;
 
 async function request<T>(path: string, body?: unknown): Promise<T> {

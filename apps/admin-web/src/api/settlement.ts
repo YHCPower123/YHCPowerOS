@@ -42,10 +42,20 @@ const refusals: Readonly<Record<string, string>> = {
   FEE_NOT_OVERDUE: '这家客户没有逾期够久的账单，不能停用。',
   FEE_CONTRACT_STOPPED: '这家客户已停用数据更新。请先恢复，再给它加网站。',
   FEE_BILL_UNKNOWN: '没有找到这张账单，请刷新页面。',
+  SERVICE_CONTRACT_UNKNOWN: '没有找到这份合同，请刷新页面。',
+  SERVICE_CUSTOMER_UNKNOWN: '没有找到这家客户，请刷新页面。',
+  SERVICE_PROJECT_UNKNOWN: '有项目编号没有找到，请核对。',
+  SERVICE_SIGNED: '合同已经签约，条款不能改。需要改时先改回草稿，已经收过款的请另登记一份。',
+  SERVICE_SIGNED_ON: '请填写签约日期，不能晚于今天。',
+  SERVICE_HAS_RECEIPTS: '已经登记过收款，不能改回草稿。',
+  SERVICE_NOT_SIGNED: '签约以后才能登记收款。',
+  SERVICE_RECEIPT_DAY: '收款日期不能晚于今天。',
+  SERVICE_RECEIPT_UNKNOWN: '这一笔已经冲销过，请刷新页面。',
+  SERVICE_TOO_MANY: '合同已达到上限，不能再添加。',
   ADMIN_OWNER_REQUIRED: '这一项由负责人操作。',
 };
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await catalogFetch('/api/v2/admin/' + path, method === 'GET' ? undefined : { method,

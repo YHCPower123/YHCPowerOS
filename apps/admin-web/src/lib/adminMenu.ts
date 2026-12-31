@@ -207,6 +207,9 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '技术服务费结算', help: ['自己部署网站并签了商业合同的客户，除了授权费，还按他们在软件里收到的钱缴一定比例的技术服务费。', '先在“收费规则”里填档位，再在“客户合同”里给客户建合同并选上他们的网站。一家公司一份合同，可以有多个网站。',
         '对方的网站每天自动上报一次订单（订单号、金额、时间和退款），每月 2 日出上个月的账单。', '这里不经手钱：对方转账后，您在账单上记为已收款。', '每年保底：从合同第二年起，全年技术服务费不到授权费的一定比例时，在那一年最后一个月的账单里补足。比例在“收费规则”里填，填 0 就是不设。',
         '账单逾期够久后，“客户合同”里会出现“停用数据更新”，由您决定点不点，系统不会自动停；收到欠款后点“恢复”。', '想先看效果，可以在“客户合同”里生成一个虚构的示例客户，随时能删除。'] },
+    { key: 'data-service', role: 'OWNER', icon: 'company', text: '按合同金额或融资金额收取的数据服务费，以及融资资料的核对页面',
+      title: '数据服务和融资资料', help: ['业主在“项目档案”里生成融资资料，交给银行、融资租赁公司等。平台只留校验码，不保存资料内容。', '“数据服务合同”登记合同、应收和收款。钱由对方在银行转账，这里不收款。', '合同条款要先请律师确认。平台收的是数据服务费，不撮合投资、不承诺收益。', '签约后条款不能改；收款记错了点“记错了”，会加一笔相反的记录。',
+        '“融资资料核对页面”默认不用登录，可以改成登录后才能核对。'] },
     { key: 'service-fee', role: 'OWNER', icon: 'finance', text: '本站按合同要缴的技术服务费，以及上报了哪些订单',
       title: '本站的技术服务费', help: ['本站如果和数据提供方签了商业合同，这里能看到合同、每月账单，以及上报的每一笔订单。', '只上报订单号、金额、付款时间和退款，不上报用户的姓名、手机号和买了什么。', '开票信息在这里填一次，对方收到款后按它开发票。', '没有签合同的网站不需要缴，也不会上报任何内容。'] },
   ] },
@@ -243,7 +246,7 @@ export const adminPages = new Map(adminMenu.flatMap(group => group.pages.map(pag
 
 /** Pages that take effect as soon as they are saved, so only the owner can change them. */
 export const savesDirectly: ReadonlySet<string> = new Set(['params-storage', 'params-wind', 'params-charging', 'params-diesel',
-  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'service-fee', 'teams', 'build-templates']);
+  'accounts', 'billing', 'notices', 'user-messages', 'energy', 'energy-users', 'power-ledger', 'hall', 'map-switch', 'settlement', 'data-service', 'service-fee', 'teams', 'build-templates']);
 
 /** Daily work that colleagues do themselves; nothing here waits for a publication. */
 export const worksDirectly: ReadonlySet<string> = new Set(['customer-today', 'customers', 'customer-deals']);

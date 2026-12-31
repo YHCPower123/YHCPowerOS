@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef } from 'vue';
-import { buildFault, daysText, deviceKinds, dueKinds, serialsFrom, type BuildPort, type Device, type DeviceKind, type DueDate, type DueKind, type Upkeep } from '../../application/buildRecords';
+import { buildFault, daysText, deviceKinds, dueKinds, dueTitle, serialsFrom, type BuildPort, type Device, type DeviceKind, type DueDate, type DueKind, type Upkeep } from '../../application/buildRecords';
 import type { ProjectRecord } from '../../application/projectRecords';
 
 /** 设备和质保, 到期提醒 of one project. Mounted anew for every project and every account. */
@@ -86,7 +86,7 @@ void run();
           <div class="actions"><button type="submit" class="library-primary" :disabled="busy">保存</button><button type="button" :disabled="busy" @click="due = null">取消</button></div></form>
         <p v-if="!open.length && !handled.length">还没有要提醒的日期。</p>
         <ul class="dates"><li v-for="row in old ? [...open, ...handled] : open" :key="row.id" :data-due="row.id">
-          <span class="what"><b>{{ dueKinds[row.kind] }}：{{ row.title }}</b><small>{{ row.dueOn }} 到期，提前 {{ row.daysBefore }} 天提醒{{ row.device ? '（来自设备清单）' : '' }}</small></span>
+          <span class="what"><b>{{ dueTitle(dueKinds[row.kind], row.title) }}</b><small>{{ row.dueOn }} 到期，提前 {{ row.daysBefore }} 天提醒{{ row.device ? '（来自设备清单）' : row.certificate ? '（来自绿证，请在绿证页面处理）' : '' }}</small></span>
           <span class="tag" :class="{ over: !row.handledOn && row.days <= 0, near: !row.handledOn && row.days > 0 && row.days <= row.daysBefore }">{{ row.handledOn ? `${row.handledOn} 已处理` : daysText(row.days) }}</span>
           <span v-if="row.canChange" class="actions">
             <template v-if="dropping === row.id">确定删除吗？<button type="button" class="danger" :disabled="busy" data-drop-sure @click="run('DELETE', place(row), undefined, '已删除。')">删除</button><button type="button" @click="dropping = ''">取消</button></template>

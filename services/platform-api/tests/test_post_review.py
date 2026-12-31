@@ -265,7 +265,7 @@ def test_postgres_the_summary_names_nobody_and_hides_few_projects(monkeypatch):
             return await call_next(request)
         app.include_router(routes.create_post_review_admin_router(runtime))
         try:
-            for region, real in (("990101", 800), ("990101002", 900), ("990102", 1000), ("990201", 1500), ("980101", 700), ("980101", 700)):
+            for region, real in (("990101", 800), ("990101002", 900), ("990102", 1000), ("990201", 1500), ("980101", 700), ("980101", 700), *(("970101", real) for real in (800, 900, 1000, 1100, 1200))):
                 await add(region, real)
             await add("990101", 1, sample=True)
             await add("990101", 1, months=11)
@@ -273,11 +273,13 @@ def test_postgres_the_summary_names_nobody_and_hides_few_projects(monkeypatch):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as web:
                 read = lambda **query: web.get(routes.ADMIN, params=query)
                 answer = (await read()).json()
-                ours = [row for row in answer["rows"] if row["region"][:2] in ("98", "99")]
-                assert ours == [{"region": "990000", "projects": 4, "low": 875_000, "ratio": 950_000, "high": 1_125_000, "factor": 900_000, "suggested": 855_000}] and answer["tooFew"] >= 1
+                ours = [row for row in answer["rows"] if row["region"][:2] in ("97", "98", "99")]
+                # Fewer than five projects: the median alone, so that no single project can be worked out.
+                assert ours == [{"region": "970000", "projects": 5, "low": 900_000, "ratio": 1_000_000, "high": 1_100_000, "factor": 900_000, "suggested": 900_000},
+                                {"region": "990000", "projects": 4, "ratio": 950_000}] and answer["tooFew"] >= 1
                 assert "秘密" not in str(answer) and not any(str(project) in str(answer) for project in made)
                 city = (await read(region="990000")).json()
-                assert [(row["region"], row["projects"], row["ratio"], row["suggested"]) for row in city["rows"]] == [("990100", 3, 900_000, 810_000)] and city["tooFew"] == 1
+                assert city["rows"] == [{"region": "990100", "projects": 3, "ratio": 900_000}] and city["tooFew"] == 1
                 district = (await read(region="990100")).json()
                 assert district["rows"] == [] and district["tooFew"] == 2
                 straight = (await read(region="990000", counties="true")).json()   # 北京 and others have no cities.
