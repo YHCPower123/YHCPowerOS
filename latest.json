@@ -2,10 +2,10 @@
  "format": 1,
  "product": "yhcpoweros-desktop",
  "channel": "stable",
- "version": "0.2.65",
- "release": "df647ab",
- "builtAt": "2026-12-30T15:32:26Z",
- "publishedAt": "2026-12-31T00:16:00Z",
- "sizeBytes": 220052745,
- "files": "21110fc8bb416bd4dd10b1a26f68647e32b2414daa0bbdb36d365f6b88e73c83"
+ "version": "0.2.67",
+ "release": "c0df6b2",
+ "builtAt": "2026-12-31T01:53:23Z",
+ "publishedAt": "2026-12-31T03:14:41Z",
+ "sizeBytes": 214925238,
+ "files": "8a82744f4f136fc079b41dcbb554dc20d5dc280fdba5df284c0327f83e77ec8b"
 }

@@ -3,210 +3,210 @@
  "patches": [
   {
    "name": "YHCPowerOS.exe",
-   "sha256": "eb987bd8eae152fcebf67e14d26e2c057e4cfd2391d1d73b8db825ab232033bb",
-   "packedBytes": 1196885,
+   "sha256": "389165a2c3eed74d18b36b13fd2b430cb4c283775a237634d59087c8de417e8f",
+   "packedBytes": 2230245,
+   "from": {
+    "sha256": "a0a47811d43d65a3826379d5d50debf98643ff52d33de53d509f862189b4234f",
+    "sizeBytes": 45747712,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "resources/load-runtime/coupled_kernel.dll",
+   "sha256": "e497eb63649e5d9e06896dcb1babd984f90e3c1c1b2a266b8055cecac445d1ac",
+   "packedBytes": 4394,
+   "from": {
+    "sha256": "f653ae328e6da8dfba869b13a574bb88fea09e68219b85c4021545e9c5821591",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "YHCPowerOS.exe",
+   "sha256": "20a44ec775af97158ecd31d9feae5e95e029c0bf6626fca7c17da5d65446b184",
+   "packedBytes": 2297465,
+   "from": {
+    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
+    "sizeBytes": 45744128,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "resources/load-runtime/coupled_kernel.dll",
+   "sha256": "106ad2709cd4d1582cbb5a726875cfae63ad74f26a846757e7e0e4dc390e5220",
+   "packedBytes": 4393,
+   "from": {
+    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   },
+   "to": {
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
+    "sizeBytes": 4417024,
+    "head": "000000000000000000000000"
+   }
+  },
+  {
+   "name": "YHCPowerOS.exe",
+   "sha256": "da69088bfb66b40e87b05f331f42bd7590bca7435517e49a1f8c4f3ade9f6667",
+   "packedBytes": 1967838,
    "from": {
     "sha256": "65ef8f9ce6656a6d47329e573a44a0ba5fbd9255d9397534b4a2047ba51d6d0a",
     "sizeBytes": 45744128,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "32906602dd29bf31ea97a8a1c2e8b0d0304b422c6b670c6e8eea6f46062e1f12",
-   "packedBytes": 4394,
+   "sha256": "c5fed14f5291a14712871186c6f5ecc628cb2801b4f0c8cd60d50c9931b10fb0",
+   "packedBytes": 4395,
    "from": {
     "sha256": "9dbb18095b0ac58e500576e843811319f3ace5c937a2600ef5bab0cc482f7973",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "YHCPowerOS.exe",
-   "sha256": "d47baca5a138b8c2dd67d7349fcb6c2b5e1ed2e5e0d4733913c5fd9f45bf2eb5",
-   "packedBytes": 3488303,
+   "sha256": "30a7ca881422e82c43151dce5e7c588483ccb1d544df28fe986cc6013ed0a85a",
+   "packedBytes": 3378802,
    "from": {
     "sha256": "a5845ce63b96a066369208c5cec486984b040f1330c1457ad2013b233fc62de5",
     "sizeBytes": 45718528,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "f0c4972bad732ff0b70c43d925d9026265749db94afd81308672d3da090a8df9",
-   "packedBytes": 4399,
+   "sha256": "1bdeb26fe5917f14a2a05fa967016b0a5850dc532820cc1bf47d88f3237be431",
+   "packedBytes": 4398,
    "from": {
     "sha256": "fd860ce18c4d583720683f8637e4b0643ef4146826c70dffd50f46369e5432e9",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "YHCPowerOS.exe",
-   "sha256": "1a713b7506a74791504fdc65880b0cc2401334554314e0fddcf1dc93a2470826",
-   "packedBytes": 3910722,
+   "sha256": "ebfe0e0b8c851d9d2d009d05fdc7ed1f955856fe46a002f0b868e5b83f5c84df",
+   "packedBytes": 3938545,
    "from": {
     "sha256": "c72ad046f6f860917aafa9a0c3cf9759844b1493a40c4b61f8ee018b4ed71675",
     "sizeBytes": 45637120,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "a8502703bbff4a6038f0cc24fa1e6129b2bf9f254fc719ead8b3ed816cd94abb",
-   "packedBytes": 4397,
+   "sha256": "0c2e33b8809818ec9c7a865071b55f1ef4d7c7cb588afdbbeaedad5ac977259a",
+   "packedBytes": 4398,
    "from": {
     "sha256": "09d6f2178db88328c674bdfa6a851c6ea01272ab8150db7fa3eccefc63b086f9",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "YHCPowerOS.exe",
-   "sha256": "798d04be35ab516d2e44cc1411a54105a86a8fc5cfd184169d0aea41e87b2f39",
-   "packedBytes": 4104905,
+   "sha256": "328456cadec73265c1a3f5998064ce9d794fd899eb7528f699eec8b4f2d7653b",
+   "packedBytes": 4181776,
    "from": {
     "sha256": "583a6b0533a6047da85a9780cffdc5cb564948e7951a96b0b3a09aaebcc20b82",
     "sizeBytes": 45616640,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "c32903b12dd4187c9930441f0919362262e74470f44274bee27aa0294f56ff4a",
-   "packedBytes": 4398,
+   "sha256": "345dca24f653fed48a54c63c27eb0b3700568ab957ad548aee7d1736093afc53",
+   "packedBytes": 4396,
    "from": {
     "sha256": "a29342599680be0d0104afb20029e155e30da052dae4537baafebc9b0292bdb5",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "YHCPowerOS.exe",
-   "sha256": "43881f21c2019cd7508c9dc996a6840680c4a546c82ac368689cbbd96d0c6b89",
-   "packedBytes": 4854051,
-   "from": {
-    "sha256": "28a52b447d3546928600f136056dcf76e423e4a42f6f2643bc29609c3938d87c",
-    "sizeBytes": 45614080,
-    "head": "000000000000000000000000"
-   },
-   "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
-    "head": "000000000000000000000000"
-   }
-  },
-  {
-   "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "ef37ee871e5045f0a920576c96ffd5f982feb97eb9612c1356059760cffcb71f",
-   "packedBytes": 4395,
-   "from": {
-    "sha256": "548118fc7b31e380713795dddac0885716deedf01e13260c1fc4cd08d17bb5b3",
-    "sizeBytes": 4417024,
-    "head": "000000000000000000000000"
-   },
-   "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
-    "sizeBytes": 4417024,
-    "head": "000000000000000000000000"
-   }
-  },
-  {
-   "name": "YHCPowerOS.exe",
-   "sha256": "d643dee61d182932914a027835552a94c1108ca9a51727c1cfefb43c9d42f8d1",
-   "packedBytes": 5268620,
+   "sha256": "4cc3ab6dbf515597c4bc092beffba02304754f6032953b604b6e689bd9aed1cd",
+   "packedBytes": 5297212,
    "from": {
     "sha256": "ac8fd03239908e6f6deefa72cd1ba5969b868c029b621e488045786fbff6f79d",
     "sizeBytes": 45179904,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
+    "sha256": "e737d666537283493311daa880069ad38fa826d23ac7e7a01ee38548b3a74fcd",
+    "sizeBytes": 45747712,
     "head": "000000000000000000000000"
    }
   },
   {
    "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "042af2316bb5b2df7ad8d876a6b82f64b12ed952db60ca6a06ca1436ab4d1f35",
-   "packedBytes": 4399,
+   "sha256": "be0fd7847d28975ac7d969cf8871293e672a3a19685186cc4f51dc8a3675c922",
+   "packedBytes": 4396,
    "from": {
     "sha256": "a5c0a6b47b3c393e10cd6b77338a2cc30c4613fda25e388ff504fae559f40bb8",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    },
    "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
-    "sizeBytes": 4417024,
-    "head": "000000000000000000000000"
-   }
-  },
-  {
-   "name": "YHCPowerOS.exe",
-   "sha256": "04556c29485e68c9cbb4af61e6c1658aa4f806bc41b27cf84c6f7fcb9307aa08",
-   "packedBytes": 5599477,
-   "from": {
-    "sha256": "2c64a6b9e5afe9eee12e8dcc5156c558fc4f065011a9ce8bdfcea3c4e92fce07",
-    "sizeBytes": 45069824,
-    "head": "000000000000000000000000"
-   },
-   "to": {
-    "sha256": "7ea212e58d1565ab4950fa98c5c3a83b8761abe6fa0f51b96b39c91cd11a467c",
-    "sizeBytes": 45744128,
-    "head": "000000000000000000000000"
-   }
-  },
-  {
-   "name": "resources/load-runtime/coupled_kernel.dll",
-   "sha256": "3543005bc3a7a356ce57b3b8854d6a1e77dbff564246e0fb5b66193e68c8bf06",
-   "packedBytes": 4399,
-   "from": {
-    "sha256": "c77e9467fbbba11474075467fa3272a046b521c25854028acbe582f49d23bce7",
-    "sizeBytes": 4417024,
-    "head": "000000000000000000000000"
-   },
-   "to": {
-    "sha256": "09ce15ad8cc7194df42a45b37f748d8ace447bda05aad94d71588255121e0b87",
+    "sha256": "7e62fb5b75dcf888faefb48c43b4cd3afbef90283532c7f4d4342b9fd0d7e05c",
     "sizeBytes": 4417024,
     "head": "000000000000000000000000"
    }
