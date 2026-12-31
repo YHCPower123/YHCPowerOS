@@ -34,6 +34,8 @@ def is_account_consumer_request(request, *, local_checkout=False):
     if (method=='GET' and re.fullmatch(r'/api/v2/models-3d/interior/[0-9a-f]{32}',path)
             or method in ('GET','PUT','DELETE') and re.fullmatch(r'/api/v2/account/(?:models-3d(?:/'+uuid+r'(?:/file)?)?|twins-3d(?:/'+uuid+r')?)',path)):
         return True
+    if method=='GET' and re.fullmatch(r'/api/v2/account/power-ledger(?:/'+uuid+r'(?:/days/\d{4}-\d{2}-\d{2}|/readings/[A-Z]{2,9}/\d{1,16})?)?',path):return True
+    if method=='GET' and re.fullmatch(r'/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?',path):return True
     if method=='POST' and re.fullmatch(r'/api/v2/knowledge/export/'+uuid+r'/(?:reserve|settle|cancel)',path):return True
     entries={('/api/v2/account/login','POST'),('/api/v2/account/activate','POST'),
              ('/api/v2/account/access','GET'),('/api/v2/account/session','GET'),('/api/v2/account/session','PATCH'),('/api/v2/account/logout','POST'),

@@ -70,6 +70,7 @@ SECTIONS: Mapping[str, tuple[Field, ...]] = {
                 Field("secret", r"otpauth://totp/[ -~]*[?&]secret=[A-Za-z2-7]{26,256}(=|%3D)*(&[ -~]*)?|[A-Za-z2-7]{26,256}=*", secret=True)),
     "publish": (Field("token", r"github_pat_[A-Za-z0-9_]{40,300}", secret=True),),  # read by stable_publish.py, only on the author's test site
     "filing": (Field("number", r"[\u4e00-\u9fa5]ICP[备证][0-9]{6,12}号(-[0-9]{1,4})?"),),  # shown at the foot of the web pages, see site_brand.py
+    "map": (Field("key", r"[0-9a-f]{32}"), Field("approval", r"GS[\u4e00-\u9fa5]{0,2}\([0-9]{4}\)[0-9]{1,6}号")),  # the base map of the programs, see system_settings/map_source.py
     "verification": (),  # File names and their contents, which are public anyway.
 }
 
@@ -102,6 +103,8 @@ def clean(section: str, values: Mapping[str, str], before: Mapping[str, str]) ->
     result = {}
     for name, field in fields.items():
         text = values.get(name, "").strip()
+        if section == "map":  # People copy the number with wide brackets and spaces.
+            text = "".join(text.split()).replace("（", "(").replace("）", ")")
         if not text and field.secret and name in before:
             result[name] = before[name]
             continue
@@ -216,6 +219,8 @@ def write_files(folder: Path, section: str, value: Mapping[str, str], environmen
         return {"YHCPOWER_LOGIN_LINK": "1"} if production and value["way"] == "link" else {}
     if section == "filing":
         return {"YHCPOWER_ICP_NUMBER": value["number"]}
+    if section == "map":
+        return {"YHCPOWER_MAP_KEY": value["key"], "YHCPOWER_MAP_APPROVAL": value["approval"]}
     if section in ("miniUpload", "storage", "signing", "publish"):
         return {}
     if section == "sms":

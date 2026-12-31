@@ -16,9 +16,7 @@ class ProjectLimit(Strict):
     projects: Annotated[StrictInt, Field(ge=0, le=10000)] | None
 
 
-def create_account_access_router(service, accounts, access_gate, web=None, usage=None):
-    router = APIRouter()
-
+def signed_in(accounts, web=None):
     async def owner(request: Request) -> UUID | None:
         """The signed-in user, or None for a visitor. A session that has ended is reported, not treated as a visitor."""
         if request.headers.get("authorization") is not None:
@@ -34,6 +32,12 @@ def create_account_access_router(service, accounts, access_gate, web=None, usage
             if error.status_code == 401:
                 return None
             raise
+    return owner
+
+
+def create_account_access_router(service, accounts, access_gate, web=None, usage=None):
+    router = APIRouter()
+    owner = signed_in(accounts, web)
 
     @router.get("/api/v2/account/access")
     async def current(request: Request, response: Response, client: Literal["desktop", "web"] = Query(...)):

@@ -241,8 +241,10 @@ class AcceptanceAccess:
         path = request.url.path
         if request.method == 'GET' and path in (
                 '/api/v2/knowledge/public-snapshot', '/api/v2/system/platform-contact/wechat-support',
-                '/api/v2/system/desktop-home-info', '/api/v2/sync/heads', '/api/v2/account/access', '/api/v2/knowledge/home',
+                '/api/v2/system/desktop-home-info', '/api/v2/system/map-source', '/api/v2/sync/heads', '/api/v2/account/access', '/api/v2/knowledge/home',
                 '/api/v2/models-3d') or request.method == 'GET' and path.startswith('/api/v2/models-3d/files/'):
+            return
+        if request.method == 'POST' and path == '/api/v2/system/map-source/refused':
             return
         data, r, token = self.authenticate(request)
         # Some historical GLOBAL selectors normalize scope before the gate.

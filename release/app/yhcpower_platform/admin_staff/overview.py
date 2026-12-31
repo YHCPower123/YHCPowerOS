@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from ..system_settings.map_source import refused_today
+
 # The last month each kind of monthly data covers, over the whole country.
 LATEST = """
 SELECT o.category_code,max(m.business_month) AS month FROM public.catalog_release_business_month m
@@ -14,7 +16,7 @@ WHERE r.status='PUBLISHED' AND o.category_code IN ('PROXY_TARIFF','REALTIME_TARI
 async def read_overview(connection):
     waiting = [{"page": row["page"], "count": row["waiting"]} for row in await connection.fetch("SELECT page,waiting FROM public.admin_waiting_drafts()")]
     latest = {row["category_code"]: row["month"] for row in await connection.fetch(LATEST)}
-    return {"drafts": waiting, "latestMonths": [
+    return {"drafts": waiting, "mapRefused": await refused_today(connection), "latestMonths": [
         {"page": page, "month": latest.get(code)} for code, page in
         (("PROXY_TARIFF", "proxy-tariffs"), ("REALTIME_TARIFF", "spot"))]}
 

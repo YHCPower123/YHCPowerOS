@@ -68,11 +68,12 @@ SIMULATION_READ = re.compile(
     r"|/api/v2/system/(?:(?:simulation-presets|coupled-parameter-suites|financial-capability|data-recognition-plugin)(?:/releases/[^/]{1,160})?"
     r"|simulation-preview-defaults/[A-Z]{1,20}|storage-threshold-settings)")
 WEB_PAYMENT = "/api/v2/account/payment"
+ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
     ("POST", PREFIX + "/start"), ("POST", PREFIX + "/poll"),
-    ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"),
+    ("GET", "/api/v2/knowledge/public-snapshot"), ("GET", "/api/v2/system/desktop-home-info"), ("GET", "/api/v2/system/map-source"), ("POST", "/api/v2/system/map-source/refused"),
     ("GET", "/api/v2/sync/heads"), ("GET", "/api/v2/knowledge/home"),
     ("GET", "/api/v2/account/access"), ("POST", "/api/v2/account/enquiries"),
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),
@@ -165,7 +166,7 @@ class WebLogin:
                 or request.method == "DELETE" and re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}", request.url.path)
                 or (request.method in ("GET", "PUT") and
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
-                or request.method == "GET" and MODELS_3D.fullmatch(request.url.path)
+                or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")
@@ -394,7 +395,8 @@ class WebLogin:
             return FileResponse(self.client_dir / "index.html", media_type="text/html", headers={
                 **HEADERS,
                 "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
-                "connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; "
+                # The base map comes straight from 天地图.
+                "connect-src 'self' https://*.tianditu.gov.cn; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; "
                 "worker-src 'self' blob:; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'",
             })
 

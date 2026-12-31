@@ -558,6 +558,9 @@ def create_app(
             resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None,
         )
     app.include_router(create_home_info_router(HomeInfoService(home_info_repository), access_gate))
+    from .system_settings.map_source import create_map_source_router
+    app.include_router(create_map_source_router(database_url=(
+        resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None)))
     app.include_router(create_content_router(
         '/api/v2/admin/system/download-channels', SaveDownloadSettings, download_settings_repository, access_gate))
     from .system_settings.update_notice import UpdateNoticeService, create_update_notice_router
@@ -788,6 +791,9 @@ def create_app(
         from .energy_workspace import PostgresEnergyWorkspaceRepository, create_energy_workspace_router
         app.include_router(create_energy_workspace_router(account_service,
             PostgresEnergyWorkspaceRepository(resolved_settings.database_url.get_secret_value())))
+        from .power_ledger.repository import PowerLedgerRepository
+        from .power_ledger.routes import create_power_ledger_router
+        app.include_router(create_power_ledger_router(account_service, PowerLedgerRepository(resolved_settings.database_url.get_secret_value())))
     if wechat_demo_enabled and acceptance is not None:
         from .identity_oem.wechat_demo import DemoRepository, WechatDemo
         from .identity_oem.wechat_demo_routes import create_demo_router
@@ -828,6 +834,11 @@ def create_app(
         app.include_router(create_account_access_router(
             account_access, account_service, access_gate, web, PostgresProjectUsage(database_url)))
         install_account_access(app, account_access, account_service, web)
+        from .energy_map.repository import EnergyMapRepository
+        from .energy_map.routes import create_energy_map_admin_router, create_energy_map_router
+        energy_map = EnergyMapRepository(database_url)
+        app.include_router(create_energy_map_router(energy_map, account_access, account_service, web))
+        app.include_router(create_energy_map_admin_router(energy_map))
     from .load_policy.personal_repository import PostgresPersonalRepository,UnavailablePersonalRepository
     from .load_policy.personal import PersonalConfigurationService
     from .load_policy.personal_routes import create_personal_router
