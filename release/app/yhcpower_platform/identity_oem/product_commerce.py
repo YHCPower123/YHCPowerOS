@@ -17,6 +17,7 @@ from ..commerce_wallet import LiveCommerceWallet
 from ..site_brand import OWN_LOGO, branded
 from ..consumption_billing import POINTS_PER_YUAN, PREPAID_TOTAL_SQL, PROMOTION_SPENT_SQL, available_wallet_points
 from ..request_guard import request_address
+from ..teams import wallet as team_wallet
 from .account_service import AccountError
 from .alipay_web_pay import AlipayPayError
 from .wechat_demo import qr
@@ -35,6 +36,7 @@ MONTHLY = "PERSONAL_MONTHLY"
 PROJECT_INPUT_EXPORT_POINTS = 300
 CASH_TOPUP = "CASH_TOPUP"
 PROJECT_PACK = "PROJECT_PACK"
+SPACE_PACK = "SPACE_PACK"
 FUNDS_CONTRACT = "x-yhc-account-funds-contract"
 MIN_RECHARGE_FEN = 100
 MAX_RECHARGE_FEN = 300_000
@@ -52,6 +54,7 @@ DESCRIPTIONS = {
     "PERSONAL": "源和储个人 OEM", "TEAM": "源和储团队 OEM",
     "POINTS": "源和储源力点充值", MONTHLY: "源和储个人 OEM 月费",
     CASH_TOPUP: "源和储账户资金充值", PROJECT_PACK: "源和储云端项目加购一年",
+    SPACE_PACK: "源和储工程记录空间一年",
 }
 OEM_PERSONAL_BONUS_POINTS = 50_000
 ORDER_FIELDS = (
@@ -169,6 +172,15 @@ def project_pack_offers(state):
     return {sku: quote, **({sku + "-RENEW": quote} if renewable else {})}
 
 
+def space_pack_offers(state):
+    """More room for the files of 工程记录 for a year; renewed in the same way."""
+    offer = state and state["offer"]
+    if not offer:
+        return {}
+    sku, quote = f"SPACE-{offer['gb']}", (SPACE_PACK, offer["yearlyPriceFen"], 0)
+    return {sku: quote, **({sku + "-RENEW": quote} if any(not pack["renewed"] for pack in state["packs"]) else {})}
+
+
 def cash_offer(sku):
     match = re.fullmatch(r"CASH-([1-9][0-9]{2,5})", sku)
     if match:
@@ -241,7 +253,7 @@ def term_start(start, end):
 
 class ProductCommerce:
     def __init__(self, billing, settings, provider, *, monthly_enabled=True, alipay=None, funds_enabled=False,
-                 invite_root=None, wechat_wallet_recharge_enabled=False, project_packs=False, virtual=None):
+                 invite_root=None, wechat_wallet_recharge_enabled=False, project_packs=False, space_packs=False, virtual=None):
         self.billing = billing
         self.virtual = virtual
         self.settings = settings
@@ -251,6 +263,7 @@ class ProductCommerce:
         self.prepaid_enabled = funds_enabled or wechat_wallet_recharge_enabled
         self.invite_root = invite_root
         self.project_packs = project_packs
+        self.space_packs = space_packs
 
     def available_offers(self, settings):
         result = offers(settings)
@@ -273,6 +286,12 @@ class ProductCommerce:
             projects, price = (pack["projects"] or 100, pack["price"] or 9900) if pack else (100, 9900)
             prices[f"PROJECTS-{projects}"] = price
             titles[f"PROJECTS-{projects}"] = f"云端项目加购 {projects} 个"
+        if self.space_packs and self.space_can_grow():
+            async with self.billing.connect() as connection:
+                pack = await self.space_state(connection, None)
+            for sku, (_, amount, _) in space_pack_offers(pack).items():
+                prices[sku] = amount
+                titles[sku] = f"工程记录空间 {pack['offer']['gb']} GB"
         result = [{"id": goods(sku, amount)[0], "name": titles.get(sku) or branded(DESCRIPTIONS[sku]), "amountFen": amount}
                   for sku, amount in prices.items()]
         if self.prepaid_enabled:
@@ -284,9 +303,23 @@ class ProductCommerce:
             return None
         return json.loads(await connection.fetchval("SELECT public.cloud_project_pack_state($1)", owner))
 
+    @staticmethod
+    def space_can_grow():
+        """The disk of the server is shared by the whole site and small: more room is sold only when files go to a bucket."""
+        from ..build_records import storage
+        return storage.place_now() != storage.DISK
+
+    async def space_state(self, connection, owner):
+        if not self.space_packs:
+            return None
+        state = json.loads(await connection.fetchval("SELECT public.build_space_state($1)", owner))
+        return state if self.space_can_grow() else {**state, "offer": None}
+
     async def current_offer(self, connection, owner, settings, sku):
         if sku.startswith("PROJECTS-"):
             return project_pack_offers(await self.project_state(connection, owner)).get(sku)
+        if sku.startswith("SPACE-"):
+            return space_pack_offers(await self.space_state(connection, owner)).get(sku)
         return self.available_offers(settings).get(sku)
 
     async def overview(self, owner, *, include_monthly=True, modern=True, web_checkout=True, include_funds=False,
@@ -321,7 +354,8 @@ class ProductCommerce:
                 'FROM public.product_wallet_ledger WHERE user_id=$1 ORDER BY recorded_at DESC LIMIT 20', owner,
             )
             funds = await self.funds_view(connection, owner, settings) if include_funds else None
-            projects = await self.project_state(connection, owner)
+            member, part = await self.oem_member_at(connection, owner), await team_wallet.share(connection, owner)
+            projects, space = await self.project_state(connection, owner), await self.space_state(connection, owner)
         channels = {
             name: bool(provider) and settings.paymentEnabled and (web_checkout or name == "WECHAT")
             for name, provider in self.providers.items()
@@ -330,17 +364,21 @@ class ProductCommerce:
         return {
             **({"miniPayment": mini_payment} if mini else {}),
             "enabled": any(channels.values()), "channels": channels, "balance": balances.get(owner, 0),
+            # The person has the benefits of a member, bought or through the team; and the team's points they may use now.
+            "member": member, "teamPoints": part.usable if part else None,
             **({"funds": {
                 **funds, "rechargeEnabled": self.prepaid_enabled and (channels["WECHAT"] or mini_payment),
                 "balanceEnabled": self.prepaid_enabled and settings.paymentEnabled and web_checkout,
             }} if funds is not None else {}),
             "offers": [
                 {"sku": sku, "kind": kind, "amountFen": amount,
-                 "points": 0 if kind == MONTHLY and not modern else points}
-                for sku, (kind, amount, points) in {**self.available_offers(settings), **project_pack_offers(projects)}.items()
+                 "points": 0 if kind == MONTHLY and not modern else points,
+                 **({"teamPoints": settings.teamOemTeamPoints} if kind == "TEAM" else {})}
+                for sku, (kind, amount, points) in {**self.available_offers(settings), **project_pack_offers(projects), **space_pack_offers(space)}.items()
                 if kind != MONTHLY or (include_monthly and (modern or amount == LEGACY_MONTHLY_PRICE_FEN))
             ],
             **({"projects": {key: projects[key] for key in ("limit", "added", "used", "keepDays", "packs")}} if projects else {}),
+            **({"buildSpace": {key: space[key] for key in ("usedBytes", "mostBytes", "addedBytes", "keepDays", "packs")}} if space else {}),
             "grants": [dict(grant) for grant in grants], "ledger": [dict(entry) for entry in ledger],
             "orders": [order_view(row, legacy=not modern) for row in orders],
         }
@@ -350,7 +388,7 @@ class ProductCommerce:
             deadline = await connection.fetchval(
                 "SELECT CASE WHEN count(*)=0 THEN NULL WHEN bool_or(monthly_expires_at IS NULL) "
                 "THEN now()+interval '60 seconds' ELSE least(max(monthly_expires_at),now()+interval '60 seconds') END "
-                "FROM public.product_oem_active_entitlement WHERE administrator_id=$1", owner)
+                "FROM public.product_held_edition WHERE user_id=$1", owner)
             return int(deadline.timestamp()) if deadline is not None else None
 
     async def oem_member(self, owner):
@@ -359,9 +397,10 @@ class ProductCommerce:
 
     @staticmethod
     async def oem_member_at(connection, owner):
-        """Someone with any OEM edition now: monthly, personal or team. All of them have the personal benefits."""
+        """Someone with any OEM edition now: monthly, personal or team, also the one of the team the person is in.
+        All of them have the personal benefits."""
         return bool(await connection.fetchval(
-            "SELECT EXISTS(SELECT 1 FROM public.product_oem_active_entitlement WHERE administrator_id=$1)", owner))
+            "SELECT EXISTS(SELECT 1 FROM public.product_held_edition WHERE user_id=$1)", owner))
 
     async def project_input_export(self, owner, request_id, action, *, max_points=None):
         return await self.file_export(owner, request_id, action, max_points=max_points)
@@ -371,7 +410,7 @@ class ProductCommerce:
         free_table = "product_knowledge_export_free_receipt" if knowledge is not None else "product_project_input_export_free_receipt"
         identity = uuid5(NAMESPACE_URL, f"yhcpower.com/{operation}/{owner}/{request_id}")
         async with self.billing.connect() as connection, connection.transaction():
-            available = await LiveCommerceWallet.lock_balance(connection, owner)
+            await LiveCommerceWallet.lock_balance(connection, owner)
             if knowledge is not None:
                 bound = await connection.fetchrow(
                     "SELECT article_id, article_version, source_sha256 FROM public.product_knowledge_export_receipt "
@@ -389,10 +428,7 @@ class ProductCommerce:
                         "(receipt_id,user_id,article_id,article_version,source_sha256) VALUES($1,$2,$3,$4,$5)",
                         identity, owner, *expected,
                     )
-            charged = await connection.fetchval(
-                "SELECT -delta FROM public.product_wallet_ledger WHERE event_id=$1 AND user_id=$2",
-                identity, owner,
-            )
+            charged = await LiveCommerceWallet.paid(connection, owner, identity)
             if charged is not None:
                 return {"points": charged, "status": "APPLIED"}
             if action != "cancel" and await connection.fetchval(
@@ -401,8 +437,8 @@ class ProductCommerce:
             ):
                 return {"points": 0, "status": "FREE"}
             hold = await connection.fetchrow(
-                "SELECT reserved_points, released_at IS NULL AS held, expires_at>now() AS current "
-                "FROM public.product_wallet_hold WHERE receipt_id=$1 AND user_id=$2", identity, owner,
+                "SELECT h.reserved_points+coalesce(t.points,0) AS reserved_points, h.released_at IS NULL AS held, h.expires_at>now() AS current "
+                "FROM public.product_wallet_hold h LEFT JOIN public.team_wallet_hold t USING(receipt_id) WHERE h.receipt_id=$1 AND h.user_id=$2", identity, owner,
             )
             if action == "reserve":
                 if hold is not None:
@@ -420,10 +456,8 @@ class ProductCommerce:
                     return {"points": 0, "status": "FREE"}
                 if max_points is None or PROJECT_INPUT_EXPORT_POINTS > max_points:
                     raise HTTPException(409, "PROJECT_EXPORT_PRICE_CHANGED")
-                available += await LiveCommerceWallet.reclaim(connection, owner)
-                if available < PROJECT_INPUT_EXPORT_POINTS:
+                if not await LiveCommerceWallet.set_aside(connection, owner, identity, PROJECT_INPUT_EXPORT_POINTS):
                     raise HTTPException(402, "SOURCE_POINTS_INSUFFICIENT")
-                await LiveCommerceWallet.reserve(connection, owner, identity, available, PROJECT_INPUT_EXPORT_POINTS)
                 return {"points": PROJECT_INPUT_EXPORT_POINTS, "status": "RESERVED"}
             if knowledge is not None and action == "settle" and hold and hold["held"] and hold["current"]:
                 if max_points is None or hold["reserved_points"] > max_points:
@@ -431,25 +465,18 @@ class ProductCommerce:
             if action == "settle" and not (hold and hold["held"] and hold["current"]):
                 raise HTTPException(409, "PROJECT_EXPORT_RESERVATION_EXPIRED")
             if hold and hold["held"]:
-                await connection.execute(
-                    "UPDATE public.product_wallet_hold SET released_at=now() WHERE receipt_id=$1", identity,
-                )
-                if action == "settle":
-                    points = hold["reserved_points"]
-                    await connection.execute(
-                        "INSERT INTO public.product_wallet_ledger(event_id,user_id,delta) VALUES($1,$2,$3)",
-                        identity, owner, -points,
-                    )
-                    await self.record_project_export_charge(connection, owner, identity, points, operation=operation)
+                funds = await LiveCommerceWallet.release(connection, owner, identity)
+                if action == "settle" and not funds.current:
+                    raise HTTPException(409, "PROJECT_EXPORT_RESERVATION_EXPIRED")
+                points = hold["reserved_points"] if action == "settle" else 0
+                team = await LiveCommerceWallet.pay(connection, owner, identity, operation, funds, points)
+                if points:
+                    await self.record_project_export_charge(connection, owner, identity, points, operation=operation, team=team)
                     return {"points": points, "status": "APPLIED"}
-                await connection.execute(
-                    "UPDATE public.product_wallet SET available_points=available_points+$2 WHERE user_id=$1",
-                    owner, hold["reserved_points"],
-                )
             return {"points": 0, "status": "CANCELED"}
 
     @staticmethod
-    async def record_project_export_charge(connection, owner, identity, points, *, operation="project-input-export"):
+    async def record_project_export_charge(connection, owner, identity, points, *, operation="project-input-export", team=0):
         at = datetime.now(timezone.utc)
         amount = format(Decimal(points) / POINTS_PER_YUAN, ".3f")
         revision = await connection.fetchval("SELECT max(revision) FROM public.consumption_billing_rule")
@@ -458,6 +485,7 @@ class ProductCommerce:
             "delivered": True, "settlementMode": "LIVE", "settlementStatus": "APPLIED",
             "modelCalls": [], "platformDeliveries": [], "modelAmountCny": "0.000", "platformAmountCny": amount,
             "estimatedPoints": points, "totalAmountCny": amount, "deductedPoints": points, "deductedAmountCny": amount,
+            **({"teamPoints": team} if team else {}),
         }
         await connection.execute(
             "INSERT INTO public.consumption_billing_record(id,user_id,occurred_at,rule_revision,delivered,detail) "
@@ -927,6 +955,7 @@ class ProductCommerce:
                     owner, identity, promotion,
                 )
             await self.fulfill(connection, owner, identity, kind, points, paid_at)
+            await self.team_points(connection, owner, identity, kind, settings)
             if self.funds_enabled:
                 await self.accrue_promotion(connection, identity, owner, prepaid, paid_at, settings)
             return order
@@ -1234,6 +1263,7 @@ class ProductCommerce:
                 return
             points = row["points"] + row["oem_bonus_points"]
             await self.fulfill(connection, owner, identity, row["kind"], points, payment.successful_at)
+            await self.team_points(connection, owner, identity, row["kind"], await self.settings.read())
             if self.funds_enabled:
                 await self.accrue_promotion(connection, identity, owner, row["amount_fen"],
                                             payment.successful_at, await self.settings.read())
@@ -1249,6 +1279,12 @@ class ProductCommerce:
             start, end = monthly_term(paid_at, term)
             term = {"monthly_started_at": start, "monthly_expires_at": end}
         return start, end
+
+    @staticmethod
+    async def team_points(connection, owner, identity, kind, settings):
+        """What comes with a bought team edition for the wallet of the team, not for the buyer. A gift brings none."""
+        if kind == "TEAM" and settings.teamOemTeamPoints:
+            await team_wallet.purchased(connection, owner, identity, settings.teamOemTeamPoints)
 
     @classmethod
     async def fulfill(cls, connection, owner, identity, kind, points, paid_at, *, months=None):
@@ -1272,6 +1308,8 @@ class ProductCommerce:
             )
         elif kind == PROJECT_PACK:
             await connection.execute("SELECT public.cloud_project_pack_add($1)", identity)
+        elif kind == SPACE_PACK:
+            await connection.execute("SELECT public.build_space_pack_add($1)", identity)
         elif kind != "POINTS" and not await connection.fetchval(
             # An edition with an end was a gift. What is held for good is held once.
             "INSERT INTO public.product_oem_entitlement AS held(organization_id,administrator_id,edition,order_id) "
@@ -1519,6 +1557,10 @@ def create_commerce_router(commerce, accounts, access, web_login=None):
         except PROVIDER_ERRORS as error:
             raise HTTPException(400, error.code) from None
         if payment.state == "SUCCESS":
+            if channel == "WECHAT":   # Not an order of a user: for example a bill of the technical service fee.
+                for other in getattr(commerce, "other_orders", ()):
+                    if await other(payment):
+                        return
             await commerce.settle(payment, channel=channel)
 
     @router.post(NOTIFY_PATH, status_code=204)

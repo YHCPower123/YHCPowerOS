@@ -18,8 +18,9 @@ class PostgresEntitlements:
         """Editions the user holds now, each with the time it ends (None: no end)."""
         connection = await connect(self.database_url, timeout=5, command_timeout=10)
         try:
+            # While someone is in a team, the team edition of the team's owner counts for them too.
             return [(row["edition"], row["monthly_expires_at"]) for row in await connection.fetch(
-                "SELECT edition,monthly_expires_at FROM public.product_oem_active_entitlement WHERE administrator_id=$1", owner)]
+                "SELECT edition,monthly_expires_at FROM public.product_held_edition WHERE user_id=$1", owner)]
         finally:
             await connection.close()
 

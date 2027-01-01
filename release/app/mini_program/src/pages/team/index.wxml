@@ -1,0 +1,42 @@
+<view class="team">
+  <view wx:if="{{state==='loading'}}" class="note">正在读取…</view>
+  <block wx:elif="{{state==='failed'}}">
+    <view class="note">{{message}}</view>
+    <button class="main" bindtap="again">重试</button>
+  </block>
+  <block wx:elif="{{state==='signin'}}">
+    <view class="big">请先登录</view>
+    <view class="note">回到首页，在“用户管理”里登录后，再点一次同事发来的邀请卡片。</view>
+    <button class="main" bindtap="home">去登录</button>
+  </block>
+  <block wx:else>
+    <view wx:if="{{message}}" class="hint">{{message}}</view>
+    <block wx:if="{{team}}">
+      <view class="big">{{team.name}}</view>
+      <view class="facts"><text>我的身份：{{team.role}}</text><text>人数：{{team.count}}</text></view>
+      <view wx:if="{{points}}" class="facts"><text>团队源力点：{{points.balance}} 点</text><text>我本月还能用：{{points.left}}</text></view>
+      <view wx:if="{{!team.active}}" class="hint">团队版已到期，成员暂时用不了团队功能。负责人续费后恢复。</view>
+      <view class="list"><view wx:for="{{members}}" wx:key="id" class="row"><text>{{item.name}}</text><text class="role">{{item.role}}</text></view></view>
+      <block wx:if="{{manages}}">
+        <block wx:if="{{share}}">
+          <view class="note">邀请已准备好，{{share.until}} 前有效，可以发给多位同事。</view>
+          <button class="main" open-type="share">发送给微信好友</button>
+          <view class="caption">同事点开卡片，确认后就加入团队。也可以把邀请码 {{share.code}} 告诉对方，在电脑上输入。</view>
+        </block>
+        <button wx:else class="main" bindtap="prepare" disabled="{{state==='working'}}" loading="{{state==='working'}}">邀请同事</button>
+      </block>
+      <view class="caption">设管理员、移出成员、改名等，请在电脑上的“账户 → 我的团队”里操作。</view>
+    </block>
+    <block wx:elif="{{invitedTo}}">
+      <view class="big">邀请你加入团队</view>
+      <view class="note">「{{invitedTo}}」邀请你加入。加入后可以使用团队版的功能，一个账号只能加入一个团队。</view>
+      <button class="main" bindtap="join" disabled="{{state==='working'}}" loading="{{state==='working'}}">加入团队</button>
+      <button class="plain" bindtap="home">暂不加入</button>
+    </block>
+    <block wx:else>
+      <view class="big">还没有团队</view>
+      <view class="note">{{canCreate?'你已开通团队版，请在电脑上的“账户 → 我的团队”里建立团队。':'开通团队版后可以建立团队；也可以让同事在这里把邀请发给你。'}}</view>
+      <button class="plain" bindtap="home">返回首页</button>
+    </block>
+  </block>
+</view>

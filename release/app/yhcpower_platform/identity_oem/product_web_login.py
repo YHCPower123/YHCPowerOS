@@ -69,6 +69,35 @@ SIMULATION_READ = re.compile(
     r"|simulation-preview-defaults/[A-Z]{1,20}|storage-threshold-settings)")
 WEB_PAYMENT = "/api/v2/account/payment"
 ENERGY_MAP = re.compile(r"/api/v2/energy-map(?:/files/[a-z]+(?:-[0-9]{6})?|/items/[1-9][0-9]{0,18}|/private/[0-9]{2}0000)?")
+# The own team; the route signs the caller in and checks what is theirs.
+TEAM = re.compile(r"(?:GET|POST|PUT|DELETE) /api/v2/team|POST /api/v2/team/(?:invites|join)|DELETE /api/v2/team/invites/[0-9a-f-]{36}|(?:PUT|DELETE) /api/v2/team/members/[0-9a-f-]{36}|"
+                  + r"(?:GET|PUT) {b}/wallet|PUT {b}/wallet/members/{u}|(?:GET|POST) {b}/knowledge|(?:GET|PUT|DELETE) {b}/knowledge/{a}|PUT {b}/knowledge/{a}/shown"
+                  r"|POST {b}/knowledge/{a}/files|(?:GET|DELETE) {b}/knowledge/{a}/files/{u}".format(b="/api/v2/team", u="[0-9a-f-]{36}", a="TEAM-[0-9a-f-]{36}"))
+# The own projects, in the same way.
+PROJECTS = re.compile(r"(?:GET|POST) /api/v2/account/projects|PUT /api/v2/account/projects/[0-9a-f-]{36}|POST /api/v2/account/projects/[0-9a-f-]{36}/stages"
+                      r"|(?:PUT|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/retired|(?:POST|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/transfer|POST /api/v2/account/projects/transfer/(?:look|accept)")
+# 项目大厅, for the accounts that were let in.
+HALL = re.compile(r"GET {b}(?:/map|/listings/{u}(?:/files/{u})?)?|PUT {b}/listings/{u}(?:/(?:files|roles)/{u})?|DELETE {b}/listings/{u}/(?:files|roles|quotes)/{u}"
+                  r"|POST {b}/(?:accept|listings(?:/{u}/(?:submit|withdraw|invite|choose|roles|deposit|quotes|files))?)".format(b="/api/v2/account/hall", u="[0-9a-f-]{36}"))
+# 工程记录 of a project, its files, and the templates.
+SALE = re.compile(r"(?:GET|PUT) {b}/bills/{u}|GET {b}(?:/prices/[0-9]{{4}}-[0-9]{{2}})?|POST {b}/(?:agreements|bills|shares)|POST {b}/bills/{u}/(?:state|receipts(?:/{u}/back)?)|PUT {b}/bills/{u}/invoice"
+                  r"|POST {b}/parties/{u}/(?:code|payouts(?:/{u}/back)?)|DELETE {b}/parties/{u}/link|GET /api/v2/account/project-shares|POST /api/v2/account/project-shares/(?:look|accept)"
+                  .format(b="/api/v2/account/projects/[0-9a-f-]{36}/sale", u="[0-9a-f-]{36}"))
+# 后评估 of a project.
+REVIEW = re.compile(r"(?:GET|PUT) {b}|POST {b}/forecasts|PUT {b}/(?:months/[0-9]{{4}}-[0-9]{{2}}|years/[0-9]{{1,2}})".format(b="/api/v2/account/projects/[0-9a-f-]{36}/review"))
+# 融资资料 and 绿证 of a project.
+PACKS = re.compile(r"(?:GET|POST) {b}/financing|DELETE {b}/financing/{u}|(?:GET|POST) {b}/green|(?:PUT|DELETE) {b}/green/{u}|POST {b}/green/{u}/files|GET {b}/green/files/{u}"
+                   .format(b="/api/v2/account/projects/[0-9a-f-]{36}", u="[0-9a-f-]{36}"))
+BUILD = re.compile(r"(?:GET|POST) /api/v2/account/projects/[0-9a-f-]{36}/build|POST /api/v2/account/projects/[0-9a-f-]{36}/build/steps(?:/[0-9a-f-]{36}/files)?"
+                   r"|PUT /api/v2/account/projects/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}|(?:GET|DELETE) /api/v2/account/projects/[0-9a-f-]{36}/build/files/[0-9a-f-]{36}"
+                   r"|(?:GET|POST) /api/v2/account/build-templates|(?:PUT|DELETE) /api/v2/account/build-templates/[0-9a-f-]{36}"
+                   r"|(?:GET|POST) /api/v2/account/projects/[0-9a-f-]{36}/orders|(?:GET|PUT) /api/v2/account/projects/[0-9a-f-]{36}/orders/[0-9a-f-]{36}"
+                   r"|GET /api/v2/account/projects/[0-9a-f-]{36}/upkeep(?:/devices/[0-9a-f-]{36})?|POST /api/v2/account/projects/[0-9a-f-]{36}/upkeep/(?:devices|dates)"
+                   r"|PUT /api/v2/account/projects/[0-9a-f-]{36}/upkeep/(?:devices|dates)/[0-9a-f-]{36}(?:/handled)?|DELETE /api/v2/account/projects/[0-9a-f-]{36}/upkeep/(?:devices|dates)/[0-9a-f-]{36}"
+                   # The same record from the mini program.
+                   r"|(?:GET|POST) /api/v2/account/web-login/mini/build|GET /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/(?:build|orders/[0-9a-f-]{36})"
+                   r"|PUT /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}|POST /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/build/steps/[0-9a-f-]{36}/files"
+                   r"|(?:GET|DELETE) /api/v2/account/web-login/mini/build/[0-9a-f-]{36}/build/files/[0-9a-f-]{36}")
 WEB_ROUTES = {
     ("GET", "/"), ("GET", "/login"), ("GET", "/workspace"), ("GET", "/workspace/brand.png"),
     ("GET", PREFIX + "/session"), ("PATCH", PREFIX + "/session"), ("DELETE", PREFIX + "/session"),
@@ -77,9 +106,11 @@ WEB_ROUTES = {
     ("GET", "/api/v2/sync/heads"), ("GET", "/api/v2/knowledge/home"),
     ("GET", "/api/v2/account/access"), ("POST", "/api/v2/account/enquiries"),
     ("GET", "/api/v2/system/platform-contact"), ("GET", "/api/v2/system/platform-contact/wechat-support"),
+    # The question about a code of 融资资料: open to everybody unless the admin says otherwise.
+    ("GET", "/workspace/check"), ("POST", "/api/v2/financing/check"),
     ("GET", "/about"), ("GET", "/download"), ("GET", "/download/verify"), ("GET", PREFIX + "/download"),
     ("GET", PREFIX + "/voice"), ("POST", PREFIX + "/voice"),
-    ("GET", "/mini-login"), ("POST", PREFIX + "/mini/start"), ("POST", PREFIX + "/mini/session"), ("POST", PREFIX + "/mini/verify-phone"),
+    ("GET", "/mini-login"), ("POST", PREFIX + "/mini/start"), ("POST", PREFIX + "/mini/session"), ("POST", PREFIX + "/mini/verify-phone"), ("POST", PREFIX + "/mini/team"),
 }
 
 
@@ -168,6 +199,7 @@ class WebLogin:
                     re.fullmatch(r"/api/v2/projects/cloud/[0-9a-f-]{36}/visual-design", request.url.path))
                 or request.method == "GET" and (MODELS_3D.fullmatch(request.url.path) or ENERGY_MAP.fullmatch(request.url.path))
                 or request.method in ("GET", "PUT", "DELETE") and OWN_MODELS_3D.fullmatch(request.url.path)
+                or TEAM.fullmatch(" ".join(pair)) or PROJECTS.fullmatch(" ".join(pair)) or BUILD.fullmatch(" ".join(pair)) or SALE.fullmatch(" ".join(pair)) or REVIEW.fullmatch(" ".join(pair)) or PACKS.fullmatch(" ".join(pair)) or HALL.fullmatch(" ".join(pair))
                 or pair == ("POST", "/api/v2/account/wechat-demo/mobile-action")
                 or request.method == "GET" and (request.url.path in ("/health/ready", "/version")
                     or re.fullmatch(r"/api/v2/account/wechat-demo/mobile/[a-f0-9]{32}", request.url.path)))
@@ -284,6 +316,11 @@ class WebLogin:
             except WechatIdentityError:
                 raise HTTPException(401,"MINI_LOGIN_REJECTED",headers=HEADERS) from None
             return self.mini_member(who)
+
+        async def mini_account(request, code):
+            """The account of whoever holds the phone, for parts of the program that the mini program reaches (the team)."""
+            return await call(official.mini_owner, await mini_identity(request, code))
+        self.mini_account = mini_account
 
         @router.post(PREFIX + "/mini/messages")
         async def mini_messages(request: Request, response: Response, body: MiniCode):

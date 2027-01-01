@@ -5,6 +5,8 @@
     "pages/alarm/index",
     "pages/messages/index",
     "pages/pay/index",
+    "pages/team/index",
+    "pages/build/index",
     "pages/notification/index"
   ],
   "window": {
@@ -12,5 +14,9 @@
     "navigationBarBackgroundColor": "#f4f7f6",
     "navigationBarTextStyle": "black"
   },
+  "permission": {
+    "scope.userLocation": { "desc": "用于在工程照片里记下拍照地点" }
+  },
+  "requiredPrivateInfos": ["getLocation"],
   "lazyCodeLoading": "requiredComponents"
 }

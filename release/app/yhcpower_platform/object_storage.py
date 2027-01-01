@@ -120,6 +120,15 @@ class ObjectStorage:
         if answer.headers.get("etag", "").strip('"').lower() != value.hexdigest():
             raise StorageError("NO_ANSWER")
 
+    async def put_bytes(self, name: str, data: bytes) -> None:
+        answer = await self._send("PUT", name, data, len(data), 60)
+        if answer.headers.get("etag", "").strip('"').lower() != hashlib.md5(data, usedforsecurity=False).hexdigest():
+            raise StorageError("NO_ANSWER")
+
+    async def get(self, name: str) -> bytes:
+        """For the server itself. It is read from the bucket, never through the CDN."""
+        return (await self._send("GET", name, seconds=60)).content
+
     async def remove(self, name: str) -> None:
         await self._send("DELETE", name)
 

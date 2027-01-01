@@ -38,7 +38,7 @@ async def reader_scope(service, request, subject):
 
 def anchored(row, *, exact=False):
     """Legacy AI-only index entries may ground explanations but cannot be quoted as reader text."""
-    member = row.get("visibility") == "MEMBER"
+    member = row.get("visibility") in ("MEMBER", "TEAM")
     layers = (row.get("layers") or []) if row.get("desktop") else []
     bodies = [(layer.get("id"), "\n".join(line.removeprefix("> ") for line in layer["text"].splitlines()))
               for layer in layers]
@@ -75,12 +75,12 @@ def reference(row):
     return {key: row[key] for key in ("articleId", "version", "excerptId", "sourceSha256")}
 
 
-async def authorized_references(service, requested, *, member):
+async def authorized_references(service, requested, *, member, team=None):
     from .service import reader_allows
-    publication = await service.repository.publication()
+    articles = await service.articles(team)
     wanted = {(ref.articleId, ref.version) for ref in requested}
     known = {}
-    for row in publication["articles"]:
+    for row in articles:
         if not row["ai"] or (row["id"], row["version"]) not in wanted or not reader_allows(row, True, member=member):
             continue
         current = anchored(row)

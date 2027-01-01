@@ -10,7 +10,7 @@ from .policy import SAFE_METHODS, Person, admin_path, change, refusal
 from .repository import StaffError
 
 PREFIX = "/api/v2/admin"
-Role = Literal["DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS", "CUSTOMERS"]
+Role = Literal["DATA", "RULES", "PRODUCTS", "CONTENT", "OPERATIONS", "CUSTOMERS", "FINANCE"]
 
 
 class SaveStaff(BaseModel):

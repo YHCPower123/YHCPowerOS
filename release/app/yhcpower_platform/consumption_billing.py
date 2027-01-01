@@ -181,6 +181,8 @@ def desktop_record(record: dict) -> dict | None:
         return None
     public = {key: record[key] for key in ("id", "at", "operation", "estimatedPoints", "totalAmountCny",
                                           "deductedPoints", "deductedAmountCny")}
+    if record.get("teamPoints"):   # The part that the person's team paid.
+        public["teamPoints"] = record["teamPoints"]
     if record.get("settlementStatus") == "APPLIED":
         debit = "DEBITED" if record.get("settlementMode") == "LIVE" else "SIMULATED_DEBIT"
         public["settlementStatus"] = debit if record["deductedPoints"] else "INCLUDED"

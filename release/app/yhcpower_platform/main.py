@@ -183,6 +183,8 @@ def create_app(
     if resolved_settings.database_url is not None:
         from .data_supply import include as include_data_supply
         include_data_supply(app, resolved_settings.database_url.get_secret_value())
+        from .settlement import include as include_settlement
+        include_settlement(app, resolved_settings.database_url.get_secret_value())
     from .publication.routes import create_publication_router
     from .publication.service import PostgresPublicationRepository, PublicationService
     if publication_repository is None and resolved_settings.database_url is not None:
@@ -656,7 +658,7 @@ def create_app(
         billing, payment_settings, payment_provider, alipay=alipay_provider,
         monthly_enabled=oem_packages is not None,
         funds_enabled=funds_enabled, invite_root=invite_root,
-        wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True, virtual=virtual_provider,
+        wechat_wallet_recharge_enabled=wechat_wallet_recharge_enabled, project_packs=True, space_packs=True, virtual=virtual_provider,
     )
     if background_tasks:
         payment_tasks: list[asyncio.Task] = []
@@ -672,6 +674,9 @@ def create_app(
             for task in payment_tasks:
                 task.cancel()
             await asyncio.gather(*payment_tasks, return_exceptions=True)
+    if getattr(app.state, "fee_bill_pay", None) is not None:   # Bills of the technical service fee are paid through the same merchant account.
+        app.state.fee_bill_pay.provider = payment_provider
+        commerce.other_orders = [app.state.fee_bill_settle]
     knowledge.commerce = TrialKnowledgeRights(trial, commerce) if trial else commerce
     app.include_router(create_commerce_router(commerce, account_service, access_gate, web_login=web))
     from .knowledge.delivery import KnowledgeDelivery, create_delivery_router
@@ -834,9 +839,53 @@ def create_app(
         hall_accounts = DemoAccounts(database_url)
         account_access = AccountAccessService(calculation_rule_repository, PostgresEntitlements(database_url), opened=hall_accounts.modules)
         app.include_router(create_project_hall_admin_router(hall_accounts))
+        from .project_hall.admin import create_hall_admin_router
+        from .project_hall.routes import create_hall_router
+        app.include_router(create_hall_router(database_url, account_service, web, hall_accounts))
+        app.include_router(create_hall_admin_router(database_url))
         app.include_router(create_account_access_router(
             account_access, account_service, access_gate, web, PostgresProjectUsage(database_url)))
         install_account_access(app, account_access, account_service, web)
+        from .teams.routes import create_team_admin_router, create_team_router
+        app.include_router(create_team_router(database_url, account_service, web))
+        if getattr(web, "mini_account", None) is not None:   # Inviting and joining from the mini program.
+            from .teams.routes import create_team_mini_router
+            app.include_router(create_team_mini_router(database_url, web.mini_account))
+            from .build_records.routes import create_build_mini_router
+            app.include_router(create_build_mini_router(database_url, web.mini_account))
+        app.include_router(create_team_admin_router(database_url))
+        from .teams.library import create_team_library_router
+        app.include_router(create_team_library_router(database_url, account_service, web))
+        from .projects.routes import create_project_router
+        app.include_router(create_project_router(database_url, account_service, web))
+        from .build_records.routes import create_build_admin_router, create_build_router
+        app.include_router(create_build_router(database_url, account_service, web))
+        app.include_router(create_build_admin_router(database_url))
+        from .upkeep.routes import create_upkeep_router
+        app.include_router(create_upkeep_router(database_url, account_service, web))
+        from .post_review.routes import create_post_review_admin_router, create_post_review_router
+        app.include_router(create_post_review_router(database_url, account_service, web))
+        app.include_router(create_post_review_admin_router(database_url))
+        from .power_ledger.certificates import create_certificate_router
+        app.include_router(create_certificate_router(database_url, account_service, web))
+        from .financing.routes import create_financing_admin_router, create_financing_router
+        app.include_router(create_financing_router(database_url, account_service, web))
+        app.include_router(create_financing_admin_router(database_url))
+        from . import temporary_purge as purge_switch
+        if background_tasks and purge_switch.enabled():
+            from .build_records import clearing
+            clearing_task: asyncio.Task | None = None
+
+            @app.on_event("startup")
+            async def start_build_clearing():
+                nonlocal clearing_task
+                clearing_task = asyncio.create_task(clearing.run(database_url))
+
+            @app.on_event("shutdown")
+            async def stop_build_clearing():
+                if clearing_task is not None:
+                    clearing_task.cancel()
+                    await asyncio.gather(clearing_task, return_exceptions=True)
         from .energy_map.repository import EnergyMapRepository
         from .energy_map.routes import create_energy_map_admin_router, create_energy_map_router
         energy_map = EnergyMapRepository(database_url)
@@ -858,6 +907,10 @@ def create_app(
         app.include_router(create_residential_book_router(ResidentialBook(
             PostgresBookStore(resolved_settings.database_url.get_secret_value()), catalog_service), access_gate))
     app.include_router(create_catalog_router(catalog_service, delete_gate, access_gate=access_gate))
+    if resolved_settings.database_url is not None:
+        from .power_sale.prices import PublishedPrices
+        from .power_sale.routes import create_power_sale_router
+        app.include_router(create_power_sale_router(resolved_settings.database_url.get_secret_value(), account_service, web, PublishedPrices(catalog_service)))
     if data_import_service is None and resolved_settings.database_url is not None:
         from .data_import.month_range import areas_reader
         from .data_import.proxy_tariff import ProxyTariffMonth

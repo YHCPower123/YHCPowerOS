@@ -44,7 +44,7 @@ def goods(sku, amount_fen):
         if amount_fen % 100:
             raise WechatPayError("WECHAT_PAY_REJECTED")
         return "CASH", amount_fen // 100, 100
-    return _article(sku.removesuffix("-RENEW") if sku.startswith("PROJECTS-") else sku), 1, amount_fen
+    return _article(sku.removesuffix("-RENEW") if sku.startswith(("PROJECTS-", "SPACE-")) else sku), 1, amount_fen
 
 
 def _sign(key, message):

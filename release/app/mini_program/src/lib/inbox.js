@@ -1,7 +1,7 @@
 const endpoint='/api/v2/account/web-login/mini/messages';
 const kinds=[
   {key:'account',name:'充值与套餐',short:'账户',icon:'profile',text:'充值到账、源力点到账、套餐开通'},
-  {key:'project',name:'项目到期',short:'项目',icon:'box',text:'云端临时项目快到期时'},
+  {key:'project',name:'项目到期',short:'项目',icon:'box',text:'云端临时项目，以及项目的证照、保险、质保快到期时'},
   {key:'article',name:'文章与公告',short:'文章',icon:'article',text:'新文章和平台通知'},
   {key:'alarm',name:'设备告警',short:'告警',icon:'alarm',text:'能碳监测里的告警'}
 ];
@@ -122,7 +122,7 @@ module.exports={
           rowKey:r.kind+String(i),
           kind:r.kind,name:kind(r.kind).name,icon:kind(r.kind).icon,title:word(r.title),detail:word(r.detail),time:stamp(r.at),
           article:word(r.article),message:r.message==null?'':String(r.message),
-          projects:r.kind==='project'&&!getApp().released,
+          projects:r.kind==='project'&&word(r.title).startsWith('云端')&&!getApp().released,   // The others are in 项目档案, on the computer.
           status:r.kind==='alarm'?({ack:'已确认',ended:'已结束',new:'待确认'}[r.state]||''):''
         }));
         const accounts=kinds.filter(k=>!data.topics||!data.topics[k.key]||data.topics[k.key].enabled!==false).map(k=>{

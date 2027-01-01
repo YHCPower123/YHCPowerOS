@@ -1,0 +1,10 @@
+BEGIN;
+ALTER TABLE public.fee_contract DROP COLUMN stopped_at, DROP COLUMN stopped_by, DROP COLUMN invoice;
+ALTER TABLE public.fee_bill DROP COLUMN minimum_fen;
+DELETE FROM public.fee_entry WHERE source='MINIMUM';
+ALTER TABLE public.fee_entry DROP CONSTRAINT fee_entry_check;
+ALTER TABLE public.fee_entry ADD CONSTRAINT fee_entry_check CHECK((refund_ref='' AND amount_fen>0 AND fee_fen>=0) OR (refund_ref<>'' AND amount_fen<0 AND fee_fen<=0));
+ALTER TABLE public.fee_rule DROP COLUMN minimum_bps, DROP COLUMN stop_days, DROP COLUMN wait_days;
+ALTER TABLE public.fee_contract_site DROP COLUMN stopped;
+DELETE FROM public.schema_migration WHERE version='000188_settlement_minimum';
+COMMIT;
