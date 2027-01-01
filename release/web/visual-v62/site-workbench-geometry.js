@@ -1,14 +1,10 @@
-import {siteProductModel,roofHeight,siteZoneOutline,siteBuildingFootprint,environmentProfile} from './site-workbench-core.js';
+import {usualDevices} from './site-usual-devices.js';
+import {siteProductModel,deviceSupport,roofHeight,siteZoneOutline,siteBuildingFootprint,environmentProfile} from './site-workbench-core.js';
 import {shapeOutline} from './site-canvas-shapes.js';
 import {addSitePvRacks} from './site-pv-rack-geometry.js';
 import {buildingModel,siteModel,treeModel} from './site-kit.js';
 const layers={ac:{color:'#258bb1'},dc:{color:'#bd513b',negative:'#434958'}};
-/** Devices that belong to no product yet look like a usual one from the model library. Metres: width, height, depth. */
-export const usualDevices=Object.freeze({
- storage:{model:'ESS-C-233',size:[1.387,2.05,1.02]},pcs:{model:'INV-OFF-100',size:[1.2,2.05,.8]},
- inverter:{model:'INV-G-320',size:[1.136,.87,.361]},bus:{model:'MAT-OTHER-0028',size:[.8,2,.776]},
- grid:{model:'BX-D-0800',size:[4.8,2.54,2.394]},charger:{model:'DC-F-H-120',size:[1.29,1.8,.815]},
-});
+export {usualDevices};
 /** Metre-scale teaching scene, bottom-origin buildings. Angles in degrees.
  * Gable ridge along local X; +Z south. Explicit links are conceptual, never engineering cable routing.
  * Caller owns GLB references; this module owns and disposes only its generated resources. */
@@ -184,7 +180,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
    add(g,'参数车棚檐梁',ribbon(outline,.12,true,p=>low(p[1])-.13,p=>low(p[1])-.025),wallMat);
   }else envelope(g,'参数建筑围护墙',customShell(outline,low,()=>0,true),undefined,undefined,wallMat);
   envelope(g,'参数建筑屋面',customShell(outline,height,low),undefined,undefined,roofMat);
-  if(profile.parapet)add(g,'参数女儿墙',ribbon(outline,.135,true,p=>height(p[1])-.011,p=>height(p[1])+.40),wallMat);
+  if(profile.parapet)add(g,'参数女儿墙',ribbon(outline,.135,true,p=>height(p[1])-.011,p=>height(p[1])+(profile.parapetHeight??.40)),wallMat);
   if(category==='house'||category==='office'){
    const n=Math.min(16,Math.max(1,Number(profile.floors)||1));
    for(let f=1;f<n;f++){const y=h*f/n;const edge=ribbon(outline,.075,true,()=>y-.031,()=>y+.031);
@@ -207,7 +203,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
   const id=buildingModel(category,roof,p.style);
   if(!id||w<2.4||d<2.4||h<2.2||!usual(p,h))return false;
   const tone=(c,k)=>'#'+new T.Color(c).multiplyScalar(k).getHexString(),c=p.colors??{};
-  const model=siteModel(T,id,{size:[w,h,d],bare:true,floors:p.floors??b.floors,rise:roof==='gable'?Math.tan(s)*d/2:roof==='shed'?Math.tan(s)*d:undefined,parapet:roof==='flat'?(p.parapet??true)?.4:0:undefined,
+  const model=siteModel(T,id,{size:[w,h,d],bare:true,floors:p.floors??b.floors,rise:roof==='gable'?Math.tan(s)*d/2:roof==='shed'?Math.tan(s)*d:undefined,parapet:roof==='flat'?(p.parapet??true)?p.parapetHeight??.4:0:undefined,
    colors:{...(c.wall?{wall:c.wall,wall2:tone(c.wall,.86)}:{}),...(c.roof?{roof:c.roof,deck:c.roof}:{}),...(c.door?{door:c.door}:{}),...(c.window?{window:c.window,glass:c.window}:{})}});
   for(const mesh of model.children)mesh.material.userData.renderRegion=['roof','deck'].includes(mesh.name)?region.roof:region.wall;
   g.userData.category=category;g.userData.roof=roof;g.userData.commonModel=id;
@@ -228,12 +224,55 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
   const cap=add(g,'楼梯井顶盖',customShell(boundary,z=>peak(z)+.12,z=>peak(z)),roofMat,[stair.x,top,stair.z]);
   walls.userData.stairId=b.id;cap.userData.stairId=b.id;cap.userData.roof=kind;
  }
+ /** Open steel frame: posts down to the roof below, beams across, purlins that carry the modules. */
+ function steelFrame(g,b,outline,h,host){
+  const c=b.profile?.colors??{},posts=paint(c.wall,'frame'),deck=paint(c.roof,'trim');
+  const top=(x,z)=>{const [u,v]=turned(b,x,z);return (roofHeight(b,u,v)??b.base+h)-b.base;};
+  const foot=(x,z)=>{const [u,v]=turned(b,x,z),y=host&&roofHeight(host,u,v);return y===null||y===undefined?-(b.drop??0):y-b.base;};
+  // Inside runs of a line across the outline, along x or along z.
+  const runs=(axis,at)=>{const cut=[],o=1-axis;
+   for(let i=0;i<outline.length;i++){const a=outline[i],q=outline[(i+1)%outline.length];if((a[o]<=at&&q[o]>at)||(q[o]<=at&&a[o]>at))cut.push(a[axis]+(at-a[o])*(q[axis]-a[axis])/(q[o]-a[o]));}
+   cut.sort((a,b)=>a-b);const out=[];for(let i=1;i<cut.length;i+=2)if(cut[i]-cut[i-1]>.3)out.push([cut[i-1],cut[i]]);return out;};
+  const lines=(half,step)=>{const n=Math.max(1,Math.ceil((2*half-.3)/step));return Array.from({length:n+1},(_,i)=>-half+.15+(2*half-.3)*i/n);};
+  const ridge=(b.profile?.roof??'flat')==='gable';
+  for(const x of lines(b.w/2,6))for(const [lo,hi]of runs(1,x)){
+   const n=Math.max(1,Math.ceil((hi-lo)/6)),zs=Array.from({length:n+1},(_,i)=>lo+.1+(hi-lo-.2)*i/n);
+   for(const z of zs){const y=top(x,z)-.3,f=foot(x,z);if(y-f>.1){box(g,'钢柱',[x,(y+f)/2,z],[.18,y-f,.18],posts);box(g,'柱脚',[x,f+.02,z],[.36,.04,.36],posts);}}
+   const bends=ridge&&lo<0&&hi>0?[lo,0,hi]:[lo,hi];
+   for(let i=1;i<bends.length;i++)beam(g,'钢梁',[x,top(x,bends[i-1])-.22,bends[i-1]],[x,top(x,bends[i])-.22,bends[i]],.16,posts);
+  }
+  for(const z of lines(b.d/2,1.5))for(const [lo,hi]of runs(0,z))beam(g,'檩条',[lo,top((lo+hi)/2,z)-.08,z],[hi,top((lo+hi)/2,z)-.08,z],.1,deck);
+ }
+ const turned=(b,x,z)=>{const c=Math.cos(angle(b.yaw)),q=Math.sin(angle(b.yaw));return [b.x+x*c+z*q,b.z-x*q+z*c];};
+ function roofItem(g,b,outline,w,d,h){
+  const kind=b.mount.kind,c=b.profile?.colors??{},host=(scene.buildings||[]).find(o=>o.id===b.mount.host);
+  g.userData.mount=kind;
+  if(kind==='steel'){steelFrame(g,b,outline,h,host);return true;}
+  if((b.drop??0)>.01)add(g,'找平底座',customShell(outline,()=>0,()=>-b.drop,true),kind==='stair'||kind==='room'?paint(c.wall,'wall'):mats.base);
+  if(kind==='tank'||kind==='cooler'){
+   const model=siteModel(T,'yd-'+kind,{size:[w,h,d]});for(const mesh of model.children)mesh.material.userData.renderRegion=region.wall;
+   g.add(...model.children);return true;
+  }
+  if(kind==='hvac'){
+   box(g,'机组外壳',[0,h*.5,0],[w,h*.92,d],paint(c.wall,'wall'));
+   const fan=new T.CylinderGeometry(1,1,.08,24),n=Math.max(1,Math.round(w/Math.max(.8,d))),size=Math.min(w/n,d)*.38;
+   for(let i=0;i<n;i++)add(g,'风机',fan,mats.dark,[w*((i+.5)/n-.5),h*.97,0],[size,1,size]);
+   for(const side of [-1,1])box(g,'进风格栅',[0,h*.5,side*(d/2+.01)],[w*.86,h*.62,.02],mats.dark);
+   return true;
+  }
+  if(kind==='skylight'){
+   add(g,'天窗边框',customShell(outline,()=>h*.7,()=>0),mats.trim);
+   add(g,'天窗玻璃',customShell(outline.map(([x,z])=>[x*.96,z*.9]),()=>h,()=>h*.7),mats.glass);return true;
+  }
+  return false;
+ }
  for(const b of scene.buildings||[]){
-  const g=new T.Group();g.name='building:'+b.id;g.userData={buildingId:b.id,type:b.type,name:b.name};g.position.set(b.x||0,0,b.z||0);g.rotation.y=angle(b.yaw);root.add(g);
+  const g=new T.Group();g.name='building:'+b.id;g.userData={buildingId:b.id,type:b.type,name:b.name};g.position.set(b.x||0,b.base??0,b.z||0);g.rotation.y=angle(b.yaw);root.add(g);
   const w=Math.max(.3,b.w||10),d=Math.max(.3,b.d||8),h=Math.max(.3,b.h||3),s=angle(b.slope??15),rise=Math.tan(s)*d/2,e=.22,type=b.type;
   const outline=Array.isArray(b.outline)&&b.outline.length>=3?b.outline:[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
   const rectangle=outline.length===4&&new Set(outline.map(([x,z])=>[Math.sign(x),Math.sign(z)].join(','))).size===4&&outline.every(([x,z])=>Math.abs(Math.abs(x)-w/2)<1e-7&&Math.abs(Math.abs(z)-d/2)<1e-7);
-  if(rectangle&&commonBuilding(g,b,w,d,h,s))roofStairs(g,b,d,h,s);
+  if(b.mount&&roofItem(g,b,outline,w,d,h)){}
+  else if(rectangle&&!b.mount&&commonBuilding(g,b,w,d,h,s))roofStairs(g,b,d,h,s);
   else if(b.profile){profiledBuilding(g,b,outline,w,d,h,s);roofStairs(g,b,d,h,s);
   }else if(type==='freeform'){
    envelope(g,'自由轮廓墙体',polygon(outline,h-.08));add(g,'自由轮廓屋面',polygon(outline,.08),mats.roof,[0,h-.08,0]);
@@ -285,7 +324,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
    }
    box(g,'入口门',[w*.27,Math.min(h*.38,1.1),d/2+.025],[Math.min(1.5,w*.16),Math.min(h*.76,2.2),.05],mats.dark);
   }
-  positions.set(b.id,new T.Vector3(b.x||0,.15,b.z||0));
+  positions.set(b.id,new T.Vector3(b.x||0,(b.base??0)+.15,b.z||0));
  }
  const environment=scene.environment||[];
  const foliage=environment.some(e=>e.kind==='hedge')?new T.IcosahedronGeometry(1,1):null;
@@ -330,7 +369,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
  const aabb=points=>points.reduce(([lx,lz,hx,hz],[x,z])=>[Math.min(lx,x),Math.min(lz,z),Math.max(hx,x),Math.max(hz,z)],[Infinity,Infinity,-Infinity,-Infinity]);
  const meeting=(a,b)=>a[0]<=b[2]&&a[1]<=b[3]&&a[2]>=b[0]&&a[3]>=b[1];
  const signed=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
- const enclosed=environment.some(e=>e.kind==='road')?(scene.buildings??[]).filter(b=>(b.profile?.category??b.type)!=='carport').map(b=>{
+ const enclosed=environment.some(e=>e.kind==='road')?(scene.buildings??[]).filter(b=>!b.mount&&(b.profile?.category??b.type)!=='carport').map(b=>{
   const poly=siteBuildingFootprint(b),bounds=aabb(poly);
   const cuts=T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(...p)),[]).flatMap(idx=>{
    const v=idx.map(i=>poly[i]),a=signed(v[0],v[1],v[2]);
@@ -466,7 +505,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
  for(const z of scene.zones||[]){
   const host=(scene.buildings||[]).find(b=>b.id===z.buildingId);if(host&&!editor)continue;
   if(editor){
-   const poly=siteZoneOutline(z,host),pts=poly.map(([x,pz])=>new T.Vector3(x,(host?(roofHeight(host,x,pz)??host.h):0)+.13,pz));if(pts.length<3)continue;
+   const poly=siteZoneOutline(z,host),pts=poly.map(([x,pz])=>new T.Vector3(x,(host?(roofHeight(host,x,pz)??(host.base??0)+host.h):0)+.13,pz));if(pts.length<3)continue;
    const marks={pv:0x209678,storage:0x8255bc,charger:0x288cbd,obstacle:0xc76555,walkway:0xd7a23c},outline=new T.LineBasicMaterial({color:marks[z.kind]??0x817999,transparent:true,opacity:.76,depthWrite:false});
    const line=new T.LineLoop(new T.BufferGeometry().setFromPoints(pts),outline);line.name='zone:'+z.id;line.userData={zoneId:z.id,role:'zone-boundary'};root.add(line);
    continue;
@@ -530,7 +569,7 @@ export function buildSiteVisual(T,scene={},layout={},options={}){
  }
  addSitePvRacks(T,root,scene,layout.modules??[],unit);
  const placements=new Map((layout.placements||[]).map(p=>[p.id,p]));
- const devices=new Map((scene.devices||[]).map(d=>[d.id,{...d,...(placements.get(d.id)||{})}]));for(const [id,p]of placements)if(!devices.has(id))devices.set(id,p);
+ const devices=new Map((scene.devices||[]).map(d=>[d.id,{...d,y:deviceSupport({buildings:scene.buildings||[]},d)?.y??0,...(placements.get(d.id)||{})}]));for(const [id,p]of placements)if(!devices.has(id))devices.set(id,p);
  for(const d of devices.values()){
   // GLB ownership and insertion belong to the viewer. Do not invent a duplicate placeholder.
   if(d.kind==='glb'||d.kind==='reference')continue;

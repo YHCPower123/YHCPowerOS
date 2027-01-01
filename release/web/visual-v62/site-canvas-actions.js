@@ -1,6 +1,7 @@
 /** Local, deterministic scene drafts. No formal measurement or grid approval writes. */
 import {zoneFromShape} from './site-canvas-shapes.js';
-import {computeLayout,validateSite,makePvArray,siteBuildingFootprint,siteZoneOutline,buildingFromShape,environmentFromShape} from './site-workbench-core.js';
+import {computeLayout,validateSite,makePvArray,siteBuildingFootprint,siteZoneOutline,buildingFromShape,environmentFromShape,buildingRoof,roofHeight,roofItems,deviceSupport,planRectangle,makeBuildingProfile,worldToLocal} from './site-workbench-core.js';
+import {winterRowAngle} from './site-place.js';
 
 const rounded=n=>Math.round(n*1e6)/1e6;
 const radians=n=>n*Math.PI/180;
@@ -48,17 +49,94 @@ function chooseGroundPosition(anchor,scene){
 const edgeKey=(from,to,type)=>JSON.stringify([[from,to].sort(),type]);
 const hasAsset=z=>['pv','storage','charger'].includes(z.kind);
 
+/** The building whose roof is uppermost at a point. */
+export function roofAt(scene,[x,z],prefer){
+ let best=null;
+ for(const b of scene.buildings){
+  if(b.mount)continue;
+  const y=roofHeight(b,x,z);if(y===null)continue;
+  if(b.id===prefer)return b;
+  if(!best||y>best.y)best={b,y};
+ }
+ return best?.b??null;
+}
+/** Roof items stay on a roof: on another one when dragged there, pulled back when their own got smaller. */
+export function settleRoofItems(scene,strict=false){
+ const hosts=new Map(scene.buildings.map(b=>[b.id,b]));
+ for(const b of scene.buildings){
+  if(!b.mount)continue;
+  const host=hosts.get(b.mount.host);
+  if(host&&roofHeight(host,b.x,b.z)!==null)continue;
+  const other=roofAt(scene,[b.x,b.z]);
+  if(other){b.mount={...b.mount,host:other.id};continue;}
+  if(strict||!host)fail('「'+b.name+'」要放在建筑的屋顶上。');
+  const poly=siteBuildingFootprint(host),middle=poly.reduce((p,q)=>[p[0]+q[0]/poly.length,p[1]+q[1]/poly.length],[0,0]);
+  for(const goal of [[host.x,host.z],middle]){
+   const step=Array.from({length:21},(_,i)=>[b.x+(goal[0]-b.x)*i/20,b.z+(goal[1]-b.z)*i/20]).find(p=>roofHeight(host,...p)!==null);
+   if(!step)continue;
+   const dx=step[0]-b.x,dz=step[1]-b.z;
+   if(b.shape)Object.assign(b,buildingFromShape(b,b.shape.kind==='circle'?{...b.shape,center:[b.shape.center[0]+dx,b.shape.center[1]+dz]}:{...b.shape,points:b.shape.points.map(p=>[p[0]+dx,p[1]+dz])}));
+   else{b.x+=dx;b.z+=dz;}
+   break;
+  }
+ }
+ return scene;
+}
+/** A new item on a roof. One point gives the usual size, two points the size between them. */
+export function makeRoofItem(scene,kind,id,from,to,prefer){
+ const item=roofItems[kind];if(!item)fail('屋顶加建类型不支持。');
+ const centre=to?[(from[0]+to[0])/2,(from[1]+to[1])/2]:from,host=roofAt(scene,centre,prefer);
+ if(!host)fail('请点在建筑的屋顶上。还没有建筑的话，先画一栋。');
+ const yaw=host.yaw??0;let [w,d,h]=item.size,[x,z]=centre,shape=null;
+ if(to){
+  const a=worldToLocal({x:0,z:0,yaw},...from),b=worldToLocal({x:0,z:0,yaw},...to);
+  w=Math.max(.3,Math.abs(a[0]-b[0]));d=Math.max(.3,Math.abs(a[1]-b[1]));
+ }else if(kind==='steel'){shape={kind:'line',closed:true,points:siteBuildingFootprint(host)};
+  if(!host.shape||host.shape.kind==='box')shape=null,[x,z]=[host.x,host.z],w=host.w,d=host.d;
+ }else{w=Math.min(w,host.w*.6);d=Math.min(d,host.d*.6);}
+ // The frame clears whatever stands on that roof already.
+ if(kind==='steel')h=Math.max(h,...scene.buildings.filter(b=>b.mount?.host===host.id&&b.mount.kind!=='steel').map(b=>b.h+.6));
+ shape??={kind:'box',points:planRectangle(x,z,w,d,yaw)};
+ const category=kind==='steel'?'carport':'factory',walk=kind==='stair'||kind==='room';
+ const base=buildingFromShape({id,name:item.name.replace(/（.*/,''),type:kind==='steel'?'carport':'flat',h:Math.round(h*100)/100,slope:0,yaw,mount:{host:host.id,kind}},shape);
+ const profile=makeBuildingProfile(category,base);
+ const wall={steel:'#7d8b94',hvac:'#dfe4e6',other:'#b9c0c3',tank:'#c9d2d6'}[kind]??host.profile?.colors?.wall??'#d6dbda';
+ return {...base,profile:{...profile,roof:'flat',parapet:false,ownOpenings:true,openingsInitialized:true,colors:{...profile.colors,wall},
+  openings:walk?[{kind:'door',face:'south',offset:0,bottom:0,w:Math.min(1.1,base.w*.5),h:Math.min(2.1,h*.8)}]:[]}};
+}
+
+/** Ways to lay out modules, by the scene they suit. */
+export const pvLayouts=Object.freeze({
+ full:{name:'平铺铺满',hint:'装得最多'},walkway:{name:'平铺留通道',hint:'四周和中间留出检修通道'},
+ south:{name:'朝南斜铺',hint:'平屋顶常用，前后排不互相挡光'},eastwest:{name:'东西双坡',hint:'两排背靠背，平屋顶装得多'},
+ raised:{name:'架高平铺',hint:'下面能走人、能放设备'},ground:{name:'两排一组斜铺',hint:'空地常用，排间不互相挡光'},
+});
+export function pvLayout(key,{building,lat=32}={}){
+ if(!pvLayouts[key])fail('组件排布样式无效。');
+ const base={...makePvArray(),gap:.02},sloped=building&&buildingRoof(building)!=='flat'&&(building.slope??0)>0;
+ if(key==='full')return makePvArray();
+ if(key==='walkway')return {...base,groupRows:2,groupColumns:12,groupFlatGap:.6,edge:.5};
+ // On a pitched roof the modules follow the roof.
+ if(sloped)return makePvArray();
+ const facing=((180-(building?.yaw??0))%360+360)%360,near=want=>{const turned=[0,90,180,270].map(a=>(facing+a)%360),off=a=>Math.abs((a-want+540)%360-180);const best=turned.sort((a,b)=>off(a)-off(b))[0];return Math.round(best*100)/100;};
+ const toSouth=near(180),south=Math.abs((toSouth-180+540)%360-180)<=20?toSouth:180,sun=winterRowAngle(lat);
+ if(key==='south')return {...base,mode:'tilted',rackType:'tilt',tilt:Math.round(Math.max(8,Math.min(25,Math.abs(lat)*.5))),azimuth:south,mountHeight:.3,groupRows:1,groupFlatGap:.5,groupSolarAngle:sun,edge:.5};
+ if(key==='eastwest')return {...base,mode:'tilted',rackType:'tilt',tilt:10,azimuth:near(90),mountHeight:.15,layout:'dual',groupFlatGap:.5,edge:.5};
+ if(key==='raised')return {...base,rackType:'raised-flat',mode:'parallel',azimuth:south,mountHeight:2.2};
+ return {...base,mode:'tilted',rackType:'tilt',tilt:Math.round(Math.max(10,Math.min(40,Math.abs(lat)*.8))),azimuth:south,mountHeight:.5,groupRows:2,groupFlatGap:1,groupSolarAngle:sun};
+}
+
 /**
  * Deterministic PV geometry only. Automatic zones never change equipment,
  * electrical connections, calibration, formal capacity, or the revision.
  */
-export function autoPlaceRoofPv(input){
+export function autoPlaceRoofPv(input,{layout,lat,only}={}){
  const original=validateSite(input),warnings=[];
  const linked=new Set(original.links.flatMap(l=>[l.from,l.to]));
  const used=new Set(all(original).map(o=>o.id)), replacements=new Map();
  const fresh=[],candidateById=new Map();
  const roofMap=new Map();
- for(const b of original.buildings)roofMap.set(b.id,{building:b,manual:[],auto:[]});
+ for(const b of original.buildings)if((!b.mount||b.mount.kind==='steel')&&(!only||b.id===only))roofMap.set(b.id,{building:b,manual:[],auto:[]});
  for(const z of original.zones){
   const rec=roofMap.get(z.buildingId);if(!rec||z.kind!=='pv')continue;
   rec[z.autoRoof===true?'auto':'manual'].push(z);
@@ -90,7 +168,7 @@ export function autoPlaceRoofPv(input){
   if(!isReserved&&capacity<=0){warnings.push('「'+name+'」未排布：已达到场景区域数量上限。');continue;}
   const id=previous?.id??idFor(b);
   const zone={id,name:name.slice(0,140)+' · 屋顶自动阵列',kind:'pv',autoRoof:true,buildingId:b.id,
-   x:b.x,z:b.z,w:b.w,d:b.d,outline:siteBuildingFootprint(b),roofSide:'all',array:previous?.array??makePvArray()};
+   x:b.x,z:b.z,w:b.w,d:b.d,outline:siteBuildingFootprint(b),roofSide:'all',array:layout?pvLayout(layout,{building:b,lat}):previous?.array??makePvArray()};
   if(previous)replacements.set(id,zone);else fresh.push(zone);
   candidateById.set(id,b);
   if(!isReserved)capacity--;
@@ -98,26 +176,27 @@ export function autoPlaceRoofPv(input){
  const assembled=[];
  for(const z of original.zones){
   if(replacements.has(z.id))assembled.push(replacements.get(z.id));
-  else if(z.autoRoof!==true||linked.has(z.id))assembled.push(z);
+  else if(z.autoRoof!==true||linked.has(z.id)||only&&z.buildingId!==only)assembled.push(z);
  }
  assembled.push(...fresh);
  // When an already-wired automatic zone has to be retained alongside a
  // hand-drawn one, lay out the hand-drawn zone first to give it priority.
  const priority=[...assembled.filter(z=>z.autoRoof!==true),...assembled.filter(z=>z.autoRoof===true)];
  const staged=validateSite({...original,zones:priority});
- const layout=computeLayout(staged),byZone=new Map(),zoneById=new Map(staged.zones.map(z=>[z.id,z]));
- for(const m of layout.modules)byZone.set(m.zoneId,(byZone.get(m.zoneId)||0)+1);
+ const plan=computeLayout(staged),byZone=new Map(),zoneById=new Map(staged.zones.map(z=>[z.id,z]));
+ for(const m of plan.modules)byZone.set(m.zoneId,(byZone.get(m.zoneId)||0)+1);
  const drop=new Set();let autoModules=0,roofs=0;
  for(const [id,b]of candidateById){
   const count=byZone.get(id)||0;
   if(count){roofs++;autoModules+=count;continue;}
-  const limited=layout.warnings.some(w=>w.includes('区域“'+zoneById.get(id).name+'”')&&w.includes('规模过大'));
+  const limited=plan.warnings.some(w=>w.includes('区域“'+zoneById.get(id).name+'”')&&w.includes('规模过大'));
+  if(original.buildings.some(o=>o.mount?.host===b.id&&o.mount.kind==='steel')){if(!linked.has(id))drop.add(id);continue;}
   warnings.push('「'+b.name+'」未排布：'+(limited?'场地排布已达到草案数量上限。':'按当前组件规格、屋顶或障碍物没有可放置的组件。')+(linked.has(id)?'已保留原接线。':''));
   if(!linked.has(id))drop.add(id);
  }
  if(autoModules)warnings.push('已预览 '+roofs+' 个屋顶、'+autoModules+' 块组件；未生成接线或假定接入点。');
  const scene=drop.size?validateSite({...staged,zones:staged.zones.filter(z=>!drop.has(z.id))}):staged;
- return {scene,warnings,stats:{modules:layout.modules.length,autoModules,roofs,skipped:roofMap.size-roofs}};
+ return {scene,warnings,stats:{modules:plan.modules.length,autoModules,roofs,skipped:roofMap.size-roofs}};
 }
 
 /** Return a validated scene candidate, with unchanged revision; caller owns undo/commit. */
@@ -214,10 +293,12 @@ export function transformSelection(input,ids,{dx=0,dz=0,angle=0,pivot}={}){
  if(![dx,dz,angle].every(Number.isFinite)||pivot!==undefined&&!asPoint(pivot))fail('位移或旋转角度无效。');
  if(!selected.size||(!dx&&!dz&&!angle))return scene;
  const objects=all(scene),direct=objects.filter(x=>selected.has(x.id));
- if(direct.length!==selected.size)fail('所选对象不在当前场景。');
+ for(const b of scene.buildings)if(b.mount&&selected.has(b.mount.host))selected.add(b.id);
+ if(direct.length!==new Set(ids).size)fail('所选对象不在当前场景。');
  const carriedBuildings=new Set(scene.buildings.filter(b=>selected.has(b.id)).map(b=>b.id));
  const carriedZones=scene.zones.filter(z=>selected.has(z.id)||carriedBuildings.has(z.buildingId));
  const carriedZoneIds=new Set(carriedZones.map(z=>z.id));
+ const standing=new Set(scene.devices.filter(d=>carriedBuildings.has(deviceSupport(scene,d)?.building.id)).map(d=>d.id));
  const baselineYaw=new Map(objects.map(x=>[x.id,existingYaw(x,scene)]));
  const center=pivot??[direct.reduce((n,d)=>n+d.x,0)/direct.length,direct.reduce((n,d)=>n+d.z,0)/direct.length];
  const c=Math.cos(radians(angle)),s=Math.sin(radians(angle));
@@ -240,9 +321,9 @@ export function transformSelection(input,ids,{dx=0,dz=0,angle=0,pivot}={}){
  }
  for(const g of scene.environment??[])if(selected.has(g.id)){apply(g);Object.assign(g,environmentFromShape(g,moveShape(g.shape)));}
  for(const d of scene.devices){
-  if(!selected.has(d.id)&&!scene.zones.some(z=>carriedZoneIds.has(z.id)&&['storage','charger'].includes(z.kind)&&d.kind===z.kind&&owns(d,z)))continue;
+  if(!selected.has(d.id)&&!standing.has(d.id)&&!scene.zones.some(z=>carriedZoneIds.has(z.id)&&['storage','charger'].includes(z.kind)&&d.kind===z.kind&&owns(d,z)))continue;
   apply(d);
   if(d.kind==='pcc'||d.kind==='grid')scene.settings.pccConfirmed=false;
  }
- return validateSite(scene);
+ return validateSite(settleRoofItems(scene,true));
 }

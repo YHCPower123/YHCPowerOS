@@ -63,3 +63,19 @@ main[data-right-collapsed="true"]{--panel-right-edge:12px}
 #final-sun,#pv-tools-toggle{width:100%}
 #pv-area-tools{padding:6px 8px;margin-top:6px;background:#eef6fa;border-radius:8px}
 #object-info{color:#547485;font-size:12px}
+
+/* Ways to lay out modules, roof items and the overlap reminder. */
+.layout-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0}
+.layout-choices button{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;white-space:normal;line-height:1.25;padding:6px 8px}
+.layout-choices small{font-size:10.5px;color:#547485;line-height:1.25}.layout-choices [aria-pressed=true] small{color:inherit}
+.panel .wide{width:100%;margin:5px 0}
+#coordinate-text{width:100%;font:12px/1.5 ui-monospace,Consolas,monospace;border:1px solid #b7cdda;border-radius:6px;padding:6px;resize:vertical;background:#fff;color:inherit}
+#site-checks{position:absolute;z-index:5;top:62px;left:50%;transform:translateX(-50%);max-width:min(440px,46vw);display:grid;justify-items:center;gap:6px}
+#checks-toggle{background:#b93227;color:#fff;border-color:#b93227;border-radius:18px;padding:6px 16px;font-weight:600;box-shadow:0 3px 11px #25445240}
+#checks-list{margin:0;padding:8px;list-style:none;background:#fff;border:1px solid #e0b6b1;border-radius:10px;box-shadow:0 3px 11px #25445227;max-height:38vh;overflow:auto;display:grid;gap:7px;font-size:13px}
+#checks-list[hidden]{display:none}#checks-list li{display:flex;align-items:center;gap:6px}#checks-list span{flex:1}#checks-list button{flex:none}
+#shade-text{color:#8a4a06}
+
+#reference-canvas-tools.measuring{visibility:hidden}
+#sun-inspector .field-grid{grid-template-columns:1fr 1fr}
+#sun-inspector .field-grid input{width:100%;min-width:0;box-sizing:border-box}

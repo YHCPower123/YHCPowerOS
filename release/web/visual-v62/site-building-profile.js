@@ -73,7 +73,7 @@ export function normalizeBuildingProfile(raw,h){
   if(s.roof!==undefined){if(!roofs.has(s.roof))fail('楼梯井屋顶形式不支持。');stairwell.roof=s.roof;}
  }
  // The separately recorded eave height stays authoritative on imported/direct edits.
- return {version:1,category:p.category,...(style?{style}:{}),...(p.ownOpenings===true?{ownOpenings:true}:{}),roof:p.roof,parapet:p.parapet,stairwell,openings,...(p.openingsInitialized===true?{openingsInitialized:true}:{}),colors,floors,
+ return {version:1,category:p.category,...(style?{style}:{}),...(p.ownOpenings===true?{ownOpenings:true}:{}),roof:p.roof,parapet:p.parapet,...(p.parapetHeight!==undefined?{parapetHeight:numeric(p.parapetHeight,'女儿墙高度',.1,5)}:{}),stairwell,openings,...(p.openingsInitialized===true?{openingsInitialized:true}:{}),colors,floors,
   floorHeight:Number.isFinite(h)?h/floors:floorHeight};
 }
 export const typeForProfile=p=>p.category==='carport'?'carport':p.category==='office'&&p.roof==='flat'?'office':p.roof;
