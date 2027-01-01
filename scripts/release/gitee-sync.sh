@@ -52,14 +52,18 @@ upload() {
 # Gitee 上现在有的内容，本地要认得才不会再传一遍：发布分支的记录会重新整理，GitHub 上现在的记录里不一定还有 Gitee 上的那一次。
 # 只取记录和目录，不取文件，几十 KB；取不到也不要紧，只是传得多一些
 known() {
-  local name tip
+  local name tip from
   # 正式服和测试服的内容相同，所以两边的分支都要认
   for name in site site-testing desktop desktop-small desktop-testing desktop-testing-small; do
     tip=$(timeout 60 git ls-remote "$target" "refs/heads/$name" 2>/dev/null | cut -f1) || continue
     [ -n "$tip" ] || continue
     if git cat-file -e "$tip^{commit}" 2>/dev/null; then git update-ref "refs/gitee-known/$name" "$tip"; continue; fi
-    timeout 120 git -c remote.gitee-known.url="$target" -c remote.gitee-known.promisor=true -c remote.gitee-known.partialclonefilter=blob:none \
-      fetch -q --depth=31 --filter=blob:none --no-tags --no-write-fetch-head gitee-known "+refs/heads/$name:refs/gitee-known/$name" 2>/dev/null || true
+    # 同一次提交 GitHub 上也有，从那里取只要一秒。Gitee 每条连接每秒常常只有十几 KB，目录都取不完，结果整个重传
+    for from in "$(git remote get-url origin)" "$target"; do
+      timeout 120 git -c remote.gitee-known.url="$from" -c remote.gitee-known.promisor=true -c remote.gitee-known.partialclonefilter=blob:none \
+        fetch -q --depth=31 --filter=blob:none --no-tags --no-write-fetch-head gitee-known "+$tip:refs/gitee-known/$name" 2>/dev/null && break
+    done
+    git rev-parse -q --verify "refs/gitee-known/$name" > /dev/null || echo "::warning::取不到 Gitee 上 $name 的目录，会多传一些"
   done
 }
 # 每条连接都慢，断了又要从头传，所以大文件先各自单独传，几个同时进行：每个是一个只装这一个文件的临时分支 piece-<分支>-<文件编号>。
