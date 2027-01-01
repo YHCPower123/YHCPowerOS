@@ -104,6 +104,26 @@ tidy() {
   # shellcheck disable=SC2016,SC2086
   [ -z "$gone" ] || timeout 120 git -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' push -q "$target" $gone 2>/dev/null || true
 }
+# 完整的桌面程序换掉旧的那一版时，Gitee 有时收完内容就没有回音，几个小时也等不到；传成一个新分支却只要几秒。
+# 所以先传成 <分支>-next，内容就都在了；再把分支指过去，两分钟没有回音就先删掉旧的再建
+quick() {
+  timeout -k 5 "${YHC_GITEE_QUICK:-120}" git --exec-path="$shim" -c credential.helper= \
+    -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' push "$target" "$1"
+}
+swap() {
+  local branch=$1 at
+  upload "refs/gitee/$branch" "$branch-next" + || return 1
+  git rev-parse "refs/gitee/$branch" | sed 's/^/^/' >> "$shim/known"
+  for at in 1 2 3; do
+    quick "+refs/gitee/$branch:refs/heads/$branch" || { quick ":refs/heads/$branch" || true; quick "+refs/gitee/$branch:refs/heads/$branch" || true; }
+    if [ "$(git ls-remote "$target" "refs/heads/$branch" | cut -f1)" = "$(git rev-parse "refs/gitee/$branch")" ]; then
+      echo "$branch：第 $at 次换好"
+      git ls-remote "$target" "refs/heads/$branch-next" "refs/heads/$branch-probe" | cut -d/ -f3 >> "$shim/old-$branch"
+      return 0
+    fi
+  done
+  return 1
+}
 # 先从 GitHub 取完整的，再向 Gitee 要目录。反过来时，只有目录的那几版会被当成已经取好，缺的文件就取不来
 ready=()
 for branch in "${branches[@]}"; do
@@ -143,11 +163,12 @@ for branch in "${ready[@]}"; do
   cp "$shim/known" "$shim/before"
   case $branch in desktop*) pieces "$branch" ;; esac
   room
-  if ! upload "refs/gitee/$branch" "$branch" "$force"; then
+  case $branch in desktop | desktop-testing) send=(swap "$branch") ;; *) send=(upload "refs/gitee/$branch" "$branch" "$force") ;; esac
+  if ! "${send[@]}"; then
     room
     cmp -s "$shim/known" "$shim/before" && exit 1
     cp "$shim/before" "$shim/known" # 单独传到的靠不住，就整个传
-    upload "refs/gitee/$branch" "$branch" "$force" || { room; exit 1; }
+    "${send[@]}" || { room; exit 1; }
   fi
   case $branch in desktop*) tidy "$branch" ;; esac
 done
