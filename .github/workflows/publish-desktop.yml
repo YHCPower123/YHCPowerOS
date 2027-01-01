@@ -151,7 +151,6 @@ jobs:
     timeout-minutes: 340 # 第一次同步到 Gitee 很慢，可以在 Gitee 仓库页面点同步按钮代替
     permissions:
       contents: write
-      actions: write # 只用来启动 sync-gitee.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -194,8 +193,3 @@ jobs:
           if [ "$CHANNEL" != stable ]; then bash scripts/release/desktop-release.sh; exit; fi
           if [ -z "$GITEE_TOKEN" ]; then echo "::warning::没有设置 GITEE_TOKEN，请在 Gitee 仓库页面点同步按钮"; exit 0; fi
           bash scripts/release/gitee-sync.sh desktop-small desktop-info desktop
-      - name: 把完整的桌面程序也传到 Gitee
-        if: inputs.channel != 'stable'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run sync-gitee.yml --ref main -f channel=testing || echo "::warning::没有启动，请手动运行“桌面程序传到 Gitee”"

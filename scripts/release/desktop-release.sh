@@ -1,7 +1,7 @@
 #!/bin/bash
 # 把 site-publish.py（YHC_HOLD=1）做好的测试服桌面程序放到两个网站。先传 Gitee，传好了才在两边公布新版本：
 # 国内服务器连 GitHub 常断，只有 GitHub 有新版本时，在总后台生成桌面端会中断。
-# 先传的是 -small：只有和前几版的差异，服务器自己合成完整的程序。完整的程序公布以后由 sync-gitee.yml 另外传，给隔了很多版和第一次安装的服务器用，不耽误下一版。
+# 先传的是 -small：只有和前几版的差异，服务器自己合成完整的程序。完整的程序只在 GitHub，发布到正式服时才传 Gitee：每一版都传的话，Gitee 很快就满。
 set -euo pipefail
 name=desktop-testing
 here=$(dirname "$0")

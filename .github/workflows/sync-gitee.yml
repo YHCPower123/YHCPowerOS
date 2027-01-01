@@ -1,6 +1,6 @@
-name: 桌面程序传到 Gitee
-# 把 GitHub 上已经发布的桌面程序传到 Gitee。测试服的新版本公布以后自动开始，也可以手动运行。
-# 差异已经先传好，这里传的是完整的程序，慢一些也不要紧。网站的分支也在里面，已经传过的一下就过；又有新版本时，停下来改传新的。
+name: 补传到 Gitee
+# 发布时没有传到 Gitee 的，在这里补传；手动运行，已经传过的一下就过。
+# 测试服完整的桌面程序不传：每一版要占 Gitee 五十多 MB，很快就满。测试服用差异合成，差异不够时从 GitHub 取；发布到正式服时才传完整的。
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0 # main 要有全部记录，Gitee 才认得是接着原来的
       - env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          BRANCHES: ${{ inputs.channel == 'stable' && 'desktop-small site site-info desktop-info desktop' || 'main site-speed site-testing site-testing-info desktop-testing-small desktop-testing desktop-testing-info site-runtime' }}
+          BRANCHES: ${{ inputs.channel == 'stable' && 'desktop-small site site-info desktop-info desktop' || 'main site-speed site-testing site-testing-info desktop-testing-small desktop-testing-info site-runtime' }}
         run: |
           # shellcheck disable=SC2086
           bash scripts/release/gitee-sync.sh $BRANCHES

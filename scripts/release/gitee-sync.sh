@@ -7,9 +7,10 @@ branches=(main site-speed site-testing site-testing-info site site-info site-run
 # 桌面程序由 publish-desktop.yml 自己同步：测试服见 desktop-release.sh，正式服 bash gitee-sync.sh desktop-small desktop desktop-info
 [ $# = 0 ] || branches=("$@")
 # 同样大小的内容，有时几秒传完，有时一个多小时：快慢由连接决定。所以传得久时另开新的连接一起传，先传完的算数，其余的停掉。
+# 每条没传完的连接都可能在 Gitee 那边留下一份，占掉仓库容量，所以不多开。
 # 五分钟几乎没有动静的连接当作断了，另开一条补上。三次都很快被拒绝（例如令牌失效）才算失败
 upload() {
-  local state started=0 at bad lines=${4:-${YHC_GITEE_LINES:-8}}
+  local state started=0 at bad lines=${4:-${YHC_GITEE_LINES:-4}}
   state=$(mktemp -d)
   touch "$state/bad" "$state/pids"
   # shellcheck disable=SC2064
@@ -81,7 +82,7 @@ pieces() {
     if grep -q "^$commit" <<< "$there"; then echo "^$commit" >> "$shim/known"; continue; fi
     git update-ref "refs/gitee/$name" "$commit"
     # shellcheck disable=SC2030
-    (upload "refs/gitee/$name" "$name" + "${YHC_GITEE_PIECE_LINES:-4}" && echo "^$commit $name" >> "$shim/arrived-$branch") > /dev/null 2>&1 &
+    (upload "refs/gitee/$name" "$name" + "${YHC_GITEE_PIECE_LINES:-2}" && echo "^$commit $name" >> "$shim/arrived-$branch") > /dev/null 2>&1 &
     running=$((running + 1))
   done < "$shim/large-$branch"
   [ "$running" = 0 ] || wait
@@ -92,7 +93,7 @@ pieces() {
 room() {
   [ -e "$shim/full" ] || return 0
   # 单独传的临时分支全部删掉，腾地方时才清得掉；满了的时候别的任务也传不成，不会碍着谁
-  git ls-remote "$target" 'refs/heads/piece-*' 2>/dev/null | cut -d/ -f3 > "$shim/old-all" || true
+  git ls-remote "$target" 'refs/heads/piece-*' 'refs/heads/desktop*-next' 'refs/heads/desktop*-probe' 2>/dev/null | cut -d/ -f3 > "$shim/old-all" || true
   tidy all
   echo "::error::Gitee 仓库超过容量上限，拒绝上传。请仓库主人在 https://gitee.com/yhcpower/YHCPowerOS/settings#git-gc 点「存储库 GC」，等容量降下来后再运行 sync-gitee.yml"
   exit 1
