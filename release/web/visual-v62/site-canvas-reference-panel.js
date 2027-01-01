@@ -1,9 +1,10 @@
 import {appendSceneVision,parseSceneVision,sceneVisionToken,SCENE_VISION_SCHEMA} from './site-canvas-vision.js';
 import {readReference,storeReference} from './site-canvas-storage.js';
 import {validateImageBuffer,validateGLB} from './site-workbench-import.js';
+import {prepareSurveyImage} from './site-survey.js';
 import {createSiteAiRequest} from './site-canvas-ai-request.js';
 
-const VIEW_NAMES={top:'平面图',left:'左视图',right:'右视图',angle:'透视图',glb:'GLB 模型'};
+const VIEW_NAMES={top:'航拍/平面',left:'左视图',right:'右视图',angle:'透视图',glb:'GLB 模型'};
 const views=Object.keys(VIEW_NAMES),orthos=new Set(['top','left','right']);
 const extraViews=Array.from({length:8},(_,i)=>'extra-'+(i+1));
 const imageViews=[...views.filter(view=>view!=='glb'),...extraViews];
@@ -209,9 +210,11 @@ export function bindReferencePanel({host,getScene,onView,onOrthographicFile,onAp
   const request=(uploads.get(view)??0)+1,epoch=draftEpoch;
   uploads.set(view,request);generation++;result.replaceChildren();onPreview?.(null);
   const allowed=()=>matchesOwner()&&request===uploads.get(view)&&epoch===draftEpoch;
+  let survey=null,told=null;
+  if(view!=='glb')({file,...survey}=await prepareSurveyImage(file));
   const info=await inspectReferenceAsset(view,file);
   if(!allowed())return;
-  if(orthos.has(view)&&onOrthographicFile)await onOrthographicFile(view,file);
+  if(orthos.has(view)&&onOrthographicFile)told=await onOrthographicFile(view,file,survey);
   else if(view!=='glb'&&typeof globalThis.Image==='function'){
    const img=new Image(),url=URL.createObjectURL(file);
    try{
@@ -224,7 +227,7 @@ export function bindReferencePanel({host,getScene,onView,onOrthographicFile,onAp
   try{if(active)await storage.put(active,view,file);}catch(error){if(allowed())feedback('已载入，浏览器未能保留该参考文件，重开后需重选。',true);if(strict)throw error;return;}
   if(allowed()){
    if(view==='angle')await onView?.('angle');
-   if(allowed()){feedback('已载入'+viewName(view)+'，文件仅保存在本机。');return true;}
+   if(allowed()){feedback(told||'已载入'+viewName(view)+'，文件仅保存在本机。');return true;}
   }
  }
  async function show(view){
@@ -257,7 +260,7 @@ export function bindReferencePanel({host,getScene,onView,onOrthographicFile,onAp
  }
  const topInputs=n('div');topInputs.hidden=true;
  function fileControl(view){
-  const file=n('input');file.type='file';file.accept=view==='glb'?'.glb,model/gltf-binary':'image/png,image/jpeg';file.hidden=true;
+  const file=n('input');file.type='file';file.accept=view==='glb'?'.glb,model/gltf-binary':'image/*';file.hidden=true;
   file.setAttribute('data-input-view',view);topInputs.append(file);inputs.set(view,file);return file;
  }
  for(const view of allViews){

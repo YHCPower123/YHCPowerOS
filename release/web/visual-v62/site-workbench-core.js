@@ -3,9 +3,16 @@
  * Coordinates use metres only after user confirmation. Angles follow THREE's
  * Y-up rotation: positive yaw turns local +Z toward world +X. */
 import {normalizeShape,shapeOutline,zoneFromShape} from './site-canvas-shapes.js';
+import {usualDevices} from './site-usual-devices.js';
 import {buildingRoof,normalizeBuildingProfile,typeForProfile,defaultBuildingOpenings} from './site-building-profile.js';
 export {buildingRoof,makeBuildingProfile,updateBuildingProfile} from './site-building-profile.js';
 const EPS=1e-7,MAX_ITEMS=25000,MAX_CANDIDATES=100000;
+/** What can stand on a roof. Sizes in metres: length, width, height. */
+export const roofItems=Object.freeze({
+ stair:{name:'楼梯间（炮楼）',size:[4,6,3]},room:{name:'设备机房',size:[6,5,3.2]},steel:{name:'钢结构棚架',size:[12,8,2.8]},
+ hvac:{name:'空调机组',size:[2.2,1.6,1.8]},cooler:{name:'冷却塔',size:[3,3,3.4]},tank:{name:'水箱',size:[3,3,2.6]},
+ skylight:{name:'采光天窗',size:[6,1.5,.5]},other:{name:'其他障碍',size:[2,2,1.5]},
+});
 const buildingTypes=new Set(['flat','gable','shed','office','carport','freeform']),zoneKinds=new Set(['pv','storage','charger','obstacle','walkway']),deviceKinds=new Set(['pcs','inverter','pcc','grid','bus','charger','storage','diesel','auxiliary','charging','terminal','wind']),environmentKinds=new Set(['grass','hedge','tree','road']);
 const rad=n=>n*Math.PI/180,round=n=>Math.round(n*1e6)/1e6;
 const fail=m=>{throw Error(m);};
@@ -56,6 +63,36 @@ const rectangle=(x,z,w,d,yaw=0)=>[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].m
 const localOutline=b=>b.shape||b.type==='freeform'?b.outline:[[-b.w/2,-b.d/2],[b.w/2,-b.d/2],[b.w/2,b.d/2],[-b.w/2,b.d/2]];
 const footprint=b=>localOutline(b).map(([x,z])=>localToWorld(b,x,z));
 export const siteBuildingFootprint=footprint;
+/** Plan helpers for the editor, the checks and the shade study. */
+export {overlaps as polygonsOverlap,contains as polygonContains,rectangle as planRectangle,localToWorld,worldToLocal,area as polygonArea};
+export const pointInPolygon=(p,poly)=>location(p,poly)>=0;
+/** The area two outlines share, in square metres. */
+export const sharedArea=(a,b)=>usableArea([[a,b]],[]);
+const ridgeHeight=b=>(b.base??0)+b.h+(buildingRoof(b)==='flat'?0:Math.tan(rad(slope(b)))*(buildingRoof(b)==='shed'?b.d:b.d/2));
+export const buildingTop=ridgeHeight;
+/** Where a roof item rests: on the highest roof point under it, with the gap below closed. */
+export function roofRest(item,host){
+ const poly=footprint(item),points=[[item.x,item.z],...poly,...poly.map((p,i)=>[(p[0]+poly[(i+1)%poly.length][0])/2,(p[1]+poly[(i+1)%poly.length][1])/2])];
+ const heights=points.map(p=>roofHeight(host,...p)).filter(y=>y!==null);
+ if(!heights.length)return null;
+ const across=poly.map(p=>worldToLocal(host,...p)[1]);
+ if(buildingRoof(host)==='gable'&&Math.min(...across)<0&&Math.max(...across)>0)heights.push(ridgeHeight(host));
+ const base=Math.max(...heights);return {base:round(base),drop:round(base-Math.min(...heights))};
+}
+/** Plan size and height of a device, in metres: width, height, depth. */
+export const deviceSize=d=>d.visual?d.visual.sizeMm.map(n=>n/1000):d.kind==='pcc'?[.62,.8,.62]:usualDevices[d.kind]?.size??[1,1.4,1];
+export const deviceFootprint=d=>{const [w,,depth]=deviceSize(d);return rectangle(d.x,d.z,w,depth,d.yaw??0);};
+/** The roof a device stands on. Nothing when it stands on the ground or inside a building. */
+export function deviceSupport(scene,d){
+ if(d.indoor)return null;
+ let best=null;
+ for(const b of scene.buildings){
+  if(b.mount?!['stair','room'].includes(b.mount.kind):(b.profile?.category??b.type)==='carport')continue;
+  const y=roofHeight(b,d.x,d.z);
+  if(y!==null&&(!best||y>best.y))best={building:b,y};
+ }
+ return best;
+}
 export function siteZoneOutline(z,b){return z.outline??rectangle(z.x,z.z,z.w,z.d,z.yaw??b?.yaw??0);}
 export function makePvArray(){return {gap:.03,tilt:0,azimuth:180,orientation:'portrait',mode:'auto',mountHeight:.12,rackType:'auto',baseType:'auto',structureScale:1,rackColumns:0,rackRows:0,groupRows:0,groupColumns:0,groupFlatGap:.3,groupSolarAngle:30};}
 export function normalizePvArray(value){
@@ -71,7 +108,22 @@ export function normalizePvArray(value){
  const groupFlatGap=number(p.groupFlatGap,'桥架预留宽度',.30,5),groupSolarAngle=number(p.groupSolarAngle,'参考太阳高度角',5,85);
  const azimuth=number(p.azimuth,'组件方位角',0,360)%360;
  return {gap:number(p.gap,'组件净间距',0,5),tilt:number(p.tilt,'组件倾角',0,60),azimuth,orientation:p.orientation,
-  mode:p.mode,mountHeight:number(p.mountHeight,'支架净高',0,20),rackType:p.rackType,baseType:p.baseType,structureScale:number(p.structureScale,'支架尺寸比例',.7,1.4),rackColumns,rackRows,groupRows,groupColumns,groupFlatGap,groupSolarAngle};
+  mode:p.mode,mountHeight:number(p.mountHeight,'支架净高',0,20),rackType:p.rackType,baseType:p.baseType,structureScale:number(p.structureScale,'支架尺寸比例',.7,1.4),rackColumns,rackRows,groupRows,groupColumns,groupFlatGap,groupSolarAngle,...arrayExtras(p)};
+}
+// Only written when used, so older designs stay as they were.
+function arrayExtras(p){
+ const out={};
+ if(p.layout!==undefined&&!['single','dual'].includes(p.layout))fail('组件排布样式无效。');
+ if(p.align!==undefined&&!['auto','center'].includes(p.align))fail('组件对齐方式无效。');
+ if(p.layout==='dual')out.layout='dual';
+ if(p.align==='center')out.align='center';
+ if(p.edge!==undefined&&number(p.edge,'离边距离',0,10)>0)out.edge=p.edge;
+ if(p.skips!==undefined){
+  const skips=[...new Set(list(p.skips,'去掉的组件',MAX_ITEMS))];
+  if(!skips.every(k=>typeof k==='string'&&/^\d{1,5}-\d{1,5}$/.test(k)))fail('去掉的组件记录无效。');
+  if(skips.length)out.skips=skips;
+ }
+ return out;
 }
 function validateZoneOutline(value){
  let p=list(value,'区域轮廓',64).map(v=>{if(!Array.isArray(v)||v.length!==2)fail('区域轮廓点无效');return [number(v[0],'轮廓X'),number(v[1],'轮廓Z')];});
@@ -135,7 +187,7 @@ export function siteRoofObstacles(building){
  return [rectangle(...localToWorld(building,s.x,s.z),s.w,s.d,yaw)];
 }
 /** h is eave height. Gable ridge runs along local X. +Z is south. */
-export function roofHeight(building,x,z){const [lx,lz]=worldToLocal(building,x,z);if(!Number.isFinite(lx)||!Number.isFinite(lz)||location([lx,lz],localOutline(building))<0)return null;const rise=Math.tan(rad(slope(building)));if(buildingRoof(building)==='gable')return building.h+rise*(building.d/2-Math.abs(lz));if(buildingRoof(building)==='shed')return building.h+rise*(building.d/2-lz);return building.h;}
+export function roofHeight(building,x,z){const [lx,lz]=worldToLocal(building,x,z);if(!Number.isFinite(lx)||!Number.isFinite(lz)||location([lx,lz],localOutline(building))<0)return null;const rise=Math.tan(rad(slope(building))),eave=(building.base??0)+building.h;if(buildingRoof(building)==='gable')return eave+rise*(building.d/2-Math.abs(lz));if(buildingRoof(building)==='shed')return eave+rise*(building.d/2-lz);return eave;}
 // Serializable display-only faces. Never resolve an old scene against a live SKU.
 export function siteProductModel(m,kind,id){
  const key=s=>typeof s==='string'&&/^[a-zA-Z0-9_.:-]{1,160}$/.test(s);
@@ -185,7 +237,7 @@ export function validateSite(input){
  const out={schema:'yhc.site.v1',id:id(s.id,'场景ID'),revision:number(s.revision,'修订号',0,1e9)};if(!Number.isInteger(out.revision))fail('修订号必须为整数');
  const cal=record(s.calibration,'校准');if(typeof cal.confirmed!=='boolean')fail('校准确认状态无效');out.calibration={confirmed:cal.confirmed,source:text(cal.source,'校准来源',500,true)};if(cal.confirmed&&!cal.source.trim())fail('确认米制尺寸需要注明来源');
  const ids=new Set(),unique=(value,label)=>{const v=id(value,label);if(ids.has(v))fail('重复对象ID：'+v);ids.add(v);return v;};
- out.buildings=list(s.buildings,'建筑',100).map(raw=>{const source=record(raw,'建筑'),b=source.shape===undefined?source:buildingFromShape({...source,yaw:number(source.yaw??0,'建筑朝向',-360,360)},source.shape);if(!buildingTypes.has(b.type))fail('建筑类型不支持');const n={id:unique(b.id,'建筑ID'),name:text(b.name,'建筑名称'),type:b.type,x:number(b.x,'建筑X'),z:number(b.z,'建筑Z'),w:positive(b.w,'建筑宽度'),d:positive(b.d,'建筑深度'),h:positive(b.h,'建筑高度'),yaw:number(b.yaw??0,'建筑朝向',-360,360),slope:number(b.slope??(buildingRoof(b)==='flat'?0:15),'坡度',0,60)};
+ out.buildings=list(s.buildings,'建筑',200).map(raw=>{const source=record(raw,'建筑'),b=source.shape===undefined?source:buildingFromShape({...source,yaw:number(source.yaw??0,'建筑朝向',-360,360)},source.shape);if(!buildingTypes.has(b.type))fail('建筑类型不支持');const n={id:unique(b.id,'建筑ID'),name:text(b.name,'建筑名称'),type:b.type,x:number(b.x,'建筑X'),z:number(b.z,'建筑Z'),w:positive(b.w,'建筑宽度'),d:positive(b.d,'建筑深度'),h:positive(b.h,'建筑高度'),yaw:number(b.yaw??0,'建筑朝向',-360,360),slope:number(b.slope??(buildingRoof(b)==='flat'?0:15),'坡度',0,60)};
   if(b.floors!==undefined){n.floors=number(b.floors,'楼层数',1,200);if(!Number.isInteger(n.floors))fail('楼层数必须为整数');}
   if(b.referenceEstimate!==undefined){if(typeof b.referenceEstimate!=='boolean')fail('建筑参考估算标识无效。');n.referenceEstimate=b.referenceEstimate;}
   if(b.profile!==undefined){
@@ -200,16 +252,26 @@ export function validateSite(input){
   }if(n.type==='freeform'&&!n.outline)fail('自由建筑需要局部轮廓');
   const stairs=n.profile?.stairwell;
   if(stairs&&!contains(localOutline(n),rectangle(stairs.x,stairs.z,stairs.w,stairs.d)))fail('楼梯间应完整位于当前屋面轮廓内。');
+  if(b.mount!==undefined){const m=record(b.mount,'屋顶加建');if(!Object.hasOwn(roofItems,m.kind))fail('屋顶加建类型不支持');n.mount={host:id(m.host,'所在建筑'),kind:m.kind};}
+  if(b.joined!==undefined){const joined=[...new Set(list(b.joined,'相连建筑',200).map(v=>id(v,'相连建筑')))];if(joined.length)n.joined=joined;}
   return n;
  });
  const buildings=new Map(out.buildings.map(b=>[b.id,b]));
+ for(const b of out.buildings){
+  if(!b.mount)continue;
+  const host=buildings.get(b.mount.host);
+  if(!host||host.mount)fail('「'+b.name+'」所在的建筑不存在。');
+  if(roofHeight(host,b.x,b.z)===null)fail('「'+b.name+'」要放在建筑的屋顶上。');
+  const rest=roofRest(b,host);b.base=rest.base;if(rest.drop>EPS)b.drop=rest.drop;
+ }
+ if(s.place!==undefined){const at=record(s.place,'项目位置');out.place={lat:number(at.lat,'纬度',-66,66),lon:number(at.lon,'经度',-180,180)};}
  out.zones=list(s.zones,'区域',500).map(raw=>{const source=record(raw,'区域'),z=source.shape===undefined?source:zoneFromShape(source,source.shape);if(!zoneKinds.has(z.kind))fail('区域类型不支持');const n={id:unique(z.id,'区域ID'),name:text(z.name,'区域名称'),kind:z.kind,x:number(z.x,'区域X'),z:number(z.z,'区域Z'),w:positive(z.w,'区域宽度'),d:positive(z.d,'区域深度')};if(z.array!==undefined){if(z.kind!=='pv')fail('阵列设置仅用于光伏区。');n.array=normalizePvArray(z.array);}if(z.shape!==undefined)n.shape=z.shape;if(z.outline!==undefined)n.outline=validateZoneOutline(z.outline);if(z.yaw!==undefined)n.yaw=number(z.yaw,'区域朝向',-360,360);if(z.buildingId!==undefined){if(!buildings.has(z.buildingId))fail('区域关联建筑不存在：'+z.buildingId);n.buildingId=z.buildingId;}if(n.array?.baseType==='riveted-bracket'&&!n.buildingId)fail('铆接支座仅用于指定的屋面示意。');if(z.autoRoof!==undefined){if(typeof z.autoRoof!=='boolean'||z.kind!=='pv'||!n.buildingId)fail('自动屋面标识仅用于已关联建筑的光伏区。');n.autoRoof=z.autoRoof;}if(z.roofSide!==undefined){if(!['north','south','all'].includes(z.roofSide))fail('屋面分区无效');if(z.roofSide!=='all'&&!n.buildingId)fail('南北屋面区域必须关联建筑');n.roofSide=z.roofSide;}return n;});
  out.devices=list(s.devices,'电气设备',500).map(raw=>{const d=record(raw,'电气设备');if(!deviceKinds.has(d.kind))fail('设备类型不支持');const n={id:unique(d.id,'设备ID'),name:text(d.name,'设备名称'),kind:d.kind,x:number(d.x,'设备X'),z:number(d.z,'设备Z')};if(d.productId!==undefined)n.productId=text(d.productId,'产品ID',160);
   const model=siteProductModel(d.visual,d.kind,n.productId);
   if(d.visual!==undefined&&!model)fail('MODEL_SNAPSHOT_INVALID');
   if(['diesel','auxiliary','charging','terminal','wind'].includes(d.kind)&&!model)fail('展示设备缺少版本化外形');
   if(model)n.visual=model;
-  if(d.yaw!==undefined)n.yaw=number(d.yaw,'设备朝向',-360,360);if(d.generated!==undefined){if(typeof d.generated!=='boolean')fail('生成标识无效');n.generated=d.generated;}return n;});
+  if(d.yaw!==undefined)n.yaw=number(d.yaw,'设备朝向',-360,360);if(d.generated!==undefined){if(typeof d.generated!=='boolean')fail('生成标识无效');n.generated=d.generated;}if(d.indoor!==undefined){if(typeof d.indoor!=='boolean')fail('设备位置标识无效');if(d.indoor)n.indoor=true;}return n;});
  if(s.environment!==undefined){const items=list(s.environment,'绿化',250);if(items.length)out.environment=items.map(raw=>{
   const source=record(raw,'绿化'),g=environmentFromShape(source,source.shape);
   const n={id:unique(g.id,'绿化ID'),name:text(g.name,'绿化名称'),kind:g.kind,x:number(g.x,'绿化X'),z:number(g.z,'绿化Z'),w:positive(g.w,'绿化宽度',200000),d:positive(g.d,'绿化深度',200000),shape:g.shape};
@@ -259,6 +321,8 @@ function pvRackMetadata(a,b,tilt,height,gap){
   baseType:a?.baseType&&a.baseType!=='auto'?a.baseType:b?'anchor-plate':'concrete-piers',
   structureScale:a?.structureScale??1,rackColumns:a?.rackColumns??0,rackRows:a?.rackRows??0,gap};
 }
+// Two roofs over one spot: only the upper one carries modules there.
+const covers=(o,roof,first)=>{const gap=ridgeHeight(o)-ridgeHeight(roof);return gap>.01||Math.abs(gap)<=.01&&first;};
 // Plan dimensions: net gaps replace the ordinary seam at group boundaries.
 function packAxis(extent,tile,seam,perGroup,clearance){
  const step=tile+seam;
@@ -273,6 +337,8 @@ function packAxis(extent,tile,seam,perGroup,clearance){
  const offset=i=>i*step+Math.floor(i/perGroup)*(clearance-seam);
  return {count,free:Math.max(0,extent-(count?offset(count-1)+tile:0)),offset};
 }
+// Rows of a two-sided array only stand in pairs.
+const pairs=axis=>({...axis,count:axis.count-axis.count%2,free:axis.free+(axis.count%2?axis.offset(axis.count-1)-axis.offset(Math.max(0,axis.count-2)):0)});
 // A bounded count comparison: preferred orientation first, then alternative; each
 // repeated grid samples left/centre/right and near/centre/far spare-bound spacing.
 // Across arrays, declaration order is kept; this is not a global packing search.
@@ -284,9 +350,18 @@ function pvArrayPlan(z,b,settings,allowed,blockers,used,budget,itemLimit,deviceB
  const height=Math.max(.045,a.mountHeight),rack=pvRackMetadata(a,b,tilt,height,a.gap);
  const actualAzimuth=(((180-yaw)%360)+360)%360;
  const frame={x:z.x,z:z.z,yaw},local=allowed[0].map(p=>worldToLocal(frame,...p)),e=extent(local);
+ if(a.edge){
+  // Start the grid at the clear line, not at the roof edge.
+  const roof=extent((b?allowed[1]:allowed[0]).map(p=>worldToLocal(frame,...p)));
+  for(const [at,size]of [['x','w'],['z','d']]){
+   const lo=Math.max(e[at]-e[size]/2,roof[at]-roof[size]/2+a.edge),hi=Math.min(e[at]+e[size]/2,roof[at]+roof[size]/2-a.edge);
+   e[at]=(lo+hi)/2;e[size]=Math.max(0,hi-lo);
+  }
+ }
  const minX=e.x-e.w/2,minZ=e.z-e.d/2;
  const rotation=rad(tilt),depthFactor=Math.cos(rotation);
- const phases=[[0,0],[.5,.5],[1,1],[0,.5],[.5,0],[1,.5],[.5,1],[0,1],[1,0]];
+ const edge=a.edge??0,dual=a.layout==='dual'&&!parallel&&tilt>EPS&&roofSlope<=EPS,skips=new Set(a.skips);
+ const phases=a.align==='center'?[[.5,.5]]:[[0,0],[.5,.5],[1,1],[0,.5],[.5,0],[1,.5],[.5,1],[0,1],[1,0]];
  const orientations=a.mode==='auto'?[a.orientation,a.orientation==='portrait'?'landscape':'portrait']:[a.orientation];
  let scanned=0,evaluated=0,clipped=false,best=null;
  const grids=orientations.map(orientation=>{
@@ -302,7 +377,7 @@ function pvArrayPlan(z,b,settings,allowed,blockers,used,budget,itemLimit,deviceB
   const groupColumnGap=groupedCols?Math.max(a.gap,a.groupFlatGap):null;
   return {orientation,w,d,projectedD,groupRowGap,groupColumnGap,
    xAxis:packAxis(e.w,w,a.gap,a.groupColumns,groupColumnGap),
-   zAxis:packAxis(e.d,projectedD,rowGap,a.groupRows,groupRowGap),seen:new Set()};
+   zAxis:dual?pairs(packAxis(e.d,projectedD,a.gap,2,Math.max(a.gap,a.groupFlatGap))):packAxis(e.d,projectedD,rowGap,a.groupRows,groupRowGap),seen:new Set()};
  });
  for(const [px,pz]of phases){
   for(const {orientation,w,d,projectedD,groupRowGap,groupColumnGap,xAxis,zAxis,seen}of grids){
@@ -319,12 +394,13 @@ function pvArrayPlan(z,b,settings,allowed,blockers,used,budget,itemLimit,deviceB
     const localZ=minZ+dz+projectedD/2+zAxis.offset(row);
     const point=localToWorld(frame,minX+dx+w/2+xAxis.offset(col),localZ);
     const poly=rectangle(...point,w,projectedD,yaw);
-    if(!allowed.every(p=>contains(p,poly))||blockers.some(p=>overlaps(p,poly))||used.query(poly).some(p=>overlaps(p,poly)))continue;
+    const clear=edge?rectangle(...point,w+2*edge,projectedD+2*edge,yaw):poly;
+    if(!allowed.every((p,i)=>contains(p,edge&&i===(b?1:0)?clear:poly))||blockers.some(p=>overlaps(p,clear))||used.query(poly).some(p=>overlaps(p,poly)))continue;
     if(b&&roofType==='gable'){
      const span=poly.map(p=>worldToLocal(b,...p)[1]);
      if(Math.min(...span)<-EPS&&Math.max(...span)>EPS)continue;
     }
-    const effectiveTilt=parallel&&roofType==='gable'&&worldToLocal(b,...point)[1]<0?-tilt:tilt;
+    const effectiveTilt=dual?(row%2?tilt:-tilt):parallel&&roofType==='gable'&&worldToLocal(b,...point)[1]<0?-tilt:tilt;
     let y=b?roofHeight(b,...point):0;
     if(y===null)continue;
     if(!parallel&&(effectiveTilt!==0||roofSlope!==0)){
@@ -340,13 +416,17 @@ function pvArrayPlan(z,b,settings,allowed,blockers,used,budget,itemLimit,deviceB
     if(a.groupRows||a.groupColumns){
      module.pvGroupRow=a.groupRows?Math.floor(row/a.groupRows):0;
      module.pvGroupColumn=a.groupColumns?Math.floor(col/a.groupColumns):0;
-     if(a.groupRows>1&&!parallel&&Math.abs(effectiveTilt)>EPS){
+     if(a.groupRows>1&&!dual&&!parallel&&Math.abs(effectiveTilt)>EPS){
       const key=module.pvGroupRow+':'+module.pvGroupColumn,rise=Math.tan(rad(effectiveTilt));
       if(!planes.has(key))planes.set(key,[]);
       planes.get(key).push({module,lift:localZ*rise});
      }
     }
-    fitted.push({poly,module});
+    fitted.push({poly,module,row,col});
+   }
+   if(dual){
+    const seen=new Set(fitted.map(f=>f.row+'-'+f.col));
+    for(let i=fitted.length;i--;)if(!seen.has((fitted[i].row^1)+'-'+fitted[i].col))fitted.splice(i,1);
    }
    if(fitted.length>itemLimit){clipped=true;continue;}
    if(!best||fitted.length>best.fitted.length){
@@ -360,6 +440,7 @@ function pvArrayPlan(z,b,settings,allowed,blockers,used,budget,itemLimit,deviceB
    }
   }
  }
+ if(best&&skips.size)best.fitted=best.fitted.filter(f=>!skips.has((f.row+1)+'-'+(f.col+1)));
  return {scanned,clipped,unavailable:!best&&clipped,
   fitted:best?.fitted??[],
   choice:{mode:a.mode,orientation:best?.orientation??a.orientation,tilt,azimuth:actualAzimuth,gap:a.gap,mountHeight:height,rackType:rack.rackType,baseType:rack.baseType,...((a.groupRows||a.groupColumns)?{groupRows:a.groupRows,groupColumns:a.groupColumns,groupRowGap:best?.groupRowGap??null,groupColumnGap:best?.groupColumnGap??null}:{}),moduleCount:best?.fitted.length??0,evaluated}};
@@ -368,7 +449,15 @@ export function computeLayout(input){
  const scene=validateSite(input),settings=scene.settings,deviceById=new Map(scene.devices.map(d=>[d.id,d])),buildings=new Map(scene.buildings.map(b=>[b.id,b])),buildingPolys=new Map(scene.buildings.map(b=>[b.id,footprint(b)])),modules=[],placements=[],warnings=[];
  const warn=s=>{if(!warnings.includes(s))warnings.push(s);};if(!scene.calibration.confirmed)warn('未确认米制校准：可编辑几何草案，但不输出图面容量或面积容量估算。');
  const domain=z=>z.buildingId??'ground',zonePolys=new Map(scene.zones.map(z=>[z.id,siteZoneOutline(z,buildings.get(z.buildingId))])),blockers=new Map(),occupied=new Map(),pvRegions=new Map(),arrayChoices={};
- function blocks(key){if(!blockers.has(key)){const values=scene.zones.filter(z=>domain(z)===key&&['obstacle','walkway'].includes(z.kind)).map(z=>zonePolys.get(z.id));if(key==='ground')values.push(...buildingPolys.values());else values.push(...siteRoofObstacles(buildings.get(key)));blockers.set(key,values);}return blockers.get(key);}
+ function blocks(key){if(!blockers.has(key)){const values=scene.zones.filter(z=>domain(z)===key&&['obstacle','walkway'].includes(z.kind)).map(z=>zonePolys.get(z.id));if(key==='ground')values.push(...buildingPolys.values());else{
+   const roof=buildings.get(key),order=scene.buildings.indexOf(roof);values.push(...siteRoofObstacles(roof));
+   for(const [i,o]of scene.buildings.entries()){
+    if(o===roof||o.id===roof.mount?.host)continue;
+    if(o.mount?.host===key||covers(o,roof,i<order)&&overlaps(buildingPolys.get(o.id),buildingPolys.get(key)))values.push(buildingPolys.get(o.id));
+   }
+   const zoned=d=>scene.zones.some(z=>['storage','charger'].includes(z.kind)&&d.id.startsWith(z.id+'-'+z.kind+'-'));
+   for(const d of scene.devices)if(!zoned(d)&&deviceSupport(scene,d)?.building===roof)values.push(deviceFootprint(d));
+  }blockers.set(key,values);}return blockers.get(key);}
  function constraints(z){const out=[zonePolys.get(z.id)],b=buildings.get(z.buildingId);if(b){out.push(buildingPolys.get(b.id));if(z.roofSide&&z.roofSide!=='all'){const point=localToWorld(b,0,z.roofSide==='north'?-b.d/4:b.d/4);out.push(rectangle(...point,b.w,b.d/2,b.yaw));}}return out;}
  let candidates=0,truncated=false,excludedReferencePv=0;
  for(const z of scene.zones){if(['obstacle','walkway'].includes(z.kind))continue;const b=buildings.get(z.buildingId);

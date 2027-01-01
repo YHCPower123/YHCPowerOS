@@ -194,3 +194,53 @@ export function scaleShapeToEdge(value,index,meters){
  const s=normalizeShape(value);
  return scaled(s,meters/edgeLength(s,index),s.center??s.points[index]);
 }
+
+/** Length and width apart from each other, along the axes of a building turned by yaw degrees. */
+export function scaleShapeAxes(value,yaw,alongX,alongZ,pivot){
+ if(![alongX,alongZ].every(n=>Number.isFinite(n)&&n>0))fail('图形缩放比例必须大于零。');
+ const s=normalizeShape(value);
+ if(s.kind==='circle')return scaled(s,alongX===1?alongZ:alongX,pivot);
+ const base=point(pivot??s.points[0]),c=Math.cos(yaw*Math.PI/180),q=Math.sin(yaw*Math.PI/180);
+ const move=([x,z])=>{const dx=x-base[0],dz=z-base[1],u=(dx*c-dz*q)*alongX,v=(dx*q+dz*c)*alongZ;return [base[0]+u*c+v*q,base[1]-u*q+v*c];};
+ const bent=shapeHandles(s).filter(h=>h.type==='bend'&&(s.bends[h.index]||s.shifts?.[h.index]));
+ let out={kind:s.kind,closed:s.closed,points:s.points.map(move),bends:s.bends.map(()=>0)};
+ for(const h of bent)out=editShape(out,'bend',h.index,move(h.point));
+ return normalizeShape(out);
+}
+/** Give one side its real length. The sides next to it move along, all others keep their length. */
+export function stretchShapeEdge(value,index,meters){
+ if(!Number.isFinite(meters)||meters<=0)fail('目标真实边长必须大于零。');
+ const s=normalizeShape(value);
+ if(s.kind==='circle')return scaleShapeToEdge(s,index,meters);
+ const now=edgeLength(s,index),n=s.points.length,a=s.points[index],b=s.points[(index+1)%n],chord=dist(a,b),u=[(b[0]-a[0])/chord,(b[1]-a[1])/chord];
+ const moving=s.closed?n>3?[(index+1)%n,(index+2)%n]:[(index+1)%n]:Array.from({length:n-index-1},(_,i)=>index+1+i);
+ const pulled=by=>({...s,points:s.points.map((p,i)=>moving.includes(i)?[p[0]+u[0]*by,p[1]+u[1]*by]:p)});
+ if(!s.bends[index])return normalizeShape(pulled(meters-chord));
+ let lo=-chord*.98,hi=Math.max(meters,now)*2;
+ if(edgeLength(pulled(lo),index)>meters)fail('这条弧线太弯，先拉直一些再改长度。');
+ for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(edgeLength(pulled(mid),index)<meters)lo=mid;else hi=mid;}
+ return normalizeShape(pulled((lo+hi)/2));
+}
+/** Pull one corner of a rectangle: it stays a rectangle and the corner across stays where it is. */
+export function pullCorner(value,index,next){
+ const s=normalizeShape(value),p=point(next);
+ if(s.kind!=='box')return editShape(s,'point',index,p);
+ const o=s.points[(index+2)%4],sides=[1,3].map(k=>{const q=s.points[(index+k)%4],len=dist(o,q);return [(q[0]-o[0])/len,(q[1]-o[1])/len];});
+ if(Math.abs(sides[0][0]*sides[1][0]+sides[0][1]*sides[1][1])>.002)return editShape(s,'point',index,p);
+ const points=s.points.map(v=>[...v]),reach=sides.map(u=>Math.max(.1,(p[0]-o[0])*u[0]+(p[1]-o[1])*u[1]));
+ points[index]=[0,1].map(k=>o[k]+reach[0]*sides[0][k]+reach[1]*sides[1][k]);
+ points[(index+1)%4]=[0,1].map(k=>o[k]+reach[0]*sides[0][k]);points[(index+3)%4]=[0,1].map(k=>o[k]+reach[1]*sides[1][k]);
+ return normalizeShape({...s,points});
+}
+/** Direction of the longest straight side, as a yaw between -90 and 90 degrees. */
+export function shapeYaw(value){
+ const s=normalizeShape(value);if(s.kind==='circle')return 0;
+ let best=0,yaw=0;
+ for(let i=0;i<s.bends.length;i++){
+  const a=s.points[i],b=s.points[(i+1)%s.points.length],len=dist(a,b);
+  if(s.bends[i]||len<=best+1e-6)continue;
+  best=len;yaw=-Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+ }
+ yaw=((yaw+90)%180+180)%180-90;
+ return Math.abs(yaw)<.5||Math.abs(yaw)>89.5?0:Math.round(yaw*100)/100;
+}

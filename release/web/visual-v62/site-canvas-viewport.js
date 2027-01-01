@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.js';
 import {OrbitControls} from './vendor/controls/OrbitControls.js';
 import {createSceneRenderer} from './scene-quality.js';
 import {buildSiteVisual} from './site-workbench-geometry.js?load=5';
+import {sunPosition} from './site-place.js';
 import {createSiteModels} from './site-model-library.js';
 
 const ORTHO=new Set(['top','left','right']);
@@ -57,8 +58,14 @@ function referenceBounds(rect) {
  return {x:rect.x,y:rect.y,width:c*rect.width+s*rect.height,height:s*rect.width+c*rect.height};
 }
 export function daylight(sun={}) {
- const t=clamp(numeric(sun.time,12),0,24),theta=(t-6)/12*Math.PI;
- const up=Math.max(0,Math.sin(theta)),weather={sunny:1,cloudy:.48,rain:.22}[sun.weather]??1;
+ const t=clamp(numeric(sun.time,12),0,24),theta=(t-6)/12*Math.PI,weather={sunny:1,cloudy:.48,rain:.22}[sun.weather]??1;
+ if(sun.place){
+  // With a place and a day the shadows have their real direction and length.
+  const at=sunPosition(sun.place,sun.day??'12-22',t),low=at.altitude<=.5,strength=low?0:Math.min(1,.35+Math.sin(at.altitude*Math.PI/180));
+  const [x,y,z]=at.vector,flat=Math.max(.02,y);
+  return {position:[x*90,flat*90,z*90],intensity:2.65*strength*weather,fill:1.35+(1-weather)*.28,shadows:!low&&weather>.4,dark:low};
+ }
+ const up=Math.max(0,Math.sin(theta));
  return {position:[Math.cos(theta)*57,Math.max(1,64*up),22+up*19],intensity:2.65*up*weather,fill:1.35+(1-weather)*.28,shadows:up>.05&&weather>.4};
 }
 const idOf=o=>o?.userData?.buildingId||o?.userData?.deviceId||o?.userData?.zoneId||o?.userData?.environmentId||null;
@@ -69,7 +76,7 @@ function disposeObjects(o){
 export function createViewport(host,callbacks={}) {
  let view='angle',visual=null,editing=false,editingPointer=null,fitOnFirstObject=true;
  let referenceOpacity=null,terrainKey=null,plateRect=null,plateStyle=null;
- let selected=new Set(),stairSelected=null,guides=[],draft=null,showZones=true,showLinks=true,layoutOnly=false,sun={time:12,weather:'sunny'},pending=null,viewSpan=80,disposed=false;
+ let selected=new Set(),stairSelected=null,guides=[],marks=[],draft=null,showZones=true,showLinks=true,layoutOnly=false,sun={time:12,weather:'sunny'},pending=null,viewSpan=80,disposed=false;
  const visualMarks=new Map(),dimMaterials=new Map(),layoutMaterials=new Map();let styleKey=null;
  const refs=new Map(),center=new T.Vector3(),target=new T.Vector3(),ray=new T.Raycaster(),hitPoint=new T.Vector3(),ndc=new T.Vector2();
  const world=new T.Scene();world.background=new T.Color(0xdce7ed);
@@ -302,6 +309,12 @@ export function createViewport(host,callbacks={}) {
   }
   for(const g of sets)if(g.view===view||(view==='angle'&&g.view==='top'))put(g.points||[g.a,g.b],false,g.label||'');
   if(draft&&(draft.view===view||(view==='angle'&&draft.view==='top')))put(draft.points||[draft.a,draft.b],true);
+  // Overlaps in red, shaded modules in orange.
+  for(const color of new Set(marks.map(m=>m.color))){
+   const pts=[];for(const m of marks)if(m.color===color)m.points.forEach((p,i)=>pts.push(new T.Vector3(...p),new T.Vector3(...m.points[(i+1)%m.points.length])));
+   const lines=new T.LineSegments(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true}));
+   lines.name='mark';lines.renderOrder=150;helpers.add(lines);
+  }
   if(visual&&selected.size){
    const boxes=new Map();
    for(const child of visual.root.children){
@@ -323,7 +336,7 @@ export function createViewport(host,callbacks={}) {
    cloudy:{sky:0xc3ced5,ground:0xdce2e4,core:0xf7de91,rim:0x857456,rays:0x9a845b,opacity:.92},
    rain:{sky:0x91a3b2,ground:0xbecbd1,core:0xe1d8a9,rim:0x60584d,rays:0x7e7470,opacity:.70}
   }[sun.weather]??{sky:0xdcebf4,ground:0xe4ebeb,core:0xffce4a,rim:0x974c08,rays:0xa95513,opacity:1};
-  const afterDark=numeric(sun.time,12)<6||numeric(sun.time,12)>18;
+  const afterDark=state.dark??(numeric(sun.time,12)<6||numeric(sun.time,12)>18);
   world.background.setHex(look.sky);if(afterDark)world.background.lerp(new T.Color(0x23354b),.40);
   ground.material.color.setHex(look.ground);sunCore.material.color.setHex(afterDark?0xcac1ab:look.core);
   sunRim.material.color.setHex(look.rim);sunHalo.visible=selected.has(SUN_ID);
@@ -382,7 +395,7 @@ export function createViewport(host,callbacks={}) {
  const models=createSiteModels(()=>{if(disposed||!drawn)return;if(visual)visual.sceneInput=null;renderScene(drawn.scene,drawn.layout,{...drawn.options,live:true});});
  function update(item){
   pending=null;drawn=item;const {scene,layout,options}=item;
-  selected=new Set(options.selected||[]);stairSelected=options.stairSelected??null;guides=options.guides||[];draft=options.draft||null;sun=options.sun||sun;showZones=options.showZones!==false;showLinks=options.showLinks!==false;layoutOnly=options.layoutOnly===true;
+  selected=new Set(options.selected||[]);stairSelected=options.stairSelected??null;guides=options.guides||[];marks=options.marks||[];draft=options.draft||null;sun=options.sun||sun;showZones=options.showZones!==false;showLinks=options.showLinks!==false;layoutOnly=options.layoutOnly===true;
   if(!visual||visual.sceneInput!==scene||visual.layoutInput!==layout){
    const next=buildSiteVisual(T,scene,layout,{editor:true,models});next.sceneInput=scene;next.layoutInput=layout;restoreVisualStyle();stylePlate(null,!!next.root.getObjectByName('site-base-plate'));visual?.dispose();visual=next;world.add(visual.root);
   }
@@ -442,7 +455,7 @@ export function createViewport(host,callbacks={}) {
   const p=ray.ray.intersectPlane(surface,hitPoint);
   const surfacePoint=p?worldToView(view,p.toArray()):null;
   const point=side?null:surfacePoint;
-  let id=null,stairId=null;
+  let id=null,stairId=null,moduleId=null;
   if(doPick&&!editing&&renderer){
    const radius=projectSunMarker();
    if(Math.hypot(sunScreen.x-screen[0],sunScreen.y-screen[1])<=radius*1.05)id=SUN_ID;
@@ -454,12 +467,12 @@ export function createViewport(host,callbacks={}) {
     if(!hit.object.visible)continue;
     for(let o=hit.object;o&&o!==visual.root;o=o.parent){
      if(layoutOnly&&(o.userData.buildingId||o.userData.environmentId)){id=null;break;}
-     if((id=idOf(o))){stairId=hit.object.userData.stairId===id?id:null;break;}
+     if((id=idOf(o))){moduleId=hit.object.userData.moduleIds?.[hit.instanceId]??null;stairId=hit.object.userData.stairId===id?id:null;break;}
     }
     if(id)break;
    }
   }
-  return {id,stairId,point,surfacePoint,screen,view,originalEvent:e};
+  return {id,stairId,moduleId,point,surfacePoint,screen,view,originalEvent:e};
  }
  function pointer(phase,e){
   if(phase==='context')e.preventDefault();
