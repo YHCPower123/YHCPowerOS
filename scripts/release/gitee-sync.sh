@@ -168,10 +168,11 @@ set -euo pipefail
 shift
 options=()
 for option; do case \$option in --revs | --thin | --sparse | --no-sparse) ;; *) options+=("\$option") ;; esac; done
-wanted=\$(cat)
+# 那边已有的，旧的 git 每行前面写 ^，2.5x 以后的先写一行 --not，后面的都是。统一成每行前面写 ^
+wanted=\$(awk '\$0 == "--not" {not = !not; next} /^--/ || !/./ {next} !not {print; next} /^\^/ {print substr(\$0, 2); next} {print "^" \$0}')
 there=\$(mktemp)
 { grep '^^' <<< "\$wanted" || true; cat "$shim/known"; } | sed 's/^^//' | sort -u | git rev-list --objects --missing=allow-any --stdin | cut -c1-40 | sort -u > "\$there"
-{ grep -vE '^(\^|--|\$)' <<< "\$wanted" || true; } | git rev-list --objects --stdin | cut -c1-40 | sort -u | comm -23 - "\$there" | "$real/git" pack-objects "\${options[@]}"
+{ grep -v '^^' <<< "\$wanted" || true; } | git rev-list --objects --stdin | cut -c1-40 | sort -u | comm -23 - "\$there" | "$real/git" pack-objects "\${options[@]}"
 EOF
 chmod +x "$shim/git"
 for branch in "${ready[@]}"; do
