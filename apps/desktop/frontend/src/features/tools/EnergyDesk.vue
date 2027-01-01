@@ -3,12 +3,17 @@ import {computed,inject,nextTick,onBeforeUnmount,onMounted,ref,shallowRef,toRef,
 import {invoke} from '@tauri-apps/api/core'
 import AlarmsPage from './AlarmsPage.vue'
 import AllProjects from './AllProjects.vue'
+import AnalysisPage from './AnalysisPage.vue'
 import BigScreen from './BigScreen.vue'
+import CareOverview from './CareOverview.vue'
+import CarePage from './CarePage.vue'
 import CollectSwitch from './CollectSwitch.vue'
 import DailyPage from './DailyPage.vue'
 import DevicesPage from './DevicesPage.vue'
 import EnergyIcon from './EnergyIcon.vue'
 import EnergyMenu from './EnergyMenu.vue'
+import ExportPage from './ExportPage.vue'
+import ForecastPage from './ForecastPage.vue'
 import LoadPage from './LoadPage.vue'
 import MeasuredPage from './MeasuredPage.vue'
 import NewProject from './NewProject.vue'
@@ -34,6 +39,8 @@ import {afterPreview,aligned,joinPreview,keepLast} from './plantPark'
 import {collecting,observeReceipt,status as reception,type Receiver,type Station} from './plantReceiver'
 import {devicesOf,summary,targetOf,type Summary} from './projectState'
 import type {DeviceTypeId} from '../../application/deviceTemplates'
+import type {OrderKind} from '../../application/buildRecords'
+import {hasSolar} from './solarOutlook'
 import './energyDesk.css'
 /** Energy management: all projects, a park or one project, each with its own columns in the sidebar. The only place that asks for readings. */
 const lab=inject(energyKey)!,host=inject(parkNavigationHost,null),hosted=!!host,root=ref<HTMLElement>()
@@ -87,7 +94,7 @@ const name=computed(()=>company.value?.name??park.value?.name??(which.value==='s
 function factsOf(list:Company[],at:Level,sample:boolean):Facts{
  const devices=list.flatMap(c=>c.devices),types=new Set(devices.map(d=>d.type))
  return {level:at,sample,load:list.some(c=>c.hasLoad&&(c.site.labels.length>0||!c.devices.length||c.devices.some(d=>d.type==='METER'))),kinds:(['pv','bat','ev'] as const).filter(k=>list.some(c=>c.kinds.includes(k))),
-  more:[...types].filter(t=>!['PV','STORAGE','CHARGER','METER'].includes(t)),strings:devices.some(d=>d.type==='PV'&&d.parts?.length),clusters:devices.some(d=>d.type==='STORAGE'&&d.parts?.length),stream:list.some(c=>c.hasLoad&&c.site.streamPlan!=null),twins:at!=='all'&&!sample}
+  more:[...types].filter(t=>!['PV','STORAGE','CHARGER','METER'].includes(t)),strings:devices.some(d=>d.type==='PV'&&d.parts?.length),clusters:devices.some(d=>d.type==='STORAGE'&&d.parts?.length),stream:list.some(c=>c.hasLoad&&c.site.streamPlan!=null),twins:at!=='all'&&!sample,solar:list.some(hasSolar)}
 }
 const facts=computed(()=>factsOf(companies.value,level.value,company.value?!!company.value.org.sample:!!park.value?.sample))
 /** A page that what is shown does not have gives way to the big screen. */
@@ -121,7 +128,7 @@ async function decide(what:'stay'|'drop'|'save'){
  else if(!await form.value.save())return
  action()
 }
-const open=(to:Page)=>go(()=>{page.value=to;device.value=null})
+const open=(to:Page)=>go(()=>{page.value=to;device.value=null;order.value=undefined;compare.value='units'})
 const toAll=(to:Page='screen')=>go(()=>{parkId.value=null;companyId.value=null;page.value=to;device.value=null})
 const toPark=(id:string,to:Page='screen')=>go(()=>{parkId.value=id;companyId.value=null;page.value=to;device.value=null})
 const toCompany=(id:string,to:Page='screen',item:string|null=null)=>go(()=>{companyId.value=id;parkId.value=null;page.value=to;device.value=item})
@@ -131,6 +138,10 @@ const enter=(plan:number,kind:Kind|null=null)=>{const c=planned(plan),to:Page=ki
 const toDevice=(plan:number,d:OpsDevice|Attention)=>toCompany(planned(plan).id,pageOfType(d.type),d.id)
 const back=()=>up.value?.id?toPark(up.value.id):toAll()
 const beside=(id:string)=>park.value?toPark(id,keepPage(page.value,facts.value)):toCompany(id,keepPage(page.value,facts.value))
+/** An alarm becomes a work order: the form opens with the device and what is wrong. */
+const order=ref<{kind:OrderKind;title:string}>()
+const repair=(plan:number,a:Attention)=>go(()=>{companyId.value=planned(plan).id;parkId.value=null;device.value=null;order.value={kind:'REPAIR',title:a.device+'：'+a.text};page.value='orders'})
+const compare=ref<'units'|'forecast'>('units')
 const system=(focus:number)=>{const to=({1:'meter',2:'inverter',3:'cabinet',4:'charger',6:'water',10:'air',12:'process',13:'footprint'} as Record<number,Page>)[focus];if(to&&keepPage(to,facts.value)===to)void open(to)}
 const pick=(what:'own'|'sample')=>go(()=>{choice.value=what;if(!isScreen(page.value))page.value='overview'})
 async function created(kind:'project'|'park',id:string){
@@ -225,14 +236,19 @@ const listType=computed<DeviceTypeId|null>(()=>({inverter:'PV',string:'PV',cabin
    <PowerLedger v-else-if="shown==='ledger'"/>
    <LoadPage v-else-if="shown==='load'&&company" :company="company" :day="day" :raw="rawDay" :now="now" :reading="reading" :word="word"/>
    <DevicesPage v-else-if="listType&&company" :company="company" :type="listType" :units="shown==='string'||shown==='cluster'" :opened="device" :raw="rawDay" :reading="reading" :word="word" :off="stopped" @open="device=$event" @history="deviceHistory" @configure="open('devices')"/>
-   <AlarmsPage v-else-if="shown==='alarm'" ref="form" :key="place" :companies="companies" :one="level==='company'" :owner="company?.id??(park?parkOwner(park.id):null)" @device="toDevice"/>
-   <DailyPage v-else-if="shown==='income'||shown==='usage'||shown==='carbon'" :key="shown" :about="shown" :companies="companies" :load="facts.load" :kinds="facts.kinds" @prices="open('price')"/>
+   <AlarmsPage v-else-if="shown==='alarm'" ref="form" :key="place" :companies="companies" :one="level==='company'" :owner="company?.id??(park?parkOwner(park.id):null)" @device="toDevice" @repair="repair"/>
+   <ForecastPage v-else-if="shown==='forecast'" :key="'forecast'+place" :companies="companies" :one="level==='company'" @analysis="go(()=>{compare='forecast';page='analysis'})" @plant="open('price')" @company="toCompany(planned($event).id,'forecast')"/>
+   <AnalysisPage v-else-if="shown==='analysis'" :key="'analysis'+place" :companies="companies" :one="level==='company'" :start="compare" @device="device=$event;page='inverter'" @company="toCompany(planned($event).id,'analysis')" @export="open('export')"/>
+   <CarePage v-else-if="(shown==='orders'||shown==='upkeep'||shown==='review')&&company" :key="shown+place" :company="company" :about="shown" :start="order" @started="order=undefined"/>
+   <CareOverview v-else-if="shown==='care'" :companies="companies" @open="(plan,to)=>toCompany(planned(plan).id,to)"/>
+   <ExportPage v-else-if="shown==='export'" :key="'export'+place" :companies="companies" :name="name" @points="history"/>
+   <DailyPage v-else-if="shown==='income'||shown==='usage'||shown==='carbon'" :key="shown" :about="shown" :companies="companies" :load="facts.load" :kinds="facts.kinds" @prices="open('price')" @export="open('export')"/>
    <template v-else-if="shown==='price'&&company"><OperationsSetup v-if="!company.org.sample" :key="company.id" :org="company.org" stay/>
     <section v-else class="card" data-sample-prices><div class="hd"><h2>装机和电价</h2><small>示例，不能修改</small></div><dl class="rows"><div v-if="company.plant.pvKw"><dt>光伏装机</dt><dd>{{readingText(company.plant.pvKw)}} <em>kWp</em></dd></div><div v-if="company.plant.storageKw"><dt>储能功率</dt><dd>{{readingText(company.plant.storageKw)}} <em>kW</em></dd></div><div v-if="company.plant.storageKwh"><dt>储能容量</dt><dd>{{readingText(company.plant.storageKwh)}} <em>kWh</em></dd></div><div v-if="company.plant.guns"><dt>充电枪</dt><dd>{{company.plant.guns}} <em>把</em></dd></div>
      <div v-for="[k,label] in ([['buy','平均电价'],['peak','储能放电时的电价'],['valley','储能充电时的电价'],['service','充电服务费']] as const)" v-show="company.prices[k]" :key="k"><dt>{{label}}</dt><dd>{{readingText(company.prices[k])}} <em>元/kWh</em></dd></div></dl></section></template>
    <MeasuredPage v-else-if="measured&&station" :key="place+':'+measured" :site="station" :targets="targets" :focus="measured" :name="pageName(shown,facts)" :live="live" :clock="clock" :hold="!!receiver?.enabled&&clock<receiver.expires" @open="system" @settings="process"/>
    <ProjectSetup v-else-if="shown==='accounting'&&company" ref="form" :key="'accounting'+company.id" part="accounting" :org="company.org" :receiver="receiver" @updated="receiver=keepLast(receiver,$event)"/>
-   <ProjectHistory v-else-if="shown==='history'&&company" :key="company.id" :sites="[company.site]" :orgs="directory.companies" @query="history" @changed="recheck"/>
+   <ProjectHistory v-else-if="shown==='history'&&company" :key="company.id" :sites="[company.site]" :orgs="directory.companies" @query="history" @export="open('export')" @changed="recheck"/>
    <ProjectSetup v-else-if="shown==='devices'" ref="form" :key="'devices'+place" part="devices" :org="company?.org" :park="company?undefined:park" :receiver="receiver" @updated="receiver=keepLast(receiver,$event)"/>
    <TwinManager v-else-if="shown==='twin'" ref="form" :key="'twin'+place" :project="place" :devices="{[place]:park?[]:company?.devices??[]}"/>
    <ProjectSettings v-else-if="shown==='setup'" :key="'setup'+place" :org="company?.org" :park="company?undefined:park" @removed="toAll('sites')"/>

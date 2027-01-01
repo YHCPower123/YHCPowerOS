@@ -1,6 +1,7 @@
-import {onBeforeUnmount,ref,shallowRef,watch,type Ref} from 'vue'
+import {computed,onBeforeUnmount,ref,shallowRef,watch,type Ref} from 'vue'
 import {invoke} from '@tauri-apps/api/core'
 import {dayStart,readDay,type Day} from './operations'
+import {dayBeside} from './pvForecast'
 import type {Company} from './energyScope'
 /** Days that are over do not change any more; they are read once. */
 const past=new Map<string,Day|null>()
@@ -29,33 +30,36 @@ export function useToday(list:Ref<Company[]>){
  return {days,reading}
 }
 export type DayRow={start:number;days:Map<number,Day|null>}
-/** The last days of the projects shown, newest first. */
-export function useDays(list:Ref<Company[]>,count:Ref<number>){
+/** One day of one project, today up to now. */
+export async function dayAt(c:Company,start:number):Promise<Day|null>{
+ const now=Date.now()/1000,over=dayBeside(start,1)<=now,id=[c.site.streamPlan,c.site.siteKey,start].join(),known=over?past.get(id):undefined
+ if(known!==undefined)return known
+ try{const day=await read(c,over?dayBeside(start,1)-1:now);if(over)past.set(id,day);return day}catch{return null}
+}
+/** These days of the projects shown, in the order asked for, filling up while they are read. */
+export function useRange(list:Ref<Company[]>,starts:Ref<number[]>){
  const rows=shallowRef<DayRow[]>([]),reading=ref(false)
  let turn=0
  async function load(){
   const key=++turn,found:DayRow[]=[]
   rows.value=[];reading.value=true
-  const now=Date.now()/1000
-  for(let i=0;i<count.value;i++){
-   const date=new Date(dayStart(now)*1000);date.setDate(date.getDate()-i)
-   const start=date.getTime()/1000,days=new Map<number,Day|null>()
+  for(const start of starts.value){
+   const days=new Map<number,Day|null>()
    for(const c of list.value){
     if(c.site.streamPlan==null)continue
-    const id=[c.site.streamPlan,c.site.siteKey,start].join()
-    let day=i?past.get(id):undefined
-    if(day===undefined){
-     try{day=await read(c,i?start+86399:now);if(i)past.set(id,day)}catch{day=null}
-     if(key!==turn)return
-    }
+    const day=await dayAt(c,start)
+    if(key!==turn)return
     days.set(c.plan,day)
    }
-   if(key!==turn)return
    found.push({start,days});rows.value=[...found]
   }
-  reading.value=false
+  if(key===turn)reading.value=false
  }
- watch(()=>[count.value,...list.value.map(c=>[c.plan,c.site.streamPlan].join())].join(';'),()=>void load(),{immediate:true})
+ watch(()=>[starts.value.join(),...list.value.map(c=>[c.plan,c.site.streamPlan].join())].join(';'),()=>void load(),{immediate:true})
  onBeforeUnmount(()=>{turn++})
  return {rows,reading}
 }
+/** `count` days back from `last`, newest first. */
+export const daysBack=(count:number,last=dayStart(Date.now()/1000))=>Array.from({length:count},(_,i)=>dayBeside(last,-i))
+/** The last days of the projects shown, newest first. */
+export const useDays=(list:Ref<Company[]>,count:Ref<number>)=>useRange(list,computed(()=>daysBack(count.value)))

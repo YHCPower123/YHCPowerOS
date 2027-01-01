@@ -5,7 +5,7 @@ import {createAdminSpotPort,type AdminSpotPort,type SpotHour,type SpotNode,type 
 import {openingProvince,rememberProvince} from '../../lib/lastProvince';
 import RegionFilter from '../filters/RegionFilter.vue';
 import FilterRow from '../filters/FilterRow.vue';
-import {catalogYears} from '../../lib/catalogYears';
+import {catalogYears,openingPriceYear} from '../../lib/catalogYears';
 import SpotPriceDialog from './SpotPriceDialog.vue';
 const props=defineProps<{countryCode:string;actorId:string;port?:AdminSpotPort;countries?:readonly Readonly<{countryCode:string;displayName:string}>[]}>();
 const emit=defineEmits<{country:[countryCode:string];guardChange:[blocked:boolean]}>();
@@ -37,13 +37,15 @@ function readProvince(id:string){const port=api.value,country=props.countryCode;
  if(!read){read=port.province(country,id).then(found=>{if(provinceReads.get(id)!==read||!geo.value)return;const known=new Set(geo.value.regions.map(r=>r.regionObjectId));geo.value={...geo.value,regions:[...geo.value.regions,...found.regions.filter(r=>!known.has(r.regionObjectId))]};})
   .catch(()=>{if(provinceReads.get(id)!==read)return;provinceReads.delete(id);message.value='城市和区县读取失败，请重新选择省份。';});provinceReads.set(id,read);}
  return read;}
-async function loadCountry(){provinceReads.clear();const ticket=++epoch;clear();rows.value=[];nodes.value=[];geo.value=null;province.value='';city.value='';county.value='';node.value='';dialogOpen.value=false;busy.value=true;listingBusy.value=true;try{const port=api.value,country=props.countryCode;const value=await (port.provinces??port.geo)(country);if(ticket!==epoch)return;if(value.countryCode!==props.countryCode)throw Error('地区响应与当前国家不一致。');geo.value=value;province.value=(port.provinces&&country==='CN'?openingProvince(provinces.value):provinces.value[0])?.regionObjectId??'';
+// Until a year is picked, the page opens on the latest one with prices.
+let yearPicked=false;
+async function loadCountry(){provinceReads.clear();const ticket=++epoch;clear();rows.value=[];nodes.value=[];geo.value=null;province.value='';city.value='';county.value='';node.value='';dialogOpen.value=false;busy.value=true;listingBusy.value=true;try{const port=api.value,country=props.countryCode;const [value,opening]=await Promise.all([(port.provinces??port.geo)(country),country==='CN'&&!yearPicked?openingPriceYear('spot'):null]);if(ticket!==epoch)return;if(opening&&!yearPicked)year.value=Number(opening);if(value.countryCode!==props.countryCode)throw Error('地区响应与当前国家不一致。');geo.value=value;province.value=(port.provinces&&country==='CN'?openingProvince(provinces.value):provinces.value[0])?.regionObjectId??'';
  void readProvince(province.value);
  await load(undefined,requestedMonthTicket===ticket?month.value:undefined);}catch(error){if(ticket===epoch){fail(error);busy.value=false;}}finally{if(ticket===epoch)listingBusy.value=false;}}
 watch(()=>[props.countryCode,props.actorId,props.port],()=>{void loadCountry();},{immediate:true});
 function provinceChanged(){if(props.countryCode==='CN')rememberProvince(provinces.value.find(r=>r.regionObjectId===province.value)?.regionCode);city.value='';county.value='';node.value='';void readProvince(province.value);void load();}function cityChanged(){county.value='';node.value='';void load();}function regionChanged(){node.value='';void load();}
 function chooseMonth(value:number){month.value=value;if(listingBusy.value){requestedMonthTicket=epoch;return;}void curve();}
-function yearChanged(){if(!Number.isInteger(year.value)||year.value<1||year.value>9998){message.value='请选择有效查询年度。';return;}void load();}
+function yearChanged(){yearPicked=true;if(!Number.isInteger(year.value)||year.value<1||year.value>9998){message.value='请选择有效查询年度。';return;}void load();}
 async function open(edit:boolean){const ticket=epoch;await readProvince(province.value);if(ticket!==epoch)return;editing.value=edit;dialogOpen.value=true;}
 function guardChanged(value:boolean){guard.value=value;emit('guardChange',value);}
 async function changed(id:string){await load(id);}

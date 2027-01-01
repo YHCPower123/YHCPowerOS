@@ -4,8 +4,8 @@ import { buildFault, orderKinds, orderStates, overdue, type BuildPort, type Buil
 import type { ProjectRecord } from '../../application/projectRecords';
 
 /** 运维工单 of one project. Mounted anew for every project and every account. */
-const props = defineProps<{ project: ProjectRecord; port: BuildPort }>();
-const emit = defineEmits<{ back: []; open: [order: string]; templates: [] }>();
+const props = defineProps<{ project: ProjectRecord; port: BuildPort; /** Inside the energy pages there is no way back to the cards. */ inside?: boolean; /** Opens the form with this in it. */ start?: { kind: OrderKind; title: string } | undefined }>();
+const emit = defineEmits<{ back: []; open: [order: string]; templates: []; started: [] }>();
 const answer = shallowRef<WorkOrders | null>(null), templates = shallowRef<readonly BuildTemplate[]>([]);
 const busy = ref(false), fault = ref(''), done = ref(''), state = ref<OrderState | ''>(''), shown = ref(50);
 interface Form { id: string; kind: OrderKind; title: string; plannedOn: string; assignedTo: string; templateId: string }
@@ -23,11 +23,11 @@ const count = (key: OrderState) => answer.value?.orders.filter(row => row.state 
 
 // The template whose name says the kind comes with it.
 const fitting = (kind: OrderKind) => (templates.value.find(row => row.name.includes(orderKinds[kind])) ?? templates.value[0])?.id ?? '';
-async function create() {
+async function create(from?: { kind: OrderKind; title: string }) {
   fault.value = done.value = '';
   try { templates.value = (await props.port.templates()).templates.filter(row => row.use === 'ORDER'); }
   catch (reason) { fault.value = buildFault(reason); return; }
-  form.value = reactive<Form>({ id: '', kind: 'INSPECT', title: '', plannedOn: '', assignedTo: '', templateId: fitting('INSPECT') });
+  form.value = reactive<Form>({ id: '', kind: from?.kind ?? 'INSPECT', title: from?.title.slice(0, 60) ?? '', plannedOn: '', assignedTo: '', templateId: fitting(from?.kind ?? 'INSPECT') });
 }
 function edit(row: WorkOrder) {
   fault.value = done.value = '';
@@ -42,13 +42,13 @@ async function save() {
   if (await run(() => now.id ? props.port.orders(props.project.id, 'PUT', now.id, body) : props.port.orders(props.project.id, 'POST', undefined, { ...body, templateId: now.templateId }),
     now.id ? '已保存。' : '工单已建好，点“打开”填写。')) { form.value = null; state.value = ''; }
 }
-void run(() => props.port.orders(props.project.id));
+void run(() => props.port.orders(props.project.id)).then(async ok => { const from = props.start; if (from) emit('started'); if (ok && from && !answer.value?.retired) await create(from); });
 </script>
 
 <template>
   <div class="orders" data-work-orders>
     <header class="library-heading"><div><h1>运维工单</h1><p>{{ project.name }}　{{ project.code }}　巡检、清洗、维修都在这里留下记录和照片。</p></div>
-      <div class="actions"><button type="button" data-orders-back @click="emit('back')">返回项目档案</button><button v-if="answer && !form && !answer.retired" type="button" class="library-primary" data-order-new @click="create">新建工单</button></div></header>
+      <div class="actions"><button v-if="!inside" type="button" data-orders-back @click="emit('back')">返回项目档案</button><button v-if="answer && !form && !answer.retired" type="button" class="library-primary" data-order-new @click="create()">新建工单</button></div></header>
     <p v-if="fault" class="fault" role="alert">{{ fault }} <button v-if="!answer" type="button" @click="run(() => port.orders(project.id))">重试</button></p>
     <p v-if="done" class="done" role="status">{{ done }}</p>
     <p v-if="!answer && busy" role="status">正在读取…</p>

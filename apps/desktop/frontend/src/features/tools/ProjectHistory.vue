@@ -10,7 +10,7 @@ import type {Enterprise} from './campusDirectory'
 import type {Listing} from './projectState'
 /** The last seven days of one project: amounts, curves and saving periods, or what they earned. */
 const props=defineProps<{sites:Listing[];orgs:Enterprise[];revenue?:boolean}>()
-const emit=defineEmits<{query:[];changed:[];prices:[]}>()
+const emit=defineEmits<{query:[];export:[];changed:[];prices:[]}>()
 const plan=ref(props.sites.find(s=>s.streamPlan!=null)?.plan??props.sites[0]?.plan)
 const site=computed(()=>props.sites.find(s=>s.plan===plan.value)),org=computed(()=>props.orgs.find(o=>o.id===site.value?.enterprise))
 const factory=computed(()=>!!org.value&&hasLoad(org.value))
@@ -57,7 +57,8 @@ async function keep(i:number,event:Event){
    <div class="head"><h2>{{revenue?'最近 7 天收益估算':'最近 7 天'}} <small v-if="revenue&&sum!=null">合计 {{readingText(sum)}} 元{{org?.sample?' · 示例电价':''}}</small></h2>
     <div class="row"><select v-if="sites.length>1" v-model="plan" aria-label="选择项目"><option v-for="s in sites" :key="s.plan" :value="s.plan">{{s.name}}</option></select>
      <button v-if="revenue&&!org?.sample" type="button" class="act" @click="emit('prices')">装机和电价</button>
-     <button v-if="!revenue" type="button" class="act main" data-history @click="emit('query')">按设备和点位查询</button></div></div>
+     <button v-if="!revenue" type="button" class="act" data-history @click="emit('query')">按设备和点位查询</button>
+     <button v-if="!revenue" type="button" class="act main" data-to-export @click="emit('export')">导出数据</button></div></div>
    <p v-if="!site||site.streamPlan==null">还没有可以汇总的读数。接入设备并开始采集后，这里按天显示。</p>
    <p v-else-if="revenue&&!priced">填写电价后显示收益。</p>
    <div v-else class="scroll"><table>

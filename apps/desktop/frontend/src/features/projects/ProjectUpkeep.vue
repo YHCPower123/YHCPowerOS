@@ -4,7 +4,7 @@ import { buildFault, daysText, deviceKinds, dueKinds, dueTitle, serialsFrom, typ
 import type { ProjectRecord } from '../../application/projectRecords';
 
 /** 设备和质保, 到期提醒 of one project. Mounted anew for every project and every account. */
-const props = defineProps<{ project: ProjectRecord; port: BuildPort }>();
+const props = defineProps<{ project: ProjectRecord; port: BuildPort; /** Inside the energy pages there is no way back to the cards. */ inside?: boolean }>();
 const emit = defineEmits<{ back: [] }>();
 const answer = shallowRef<Upkeep | null>(null), busy = ref(false), fault = ref(''), done = ref(''), wrong = ref('');
 /** The entry that is about to be removed. */
@@ -67,7 +67,7 @@ void run();
 
 <template>
   <div class="upkeep" data-upkeep>
-    <header class="library-heading"><div><h1>设备和到期</h1><p>{{ project.name }}　{{ project.code }}</p></div><button type="button" data-upkeep-back @click="emit('back')">返回项目档案</button></header>
+    <header class="library-heading"><div><h1>设备和到期</h1><p>{{ project.name }}　{{ project.code }}</p></div><button v-if="!inside" type="button" data-upkeep-back @click="emit('back')">返回项目档案</button></header>
     <p v-if="fault" class="fault" role="alert">{{ fault }} <button v-if="!answer" type="button" @click="run()">重试</button></p>
     <p v-if="done" class="done" role="status">{{ done }}</p>
     <p v-if="!answer && busy" role="status">正在读取…</p>

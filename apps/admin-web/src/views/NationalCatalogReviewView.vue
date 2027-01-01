@@ -36,7 +36,7 @@ import TariffComponentTable from "../components/catalog-import/TariffComponentTa
 import TariffMonthlyMatrix from "../components/catalog-import/TariffMonthlyMatrix.vue";
 import TariffMoreDrawer from "../components/catalog-import/TariffMoreDrawer.vue";
 import StoppedTariffList from "../components/catalog-import/StoppedTariffList.vue";
-import { currentCatalogYear } from "../lib/catalogYears";
+import { currentCatalogYear, openingPriceYear } from "../lib/catalogYears";
 import type { NewTariffTarget } from "../lib/tariffRowMaintenance";
 import TariffReviewTable from "../components/catalog-import/TariffReviewTable.vue";
 import TariffTrendChart from "../components/catalog-import/TariffTrendChart.vue";
@@ -1612,8 +1612,10 @@ function matchesTariffBusinessDimension(value: unknown, selected: string): boole
     ? normalizeTariffDimension(value) === normalizeTariffDimension(selected)
     : String(value ?? "") === selected);
 }
+let yearPicked = false;
 function updateTariffFilter(key: TariffFilterKey, value: string) {
   if (residentialGuard.value) return;
+  if (key === "year" || key === "month") yearPicked = true;
   const wasResidential = residentialViewOpen.value;
   const targets = { year, month, city, grid, userCategory, userType, billingMode, voltage, capacityBand };
   if(targets[key].value===value)return;
@@ -1725,6 +1727,13 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize))
 async function previousPage() { if (page.value > 1 && allowDiscardDirty()) { page.value -= 1; resetDetail(); await load(); } }
 async function nextPage() { if (page.value < totalPages.value && allowDiscardDirty()) { page.value += 1; resetDetail(); await load(); } }
 
+watch([catalogType, countryCode], async ([type, country]) => {
+  if (type !== "proxy-tariffs" || country !== "CN" || yearPicked) return;
+  const opening = await openingPriceYear("proxy-tariffs");
+  if (yearPicked || editing.value || residentialViewOpen.value || catalogType.value !== type || countryCode.value !== country || opening === year.value) return;
+  updateTariffFilter("year", opening);
+  yearPicked = false;
+}, { immediate: true });
 watch(() => props.initialCatalogType, value => { catalogType.value = value; void switchType(); });
 onMounted(async () => {
   shellReady.value = true;

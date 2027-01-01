@@ -59,34 +59,36 @@ export function readSeries(s:Snapshot,quantity:boolean){
  return s.rows.map(r=>({at:r.at,y:quantity?r.amount:r.value,split:r.split||r.edge}));
 }
 
+/** The readings first, then what they add up to; what only a technician asks for stands on the last sheet. */
 export async function historyWorkbook(s:Snapshot){
  const {utils,write}=await import('xlsx');
  const book=utils.book_new();
- const {plan,name,device,protocol,point:p,start,end}=s.selection;
- const sheet=(name:string,rows:(string|number|null)[][],widths:number[])=>{
+ const {name,device,protocol,plan,point:p,start,end}=s.selection;
+ const sheet=(title:string,rows:(string|number|null)[][],widths:number[],figures:number[]=[])=>{
   const ws=utils.aoa_to_sheet(rows);
-  if(name==='查询摘要')readingColumns(ws,utils.encode_cell,17,18,[1])
-  else readingColumns(ws,utils.encode_cell,1,rows.length,name==='历史明细'?[2,3,4,5]:[1])
+  if(figures.length)readingColumns(ws,utils.encode_cell,1,rows.length,figures)
   ws['!cols']=widths.map(wch=>({wch}));
-  if(rows.length>1&&name!=='查询摘要')ws['!autofilter']={ref:ws['!ref']!};
-  utils.book_append_sheet(book,ws,name);
+  if(rows.length>1&&title==='读数')ws['!autofilter']={ref:ws['!ref']!};
+  utils.book_append_sheet(book,ws,title);
  };
- sheet('查询摘要',[
-  ['数据来源',protocol==='工厂用能'?'工厂用能 · 演示估算':plan<0?'工厂电表 · 脱敏同期读数':'本地采集 · 设备点位历史'],['设备',name],['设备 ID',device],['协议',protocol],['点位',p.name],
-  ['点位编号',p.code],['点位 ID',p.id],['历史设置',plan],['采集周期（秒）',p.sampleSeconds],['保存间隔（秒）',p.archiveSeconds],
-  ['读数类型',readingNames[p.mode]],['读数单位',p.unit],['倍率（已应用）',p.scale],['偏移（已应用）',p.offset],
-  ['开始时间（本地）',stampLocal(start)],['结束时间（本地）',stampLocal(end)],['保存条数',s.rows.length],
-  [s.label+'（'+s.unit+'）',s.total],['计入秒数',s.covered],['查询时长（秒）',end-start],['断点数',s.breaks],['未计跨界窗口',s.edges],
-  ['计算方式',(protocol==='工厂用能'?'按有效秒值汇总':method(p.mode))],['口径',describeWindow],['明细说明',recentNote],['缺测说明','缺读数或没有可计连续段时对应数值留空，不代表零。左端截断时极值仅取末次读数。']
- ],[27,95]);
- sheet('历史明细',[
-  ['窗口起点','末次采样时间','末次读数（'+p.unit+'）',s.label+'（'+s.unit+'）','最低（'+p.unit+'）','最高（'+p.unit+'）','计入秒数','采样次数','状态','末次采集标记'],
-  ...s.rows.map(r=>[stampLocal(r.slot),stampLocal(r.at),r.value,r.amount,r.lo,r.hi,r.seconds,r.count,r.status,r.code])
- ],[24,24,23,25,18,18,14,14,29,18]);
- sheet('近期读数',[
-  ['采集时间','读数（'+p.unit+'）','保存时间','质量','采集标记'],
-  ...s.raw.map(r=>[stampLocal(r.at),r.value,stampLocal(r.written),quality(r),r.code])
- ],[24,22,24,16,16]);
+ const u='（'+p.unit+'）',share=s.covered/(end-start)*100;
+ sheet('读数',[
+  ['时间','读数'+u,s.label+'（'+s.unit+'）','最低'+u,'最高'+u,'记录情况'],
+  ...s.rows.map(r=>[stampLocal(r.at),r.value,r.amount,r.lo,r.hi,r.status])
+ ],[21,18,20,16,16,20],[1,2,3,4]);
+ sheet('汇总',[
+  ['项目','内容','单位'],['设备',name,null],['读数',p.name,p.unit],['开始时间',stampLocal(start),null],['结束时间',stampLocal(end),null],
+  [s.label,s.total,s.unit],['最低',s.min,p.unit],['最高',s.max,p.unit],['读数条数',s.rows.length,'条'],['有记录的时间占比',Math.round(share*100)/100,'%'],
+  ['空白格','那段时间没有完整的记录，不等于零。',null]
+ ],[20,46,12],[1]);
+ if(s.raw.length)sheet('最近收到的读数',[
+  ['时间','读数'+u,'收到时间','记录情况'],...s.raw.map(r=>[stampLocal(r.at),r.value,stampLocal(r.written),quality(r)])
+ ],[21,18,21,14],[1]);
+ sheet('技术信息',[
+  ['数据来源',protocol==='工厂用能'?'工厂用能，演示估算':plan<0?'工厂电表，脱敏读数':'本机采集'],['设备编号',device],['点位编号',p.code],['通信协议',protocol],
+  ['读数类型',readingNames[p.mode]],['采集间隔（秒）',p.sampleSeconds],['保存间隔（秒）',p.archiveSeconds],['倍率（已计入）',p.scale],['偏移（已计入）',p.offset],
+  ['中断次数',s.breaks],['计算方式',protocol==='工厂用能'?'按有效秒值汇总':method(p.mode)],['说明',describeWindow]
+ ],[20,70]);
  const buffer=write(book,{bookType:'xlsx',type:'array',compression:true});
  return new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }

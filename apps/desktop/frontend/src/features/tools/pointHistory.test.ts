@@ -37,16 +37,14 @@ describe('点位历史按落盘时的口径查询',()=>{
  it('跨页保存所有结果和逐次样本，编号保留前导零，文本不写成公式',async()=>{
   const a=historySnapshot({...pick,name:'=100+1'},{bins:[bin()],raw:[{at:115,value:120,code:'ok',written:116}]});
   const book=XLSX.read(await (await historyWorkbook(a)).arrayBuffer(),{type:'array'});
-  expect(book.SheetNames).toEqual(['查询摘要','历史明细','近期读数']);
-  const table=book.Sheets['历史明细']!;
-  expect(table['C2']?.v).toBe(120);
-  expect(table['C2']?.w).toBe('120.00');
-  expect(table['D2']?.w).toBe('0.33');
-  expect(table['G2']?.w).not.toContain('.');
-  expect(book.Sheets['查询摘要']?.['B18']?.w).toBe('0.33');
-  expect(book.Sheets['近期读数']?.['B2']?.w).toBe('120.00');
-  expect(table['D2']?.v).toBeCloseTo(1/3,9);
-  expect(book.Sheets['近期读数']?.['B2']?.v).toBe(120);
-  expect(Object.values(book.Sheets['查询摘要']!).some(c=>c?.v==='=100+1'&&!c.f)).toBe(true);
+  expect(book.SheetNames).toEqual(['读数','汇总','最近收到的读数','技术信息']);
+  const table=book.Sheets['读数']!;
+  expect(table['B2']?.v).toBe(120);
+  expect(table['B2']?.w).toBe('120.00');
+  expect(table['C2']?.w).toBe('0.33');
+  expect(table['C2']?.v).toBeCloseTo(1/3,9);
+  expect(book.Sheets['汇总']?.['B6']?.w).toBe('0.33');
+  expect(book.Sheets['最近收到的读数']?.['B2']?.w).toBe('120.00');
+  expect(Object.values(book.Sheets['汇总']!).some(c=>c?.v==='=100+1'&&!c.f)).toBe(true);
  });
 });

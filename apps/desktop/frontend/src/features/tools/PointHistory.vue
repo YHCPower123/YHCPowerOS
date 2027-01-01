@@ -123,8 +123,8 @@ async function save(){
  saving.value=true;feedback.value='正在生成 Excel…';
  try{
   const file=await historyWorkbook(s);
-  const tag=stampLocal(s.selection.end).replace(/[-: ]/g,'');
-  const path=await proposalPort.saveExport('点位历史-V'+s.selection.plan+'-'+tag+'.xlsx',file);
+  const tag=(at:number)=>stampLocal(at).slice(0,16).replace(/[-:]/g,'').replace(' ','_'),clean=(text:string)=>text.replace(/[\\/:*?"<>|]/g,'').slice(0,30);
+  const path=await proposalPort.saveExport(clean(s.selection.name)+'-'+clean(s.selection.point.name)+'-'+tag(s.selection.start)+'至'+tag(s.selection.end)+'.xlsx',file);
   feedback.value=path?'已保存到 '+path:'已取消保存';
  }catch{feedback.value='保存失败，请检查文件占用和可写空间后重试。'}
  finally{saving.value=false}

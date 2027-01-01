@@ -16,11 +16,17 @@ const tick=(at:number,pv:number|null)=>({at,grid:10,pv,battery:0,ev:0})
 const day=(curve:Day['curve'],pv=5):Day=>({start:dayStart(1000),covered:0,meters:[],curves:[],curve,total:{grid:10,pv,charge:0,discharge:0,ev:0}} as unknown as Day)
 
 it('gives every level its own columns and leaves out what is not there',()=>{
- expect(pages(facts({level:'all'}))).toEqual(['overview','sites','alarm','income','usage','carbon','ledger'])
+ expect(pages(facts({level:'all'}))).toEqual(['overview','sites','forecast','analysis','alarm','care','income','usage','carbon','export','ledger'])
  expect(pages(facts({}))).toEqual(expect.arrayContaining(['load','meter','inverter','string','cabinet','cluster','charger','price','footprint','accounting','history','devices','setup']))
  const plant=pages(facts({load:false,kinds:['pv'],strings:false}))
  expect(plant).toEqual(expect.arrayContaining(['inverter','usage']))
  for(const id of ['load','carbon','string','cabinet','charger','footprint'])expect(plant).not.toContain(id)
+ // Solar that is planned but not connected has a forecast, and no inverters to look at.
+ const planned=pages(facts({kinds:[],solar:true,strings:false}))
+ expect(planned).toEqual(expect.arrayContaining(['forecast','analysis','review','orders','upkeep','export']))
+ expect(planned).not.toContain('inverter')
+ expect(pages(facts({kinds:['bat']}))).not.toContain('forecast')
+ expect(pages(facts({sample:true}))).not.toContain('review')
  // The example park cannot be changed, so there is nothing to set.
  expect(pages(facts({level:'park',sample:true}))).not.toContain('setup')
  for(const f of [facts({}),facts({level:'all'}),facts({load:false,kinds:['bat']})])for(const id of pages(f))expect(pageName(id,f)).not.toBe('')

@@ -3,7 +3,7 @@ import {computed,onBeforeUnmount,onMounted,ref} from 'vue'
 import {readingText} from './energyDisplay'
 /** Lines over a day, supplies stacked under the load, or bars per day. Values that are missing leave a gap. */
 export type Line={name:string;color:string;values:(number|null)[]}
-const props=defineProps<{type:'line'|'stack'|'bar';lines:Line[];over?:Line|undefined;at:number[];unit:string;now?:number|undefined;label:string}>()
+const props=defineProps<{type:'line'|'stack'|'bar';lines:Line[];over?:Line|undefined;at:number[];unit:string;now?:number|undefined;label:string;/** Bars of whole months. */months?:boolean}>()
 const box=ref<HTMLElement>(),size=ref([800,220]),id=(n:number)=>Math.round(n*10)/10
 let watcher:ResizeObserver|undefined
 onMounted(()=>{if(typeof ResizeObserver==='undefined'||!box.value)return;watcher=new ResizeObserver(([e])=>{const r=e!.contentRect;if(r.width)size.value=[Math.round(r.width),Math.round(r.height)]});watcher.observe(box.value)})
@@ -32,7 +32,7 @@ const shapes=computed(()=>props.lines.map((l,k)=>{
   bars:bar.value?t.flatMap(([a,b],i)=>b==null||b<=a?[]:[{x:id(x(0,i)-Math.min(22,slot.value*.62)/2),y:id(y(b)),w:id(Math.min(22,slot.value*.62)),h:id(y(a)-y(b))}]):[]}
 }))
 const load=computed(()=>props.over?runs(props.over.values).map(r=>'M'+r.map(i=>point(i,props.over!.values[i]!)).join('L')).join(''):'')
-const clock=(at:number)=>new Date(at*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}),date=(at:number)=>new Date(at*1000).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})
+const clock=(at:number)=>new Date(at*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}),date=(at:number)=>new Date(at*1000).toLocaleDateString('zh-CN',props.months?{month:'long'}:{month:'numeric',day:'numeric'})
 const marks=computed(()=>{
  if(bar.value){const each=Math.max(1,Math.ceil(props.at.length/(width.value/60)));return props.at.flatMap((at,i)=>i%each?[]:[{x:x(at,i),text:date(at)}])}
  const each=width.value>760?2:width.value>380?4:6;return Array.from({length:24/each},(_,i)=>({x:left.value+i*each/24*width.value,text:String(i*each).padStart(2,'0')+':00'}))

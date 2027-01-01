@@ -9,7 +9,7 @@ export type Mode='operations'|'carbon'
 export type Plant={pvKw?:number;pvYearKwh?:number;storageKw?:number;storageKwh?:number;chargeKw?:number;guns?:number;from?:{id:string;name:string}}
 /** Yuan per kWh: average purchase price, the prices while storage discharges and charges, and the charging service fee. */
 export type Prices={buy?:number;peak?:number;valley?:number;service?:number}
-export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting;mode?:Mode;plant?:Plant;prices?:Prices;place?:Place}
+export type Enterprise={id:string;name:string;source:string;hidden?:boolean;sample?:boolean;standalone?:boolean;lifePower?:import("./enterpriseCarbon").LifePower;accounting?:Accounting;electricity?:import("./enterpriseCarbon").GridSource;gas?:Accounting;mode?:Mode;plant?:Plant;prices?:Prices;place?:Place;/** The 项目档案 whose work orders, devices and dates belong to it. */record?:string}
 export type Campus={id:string;name:string;members:string[];sample?:boolean;place?:Place}
 /** `examples` holds only this account's own calculation settings for the sample projects. */
 export type Directory={companies:Enterprise[];parks:Campus[];removed:string[];examples?:Enterprise[]}
@@ -77,7 +77,7 @@ export function changeDirectory(change:(d:Directory)=>void){
  return true
 }
 /** Changes one project from its own page. */
-export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'name'|'mode'|'plant'|'prices'|'place'>>){
+export function changeProject(project:Enterprise,change:Partial<Pick<Enterprise,'name'|'mode'|'plant'|'prices'|'place'|'record'>>){
  return changeDirectory(d=>{
   const list=project.sample?(d.examples??=[]):d.companies
   const row=list.find(c=>c.id===project.id)

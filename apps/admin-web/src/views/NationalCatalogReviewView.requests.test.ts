@@ -198,3 +198,18 @@ it('does not reuse annual prices across a remounted scope denied by the catalog 
   expect(next.find('[data-tariff-monthly-matrix]').exists()).toBe(false);
   expect(next.get('.content-head-actions').text()).toContain('读取失败');
 });
+it('opens the proxy prices on the latest year with prices until a year is picked', async () => {
+  vi.setSystemTime(new Date('2027-01-01T04:00:00Z'));
+  let latest = '2026-12';
+  override = call => call.path.endsWith('/admin/overview') ? Response.json({ drafts: [], recent: [], latestMonths: [{ page: 'proxy-tariffs', month: latest }] }) : undefined;
+  const year = (w: ReturnType<typeof mount>) => (w.findComponent({ name: 'TariffClassificationFilter' }).props('values') as { year: string }).year;
+  const w = await open('proxy-tariffs');
+  expect(year(w)).toBe('2026');
+  await w.get('[data-region-cascade] select').setValue('CN-P'); await settle();
+  expect(calls.filter(call => call.path.endsWith('/published-year')).every(call => call.query.get('year') === '2026')).toBe(true);
+  w.findComponent({ name: 'TariffClassificationFilter' }).vm.$emit('change', 'year', '2027'); await settle();
+  expect(year(w)).toBe('2027');
+  latest = '2027-01';
+  expect(year(await open('proxy-tariffs'))).toBe('2027');
+  expect(year(await open('tou-plans'))).toBe('2027');
+});

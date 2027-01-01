@@ -23,3 +23,17 @@ it('reads the cities of a province when that province is looked at', async () =>
   expect(port.geo).not.toHaveBeenCalled();
   view.unmount();
 });
+
+it('opens on the latest year with prices until a year is picked', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 1, 9) });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ drafts: [], recent: [], latestMonths: [{ page: 'spot', month: '2026-11' }] }))));
+  const port = { geo: vi.fn(async () => options([region('甲省', 'PROVINCE')])), nodes: vi.fn(async () => []), year: vi.fn(async () => []), month: vi.fn(async () => null) };
+  const view = mount(SpotPriceLibrary, { props: { countryCode: 'CN', actorId: 'a', port: port as never } });
+  try {
+    await flushPromises();
+    expect((port.year.mock.calls as unknown[][]).map(call => call[1])).toEqual([2026]);
+    await view.findAll('button').find(button => button.text() === '2027')!.trigger('click'); await flushPromises();
+    await view.setProps({ actorId: 'b' }); await flushPromises();
+    expect((port.year.mock.calls as unknown[][]).map(call => call[1])).toEqual([2026, 2027, 2027]);
+  } finally { view.unmount(); vi.unstubAllGlobals(); vi.useRealTimers(); }
+});

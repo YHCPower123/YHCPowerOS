@@ -17,6 +17,7 @@ let payment:object|undefined;
 let library:(()=>object)|undefined;
 let prices=false;
 let pricedMonth='';
+let namesArea=true;
 let knowledge:((url:string,tag?:string)=>Response)|undefined;
 const month=new Date(Date.now()+8*3600000).toISOString().slice(0,7);
 const tariffs=['两部制','单一制'].flatMap((billingMode,mode)=>['不满1千伏','1-10千伏'].map((voltageLevel,level)=>({status:'RESOLVED',dimensions:{userType:'常规代理购电',billingMode,voltageLevel},
@@ -36,6 +37,8 @@ async function open(query:string){
   if(knowledge&&url.includes('/knowledge/'))return knowledge(url,(options?.headers as Record<string,string>|undefined)?.['If-None-Match']);
   if(url.includes('/knowledge/'))return reply(library?library():articles);
   if(prices&&url.includes('/geo-grid/options'))return reply({regions:[{level:'PROVINCE',displayName:'合成省',regionObjectId:'p'},{level:'CITY',displayName:'合成市',regionObjectId:'c',parentRegionObjectId:'p'}],priceAreas:[]});
+  // The site names the price area of a month only once that month has prices.
+  if(!namesArea&&url.includes('/geo-grid/resolve')&&url.includes('catalogType=proxy-tariffs')&&JSON.parse(String(options?.body)).businessMonth!==pricedMonth)return reply({status:'NO_EFFECTIVE_RELEASE',priceAreaObjectId:null});
   if(prices&&url.includes('/geo-grid/resolve'))return reply({status:'RESOLVED',priceAreaObjectId:'area'});
   if(prices&&url.includes('/tou-plans/'))return reply({status:'RESOLVED',record:{data:{periods:[['VALLEY',0,480],['PEAK',480,1440]].map(([tierCode,startMinute,endMinute])=>({month:Number(month.slice(5)),dayTypeCode:'ALL_DAYS',tierCode,startMinute,endMinute}))}}});
   if(pricedMonth&&url.includes('/proxy-tariffs/')){
@@ -57,7 +60,7 @@ async function open(query:string){
  await flushPromises();await flushPromises();
  return fetcher;
 }
-afterEach(()=>{for(const item of listeners.splice(0))window.removeEventListener(...item);signedIn=false;payment=undefined;library=undefined;knowledge=undefined;prices=false;pricedMonth='';vi.useRealTimers();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();sessionStorage.clear();document.documentElement.innerHTML='';});
+afterEach(()=>{for(const item of listeners.splice(0))window.removeEventListener(...item);signedIn=false;payment=undefined;library=undefined;knowledge=undefined;prices=false;pricedMonth='';namesArea=true;vi.useRealTimers();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();sessionStorage.clear();document.documentElement.innerHTML='';});
 
 it('opens articles for a guest and leaves out the ones about the assistant',async()=>{
  const fetcher=await open('');
@@ -133,9 +136,9 @@ it('shows prices as soon as a place is chosen and remembers the place and the ki
  for(let turn=0;turn<4;turn++)await flushPromises();
  expect(node('tiers').textContent).toContain('1.1100');
 });
-it('opens on the latest month with prices while those of this month are not out, and says so when this month is chosen',async()=>{
- const [year,number]=month.split('-').map(Number);
- signedIn=true;prices=true;pricedMonth=new Date(Date.UTC(year!,number!-2,1)).toISOString().slice(0,7);
+it.each([[1,true],[1,false],[3,false]])('opens on the latest month with prices (%i before, price area known: %s) while those of this month are not out, and says so when this month is chosen',async(before,known)=>{
+ const [year,number]=month.split('-').map(Number);namesArea=known;
+ signedIn=true;prices=true;pricedMonth=new Date(Date.UTC(year!,number!-1-before,1)).toISOString().slice(0,7);
  await open('&view=tariff');
  const settle=async()=>{for(let turn=0;turn<12;turn++)await flushPromises();};
  const shown=()=>(node('month') as HTMLInputElement).value;
@@ -144,7 +147,7 @@ it('opens on the latest month with prices while those of this month are not out,
  expect(shown()).toBe(pricedMonth);
  expect(node('tiers').textContent).toContain('1.0100');
  expect(node('status').textContent).toBe('');
- node('month-after').click();await settle();
+ for(let step=0;step<before;step++){node('month-after').click();await settle();}
  expect(shown()).toBe(month);
  expect(node('status').textContent).toContain('的代理购电价还没有公布。');
  node('tariff-again').click();await settle();

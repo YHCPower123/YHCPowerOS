@@ -7,7 +7,7 @@ import {dayOf,factorOf,type Company} from './energyScope'
 import type {Kind} from './energyMenu'
 /** Day by day: energy, earnings or emissions of the projects shown. */
 const props=defineProps<{about:'usage'|'income'|'carbon';companies:Company[];load:boolean;kinds:Kind[]}>()
-const emit=defineEmits<{prices:[]}>()
+const emit=defineEmits<{prices:[];export:[]}>()
 const count=ref(7),view=ref<'table'|'chart'>('table'),{rows,reading}=useDays(toRef(props,'companies'),count)
 const sample=computed(()=>props.companies.some(c=>c.org.sample)),streams=computed(()=>props.companies.some(c=>c.site.streamPlan!=null)),priced=computed(()=>props.companies.some(c=>Object.values(c.prices).some(Boolean)))
 const days=computed(()=>rows.value.map(r=>({start:r.start,sum:dayOf(props.companies.filter(c=>c.site.streamPlan!=null).map(company=>({company,day:r.days.get(company.plan)})))})))
@@ -32,7 +32,7 @@ const factors=computed(()=>[...new Set(props.companies.filter(c=>c.hasLoad).map(
   <template v-else>
    <div class="g g4"><article v-for="c in cards" :key="c.name" class="card kv"><span>今日{{c.name}}</span><strong>{{show(c.today,c.unit)}} <em>{{c.unit}}</em></strong><p>{{count}} 天合计 {{show(c.all,c.unit)}}</p></article></div>
    <section class="card"><div class="hd"><h2>{{title}}</h2><small>{{reading?'正在读取…':about==='income'?'按电量和电价估算'+(sample?'，示例电价':''):about==='carbon'&&factors.length===1&&factors[0]!=null?`购电排放因子 ${factors[0]} kg/kWh${sample?'，示例':''}`:''}}</small>
-     <div class="r"><button v-for="n in [7,30]" :key="n" type="button" class="btn" data-web-allow :data-days="n" :aria-pressed="count===n" @click="count=n">{{n}} 天</button><i class="gap"/><button type="button" class="btn" data-web-allow data-view="table" :aria-pressed="view==='table'" @click="view='table'">列表</button><button type="button" class="btn" data-web-allow data-view="chart" :aria-pressed="view==='chart'" @click="view='chart'">图表</button></div></div>
+     <div class="r"><button v-for="n in [7,30]" :key="n" type="button" class="btn" data-web-allow :data-days="n" :aria-pressed="count===n" @click="count=n">{{n}} 天</button><i class="gap"/><button type="button" class="btn" data-web-allow data-view="table" :aria-pressed="view==='table'" @click="view='table'">列表</button><button type="button" class="btn" data-web-allow data-view="chart" :aria-pressed="view==='chart'" @click="view='chart'">图表</button><i class="gap"/><button type="button" class="btn" data-to-export @click="emit('export')">导出</button></div></div>
     <template v-if="view==='chart'"><div class="lg"><span v-for="l in lines" :key="l.name"><i :style="{background:l.color}"/>{{l.name}}</span></div><DayChart type="bar" :lines="lines" :at="ordered.map(d=>d.start)" :unit="columns.find(c=>c.chart)?.unit??''" :label="title"/></template>
     <div v-else class="sc"><table class="grid-table"><thead><tr><th>日期</th><th v-for="c in columns" :key="c.name" class="n">{{c.name}}（{{c.unit}}）</th></tr></thead>
      <tbody><tr v-for="(d,i) in days" :key="d.start" :data-day="i"><td>{{label(d.start)}}</td><td v-if="!d.sum" :colspan="columns.length">没有记录</td><template v-else><td v-for="c in columns" :key="c.name" class="n">{{show(c.of(d.sum),c.unit)}}</td></template></tr></tbody></table></div>

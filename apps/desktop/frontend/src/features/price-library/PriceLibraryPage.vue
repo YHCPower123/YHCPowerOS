@@ -393,13 +393,16 @@ function hasPrices(browser:ReturnType<typeof createPriceLibraryBrowser>,value:nu
   return usable.some(a=>browser.project({countryCode:country,regionObjectId:selectedRegionId.value,year:value,month:null,priceAreaObjectId:a.objectId},props.regionObjectId)[country==='VN'?'retail':'tariff'].length>0);
 }
 const localPricedYear=computed(()=>!props.installedClient&&catalogInput.value&&priceBrowser.value?years.value.find(value=>hasPrices(priceBrowser.value!,value)):undefined);
-const yearWithoutPrices=computed(()=>{
+const nothingPriced=computed(()=>{
   const view=result.value,rows=props.countryCode==='VN'?retailDimensionRows.value:dimensionRows.value;
   if(year.value===null||month.value!==null||!props.regionObjectId||!props.countryCode||queryBusy.value||rangeBusy.value||queryMessage.value||rangeMessage.value)return false;
   if(props.installedClient?!scopedInstalled.value:!localResult.value&&!onlineRead.value)return false;
   if(priceBrowser.value&&!actualPriceAreas.value.length)return false;
-  return !rows.length&&!view?.tariff.length&&!view?.retail.length&&!view?.ambiguous.length&&!view?.geoAmbiguousMonths.length;
+  return !rows.length&&!view?.tariff.length&&!view?.retail.length&&!view?.ambiguous.length;
 });
+// A place with several price areas asks for a choice instead of saying that there are no prices.
+const yearWithoutPrices=computed(()=>nothingPriced.value&&!result.value?.geoAmbiguousMonths.length);
+const FIRST_PRICE_YEAR=2023;
 async function findPricedYear():Promise<number|null>{
   if(localPricedYear.value)return localPricedYear.value;
   const client=props.installedClient?toRaw(props.installedClient):null,geo=props.geoCatalog,country=props.countryCode??'',empty=year.value;
@@ -412,8 +415,18 @@ async function findPricedYear():Promise<number|null>{
     return null;
   }
   const scope=props.queryScope,area=monthlyReads.value.find(read=>read.area)?.area;
-  if(!props.queryPort||!scope||!area)return null;
+  if(!props.queryPort||!scope)return null;
   const workflow=new CatalogQueryWorkflow(props.queryPort);
+  // Read online, a month without prices names no price area either: the latest month that names one has the latest prices.
+  if(!area){
+    if(country==='VN'||empty===null)return null;
+    const dimensions={provinceObjectId:props.regionObjectId,...(cityId.value?{cityObjectId:cityId.value}:{}),...(countyId.value?{countyObjectId:countyId.value}:{}),catalogType:'proxy-tariffs'};
+    for(let value=Math.min(empty,new Date().getFullYear())-1;value>=Math.max(FIRST_PRICE_YEAR,empty-3);value--){
+      const months=await Promise.all(Array.from({length:12},(_,i)=>workflow.geo(scope,{priceAreaObjectId:manualPriceAreaId.value,month:`${value}-${String(i+1).padStart(2,'0')}`,dimensions})));
+      if(months.some(entry=>entry.response.status==='RESOLVED'||entry.response.status==='AMBIGUOUS_MATCH'))return value;
+    }
+    return null;
+  }
   if(country!=='VN'&&props.queryPort.readLatestTariffs){
     const latest=(await workflow.latestTariffs(scope,{catalogType:'proxy-tariffs',priceAreaObjectId:area,latestValidMonth:true,dimensions:{}})).response.simulationMonth;
     return latest?Number(latest.slice(0,4)):null;
@@ -427,7 +440,7 @@ async function findPricedYear():Promise<number|null>{
 }
 let priceSearch=0;
 watch(()=>[props.installedClient,props.geoCatalog,props.catalog,props.queryPort,JSON.stringify(props.queryScope)],()=>{priceSearch++;priceMemory.value=null;},{flush:'sync'});
-watch([yearWithoutPrices,pricePlace],async([empty,place])=>{
+watch([nothingPriced,pricePlace],async([empty,place])=>{
   const ticket=++priceSearch;
   if(!empty||pricedYear.value!==undefined)return;
   // Not found out is not the same as none: then the page only says that this year has no prices.

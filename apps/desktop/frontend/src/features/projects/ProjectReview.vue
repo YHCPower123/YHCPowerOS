@@ -8,7 +8,7 @@ import { builtProjectsKey } from '../tools/builtProjects';
 import ReviewChart from './ReviewChart.vue';
 
 /** 后评估 of one project. Mounted anew for every project and every account. */
-const props = defineProps<{ project: ProjectRecord; port: BuildPort }>();
+const props = defineProps<{ project: ProjectRecord; port: BuildPort; /** Inside the energy pages there is no way back to the cards. */ inside?: boolean }>();
 const emit = defineEmits<{ back: [] }>();
 const calculations = inject(builtProjectsKey, null)?.list, readForecast = inject(forecastReaderKey, null);
 const answer = shallowRef<ProjectReview | null>(null), busy = ref(false), fault = ref(''), done = ref(''), wrong = ref(''), picked = ref<number | null>(null), chart = ref<InstanceType<typeof ReviewChart>>();
@@ -73,7 +73,7 @@ void run();
 
 <template>
   <div class="sale" data-review>
-    <header class="library-heading"><div><h1>后评估</h1><p>{{ project.name }}　{{ project.code }}</p></div><button type="button" data-review-back @click="emit('back')">返回项目档案</button></header>
+    <header class="library-heading"><div><h1>后评估</h1><p>{{ project.name }}　{{ project.code }}</p></div><button v-if="!inside" type="button" data-review-back @click="emit('back')">返回项目档案</button></header>
     <p v-if="fault" class="fault" role="alert">{{ fault }} <button v-if="!answer" type="button" @click="run()">重试</button></p>
     <p v-if="done" class="done" role="status">{{ done }}</p>
     <p v-if="!answer && busy" role="status">正在读取…</p>
