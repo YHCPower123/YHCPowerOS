@@ -21,3 +21,6 @@ export function parseUpdateNotice(value: unknown): UpdateNotice | null {
     sizeBytes: typeof notice.sizeBytes === 'number' && notice.sizeBytes > 0 ? notice.sizeBytes : 0,
   };
 }
+
+/** `page`: this build cannot update itself. `failed`: it can, but the new version could not be reached now. */
+export type UpdateInsideResult = 'started' | 'signIn' | 'failed' | 'page';

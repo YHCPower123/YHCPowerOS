@@ -49,6 +49,7 @@ import HallMenu from "./features/hall/HallMenu.vue";
 import { SoftwareUpdateWorkflow } from './application/softwareUpdateWorkflow';
 import SoftwareUpdatePanel from './features/updates/SoftwareUpdatePanel.vue';
 import UpdateNoticeDialog from './features/updates/UpdateNoticeDialog.vue';
+import type { UpdateInsideResult } from './application/updateNotice';
 import { createSoftwareUpdatePort } from './infrastructure/desktopBridge';
 import {createInstalledProjectTariffPort} from './application/installedProjectTariffs';
 import {createCatalogQueryPort} from './infrastructure/desktopBridge';
@@ -767,16 +768,42 @@ async function installSoftware() {
 }
 const showUpdateNotice = productHttps && isNativeDesktop();
 const updateNoticeSettled = ref(!showUpdateNotice);
-/** Downloads the announced version here. False when this build or this moment cannot, so the download page is used. */
-async function updateSoftwareInside(version: string): Promise<boolean> {
+/** True as soon as `done` holds, false when that takes too long. */
+function waitFor(done: () => boolean, milliseconds = 60_000): Promise<boolean> {
+  return new Promise(resolve => {
+    let timer = 0;
+    const stop = watch(done, value => {
+      if (!value) return;
+      window.clearTimeout(timer);
+      resolve(true);
+      void nextTick(() => stop());
+    }, { immediate: true });
+    if (!done()) timer = window.setTimeout(() => { stop(); resolve(false); }, milliseconds);
+  });
+}
+/** Does for the announced version what the update icon does: check, download, then offer the restart. */
+async function updateSoftwareInside(version: string): Promise<UpdateInsideResult> {
+  if (!canInstallSoftwareUpdate.value) return 'page';
+  // The notice appears right after the start, often before the session and its update channel are open.
+  await waitFor(() => !directoryStatusLoading.value && !restoringDesktopAccount.value && !connectingProductDirectory.value);
+  if (!loopbackView.value?.connected) return 'signIn';
+  if (!selectedCatalogScope.value && !catalogSyncPending) void syncCatalog();
+  await waitFor(() => Boolean(selectedCatalogScope.value) || catalogStatus.value === 'FAILED' && !catalogSyncPending);
+  const scope = selectedCatalogScope.value;
+  if (!scope || !canUpdateCatalog.value) return 'failed';
+  if (!updateDriver.value && !updateBusy.value) {
+    updateScopeKey = '';
+    void ensureCatalogUpdates(scope);
+  }
+  await waitFor(() => Boolean(updateDriver.value) || !updateBusy.value);
   const context = updateDriver.value?.context;
-  if (!canInstallSoftwareUpdate.value || !canUpdateCatalog.value || !context) return false;
-  if (!['available', 'downloading', 'downloaded'].includes(softwareUpdate.status)
-    && !await softwareUpdate.checkNow(context)) return false;
-  if (!softwareUpdate.candidate) return Boolean(softwareUpdate.lastError);
-  if (softwareUpdate.candidate.version !== version) return false;
+  if (!context) return 'failed';
+  const known = softwareUpdate.candidate?.version === version && ['available', 'downloaded'].includes(softwareUpdate.status);
+  // Anything else known is from before this version was published.
+  if (softwareUpdate.status !== 'downloading' && !known && !await softwareUpdate.checkNow(context)) return 'failed';
+  if (!softwareUpdate.candidate && !softwareUpdate.lastError) return 'failed';
   void softwareUpdate.downloadNow();
-  return true;
+  return 'started';
 }
 const weatherCatalogUpdate = shallowRef<{countryCode:string;revision:number}|null>(null);
 const loadCatalogUpdate = shallowRef<{countryCode:string;revision:number}|null>(null);
@@ -4759,7 +4786,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       :context-key="'daily-storage:'+dailyStorageJob.epoch" />
   </div>
   <UpdateNoticeDialog v-if="showUpdateNotice" :product-name="desktopBrandName" :software="softwareUpdate"
-    :update-inside="updateSoftwareInside" @settled="updateNoticeSettled = true" @install="installSoftware" />
+    :update-inside="updateSoftwareInside" :signed-in="Boolean(canUpdateCatalog)" @sign-in="openWechatSignIn" @settled="updateNoticeSettled = true" @install="installSoftware" />
   <LoginAnnouncementDialog :session-key="announcementSessionKey" :hold="!updateNoticeSettled" />
   <SoftwareUpdatePanel v-if="canUpdateCatalog && updatePanelOpen" :software="canInstallSoftwareUpdate ? softwareUpdate : null"
     :busy="updateIconBusy" :failed="updateFailed" :activity="updateIconLabel"

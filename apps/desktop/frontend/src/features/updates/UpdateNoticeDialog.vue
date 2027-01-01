@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import UpdateNoticeCard from '../../../../../../packages/ui-components/src/UpdateNoticeCard.vue';
-import { parseUpdateNotice, type UpdateNotice } from '../../application/updateNotice';
+import { parseUpdateNotice, type UpdateInsideResult, type UpdateNotice } from '../../application/updateNotice';
 import type { SoftwareUpdateWorkflow } from '../../application/softwareUpdateWorkflow';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 import WorkspacePreviewDialog from '../../components/WorkspacePreviewDialog.vue';
@@ -9,15 +9,19 @@ import WorkspacePreviewDialog from '../../components/WorkspacePreviewDialog.vue'
 const props = defineProps<{
   productName: string;
   software: Pick<SoftwareUpdateWorkflow, 'candidate' | 'status' | 'progress' | 'lastError'>;
-  /** Updates inside the program: true when that version is on its way, false when it is not offered here. */
-  updateInside: (version: string) => Promise<boolean>;
+  updateInside: (version: string) => Promise<UpdateInsideResult>;
+  signedIn: boolean;
 }>();
 /** `settled`: nothing to show, or the user has closed it. Other notices wait for this. */
-const emit = defineEmits<{ settled: []; install: [] }>();
+const emit = defineEmits<{ settled: []; install: []; signIn: [] }>();
 
 const notice = ref<UpdateNotice | null>(null);
 const inside = ref(false);
 const starting = ref(false);
+const failed = ref(false);
+/** The window steps aside for the sign-in and goes on by itself afterwards. */
+const signingIn = ref(false);
+let signInTimer: number | undefined;
 const pageOpened = ref(false);
 const pageFailed = ref(false);
 let active = true;
@@ -28,6 +32,7 @@ const ready = computed(() => inside.value && props.software.status === 'download
 /** Known once the program has compared its own files with the new version. */
 const downloadBytes = computed(() => props.software.candidate && props.software.candidate.version === notice.value?.version ? props.software.candidate.sizeBytes : 0);
 const message = computed(() => {
+  if (starting.value && !['downloading', 'downloaded'].includes(props.software.status)) return '正在准备更新…';
   if (inside.value) {
     if (props.software.lastError) return props.software.lastError;
     if (props.software.status === 'installing') return '正在重启升级…';
@@ -38,13 +43,14 @@ const message = computed(() => {
       return percent >= 100 ? '正在验证…' : `正在下载 ${percent}%`;
     }
   }
-  if (starting.value) return '正在准备更新…';
   if (pageFailed.value) return '下载页没有打开，请重试。';
+  if (failed.value && !pageOpened.value) return '暂时没有取到新版本，请检查网络后重试。';
   return pageOpened.value ? '下载页已在浏览器打开。下载并解压后，关闭本软件，再双击“双击绿色安装.exe”。账号和项目会保留。' : '';
 });
 
 function settle() {
   window.clearTimeout(waiting);
+  window.clearTimeout(signInTimer);
   if (active) emit('settled');
 }
 function close() {
@@ -60,15 +66,29 @@ async function openPage() {
 async function update() {
   if (!notice.value || working.value) return;
   starting.value = true;
-  pageOpened.value = pageFailed.value = false;
+  pageOpened.value = pageFailed.value = failed.value = false;
+  let result: UpdateInsideResult = 'failed';
   try {
-    const { version } = notice.value;
     // The download itself reports through `software`, so show it from the first moment.
     inside.value = true;
-    inside.value = await props.updateInside(version).catch(() => false);
-    if (active && !inside.value) await openPage();
+    result = await props.updateInside(notice.value.version).catch(() => 'failed' as const);
   } finally { starting.value = false; }
+  inside.value = result === 'started';
+  if (!active) return;
+  if (result === 'page') await openPage();
+  else if (result === 'failed') failed.value = true;
+  else if (result === 'signIn' && notice.value) {
+    signingIn.value = true;
+    signInTimer = window.setTimeout(close, 600_000);
+    emit('signIn');
+  }
 }
+watch(() => props.signedIn, signedIn => {
+  if (!signedIn || !signingIn.value) return;
+  window.clearTimeout(signInTimer);
+  signingIn.value = false;
+  void update();
+});
 
 onMounted(async () => {
   // A slow network never holds back the other notices for long.
@@ -78,19 +98,19 @@ onMounted(async () => {
   notice.value = parseUpdateNotice(value);
   if (!notice.value) settle();
 });
-onBeforeUnmount(() => { active = false; window.clearTimeout(waiting); });
+onBeforeUnmount(() => { active = false; window.clearTimeout(waiting); window.clearTimeout(signInTimer); });
 </script>
 
 <template>
-  <WorkspacePreviewDialog :open="notice !== null" title="版本更新" compact @request-close="close">
+  <WorkspacePreviewDialog :open="notice !== null && !signingIn" title="版本更新" compact @request-close="close">
     <UpdateNoticeCard v-if="notice" data-update-notice :product-name="productName" :version="notice.version"
       :current-version="notice.currentVersion" :notes="notice.notes" :size-bytes="notice.sizeBytes" :download-bytes="downloadBytes">
       <p v-if="message" class="update-message" role="status">{{ message }}</p>
       <footer>
-        <button v-if="inside && software.lastError" type="button" data-update-page @click="openPage">到下载页下载</button>
+        <button v-if="!working && (failed || inside && software.lastError)" type="button" data-update-page @click="openPage">到下载页下载</button>
         <button type="button" data-update-later :disabled="inside && software.status === 'installing'" @click="close">{{ working ? '在后台继续' : '稍后再说' }}</button>
         <button v-if="ready" type="button" class="primary" data-update-restart @click="emit('install')">重启升级</button>
-        <button v-else type="button" class="primary" data-update-now :disabled="working" @click="update">{{ pageOpened ? '再次打开下载页' : inside && software.lastError ? '重试' : '立即更新' }}</button>
+        <button v-else type="button" class="primary" data-update-now :disabled="working" @click="update">{{ failed || inside && software.lastError ? '重试' : '立即更新' }}</button>
       </footer>
     </UpdateNoticeCard>
   </WorkspacePreviewDialog>

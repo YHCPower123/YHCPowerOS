@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import UpdateNoticeDialog from './UpdateNoticeDialog.vue';
-import { isNewerVersion } from '../../application/updateNotice';
+import { isNewerVersion, type UpdateInsideResult } from '../../application/updateNotice';
 import type { SoftwareCandidate, SoftwareStatus } from '../../application/softwareUpdateWorkflow';
 import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 
@@ -11,8 +11,8 @@ const invoke = vi.mocked(invokeDesktopCommand);
 const answer = (version: string) => ({ currentVersion: '0.1.92', notice: { version, notes: '启动更快', sizeBytes: 330 * 1024 * 1024 } });
 const idle = () => reactive({ candidate: null as SoftwareCandidate | null, status: 'unchecked' as SoftwareStatus, lastError: '',
   progress: null as { downloadedBytes: number; totalBytes: number } | null });
-const open = (software = idle(), updateInside = vi.fn(async () => false)) =>
-  mount(UpdateNoticeDialog, { props: { productName: '绿能云', software, updateInside } });
+const open = (software = idle(), updateInside = vi.fn(async (): Promise<UpdateInsideResult> => 'page')) =>
+  mount(UpdateNoticeDialog, { props: { productName: '绿能云', software, updateInside, signedIn: false } });
 
 afterEach(() => { invoke.mockReset(); vi.useRealTimers(); });
 
@@ -32,7 +32,7 @@ it.each([['0.1.92'], ['0.1.87']])('stays away when %s is published and lets othe
   view.unmount();
 });
 
-it('shows the product name in use and opens the download page when the update is not offered inside', async () => {
+it('shows the product name in use and opens the download page when this build cannot update itself', async () => {
   invoke.mockImplementation(async name => name === 'read_update_notice' ? answer('0.1.93') : undefined);
   const view = open();
   await flushPromises();
@@ -52,7 +52,7 @@ it('shows the product name in use and opens the download page when the update is
 it('downloads inside, then restarts; a failure offers a retry and the download page', async () => {
   invoke.mockImplementation(async name => name === 'read_update_notice' ? answer('0.1.93') : undefined);
   const software = idle();
-  const inside = vi.fn(async () => { software.status = 'downloading'; software.progress = { downloadedBytes: 45, totalBytes: 100 }; return true; });
+  const inside = vi.fn(async () => { software.status = 'downloading'; software.progress = { downloadedBytes: 45, totalBytes: 100 }; return 'started' as const; });
   const view = open(software, inside);
   await flushPromises();
   await view.get('[data-update-now]').trigger('click');
@@ -90,5 +90,36 @@ it('does not hold back other notices when the network is slow', async () => {
   const view = open();
   await vi.advanceTimersByTimeAsync(5000);
   expect(view.emitted('settled')).toHaveLength(1);
+  view.unmount();
+});
+
+it('never opens the web page by itself when the new version cannot be reached', async () => {
+  invoke.mockImplementation(async name => name === 'read_update_notice' ? answer('0.1.93') : undefined);
+  const view = open(idle(), vi.fn(async () => 'failed' as const));
+  await flushPromises();
+  await view.get('[data-update-now]').trigger('click');
+  await flushPromises();
+  expect(invoke).not.toHaveBeenCalledWith('open_desktop_download_page', {});
+  expect(view.get('[role=status]').text()).toContain('暂时没有取到新版本');
+  expect(view.get('[data-update-now]').text()).toBe('重试');
+  await view.get('[data-update-page]').trigger('click');
+  expect(invoke).toHaveBeenCalledWith('open_desktop_download_page', {});
+  view.unmount();
+});
+
+it('steps aside for the sign-in and then goes on by itself', async () => {
+  invoke.mockImplementation(async name => name === 'read_update_notice' ? answer('0.1.93') : undefined);
+  const inside = vi.fn(async (): Promise<UpdateInsideResult> => 'started').mockResolvedValueOnce('signIn');
+  const view = open(idle(), inside);
+  await flushPromises();
+  await view.get('[data-update-now]').trigger('click');
+  await flushPromises();
+  expect(view.emitted('signIn')).toHaveLength(1);
+  expect(view.get('dialog').element.open).toBe(false);
+  await view.setProps({ signedIn: true });
+  await flushPromises();
+  expect(view.get('dialog').element.open).toBe(true);
+  expect(inside).toHaveBeenCalledTimes(2);
+  expect(invoke).not.toHaveBeenCalledWith('open_desktop_download_page', {});
   view.unmount();
 });

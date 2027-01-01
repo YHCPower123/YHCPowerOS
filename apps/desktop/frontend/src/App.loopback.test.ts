@@ -198,6 +198,7 @@ it.each([[true,true],[false,true],[true,false]])('starts the announced update fr
  const check=vi.fn(async()=>({settings:updateSettings,changedCategories:[]}));
  setUpdateEnvironment('staging',software,check,vi.fn());
  if(!connected)api.status.mockResolvedValue({environment:'staging',origin:'https://staging.example.com',connected:false});
+ api.wechat.mockImplementation(async({action}:{action:string})=>action==='remembered'?null:{epoch:0,user:null,connected:false});
  api.notice.mockImplementation(async(name:string)=>name==='read_update_notice'
   ?{currentVersion:'0.1.10',notice:{version:'0.1.11',notes:'版本说明',sizeBytes:1024}}:undefined);
  api.softwareDownload.mockResolvedValue(undefined);
@@ -215,8 +216,31 @@ it.each([[true,true],[false,true],[true,false]])('starts the announced update fr
    expect(api.softwareInstall).toHaveBeenCalledExactlyOnceWith('pending');
   }else{
    expect(api.softwareDownload).not.toHaveBeenCalled();
-   expect(api.notice).toHaveBeenCalledWith('open_desktop_download_page');
+   // Only a build that cannot update itself leads to the web page; a guest signs in first.
+   if(software)expect(api.notice).not.toHaveBeenCalledWith('open_desktop_download_page');
+   else expect(api.notice).toHaveBeenCalledWith('open_desktop_download_page');
   }
+ }finally{w.unmount();api.notice.mockReset();api.wechat.mockReset();}
+});
+it.each(['session','scopes','updates'] as const)('updates inside although %s are still being read when the notice is clicked',async slow=>{
+ setUpdateEnvironment('staging',true,vi.fn(async()=>({settings:updateSettings,changedCategories:[]})),vi.fn());
+ let go!:()=>void;const gate=new Promise<void>(resolve=>{go=resolve;});
+ const read=slow==='session'?api.status:slow==='scopes'?api.scopes:api.updates;
+ const answer=read.getMockImplementation()!;
+ read.mockImplementation(async(...args:unknown[])=>{await gate;return answer(...args);});
+ api.notice.mockImplementation(async(name:string)=>name==='read_update_notice'
+  ?{currentVersion:'0.1.10',notice:{version:'0.1.11',notes:'',sizeBytes:0}}:undefined);
+ api.softwareDownload.mockResolvedValue(undefined);
+ const w=mount(App);
+ try {
+  await flushPromises();
+  await w.get('[data-update-now]').trigger('click');
+  await flushPromises();
+  expect(w.get('[data-update-notice] [role=status]').text()).toBe('正在准备更新…');
+  go();await flushPromises();await flushPromises();
+  expect(api.softwareDownload).toHaveBeenCalledWith('pending',expect.any(Function));
+  expect(api.notice).not.toHaveBeenCalledWith('open_desktop_download_page');
+  expect(w.find('[data-update-restart]').exists()).toBe(true);
  }finally{w.unmount();api.notice.mockReset();}
 });
 it('shows update failures, retains successful data categories and retries the verified software channel',async()=>{
