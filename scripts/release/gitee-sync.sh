@@ -27,12 +27,19 @@ upload() {
     fi
     if [ $((started - bad)) -lt "$lines" ] && [ "$started" -lt 40 ]; then
       # shellcheck disable=SC2016
-      setsid bash -c 'log=$0/log-$$; if "$@" > "$log" 2>&1; then touch "$0/ok"; else echo >> "$0/bad"; fi; cat "$log"' "$state" \
+      setsid bash -c 'log=$0/log-$$; [ -z "${YHC_GITEE_TRACE:-}" ] || export GIT_TRACE_CURL=$0/trace-$$; if "$@" > "$log" 2>&1; then touch "$0/ok"; else echo >> "$0/bad"; fi; cat "$log"' "$state" \
         git --exec-path="$shim" -c http.postBuffer=209715200 -c http.lowSpeedLimit=500 -c "http.lowSpeedTime=${YHC_GITEE_STILL:-300}" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
         push "$target" "$3$1:refs/heads/$2" &
       echo $! >> "$state/pids"
       started=$((started + 1))
     fi
+    # 查为什么停住：每加一条连接时，写出前面几条停在哪一步、发了多少
+    for at in "$state"/trace-*; do
+      [ -e "$at" ] || continue
+      echo "$2 ${at##*/} 发出 $(grep -aoE '=> Send data, [0-9]+' "$at" | awk '{s += $4} END {print s + 0}') 字节"
+      grep -aE 'header|Info' "$at" | grep -viE 'authorization|cookie' | cut -c1-160 | tail -n 6
+      date +%T; tail -n 1 "$at" | cut -c1-30
+    done
     # 被拒绝时等 20 秒再试，传得慢时 90 秒后加一条
     for ((at = 0; at < ${YHC_GITEE_PATIENCE:-90}; at++)); do
       [ ! -e "$state/ok" ] || break

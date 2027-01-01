@@ -8,6 +8,10 @@ on:
         type: choice
         options: [testing, stable]
         default: testing
+      trace:
+        description: 停住时写出每条连接停在哪一步
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -25,6 +29,7 @@ jobs:
           fetch-depth: 0 # main 要有全部记录，Gitee 才认得是接着原来的
       - env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          YHC_GITEE_TRACE: ${{ inputs.trace && '1' || '' }}
           BRANCHES: ${{ inputs.channel == 'stable' && 'desktop-small site site-info desktop-info desktop' || 'main site-speed site-testing site-testing-info desktop-testing-small desktop-testing-info site-runtime' }}
         run: |
           # shellcheck disable=SC2086
