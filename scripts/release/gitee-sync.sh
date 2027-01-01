@@ -8,6 +8,7 @@ branches=(main site-speed site-testing site-testing-info site site-info site-run
 [ $# = 0 ] || branches=("$@")
 # 同样大小的内容，有时几秒传完，有时一个多小时：快慢由连接决定。所以传得久时另开新的连接一起传，先传完的算数，其余的停掉。
 # 每条没传完的连接都可能在 Gitee 那边留下一份，占掉仓库容量，所以不多开。
+# 超过 1 MB 的内容，git 默认分段发送，Gitee 前面的防护常常收完不回应；postBuffer 放大后一次发完，并先写明长度。
 # 五分钟几乎没有动静的连接当作断了，另开一条补上。三次都很快被拒绝（例如令牌失效）才算失败
 upload() {
   local state started=0 at bad lines=${4:-${YHC_GITEE_LINES:-4}}
@@ -27,7 +28,7 @@ upload() {
     if [ $((started - bad)) -lt "$lines" ] && [ "$started" -lt 40 ]; then
       # shellcheck disable=SC2016
       setsid bash -c 'log=$0/log-$$; if "$@" > "$log" 2>&1; then touch "$0/ok"; else echo >> "$0/bad"; fi; cat "$log"' "$state" \
-        git --exec-path="$shim" -c http.lowSpeedLimit=500 -c "http.lowSpeedTime=${YHC_GITEE_STILL:-300}" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
+        git --exec-path="$shim" -c http.postBuffer=209715200 -c http.lowSpeedLimit=500 -c "http.lowSpeedTime=${YHC_GITEE_STILL:-300}" -c credential.helper= -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' \
         push "$target" "$3$1:refs/heads/$2" &
       echo $! >> "$state/pids"
       started=$((started + 1))
@@ -108,7 +109,7 @@ tidy() {
 # 换掉旧的那一版时，Gitee 有时收完内容就没有回音，几个小时也等不到；传成一个新分支却只要几秒。
 # 所以先传成 <分支>-next，内容就都在了；再把分支指过去，两分钟没有回音就先删掉旧的再建
 quick() {
-  timeout -k 5 "${YHC_GITEE_QUICK:-120}" git --exec-path="$shim" -c credential.helper= \
+  timeout -k 5 "${YHC_GITEE_QUICK:-120}" git --exec-path="$shim" -c http.postBuffer=209715200 -c credential.helper= \
     -c 'credential.helper=!f() { echo username=oauth2; echo "password=$GITEE_TOKEN"; }; f' push "$target" "$1"
 }
 swap() {
