@@ -849,9 +849,12 @@ class Updater:
         if shutil.disk_usage(ROOT).free < ROOM:
             raise Refused("服务器硬盘空间不够，至少要留出 2 GB。什么都没有改动。可以先减少保留的旧版本或安装包")
         store, folder = self.store(), WORK + "/unpacked"
+        # 下载中断时，可能只留下这个版本的一部分。分支在全部收完以后才指过来，所以看分支，不看文件在不在
         try:
-            git("cat-file", "-e", self.commit + "^{tree}", folder=store)
+            whole = git("rev-parse", "--verify", "-q", "refs/heads/" + BRANCH[self.channel], folder=store).decode().strip() == self.commit
         except Unreachable:
+            whole = False
+        if not whole:
             self.step("DOWNLOAD", 0)
             self.fetch(store, self.order(), BRANCH[self.channel], self.commit, progress=self.percent)
         self.step("VERIFY")
