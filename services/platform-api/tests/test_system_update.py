@@ -70,3 +70,43 @@ def test_only_the_signed_in_owner_and_with_a_line_in_the_log(tmp_path):
     assert refusal(staff, "GET", URL) == refusal(staff, "POST", URL + "/update") == "ADMIN_OWNER_REQUIRED"
     assert change("POST", URL + "/update")[:2] == ("系统更新", "更新系统")
     assert change("POST", URL + "/rollback")[:2] == ("系统更新", "回退")
+
+
+def test_a_download_that_broke_off_is_fetched_again(tmp_path, monkeypatch):
+    """Objects of a version may lie in the store although its download was cut: only the branch says that all of it arrived."""
+    import importlib.util
+    import subprocess
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("site_updater", Path(__file__).parents[3] / "deploy/site/updater.py")
+    updater = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(updater)
+
+    def run(*arguments, **options):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *arguments], check=True, stdout=subprocess.PIPE, **options).stdout
+    source, home = tmp_path / "source", tmp_path / "home"
+    (source / "release").mkdir(parents=True)
+    (source / "release/file").write_text("new")
+    run("init", "-q", str(source))
+    run("add", ".", cwd=source)
+    run("commit", "-qm", "new", cwd=source)
+    commit = run("rev-parse", "HEAD", cwd=source).decode().strip()
+    for name, value in {"HOME": str(home), "WORK": str(home / "work"), "ROOT": str(tmp_path), "ROOM": 0}.items():
+        monkeypatch.setattr(updater, name, value)
+    (home / "work").mkdir(parents=True)
+    helper = updater.Updater.__new__(updater.Updater)
+    helper.channel, helper.commit = "testing", commit
+    store = helper.store()
+    for kind, name in (("commit", commit), ("tree", commit + "^{tree}")):  # the folder "release" and the file did not arrive
+        run("--git-dir", store, "hash-object", "-t", kind, "-w", "--stdin", input=run("cat-file", kind, name, cwd=source))
+    fetched = []
+
+    def fetch(folder, keys, branch, wanted, progress=None):
+        fetched.append(wanted)
+        run("--git-dir", folder, "fetch", "-q", "--depth", "1", source.as_uri(), "HEAD:refs/heads/" + branch)
+    helper.fetch, helper.order, helper.step = fetch, lambda: [], lambda *_: None
+    for _ in range(2):  # the second time everything is there
+        with pytest.raises(FileNotFoundError):  # all files were taken out, this small version just has no list of them
+            helper.unpack({"files": ""})
+        assert (home / "work/unpacked/release/file").read_text() == "new"
+        updater.shutil.rmtree(home / "work/unpacked")
+    assert fetched == [commit]

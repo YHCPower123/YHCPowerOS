@@ -5,8 +5,6 @@ import {keptInstalledPrices,readInstalledPrices,readYearAhead,type InstalledPric
 import type {CatalogDistributionClient} from '../../infrastructure/catalogDistributionClient';
 import type { VerifiedLocalCatalog,GeoSelectionCatalog,CatalogContentScope,RetailSelectionCatalog } from "../../application/catalogTypes";
 import { catalogRegionCountries } from "../../application/catalogRegionCountries";
-import { tariffSource } from '../../application/tariffSource';
-import TariffOriginal from '../../components/TariffOriginal.vue';
 import {inBusinessMonth,resolveGeo,resolveTou,resolveScopedCatalog,resolveRetailTouTariff} from "../../application/catalogResolver";
 import {CatalogQueryWorkflow,navigationHierarchy,type GeoNavigationView,type CatalogQueryPort,type ScopedCatalogView,type ScopedCatalogCollection,type GeoQueryEntry} from '../../application/catalogQueryWorkflow';
 import type {PriceLibraryResult} from '../../application/priceLibraryProjection';
@@ -514,19 +512,6 @@ function timeLabel(minute: number): string { return `${String(Math.floor(minute 
 function slotTimeLabel(part: MatrixPeriod, column: MatrixColumn): string {
   return `${timeLabel(Math.max(part.startMinute, column.startMinute))}–${timeLabel(Math.min(part.endMinute, column.endMinute))}`;
 }
-const priceSources = computed(()=>{
-  const view=result.value;
-  if(!view||props.countryCode==='VN')return [];
-  const grouped=new Map<string,ReturnType<typeof tariffSource>&{months:string[];key:string}>();
-  for(const row of [...view.tariff,...view.tou]){
-    const s=tariffSource(row.value);
-    const key=JSON.stringify([s.kind,s.text,s.original]);
-    const entry=grouped.get(key)??{...s,key,months:[] as string[]};
-    if(!entry.months.includes(row.month))entry.months.push(row.month);
-    grouped.set(key,entry);
-  }
-  return [...grouped.values()];
-});
 function monthRows(number: number) { return result.value?.tariff.filter((row) => row.month === monthKey(number)) ?? []; }
 function retailMonthRows(number: number) { return result.value?.retail.filter((row) => row.month === monthKey(number)) ?? []; }
 function dayPeriods(dayType: string): MatrixPeriod[] {
@@ -790,12 +775,6 @@ async function confirmDelete() {
     </section>
     <section class="price-library-data" aria-label="电价数据">
       <header><div><h2>{{ props.countryCode === 'VN' ? '分时时段与零售分时电价' : '分时时段与代理购电价' }}</h2></div><div class="price-data-actions"><span>{{ result?.tou.length ?? 0 }} 条分时 · {{ props.countryCode === 'VN' ? result?.retail.length ?? 0 : result?.tariff.length ?? 0 }} 条电价；{{ month ?? `${year ?? '未选'}年全年` }}</span></div></header>
-      <div v-if="priceSources.length" class="price-sources" role="group" aria-label="电价来源">
-        <div v-for="entry in priceSources" :key="entry.key" :data-source-kind="entry.kind">
-          <strong>{{ entry.label }}来源</strong> <span v-if="!month">{{ entry.months.map(m=>Number(m.slice(-2))).join('、') }}月 · </span>{{ entry.text }}
-          <TariffOriginal v-if="entry.original" :source="entry.original" :month="entry.months[0]!" :scope="props.queryScope" />
-        </div>
-      </div>
       <p v-if="result?.geoAmbiguousMonths.length" class="price-library-warning" role="status">所选地区包含不同实际电价区域，请选择市或区县：{{ result.geoAmbiguousMonths.join('、') }}</p>
       <p v-if="hasMixedAreas" class="price-library-notice" role="status">全年按各月实际电价区域展示；保存个人电价时请选择具体月份，避免把不同价区合为一份。</p>
       <p v-if="result?.ambiguous.length" class="price-library-warning" role="alert">找到多条相同条件的电价，请进一步筛选后再保存。</p>
@@ -836,7 +815,5 @@ async function confirmDelete() {
   </div>
 </template>
 <style scoped>
-.price-sources{font-size:.92em;line-height:1.65;color:#425b74;overflow-wrap:anywhere}
-.price-sources strong{margin-right:.6em;color:#234460}
 .save-as-action{white-space:nowrap}
 .price-navigation{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.price-navigation .price-library-tabs{margin-top:0}</style>

@@ -678,6 +678,8 @@ const priceGeoCatalog=computed<import('./application/catalogTypes').GeoSelection
     ...(state.contentScope?{contentScope:state.contentScope}:{}),regionSeats:regionSeats.value,'geo-grid':localGeoCatalog.value}:null;
 });
 const priceQueryYears=computed(()=>{
+ // The client itself is not reactive: read again once the installed package is open.
+ void catalogStatus.value;void localGeoCatalog.value;
  const state=catalogClient?.state;
  return state&&(state.status==='READY'||state.status==='OFFLINE')?state.queryYears??[]:[];
 });

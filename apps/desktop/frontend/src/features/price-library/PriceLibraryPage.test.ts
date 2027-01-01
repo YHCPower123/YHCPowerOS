@@ -27,14 +27,12 @@ it('does not query a province when the saved city identity no longer exists',asy
  const w=mount(PriceLibraryPage,{props:{countryCode:'CN',catalog:catalog(),catalogStatus:'READY',regionObjectId:region,initialSelection:{month:'2026-01',city:'旧名',cityId:'withdrawn-city',kind:'PROXY'}}});
  try{await flushPromises();expect(w.text()).not.toContain('0.030100');expect(w.text()).toContain('原查询地区');}finally{w.unmount();}
 });
-it('按已解析的那一版显示来源，未附原文只说明实际来源',async()=>{
+it('shows the prices without lines about where they come from',async()=>{
  const c=catalog(),row=c['proxy-tariffs'].records[0]!;
  row.release.sourceRefs=[{sourceTypeCode:'APPROVED_V22_WORKBOOK_ROW',sourceId:'test',locator:'review.xlsx'}];
  delete row.data.sourceUrl;delete row.data.sourceName;
  const w=mount(PriceLibraryPage,{props:{countryCode:'CN',catalog:c,catalogStatus:'READY',regionObjectId:region,initialSelection:{month:'2026-01',kind:'PROXY',dimensions:{},releaseId:row.release.releaseId}}});
- try{await flushPromises(); const line=w.get('[data-source-kind="PROXY"]');
- expect(line.text()).toContain('已审核的电价工作簿');expect(line.text()).toContain('未提供原文链接');
- expect(line.text()).not.toContain('review.xlsx');expect(line.find('button').exists()).toBe(false);}finally{w.unmount();}
+ try{await flushPromises();expect(w.get('[aria-label="代理购电价矩阵"]').text()).toContain('0.030100');expect(w.text()).not.toContain('来源');}finally{w.unmount();}
 });
 
 function catalog(): VerifiedLocalCatalog {
