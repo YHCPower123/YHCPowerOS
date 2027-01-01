@@ -161,8 +161,9 @@ for file in "$real"/*; do ln -s "$file" "$shim/"; done
 rm -f "$shim/git"
 cat > "$shim/git" <<EOF
 #!/bin/bash
+# 走 https 时，打包由 send-pack 再去叫，所以中间这一步也要留在这里，不能换回原来的 git
+[ "\$1" = pack-objects ] || GIT_EXEC_PATH=$shim exec "$real/git" "\$@"
 export GIT_EXEC_PATH=$real
-[ "\$1" = pack-objects ] || exec "$real/git" "\$@"
 set -euo pipefail
 shift
 options=()
