@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "module": "yhc_load.yhc_wind",
+  "methodVersion": "WIND_CURVE_HEIGHT_V1",
+  "files": [
+    {
+      "name": "__init__.py",
+      "sizeBytes": 68,
+      "sha256": "ddf5b3db76c12a3f8ec8b688607179f942a5952a5ca3f09f2944946412c188e8"
+    },
+    {
+      "name": "__main__.py",
+      "sizeBytes": 1682,
+      "sha256": "3867d128711c1e55141f90a6c71d75627edc2e8a9741a7ed9a321b00a41e5e7e"
+    },
+    {
+      "name": "contract.py",
+      "sizeBytes": 5907,
+      "sha256": "85f297818b3dec3cd6d8e8317b1b6367f5c7ca9239499b3ec34c7b1fc76bb0c5"
+    },
+    {
+      "name": "core.py",
+      "sizeBytes": 3879,
+      "sha256": "8b236add2147210a4e421e4a0dc8ebdc73b3c40e512cdb5d5618fabb1754d32b"
+    },
+    {
+      "name": "tiers.py",
+      "sizeBytes": 3231,
+      "sha256": "708d27b9c7a6a145e8767adb3c19059371116a98cf704782fd3db3ca217c134f"
+    }
+  ]
+}

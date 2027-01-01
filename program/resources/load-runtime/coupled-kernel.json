@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "module": "yhc_coupled_formal",
+  "abiVersion": 4,
+  "policy": {
+    "policy": "COUPLED_RESIDENT_FINITE_SPIKE_V4",
+    "guardPlaces": 12,
+    "implementationVersion": "V10_SELECTED_20261025"
+  },
+  "file": "coupled_kernel.dll",
+  "sizeBytes": 4417024,
+  "sha256": "e3ea876f8dd35a5fd120555f80c634855c024f2643af634af43563b2bff83cbe",
+  "sourceIdentity": "9b2ebc6327ef232061f8d4c49dffda4f7b27a0eade03d94375e81ae2dfefff1d"
+}
