@@ -23,7 +23,7 @@ export interface SiteDesign {
 import type {ProductPlacement} from '../application/productPlacement';
 export interface SiteEditor {
   placeProduct?(model: ProductPlacement): void;
-  loadDesign(input: { scope: string; design?: SiteDesign | null; fallbackDesign?: SiteDesign | undefined }): Promise<void>;
+  loadDesign(input: { scope: string; design?: SiteDesign | null; fallbackDesign?: SiteDesign | undefined; place?: { lat: number; lon: number } }): Promise<void>;
   getDesign(options?: { outputs?: boolean }): Promise<SiteDesign>;
   flushDraft?(): Promise<void>;
   setReferenceImage(file: File): Promise<void>;

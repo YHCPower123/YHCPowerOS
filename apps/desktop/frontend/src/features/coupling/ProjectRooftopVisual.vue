@@ -10,6 +10,8 @@ import WorkspacePanel from "./WorkspacePanel.vue";
 const RooftopVisualEntry = defineAsyncComponent(() => import("../tools/RooftopVisualEntry.vue"));
 const RooftopSceneView = defineAsyncComponent(() => import("../../../../../../packages/ui-components/src/rooftop/RooftopSceneView.vue"));
 const props = defineProps<{ projectId: string; projectName: string; accountId?: string | null | undefined;
+  /** Names of the province, city and county of the project. */
+  region?: readonly string[] | undefined;
   opening?: boolean; bundledSample?: boolean | undefined;
   accountEpoch?: number | undefined; referenceImage?: File | undefined; openRequest?: number | undefined;
   readProducts?: (() => Promise<{ products: RooftopProduct[]; selectedKey: string }>) | undefined }>();
@@ -199,7 +201,7 @@ async function showImage(item: GalleryImage) {
     </header>
     <img v-if="activeImage" :src="activeImage.url" :alt="activeImage.title" class="site-gallery-image"/>
   </dialog>
-  <RooftopVisualEntry v-if="editing" :project-id="projectId" :project-name="projectName" :account-id="accountId"
+  <RooftopVisualEntry v-if="editing" :project-id="projectId" :region="region" :project-name="projectName" :account-id="accountId"
     :account-epoch="accountEpoch" :legacy-image="site ? undefined : design?.source.image" :reference-image="referenceImage"
     :products="productSelection?.products" :selected-product-key="productSelection?.selectedKey"
     @saved="saved" @back="closeEditor" />

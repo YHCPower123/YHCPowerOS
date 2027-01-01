@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isWebEdition } from '../../application/webEdition';
 import { inject, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
+import { below, country, loadRegions } from "../../../../../../packages/ui-components/src/map/regions";
 import { readSiteDesignVersioned,saveSiteDesignIfCurrent, visualScope, type SiteDesign, type SiteEditor } from "../../infrastructure/projectVisuals";
 import {createSiteExitSave,acquireSiteExitLease,type ExitSaveSession} from '../../infrastructure/siteExitSave';
 import {hasVisualExitHost,registerVisualExitGuard} from '../../infrastructure/visualExitGuards';
@@ -46,6 +47,8 @@ const webEdition = isWebEdition();
 const props = defineProps<{
   projectName?: string | undefined;
   projectId?: string | undefined;
+  /** Names of the province, city and county of the project. */
+  region?: readonly string[] | undefined;
   inDialog?: boolean;
   accountId?: string | null | undefined;
   accountEpoch?: number | undefined;
@@ -173,6 +176,19 @@ function productModels() {
   };
 }
 
+/** The middle of the project's city, so that the editor can offer the real sun of the place. */
+async function centreOf(names: readonly string[] | undefined) {
+  if (!names?.length) return null;
+  await loadRegions();
+  let code = country, at: readonly [number, number] | undefined;
+  for (const name of names) {
+    const next = below(code).find(row => row.name === name || row.name.startsWith(name));
+    if (!next) break;
+    code = next.code; at = next.center ?? at;
+  }
+  return at ? { lon: at[0], lat: at[1] } : null;
+}
+
 async function load() {
   const host = frameWindow();
   const bridge = host?.yhcV62Editor;
@@ -187,7 +203,8 @@ async function load() {
     host.yhcModels3d = productModels();
     const release=await acquireSiteExitLease(scope);if(!active){release();return;}releaseEdit=release;
     const saved = await readSiteDesignVersioned(scope);
-    await bridge.loadDesign({ scope, fallbackDesign: saved.design });
+    const place = await centreOf(props.region).catch(() => null);
+    await bridge.loadDesign({ scope, fallbackDesign: saved.design, ...(place ? { place } : {}) });
     if (!active || frameWindow() !== host) return;
     editor = bridge;
     const epoch=props.accountEpoch;

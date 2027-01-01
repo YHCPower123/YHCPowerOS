@@ -48,13 +48,13 @@
       "tier": "LITE"
     },
     "site-building-profile.js": {
-      "sha256": "1c5f66fb9df3f5a535975b686ec07052ca0ec29bbde0262770e0f8ac8adb2d2a",
-      "byteLength": 6353,
+      "sha256": "d2869f9452bbf809fadfa135c4a613a13431a154e68a47566125647bd22bc13a",
+      "byteLength": 6453,
       "tier": "LITE"
     },
     "site-canvas-actions.js": {
-      "sha256": "1eeda6510eb0337184093227b060bc8e8d62edbcbb43aaa5c161061621155640",
-      "byteLength": 14986,
+      "sha256": "e662898df2e7918cab45e1c76d595003165924d1d31a1cf99026fc5d74c3c0af",
+      "byteLength": 20916,
       "tier": "LITE"
     },
     "site-canvas-ai-request.js": {
@@ -78,8 +78,8 @@
       "tier": "LITE"
     },
     "site-canvas-reference-panel.js": {
-      "sha256": "7c68237dbd911fafaf2010e154243ba51efd13f9e2fd2cbaeb926f9e40990db6",
-      "byteLength": 21834,
+      "sha256": "405219b43822e97ad9b338e5b8bfa581956f1b6c6d4a4cf22c296b976a6e9be1",
+      "byteLength": 21994,
       "tier": "LITE"
     },
     "site-canvas-reference.css": {
@@ -93,13 +93,13 @@
       "tier": "LITE"
     },
     "site-canvas-render-gallery.js": {
-      "sha256": "c0518bdbfe93d8b218ab0dea8a10098ce9ce96303622b19e86f65ebfab47a3ef",
-      "byteLength": 26385,
+      "sha256": "0679270e78c0f155a9887ea9e832b2e926d3bd9b95f89822dc09ccb5bc8d552d",
+      "byteLength": 26415,
       "tier": "LITE"
     },
     "site-canvas-shapes.js": {
-      "sha256": "9f30402b0ca379115574f6a1357716a28595bbf85b56981b02b2bb3605695714",
-      "byteLength": 9843,
+      "sha256": "f52f353d985134ccc8111d60b2a43188637fb7fe115790979fe07db444af5033",
+      "byteLength": 13156,
       "tier": "LITE"
     },
     "site-canvas-storage.js": {
@@ -108,8 +108,8 @@
       "tier": "LITE"
     },
     "site-canvas-viewport.js": {
-      "sha256": "4e69e65b1ead9129e7c74862d9b05e6e3c19b9774c6a260f5002bccf835c361a",
-      "byteLength": 37053,
+      "sha256": "ebf77a9dcdd8037895ec682b1996fc8dc79c42469c831860f39dec44f6cf0373",
+      "byteLength": 38140,
       "tier": "LITE"
     },
     "site-canvas-vision.js": {
@@ -118,18 +118,23 @@
       "tier": "LITE"
     },
     "site-canvas.css": {
-      "sha256": "39375711b6dd444ef03ce5c7128be1e9b43e87bea89dc67ee05d375ad99f4aa3",
-      "byteLength": 10587,
+      "sha256": "9c807f07b980f2a44906aaeff1334b81103c7b39c65d13eb28b384a7dade9470",
+      "byteLength": 12131,
       "tier": "LITE"
     },
     "site-canvas.html": {
-      "sha256": "58b66223074a0c33b028f4cccb468227d798d121c6bd86dc53f0f66d2a0ee0ac",
-      "byteLength": 25880,
+      "sha256": "e5eb94b7a284c637b40a2c4de66d97030b2466e238c079123b0e42a27864cc4a",
+      "byteLength": 32145,
       "tier": "LITE"
     },
     "site-canvas.js": {
-      "sha256": "08aa778dfe1a30e831dd4b8f13e09d36d4461947b21c54dcd90c6255a15c9fdd",
-      "byteLength": 98907,
+      "sha256": "f9a37ad88e10ccc1b8baf73ad8ce62ea5c408520fdb2ca21bc24e12a97d3980e",
+      "byteLength": 120247,
+      "tier": "LITE"
+    },
+    "site-checks.js": {
+      "sha256": "673ec5794846ac7411c7466ea97792b1f64305525b8a61d6703ff92e7ad66b86",
+      "byteLength": 5656,
       "tier": "LITE"
     },
     "site-cloud-transfer.js": {
@@ -152,14 +157,29 @@
       "byteLength": 4226,
       "tier": "LITE"
     },
+    "site-place.js": {
+      "sha256": "3f46449d5e00a399fb610870b74594258a193592c993b5442795312b7ca678b2",
+      "byteLength": 7729,
+      "tier": "LITE"
+    },
     "site-pv-rack-geometry.js": {
       "sha256": "38dac1d6218079b0c68e9e1d28735dbb2fd2c5d2dbd8ae4d822df587e2e33a98",
       "byteLength": 13159,
       "tier": "LITE"
     },
+    "site-survey.js": {
+      "sha256": "8eec9d808d165e52bddc45e7d0fa73d06e20bd2334354a6d8c9aea2b1ea7f41a",
+      "byteLength": 5207,
+      "tier": "LITE"
+    },
+    "site-usual-devices.js": {
+      "sha256": "2fa3c89f95462faa0b68720b186459a612438b4276e8eb7e7a7f4309f5197472",
+      "byteLength": 463,
+      "tier": "LITE"
+    },
     "site-workbench-core.js": {
-      "sha256": "fd32b97c8ccd539bcf477c70c1846f865fea6226abd679245f0fcf6b940ab0a6",
-      "byteLength": 40802,
+      "sha256": "03cd98cbf91c182a3403a36d67682c21f5a3b0b47ef7bdfc385e31cb4c0a466d",
+      "byteLength": 46949,
       "tier": "LITE"
     },
     "site-workbench-exchange.js": {
@@ -168,8 +188,8 @@
       "tier": "LITE"
     },
     "site-workbench-geometry.js": {
-      "sha256": "a4bdf4cce5207dad3113fc37d40ebb8c4ac923f211dd4d22c453fffb224757fe",
-      "byteLength": 41570,
+      "sha256": "014c9b12706f4dcd13f90fe9200f46361caf714aa4ab226fee93016496e6ea93",
+      "byteLength": 44537,
       "tier": "LITE"
     },
     "site-workbench-import.js": {

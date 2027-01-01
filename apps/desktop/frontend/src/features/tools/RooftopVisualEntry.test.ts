@@ -155,6 +155,15 @@ it.each([true,false])('keeps a conflicting or failed durable=%s draft without tr
   expect(persist).not.toHaveBeenCalled();expect(entry.emitted('back')).toHaveLength(1);expect(localStorage.getItem(key)).toBe(raw);
  }finally{entry.unmount();}
 });
+it('tells the editor where the project lies, as far as its region is known',async()=>{
+ const {entry,editor,load}=mountEditor();
+ try{
+  await entry.setProps({region:['浙江省','杭州市','余杭区']});await load();
+  await vi.waitFor(()=>expect(editor.yhcV62Editor.loadDesign).toHaveBeenLastCalledWith(expect.objectContaining({place:{lon:expect.closeTo(119.5,0),lat:expect.closeTo(30,0)}})));
+  await entry.setProps({region:['没有这个省']});await load();
+  await vi.waitFor(()=>expect(editor.yhcV62Editor.loadDesign).toHaveBeenLastCalledWith(expect.not.objectContaining({place:expect.anything()})));
+ }finally{entry.unmount();}
+});
 it('does not open shared canvas stores when another editor holds the write lease',async()=>{
  acquire.mockRejectedValueOnce(Error('VISUAL_EDIT_ALREADY_OPEN'));const {entry,editor,load}=mountEditor();
  try{await load();expect(editor.yhcV62Editor.loadDesign).not.toHaveBeenCalled();expect(entry.get('iframe').attributes()).toHaveProperty('inert');

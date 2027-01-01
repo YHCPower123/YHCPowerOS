@@ -20,6 +20,8 @@ const adapted = new Set([
   // The shared 3D library, lighting and the simplified editor changed these.
   // The common models of the library: buildings with a kind of their own, trees and roads.
   "site-building-profile.js", "site-canvas-vision.js",
+  // Length and width apart from each other.
+  "site-canvas-shapes.js",
   "site-canvas.css", "site-canvas-actions.js", "vendor/loaders/GLTFLoader.js", "source-asset-provenance.json", "site-pv-rack-geometry.js"
 ]);
 // Keep original V62 custody and separately pin the reviewed local adaptations.
@@ -30,15 +32,15 @@ const productSources = {
   ],
   "site-canvas.js": [
     "d91444b0f9c2b44de4918fa0382cfbab33366e3f8d36ec63c063f5e1d8a7ca49",
-    "08aa778dfe1a30e831dd4b8f13e09d36d4461947b21c54dcd90c6255a15c9fdd"
+    "f9a37ad88e10ccc1b8baf73ad8ce62ea5c408520fdb2ca21bc24e12a97d3980e"
   ],
   "site-workbench-core.js": [
     "503dd66d25d942982376eac05879ac8342b1d2f33cbd28b627076da92333b675",
-    "fd32b97c8ccd539bcf477c70c1846f865fea6226abd679245f0fcf6b940ab0a6"
+    "03cd98cbf91c182a3403a36d67682c21f5a3b0b47ef7bdfc385e31cb4c0a466d"
   ],
   "site-workbench-geometry.js": [
     "0cd3e40399bb4a284003f4172d57022bd58da72e9494c02d72867b6f1d1729b4",
-    "a4bdf4cce5207dad3113fc37d40ebb8c4ac923f211dd4d22c453fffb224757fe"
+    "014c9b12706f4dcd13f90fe9200f46361caf714aa4ab226fee93016496e6ea93"
   ]
 };
 const policy=JSON.parse(await readFile(join(publicRoot,'..','knowledge-member-tiers.json'),'utf8'));

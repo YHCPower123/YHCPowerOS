@@ -71,6 +71,7 @@ export function buildRenderSceneFacts({camera,scene,layout}){
  const frustum=new Frustum().setFromProjectionMatrix(projection),bounds=new Box3(),point=new Vector3();
  const buildings=[],buildingNumbers=new Map();
  for(const building of scene.buildings){
+  if(building.mount)continue;
   const roof=buildingRoof(building),points=siteBuildingFootprint(building);
   bounds.makeEmpty();
   for(const [x,z] of points){
