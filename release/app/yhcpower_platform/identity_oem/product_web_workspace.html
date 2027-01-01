@@ -1448,8 +1448,21 @@
     loadGeo(province.value, city.value);
   }
   // This month has no prices: goes to the latest one that has, or offers it to who chose this month.
-  async function latestPrices(area, ticket) {
+  async function latestPrices(area, ticket, resolveArea) {
     const place = JSON.stringify([province.value, city.value, area]);
+    if (pricesAt?.place !== place && !area) {
+      // A month without prices names no price area either: looks back for the latest month that does.
+      const day = new Date(thisMonth() + '-01T00:00:00Z');
+      let found = '';
+      for (let back = 0; back < 12 && !found; back++) {
+        const before = day.toISOString().slice(0, 7);
+        const answer = before === month.value ? null : await resolveArea('proxy-tariffs', before).catch(() => null);
+        if (ticket !== generation) return '';
+        if (answer?.status === 'RESOLVED' && answer.priceAreaObjectId) found = before;
+        day.setUTCMonth(day.getUTCMonth() - 1);
+      }
+      pricesAt = {place, month:found};
+    }
     if (pricesAt?.place !== place) {
       const found = await request(catalog + '/proxy-tariffs/current?' + new URLSearchParams({countryCode:country.value, scopeType:'GLOBAL',
         projection:'business-1', priceAreaObjectId:area, latestValidMonth:'true', priceComponent:'TOTAL_RETAIL_TOU', taxIncluded:'true'})).catch(() => null);
@@ -1590,15 +1603,23 @@
     try {
       const scope = {scopeType:'GLOBAL', ownerOemId:null};
       const geoRequest = {contractVersion:'2.0.0', ...input, cityObjectId:city.value || null, countyObjectId:null, priceAreaObjectId:null, scope};
-      const resolveArea = kind => request(catalog + '/geo-grid/resolve?' + new URLSearchParams({
+      const resolveArea = (kind, businessMonth = input.businessMonth) => request(catalog + '/geo-grid/resolve?' + new URLSearchParams({
         catalogType:kind, projection:'business-1'
-      }), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(geoRequest)});
+      }), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...geoRequest, businessMonth})});
       const [resolved, tariffArea] = await Promise.all([resolveArea('tou-plans'), resolveArea('proxy-tariffs')]);
       if (ticket !== generation) return;
       if ([resolved, tariffArea].some(value => value.status === 'AMBIGUOUS')) {
         return say('这里当月有多个电价区域，暂时无法确定用哪一个。');
       }
-      if ([resolved, tariffArea].every(value => value.status !== 'RESOLVED' || !value.priceAreaObjectId)) {
+      const open = value => value.status === 'RESOLVED' && Boolean(value.priceAreaObjectId);
+      const before = open(tariffArea) ? '' : await latestPrices('', ticket, resolveArea);
+      if (ticket !== generation) return;
+      if (before && !monthPicked) {
+        month.value = before;
+        return loadGeo(province.value, city.value);
+      }
+      if (!open(resolved) && !open(tariffArea)) {
+        if (before) return say('这里当月还没有电价数据。', '看 ' + monthText(before), () => showMonth(before));
         return say('这里当月还没有电价数据。', '看上个月', () => moveMonth(-1));
       }
       const lookup = {countryCode:input.countryCode, scopeType:'GLOBAL', projection:'business-1'};
@@ -1628,7 +1649,7 @@
       // Most business users are supplied at 10 kV, so that is shown until they choose.
       const usual = tariffItems.map(item => item.dimensions?.voltageLevel).find(value => /^(1\D+)?10(\D|$)/.test(value ?? ''));
       tariffChoice = nearestClass(remembered(classKey) || {voltageLevel:usual});
-      const latest = tariffItems.length || !tariffArea.priceAreaObjectId ? '' : await latestPrices(tariffArea.priceAreaObjectId, ticket);
+      const latest = tariffItems.length ? '' : open(tariffArea) ? await latestPrices(tariffArea.priceAreaObjectId, ticket) : before;
       if (ticket !== generation) return;
       if (latest && !monthPicked) {
         month.value = latest;
