@@ -1,0 +1,8 @@
+{
+  "source": "https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip",
+  "version": "3.13.16",
+  "architecture": "windows-x64",
+  "zipSha256": "97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297",
+  "executableSha256": "31fe10b4ed82a2f960af0ef9931f46a4b84ff286f8b6ffd9dee098cf4f10f17f",
+  "algorithmVersion": "5.0.0"
+}
