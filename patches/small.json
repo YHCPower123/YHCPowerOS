@@ -1,11 +1,4 @@
 {
  "format": 1,
- "patches": [
-  {
-   "sha256": "190e41a8bc6dd3253910dffaabe145db8f7b6d1f2669cdfb800ad4a331767aac",
-   "from": "cf5b6b3d804bbf418a1f0af73f232351ef089413cb212e4270489d80a3e42812",
-   "patch": "200407b2ea427981849a55538f167fe0e3df863f4e90c7a22399f438e1f8f43f",
-   "sizeBytes": 47047620
-  }
- ]
+ "patches": []
 }
