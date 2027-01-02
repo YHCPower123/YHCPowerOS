@@ -595,6 +595,8 @@ it('opens the original base-data dialog only for the current saved AI result wit
  const w=mount(ProjectWorkspace,{props:{...props,assistant:true,inputExport},global:{stubs:{CouplingWorkspace:child}}});
  try{
   await flushPromises();expect(w.vm.openAssistantInputExport('old')).toBe(false);
+  // The conversation has to know which models there are: a project with only one has nothing to choose for the others.
+  expect(w.vm.assistantState()?.modelCodes).toEqual(['PV','STORAGE']);
   expect(w.vm.openAssistantInputExport('v')).toBe(true);expect(openInputExport).toHaveBeenCalledOnce();
   status.busy=true;expect(w.vm.openAssistantInputExport('v')).toBe(false);
   expect(p.port.save).not.toHaveBeenCalled();expect(p.port.begin).not.toHaveBeenCalled();expect(inputExport.export).not.toHaveBeenCalled();

@@ -78,6 +78,8 @@ export const adminMenu: readonly MenuGroup[] = [
       title: '资料识别规则', help: ['从用户上传的负荷表和电费单里读取哪些内容，以及单位怎么换算。', draftFirst] },
     { key: 'ai-rules', role: 'CONTENT', icon: 'message', text: 'AI 回答的角色、语气和参考范围', section: '方案、识别与 AI',
       title: 'AI 问答规则', help: ['AI 回答问题时的角色、语气和参考范围。', draftFirst] },
+    { key: 'ai-flows', role: 'CONTENT', icon: 'table', text: 'AI 按什么步骤把一件事办完', section: '方案、识别与 AI',
+      title: 'AI 办事流程', help: ['用户说出一句话，AI 就按这里的步骤一步步办完。只在新版 AI 对话里使用。', draftFirst] },
   ] },
   { key: 'products', title: '产品管理', icon: 'product', pages: [
     { key: 'products', role: 'PRODUCTS', icon: 'product', text: '组件、逆变器、储能、风机等的参数和价格', tools: ['rooftop-visual'],

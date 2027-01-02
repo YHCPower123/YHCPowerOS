@@ -65,6 +65,7 @@ def test_spreading_a_draft_over_months_is_not_publishing():
 
 def test_the_log_names_the_change_in_plain_words():
     assert change('PUT', A + 'load-policy/draft')[:2] == ('排班与负荷', '保存草稿')
+    assert change('PUT', A + 'system/assistant-flows/ASSISTANT_FLOWS')[:2] == ('AI 办事流程', '保存草稿')
     assert change('POST', A + 'catalog/proxy-tariffs/month-range/drafts/g1/publish')[:2] == ('代理购电价', '发布')
     assert change('DELETE', A + 'catalog/tou-plans/month-range/drafts/g1')[:2] == ('分时时段', '撤回草稿')
     assert change('PUT', A + 'system/payment')[:2] == ('套餐与收费', '修改')

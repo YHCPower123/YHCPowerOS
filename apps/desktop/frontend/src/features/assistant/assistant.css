@@ -41,6 +41,11 @@
 
 .as-answer { margin: 0 0 22px var(--margin); }
 .as-answer > * { margin: 0 0 14px; }
+.as-flow { flex: none; display: flex; align-items: baseline; gap: 6px 20px; padding: 7px 28px; border-bottom: 1px solid var(--as-line); font-size: var(--desktop-font-caption, 12px); color: var(--as-muted); }
+.as-flow strong { flex: none; color: var(--as-ink); } .as-flow ol { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; } .as-flow p { flex: none; margin: 0; }
+.as-flow b { margin-right: 5px; font-weight: 400; font-variant-numeric: tabular-nums; } .as-flow li.done { color: var(--as-ink); } .as-flow li.now { color: var(--as-blue); font-weight: 600; } .as-flow li.skipped { opacity: .65; }
+.as-page .as-flow button { flex: none; padding: 0; border: 0; color: var(--as-blue); background: none; } .as-flow .as-flow-short { display: none; }
+.as-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .as-steps { color: var(--as-muted); font-size: var(--desktop-font-caption, 12px); }
 .as-page .as-steps .as-fold { display: inline-flex; gap: 10px; color: var(--as-muted); }
 .as-fold i { color: var(--as-blue); font-style: normal; }
@@ -160,6 +165,7 @@
   .as-page[data-look=BOARD] .as-shown { display: flex; flex-wrap: wrap; gap: 2px 12px; width: 100%; padding: 7px 10px; border: 1px solid var(--as-line); border-radius: 4px; text-align: left; color: var(--as-ink); background: #fff; margin-bottom: 14px; } .as-shown span { margin-left: auto; color: var(--as-blue); } .as-page .as-shown[aria-pressed=true] { background: #f6f9fb; } .as-shown[aria-pressed=true] span { color: var(--as-muted); }
 }
 @container as-page (max-width: 860px) {
+  .as-flow { flex-wrap: wrap; padding: 7px 16px; } .as-flow ol { display: none; } .as-flow .as-flow-short { display: block; flex: 1 1 100%; order: 3; color: var(--as-ink); } .as-flow p[role=status] { flex: 1; }
   .as-board { display: none; } .as-page[data-look=BOARD] .as-facts { display: flex; }
 }
 @container as-page (max-width: 620px) {

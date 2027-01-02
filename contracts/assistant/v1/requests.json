@@ -1,5 +1,5 @@
 {
-  "说明": "50 句示例请求，用来比较不同模型能不能选对功能、填对资料。都是虚构内容。action 为 null 表示应该直接回答或先追问；contains 表示文字里要有这些字；absent 表示用户没说过，不能自己填；program 是模型这样做时程序会自己改正的情况（none 表示只说话没有办）。",
+  "说明": "52 句示例请求，用来比较不同模型能不能选对功能、填对资料。都是虚构内容。action 为 null 表示应该直接回答或先追问；contains 表示文字里要有这些字；absent 表示用户没说过，不能自己填；program 是模型这样做时程序会自己改正的情况（none 表示只说话没有办）。",
   "project": { "名称": "一号厂房屋顶光伏", "编号": "P-SAMPLE-1", "地址": "广东省东莞市示例镇 8 号", "已开通阶段": ["运维能碳"],
     "已保存的测算结果": "要用功能查看",
     "新测算的草稿": {
@@ -55,6 +55,8 @@
     { "say": "把一号厂房的方案找出来，我要导出 PPT", "action": ["proposal_read"], "contains": { "project": "一号厂房" } },
     { "say": "根据测算结果出一份方案", "in": "project", "action": ["proposal_make"] },
     { "say": "测算做完了，帮我生成方案书", "in": "project", "action": ["proposal_make"] },
-    { "say": "第几年能把投资全部收回来", "in": "project", "action": ["calculation_read"] }
+    { "say": "第几年能把投资全部收回来", "in": "project", "action": ["calculation_read"] },
+    { "say": "光伏改成 800 千瓦，重新算一次", "in": "project", "draft": "填好", "action": ["calculation_run"], "args": { "pvKw": 800 }, "absent": ["storageKwh"] },
+    { "say": "电费单已经识别过了，把尾号 1234 那块电表用到测算里", "in": "project", "action": ["bill_use"], "contains": { "meter": "1234" } }
   ]
 }

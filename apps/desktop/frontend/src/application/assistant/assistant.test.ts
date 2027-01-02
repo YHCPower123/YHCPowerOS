@@ -89,7 +89,7 @@ describe('a turn', () => {
   });
   it('shows the card of a plain order itself, and passes on why it cannot be done', async () => {
     const talk = { text: '请你核对确认卡片。', calls: [] }, reading = { metrics: [['总投资', '412.50 万元']] as const, models: ['光伏'], outdated: false };
-    const calculations = (read: () => Promise<typeof reading | null>) => ({ list: () => [{ id: 'c1', name: '一号测算', savedAt: null }], read, create: async () => 'c1' });
+    const calculations = (read: () => Promise<typeof reading | null>) => ({ list: () => [{ id: 'c1', name: '一号测算', savedAt: null }], read, create: async () => 'c1', prepare: async () => ({ rows: [] }), run: async () => {} });
     const t = desk([talk], { powers: { calculations: calculations(async () => reading), linked: () => 'c1' } });
     await t.desk.start(); await t.desk.ofProject('one', '一号厂房'); await t.desk.select('p:one'); await t.desk.send('给我生成一份方案书');
     expect(t.last().steps).toMatchObject([{ action: 'proposal_make', state: 'WAITING' }]);
@@ -200,10 +200,9 @@ describe('a turn', () => {
     expect(t.last().steps[0]).toMatchObject({ state: 'DONE', undoable: true, cards: [{ type: 'DRAFT', status: '可以测算' }] });
     await t.desk.send('开始测算');
     await t.desk.confirm(t.last().steps[0]!.id);
-    expect(t.powers.calculations.create).toHaveBeenCalledWith({ models: ['PV', 'STORAGE'], locationText: '东莞', annualKwh: '1800000', name: '一号厂房' });
+    expect(t.powers.calculations.create).toHaveBeenCalledWith({ models: ['PV', 'STORAGE'], locationText: '东莞', annualKwh: '1800000', name: '一号厂房', intakeOperationId: expect.any(String) });
     expect(t.links.get('p:one')).toBe('c9');
-    await t.desk.send('再测算一次');
-    expect(t.last().steps[0]).toMatchObject({ state: 'FAILED' });
+    expect(t.drafts.get('p:one')).toMatchObject({ made: 'c9', annualKwh: '1800000' });
     const u = desk([call('calculation_fill', { place: '东莞' })]);
     await u.desk.start(); await u.desk.send('在东莞');
     await u.desk.undo(u.last().steps[0]!.id);

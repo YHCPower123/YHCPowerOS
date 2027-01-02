@@ -84,7 +84,7 @@ pub fn stop_assistant(request_id: String) {
 /// What may be asked this way: a step, a look for habits, and a single question to the library.
 fn valid_request(body: &Value) -> bool {
     body.to_string().len() <= MAX_REQUEST && match body.get("task").and_then(Value::as_str) {
-        Some("ASSISTANT_STEP" | "ASSISTANT_MEMORY") => true,
+        Some("ASSISTANT_STEP" | "ASSISTANT_MEMORY" | "ASSISTANT_FLOWS") => true,
         Some(_) => false,
         None => body.as_object().is_some_and(|row| row.keys().all(|key| matches!(key.as_str(), "message" | "history" | "answerDetail"))
             && body["message"].as_str().is_some_and(|text| !text.trim().is_empty() && text.chars().count() <= 2000)
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn only_the_known_requests_go_out_and_a_stop_is_never_lost() {
-        assert!(valid_request(&json!({"task":"ASSISTANT_STEP"})) && valid_request(&json!({"message":"电价？","history":[]})));
+        assert!(valid_request(&json!({"task":"ASSISTANT_STEP"})) && valid_request(&json!({"task":"ASSISTANT_FLOWS","country":"CN"})) && valid_request(&json!({"message":"电价？","history":[]})));
         for bad in [json!({"task":"PROPOSAL_COPY"}), json!({"message":""}), json!({"message":"x","history":[1]}), json!({"message":"x","knowledge":1}), json!(null)] { assert!(!valid_request(&bad), "{bad}"); }
         stop_assistant("gone".into());
         assert_eq!(tauri::async_runtime::block_on(unless_stopped("gone", std::future::pending::<()>())).unwrap_err(), "AI_STOPPED");

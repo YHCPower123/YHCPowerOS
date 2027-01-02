@@ -70,6 +70,7 @@ import AssistantMemory from './features/assistant/AssistantMemory.vue';
 import AssistantPage from './features/assistant/AssistantPage.vue';
 import ConversationList from './features/assistant/ConversationList.vue';
 import { useAssistant } from './features/assistant/useAssistant';
+import { useCalculationHost, type CalculationPage } from './features/assistant/useCalculationHost';
 import { ActionFault, type Target } from './application/assistant/registry';
 import { mainId } from './application/assistant/desk';
 import type { KnowledgeCategory } from '../../../../packages/domain/src/platformKnowledge';
@@ -610,6 +611,11 @@ const projects = ref<Array<LocalProject & { displayName?: string }>>([]);
 const assistantOffered = ref(false), assistantOld = ref(false), assistantDraft = ref('');
 const assistantCalculations = computed(() => projects.value.filter(project => project.workspaceKind === 'COUPLED' && !project.bundledSample && !project.desktopOnly)
   .map(project => ({ id: project.projectId, name: project.displayName || '未命名项目', savedAt: project.savedAt ?? null })));
+const calculationPage = ref<InstanceType<typeof ProjectWorkspace> | null>(null);
+const calculationHost = useCalculationHost({ project: id => projects.value.find(row => row.projectId === id), saved: () => refreshProjects(), epoch: () => productAccountState.value.epoch,
+  shown: id => activeProject.value?.projectId === id && !!projectWorkspace.value });
+watch(calculationPage, page => { calculationHost.page.value = page as unknown as CalculationPage | null; });
+const calculationJob = calculationHost.job;
 const assistant = useAssistant({
   epoch: computed(() => assistantOffered.value && productAccountState.value.connected ? productAccountState.value.epoch : null),
   access: accountAccess, calculations: assistantCalculations,
@@ -618,10 +624,12 @@ const assistant = useAssistant({
     return connected?(method,tail='',body)=>invokeDesktopCommand('account_projects',{accountEpoch:epoch,method,tail,body:body??null}):null;
   }),
   async createCalculation(seed) {
-    const created = await createProject('SINGLE_ENTERPRISE', { ...seed, temporaryName: false });
+    // Made behind the conversation: with the last argument the project is not opened.
+    const epoch = productAccountState.value.epoch, created = await createProject('SINGLE_ENTERPRISE', { ...seed, temporaryName: false }, undefined, undefined, undefined, () => productAccountState.value.epoch === epoch);
     if (!created) throw new ActionFault(projectMessage.value || '测算项目暂未创建，请重试。');
     return created.projectId;
   },
+  prepareCalculation: (...args) => calculationHost.prepare(...args), runCalculation: (...args) => calculationHost.run(...args), country: () => edition.defaultCountry,
 });
 const assistantShown = computed(() => !!assistant.desk.value && !assistantOld.value && (screen.value === 'start' || screen.value === 'ai-chat'));
 async function openAssistantTarget(target: Target) {
@@ -3506,6 +3514,7 @@ function workspacePorts(project=false,background?:{country:string;runToken:()=>R
 const couplingWorkspacePorts=computed(()=>workspacePorts());
 const projectWorkspacePorts=computed(()=>workspacePorts(true));
 const dailyStoragePorts=computed(()=>workspacePorts(true,{country:edition.defaultCountry,runToken:()=>dailyStorageWorkspace.value?.runToken()??null}));
+const calculationPorts=computed(()=>workspacePorts(true,{country:edition.defaultCountry,runToken:()=>calculationPage.value?.runToken()??null}));
 const formalMeterPort=nativeDraft?createMeterLoadPort():null;
 function toolProductWorkflow(country:string){return hosted?new ProductWorkflow(createProductPort(invokeDesktopCommand,country)):null;}
 function toolSceneWorkflow(country:string){return hosted?new SceneWorkflow(createScenePort(invokeDesktopCommand,country)):null;}
@@ -4451,6 +4460,8 @@ function openSidebarProject(projectId: string) {
 async function openProject(projectId: string, target: ScreenId = "basic-info", proposalEntry:ProposalEntry|null = null,navigationValid:()=>boolean=()=>true) {
   if(!navigationValid())return;
   if(dailyStorageActive.value&&dailyStorageJob.value?.project?.projectId===projectId)return;
+  // The page of the user comes first; what runs behind the conversation is saved and let go.
+  if(calculationHost.owns(projectId))await calculationHost.close();
   if (directoryPageBusy.value || !mayOpenProject(projectId)) return;
   const openingStartedAt=Date.now();
   const keepProjectAi = projectAccessReady.value && (screen.value === "project-ai" || target === "project-ai") && !proposalEntry;
@@ -4828,6 +4839,13 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       :assistant-intake="dailyStorageJob.seed??null" assistant background-assistant :proposal-account-id="productAccountState.user?.userId??null"
       :ports="dailyStoragePorts" :countries="priceCountries" :parameter-revision="coupledParameterRevision"
       :context-key="'daily-storage:'+dailyStorageJob.epoch" />
+  </div>
+  <div v-if="calculationJob && calculationJob.epoch===productAccountState.epoch" hidden aria-hidden="true">
+    <ProjectWorkspace ref="calculationPage" :key="'assistant:'+calculationJob.project.projectId+':'+calculationJob.epoch"
+      :project-id="calculationJob.project.projectId" :created-at="calculationJob.project.createdAt ?? ''"
+      :assistant-intake="{ confirmSettingsInChat: true }" assistant :proposal-account-id="productAccountState.user?.userId??null"
+      :ports="calculationPorts" :countries="priceCountries" :parameter-revision="coupledParameterRevision"
+      :context-key="'assistant:'+calculationJob.epoch" />
   </div>
   <UpdateNoticeDialog v-if="showUpdateNotice" :product-name="desktopBrandName" :software="softwareUpdate"
     :update-inside="updateSoftwareInside" :signed-in="Boolean(canUpdateCatalog)" @sign-in="openWechatSignIn" @settled="updateNoticeSettled = true" @install="installSoftware" />

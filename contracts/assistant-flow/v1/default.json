@@ -1,0 +1,19 @@
+{
+  "flows": [
+    {
+      "key": "calculation_proposal",
+      "name": "项目测算和方案",
+      "enabled": true,
+      "begins": ["做测算", "做个测算", "测算一下", "要测算", "帮我测算", "算一算", "做方案", "做个方案", "做一份方案", "出一份方案", "继续测算"],
+      "steps": [
+        { "action": "bill_read", "title": "识别电费单和负荷表", "ask": "" },
+        { "action": "bill_use", "title": "采用识别结果", "ask": "读到了几块电表，请说明用哪一块，写电表尾号就可以。" },
+        { "action": "calculation_fill", "title": "补齐测算资料", "ask": "测算还缺下面的资料，直接在对话里告诉我就可以。" },
+        { "action": "calculation_start", "title": "建立项目和测算", "ask": "" },
+        { "action": "calculation_run", "title": "核对容量并测算", "ask": "" },
+        { "action": "calculation_read", "title": "解释结果", "ask": "先用一句话说按现在的资料算出来是什么结果，再用三四行说投资、收益率、回收期和结果主要受什么影响。其他数字卡片上已经有，不要重复。不要和没有给出的水平比较，不要保证收益。最后说可以改什么再算一次，只能从这几样里说：光伏或储能的容量、年用电量、变压器容量、加上或去掉光伏或储能；投资单价、消纳率和算法不能在对话里改，不要建议。" },
+        { "action": "proposal_make", "title": "生成方案", "ask": "" }
+      ]
+    }
+  ]
+}

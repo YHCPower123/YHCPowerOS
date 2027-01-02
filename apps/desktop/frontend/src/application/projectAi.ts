@@ -83,6 +83,7 @@ export interface ProjectAiState {
   projectType: string;
   regions: readonly string[];
   models: string[];
+  modelCodes?: readonly ModelCode[];
   transformerKva: string | null;
   transformerEstimated?: boolean;
   /** How this project class names its supply capacity; a transformer when absent. */

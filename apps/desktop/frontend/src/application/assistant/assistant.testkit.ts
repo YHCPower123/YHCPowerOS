@@ -13,8 +13,8 @@ export const due = { id: 'd1', project: 'one', kind: 'FILING' as const, title: '
 export function powersFor(store: DocumentStore, more: Partial<Powers> = {}) {
   const all = { team: null, stages: [], projects: [row('one', '一号厂房'), row('two', '二号厂房')], dues: [due] } as ProjectRecords;
   const port = vi.fn(async (method: string, _tail?: string, body?: Record<string, unknown>) => { if (method === 'POST') all.projects = [...all.projects, row('new', String(body!.name), { pvKw: body!.pvKw })]; return structuredClone(all); });
-  const drafts = new Map<string, any>(), links = new Map<string, string>();
-  const powers: Powers = { records: () => port as any, calculations: { list: () => [{ id: 'c1', name: '一号厂房', savedAt: null }], create: vi.fn(async () => 'c9'),
+  const drafts = new Map<string, any>(), readings = new Map<string, any>(), links = new Map<string, string>();
+  const powers: Powers = { records: () => port as any, calculations: { list: () => [{ id: 'c1', name: '一号厂房', savedAt: null }], create: vi.fn(async () => 'c9'), prepare: vi.fn(async () => ({ rows: [['光伏容量', '1,200 kW（推荐）'] as const] })), run: vi.fn(async () => {}),
     read: async () => ({ metrics: [['总投资', '320.00 万元'], ['全投资动态收益率', '11.2%'], ['置信出力', '未计算']], models: ['光伏'], outdated: false }) },
     proposals: { list: async () => [proposal], make: vi.fn(async () => proposal) },
     sites: async () => [{ id: 's1', name: '一号厂区', record: 'one', state: '正在采集', good: true, devices: [{ name: '进线总表', state: '接收中', tone: 'GOOD', at: '2027-01-02T03:59:50.000Z', values: [['电网购电', '820.5 kW'], ['光伏发电', '356.2 kW']] }, { name: '2 号逆变器', state: '等待读数', at: null, values: [] }] }],
@@ -22,6 +22,7 @@ export function powersFor(store: DocumentStore, more: Partial<Powers> = {}) {
     linked: id => links.get(id), link: async (id, to) => { links.set(id, to); }, knowledge: async () => ({ kind: 'KNOWLEDGE', text: '知识库资料\n\n温度升高时发电会减少 10% 左右。', citations: [{ articleId: 'A', title: '温度和发电', version: 1, excerptId: 'e', section: '影响', sourceVersion: null, text: '', sources: [] }] }),
     bills: async () => ({ pdfFiles: 1, duplicates: 0, unreadablePdfs: 0, usage: {} as any, meters: [{ key: 'k', number: '1234', suffix: '1234', months: [{ month: '2026-11', totalKwh: '1000.5' }, { month: '2026-12', totalKwh: '2000' }] } as any] }),
     memories: new Memories(store), opened: async record => `p:${record.id}`, titleOf: () => '一号厂房', draft: async id => drafts.get(id), keepDraft: async (id, seed) => { drafts.set(id, seed); },
+    reading: async id => readings.get(id), keepReading: async (id, reading) => { readings.set(id, reading); },
     region: async () => ({ code: '441900', name: '广东省东莞市' }), ...more };
-  return { powers, port, drafts, links };
+  return { powers, port, drafts, links, readings };
 }

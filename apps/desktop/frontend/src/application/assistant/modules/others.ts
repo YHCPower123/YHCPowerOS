@@ -1,7 +1,9 @@
 import { economicSum } from '../../economicDecimal';
 import { reviewText } from '../../billOnline';
+import { materialRows, readingOf, type Draft, type Reading } from '../material';
 import type { Powers } from '../powers';
-import { ActionFault, fact, type Action, type ActionModule, type Card } from '../registry';
+import { ActionFault, fact, type Action, type ActionModule, type Card, type Standing } from '../registry';
+import { draftCard, missingFor, rowsOf } from './calculation';
 import { isTeamArticle } from '../../../infrastructure/teamLibrary';
 import { standsAlone } from '../given';
 import { affectsCalculation, unfit, type Memory } from '../memory';
@@ -33,13 +35,21 @@ export function billModule(powers: Powers): ActionModule {
     id: 'bill_read', module: 'bills', title: '识别电费单', doing: '正在识别电费单', impact: 'READ', where: ['DESKTOP', 'BROWSER'], needs: 'data-recognition', cost: '按用量计算源力点', card: 'BILL',
     when: '用户添加了电费单文件，要读出用电量时用。file 填附件的编号，一次一份', covers: ['recognize_desktop_ai_bill'], input: { type: 'object', required: ['file'], properties: { file: { type: 'string', description: '附件编号', minLength: 1, maxLength: 64 } } },
     output: { type: 'object', properties: { 电表: { type: 'array' } } }, careful: needsClick,
+    async standing(ground): Promise<Standing> {
+      const known = (await powers.reading(ground.conversation))?.files ?? [], next = ground.files.find(row => !known.includes(row.id));
+      return next ? { state: 'READY', input: { file: next.id } } : { state: 'SKIP' };
+    },
     async review({ file }, ground) { return { title: '识别电费单', button: '确认识别', cost: '按用量计算源力点', changes: [{ label: '文件', to: ground.files.find(row => row.id === file)?.name ?? '没有找到文件' }] }; },
     async run({ file }, ground) {
       const given = ground.files.find(row => row.id === file);
       if (!given?.file) throw new ActionFault('没有找到这份文件，请重新添加后再发送。');
       const review = await powers.bills(given, ground.tell);
       if (review.interrupted && !review.meters.length) throw new ActionFault(review.interrupted);
-      const doubts = [...(review.needsReview ?? []).map(reviewText), ...review.meters.flatMap(meter => meter.months.flatMap(row => (row.checks ?? []).map(text => `${row.month}：${text}`)))];
+      // Kept on this computer, so that it can be taken into a calculation without reading it again.
+      const before = await powers.reading(ground.conversation), now = readingOf(given.name, review), numbers = new Set(now.materials.map(row => row.number));
+      await powers.keepReading(ground.conversation, { ...now, files: [...before?.files ?? [], file], materials: [...(before?.materials ?? []).filter(row => !numbers.has(row.number)), ...now.materials] });
+      const doubts = [...(now.note ? [now.note] : []), ...(review.needsReview ?? []).map(reviewText), ...review.meters.flatMap(meter => meter.months.flatMap(row => (row.checks ?? []).map(text => `${row.month}：${text}`)))];
+      if (!review.meters.length && now.materials[0]) return { data: { 文件: given.name, 读到: Object.fromEntries(materialRows(now.materials[0])) }, cards: [{ type: 'BILL', title: `电表尾号 ${now.materials[0].suffix}`, status: '全年负荷', tone: 'GOOD', rows: materialRows(now.materials[0]), source: given.name }] };
       if (!review.meters.length) return { data: { 结果: '没有读到可以用的电量', 要核对: doubts }, cards: [{ type: 'BILL', title: given.name, status: '没有读到电量', tone: 'WARN', note: doubts[0] ?? '请换一份清楚、完整的文件。' }] };
       return { data: { 文件: given.name, 电表: review.meters.map((meter, i) => { const source = `${given.name}，电表 ${meter.suffix || i + 1}`; return { 电表: meter.suffix ? `尾号 ${meter.suffix}` : `第 ${i + 1} 块`, 月数: fact('账单月数', `${meter.months.length} 个月`, source),
         合计用电: fact('合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text()), source), 各月: meter.months.map(row => ({ 月份: row.month, 用电: fact(`${row.month} 用电量`, kwh(row.totalKwh), source) })) }; }), 要核对: doubts.slice(0, 10) },
@@ -48,7 +58,29 @@ export function billModule(powers: Powers): ActionModule {
         ...(doubts.length ? { note: doubts.slice(0, 3).join('\n') } : {}), source: given.name })) };
     },
   };
-  return { module: 'bills', title: '电费单识别', actions: [read], notForAi: { inspect_desktop_bill_archives: '是同一项识别在本机上的做法，由识别电费单自动选用' } };
+  const use: Action<{ meter?: string }> = {
+    id: 'bill_use', module: 'bills', title: '采用识别结果', doing: '正在采用识别结果', impact: 'DRAFT', where: ['DESKTOP', 'BROWSER'], needs: 'project-workspace', cost: null, card: 'DRAFT',
+    when: '电费单或负荷表已经识别，要用到测算里时用。有几块电表时，meter 填用户说的电表尾号；用户没说就先问', covers: [], input: { type: 'object', properties: { meter: { type: 'string', description: '电表尾号或编号', minLength: 2, maxLength: 40 } } }, output: { type: 'object', properties: { 还缺: { type: 'array' } } },
+    async standing(ground): Promise<Standing> {
+      const rows = (await powers.reading(ground.conversation))?.materials ?? [];
+      return !rows.length ? { state: 'SKIP' } : rows.length === 1 ? { state: 'READY' } : { state: 'ASK', missing: rows.slice(0, 20).map(row => materialRows(row).map(([, text]) => text).join('，')) };
+    },
+    async run(input, ground) {
+      const reading = await powers.reading(ground.conversation), rows = reading?.materials ?? [], asked = input.meter?.replace(/\D/gu, '') ?? '';
+      if (!rows.length) throw new ActionFault(reading?.note ?? '还没有识别过可以用的电费单或负荷表。');
+      const fit = asked ? rows.filter(row => row.number.endsWith(asked) || row.suffix === asked) : rows;
+      if (fit.length !== 1) throw new ActionFault(fit.length ? `读到了 ${fit.length} 块电表，请说明用哪一块：${fit.slice(0, 20).map(row => `尾号 ${row.suffix}`).join('、')}。` : `没有读到尾号 ${asked} 的电表。`);
+      if (rows.length > 1 && !ground.said.some(text => text.includes(asked))) throw new ActionFault('有几块电表，用户还没有说用哪一块。请先问清楚。');
+      const material = fit[0]!, before = await powers.draft(ground.conversation), known = before?.locationText || !material.place ? null : await powers.region(material.place);
+      const { annualKwh: _year, monthlyKwh: _month, made, filled, operation, ...rest } = before ?? {};
+      const seed: Draft = { ...rest, ...(made && !filled ? { made, ...(operation ? { operation } : {}) } : {}), material, businessMonth: material.businessMonth, ...(known ? { locationText: material.place! } : {}) };
+      await powers.keepDraft(ground.conversation, seed);
+      await powers.keepReading(ground.conversation, undefined);
+      return { cards: [draftCard(seed)], data: { 已填写: Object.fromEntries(rowsOf(seed)), 还缺: missingFor(seed) }, before: { draft: before, reading } };
+    },
+    async undo(_input, outcome, ground) { const old = outcome.before as { draft?: Draft; reading?: Reading }; await powers.keepDraft(ground.conversation, old.draft); await powers.keepReading(ground.conversation, old.reading); },
+  };
+  return { module: 'bills', title: '电费单识别', actions: [read, use], notForAi: { inspect_desktop_bill_archives: '是同一项识别在本机上的做法，由识别电费单自动选用' } };
 }
 
 /** Money is only ever moved by the person, on the page for it. */

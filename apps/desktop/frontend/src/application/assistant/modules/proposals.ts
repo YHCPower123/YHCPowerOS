@@ -1,5 +1,5 @@
 import type { Powers, ProposalReading } from '../powers';
-import { ActionFault, fact, type Action, type ActionModule, type Card } from '../registry';
+import { ActionFault, fact, type Action, type ActionModule, type Card, type Standing } from '../registry';
 import { calculationOf } from './calculation';
 
 const project = { type: 'string', description: '项目名称或编号；在项目对话里说的是当前项目时不填', maxLength: 60 } as const;
@@ -14,7 +14,7 @@ export function proposalModule(powers: Powers): ActionModule {
   const which = calculationOf(powers), newest = (rows: readonly ProposalReading[]) => [...rows].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   const told = (name: string, rows: readonly ProposalReading[]) => ({ 测算项目: name, 方案: rows.slice(0, 8).map(row => ({ 名称: row.title, 收益算法: row.basis, 内容: row.figures.map(([label, text]) => fact(label, text, `${name}，${row.title}`)) })) });
   const read: Action<{ project?: string }> = {
-    id: 'proposal_read', module: 'proposals', title: '查看方案', doing: '正在查看保存的方案', impact: 'READ', where: ['DESKTOP', 'BROWSER'], needs: 'project-workspace', cost: null, card: 'PROPOSAL',
+    id: 'proposal_read', module: 'proposals', title: '查看方案', doing: '正在查看保存的方案', impact: 'READ', where: ['DESKTOP'], needs: 'project-workspace', cost: null, card: 'PROPOSAL',
     when: '用户问有没有方案、方案里写了什么、要打开或导出方案时用。导出文件在方案页面进行', covers: ['list_project_proposals', 'read_project_proposal'], input: { type: 'object', properties: { project } }, output: { type: 'object', properties: { 方案: { type: 'array' } } },
     async run(input, ground) {
       const file = await which(input.project, ground), rows = newest(await powers.proposals.list(file.id));
@@ -23,9 +23,14 @@ export function proposalModule(powers: Powers): ActionModule {
     },
   };
   const make: Action<{ project?: string }> = {
-    id: 'proposal_make', module: 'proposals', title: '生成方案', doing: '正在生成方案', impact: 'CONFIRM', where: ['DESKTOP', 'BROWSER'], needs: 'project-workspace', cost: null, card: 'PROPOSAL',
+    id: 'proposal_make', module: 'proposals', title: '生成方案', doing: '正在生成方案', impact: 'CONFIRM', where: ['DESKTOP'], needs: 'project-workspace', cost: null, card: 'PROPOSAL',
     when: '用户要出方案、生成方案书时直接用，不用先读测算结果；没有结果时程序会说明', covers: ['adopt_project_proposal'],
     order: { words: /(?:生成|出|写|做)(?:一?[份个]|[^，。？?]{0,6})方案/u, not: /怎么|如何|怎样|什么|哪些|吗|没有|测算|设计|预算/u }, input: { type: 'object', properties: { project } }, output: { type: 'object', properties: { 方案: { type: 'array' } } },
+    async standing(ground): Promise<Standing> {
+      const id = powers.linked(ground.conversation), draft = await powers.draft(ground.conversation), reading = id && !(draft && draft.made !== id) ? await powers.calculations.read(id) : null;
+      if (!reading || reading.outdated) return { state: 'SKIP' };
+      return (await powers.proposals.list(id!)).some(row => row.version && row.version === reading.version) ? { state: 'DONE' } : { state: 'READY' };
+    },
     async review(input, ground) {
       const file = await which(input.project, ground), reading = await powers.calculations.read(file.id);
       if (!reading) throw new ActionFault('这个项目还没有测算结果。请先打开测算，核对容量后开始测算。');

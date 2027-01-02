@@ -13,7 +13,7 @@ import { plantReading } from './localDevices';
 
 /** One example for every action. A new action without one does not pass: its card has to be seen in both looks. */
 const inputs: Record<string, object> = {
-  project_list: { words: '厂房' }, project_read: {}, project_create: { name: '三号厂房', kind: 'CI', stage: 'PLAN' }, calculation_read: { project: '一号厂房' }, calculation_fill: { place: '东莞市' }, calculation_start: {},
+  project_list: { words: '厂房' }, project_read: {}, project_create: { name: '三号厂房', kind: 'CI', stage: 'PLAN' }, calculation_read: { project: '一号厂房' }, calculation_fill: { place: '东莞市' }, calculation_start: {}, calculation_run: {}, bill_use: {},
   proposal_read: { project: '一号厂房' }, proposal_make: { project: '一号厂房' }, device_read: {}, alarm_read: { all: true }, knowledge_ask: { question: '温度对发电有什么影响' }, bill_read: { file: 'b' }, memory_save: { text: '方案先写收益再写技术' },
 };
 const years = Array.from({ length: 11 }, (_, year) => ({ year, cny: String(-3_200_000 + year * 500_000) }));
@@ -22,6 +22,7 @@ function setting() {
   const read = made.powers.calculations.read;
   made.powers.calculations.read = async id => ({ ...(await read(id))!, years });
   made.drafts.set('p:one', { models: ['PV'], locationText: '东莞市', annualKwh: '1000000' });
+  made.links.set('p:one', 'c1'); made.readings.set('p:one', { files: [], materials: [{ file: '账单.pdf', number: '1234', suffix: '1234', businessMonth: '2026-12', meter: { key: 'k', number: '1234', suffix: '1234', months: [{ month: '2026-11', totalKwh: '1000' }] } }] });
   const ground: Ground = { client: 'DESKTOP', source: 'PC', project: 'one', conversation: 'p:one', said: ['所有项目里的一号厂房'], files: [{ id: 'b', name: '账单.pdf', size: 1, file: new File([], '账单.pdf') }], tell: () => undefined, signal: new AbortController().signal };
   return { registry: createRegistry(made.powers), ground };
 }

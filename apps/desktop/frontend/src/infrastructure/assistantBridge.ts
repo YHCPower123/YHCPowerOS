@@ -38,5 +38,7 @@ export const assistantModel = (accountEpoch: number): ModelPort => ({
   ask: (request, heard, signal) => ask<StepReply>(accountEpoch, { task: 'ASSISTANT_STEP', ...request }, heard, signal),
   remember: async request => (await ask<{ entries: { layer: 'USER' | 'PROJECT'; text: string }[] }>(accountEpoch, { task: 'ASSISTANT_MEMORY', ...request })).entries,
 });
+/** 办事流程 that the platform published. Costs nothing; a server that does not know them yet refuses, and the built-in ones stay. */
+export const assistantFlows = (accountEpoch: number, country: string) => ask<unknown>(accountEpoch, { task: 'ASSISTANT_FLOWS', country });
 /** The library answers with its own rules about what it may cite. */
 export const askLibrary = (accountEpoch: number, message: string, signal: AbortSignal) => ask<HomeAiAnswer>(accountEpoch, { message, history: [] }, undefined, signal);

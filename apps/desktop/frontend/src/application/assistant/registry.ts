@@ -60,6 +60,7 @@ export interface Outcome {
 
 /** What an action may use. The page supplies it; nothing here knows how. */
 export interface Ground {
+  /** It is a step of a flow. */ flow?: true;
   client: Client; source: Source;
   /** The project of the conversation, null in the main one. */ project: string | null;
   conversation: string;
@@ -68,6 +69,8 @@ export interface Ground {
   tell(progress: string): void;
   signal: AbortSignal;
 }
+/** How far an action is as a step of a flow. ASK: something is missing that only a person can give. */
+export type Standing = { state: 'DONE' | 'SKIP' } | { state: 'READY'; input?: Record<string, unknown>; /** The result it is about; told once. */ stamp?: string } | { state: 'ASK'; missing: readonly string[]; /** Another way to give it, offered only when this person has that function. */ also?: { action: string; text: string } };
 export interface Attachment { id: string; name: string; size: number; file?: File }
 
 export interface Action<I = Record<string, unknown>> {
@@ -84,6 +87,9 @@ export interface Action<I = Record<string, unknown>> {
   facts?: { name: string; words: RegExp; not?: RegExp; /** Where else to look, when it cannot be used here. */ elsewhere: string };
   /** An order in plain words for which nothing else is needed: its card is shown, also when the model only talks about it. */
   order?: { words: RegExp; not?: RegExp };
+  /** Lets a flow use it. Only looks at the data; changes nothing. */ standing?(ground: Ground): Promise<Standing>;
+  /** In a flow the model puts what was read into words. */ explained?: true;
+  /** Said while its card is being made, when that takes a while. */ preparing?: string;
   /** A single request can need more care than its action usually does, never less. */
   careful?(input: I, ground: Ground): boolean;
   review?(input: I, ground: Ground): Promise<Review>;
@@ -97,7 +103,7 @@ export interface ActionModule {
 }
 
 /** What went wrong in words that the model can pass on. */
-export class ActionFault extends Error {}
+export class ActionFault extends Error { constructor(message: string, /** Where the user can go on. */ readonly open?: Target) { super(message); } }
 
 const kinds: Readonly<Record<Schema['type'], (value: unknown) => boolean>> = {
   object: value => !!value && typeof value === 'object' && !Array.isArray(value), string: value => typeof value === 'string',

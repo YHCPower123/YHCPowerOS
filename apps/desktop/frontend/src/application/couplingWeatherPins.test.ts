@@ -44,6 +44,13 @@ it('does not retain a reference for another place and only explicit re-adoption 
  const newResult=await f.prepare(null);expect(f.ports.exportSources!(newResult)?.weatherReference).toEqual(fresh);
  expect(newResult.climate.temperature_c).toContain('-4');
 });
+it('prepares a project that names only a city a second time with the county it took the weather from',async()=>{
+ const f=fixture(),common={...f.input.common,countyObjectId:null};
+ const again=(c:typeof common,pin:WeatherResourceReference)=>f.ports.prepareBasics!({...f.input,common:c},false,undefined,undefined,undefined,undefined,pin);
+ const seat={...old,regionObjectId:'seat-county'},next=await again(common,seat);
+ expect(f.ports.exportSources!(next)?.weatherReference).toEqual(seat);
+ await expect(again({...common,countyObjectId:'county'} as never,seat)).rejects.toThrow('COUPLING_SOURCE_CHANGED');
+});
 it('propagates a missing adopted version without trying V2 or replacing the retained source',async()=>{
  const f=fixture();vi.mocked(f.port.month).mockRejectedValue(Error('WEATHER_HTTP_409'));
  await expect(f.prepare(old)).rejects.toThrow('COUPLING_WEATHER_PINNED_UNAVAILABLE');

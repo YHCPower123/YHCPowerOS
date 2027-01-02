@@ -778,6 +778,43 @@ function confirmAssistantRun(tiers:Partial<Record<ModelCode,string>>={},manual:P
 }
 // Scoped to assistant adoption. Never persist an intent flag into a project.
 let measuredArchiveScope:string|undefined;
+/** Finds the region of a new project in its address. Returns what is wrong, or nothing. */
+async function placeAssistantProject(common:CouplingCommon,seed:ProjectAiSeed):Promise<string>{
+ if(common.provinceObjectId||!props.project)return '';
+ let regions=prepared.value?.regions??[];
+ if(!regions.length&&props.ports.readProjectRegions){
+  const projectId=props.project.id,context=props.contextKey,epoch=readEpoch,originalScope=JSON.stringify([session.common,session.models]);
+  try{regions=await props.ports.readProjectRegions(common.countryCode,seed.businessMonth??common.businessMonth);}
+  catch{return '项目地区读取未完成，请稍后重试。';}
+  if(!alive||props.project?.id!==projectId||props.contextKey!==context||readEpoch!==epoch||JSON.stringify([session.common,session.models])!==originalScope)return '项目资料已变化，请重新核对后采用。';
+ }
+ const region=resolveProjectAiRegion(seed.locationText??'',regions);
+ if(!region)return '未能匹配项目地区。请核对项目所在地。';
+ Object.assign(common,region);
+ return '';
+}
+/** What the settings dialog would save for a new project, taken from a conversation: nothing that the user did not say. */
+async function applyAssistantProjectSettings(seed:ProjectAiSeed,meterNumber?:string):Promise<string>{
+ if(!props.assistant||!props.project||busy.value||settingsBusy.value)return '项目资料正在加载，请稍后重试。';
+ const common=copyFormal(session.common),problem=await placeAssistantProject(common,seed);
+ if(problem)return problem;
+ common.projectName=seed.name??common.projectName;
+ common.businessMonth=seed.businessMonth??common.businessMonth;
+ if(meterNumber)common.meteringPoint??={name:'计量点1',number:meterNumber};
+ if(seed.annualKwh){common.energyInputMode='ANNUAL_ENERGY';common.annualEnergyKwh=seed.annualKwh;}
+ else if(seed.monthlyKwh){common.energyInputMode='MONTHLY_ENERGY';common.monthlyReferenceEnergyKwh=seed.monthlyKwh;}
+ if(seed.transformerKva){common.transformerCapacityKva=seed.transformerKva;common.gridImportLimitKw=couplingImportPower(seed.transformerKva,common.transformerSafetyRatio);}
+ common.gridExportLimitKw??=withEstimatedTransformer(common).gridExportLimitKw;
+ archiveRunConfirmation.value=true;assistantConfirmed.value=false;savedOpenOnly.value=false;
+ await applySettings({common,models:seed.models??[...session.models]});
+ return settingsError.value;
+}
+/** Makes an opened project ready for a new run. Nothing is calculated before the user confirms it. */
+async function prepareAssistantRun():Promise<void>{
+ if(!props.assistant||!props.project||busy.value||settingsBusy.value)return;
+ archiveRunConfirmation.value=true;assistantConfirmed.value=false;
+ if(!prepared.value||savedOpenOnly.value){savedOpenOnly.value=false;await prepare();}
+}
 async function applyAssistantBillSettings(confirmation:BillZipConfirmation,newProject:boolean,applyIntakePvInputs=newProject,deferSimulation=false){
  if(!props.assistant||!props.project||busy.value||settingsBusy.value)return '项目资料正在加载，请稍后重试。';
  const {meter,settings:seed}=confirmation;
@@ -789,18 +826,7 @@ async function applyAssistantBillSettings(confirmation:BillZipConfirmation,newPr
    const changes=recordedBillArchiveConflicts(bill.value,meter,preview.adoption);
   if(changes.length&&!window.confirm(`采用后将修改以下已有实录：\n\n${changes.join('\n')}\n\n确认采用吗？`))return '已取消覆盖，原有实录已保留。';
  }
- if(newProject&&!common.provinceObjectId){
-  let regions=prepared.value?.regions??[];
-  if(!regions.length&&props.ports.readProjectRegions){
-   const projectId=props.project.id,context=props.contextKey,epoch=readEpoch,originalScope=JSON.stringify([session.common,session.models]);
-   try{regions=await props.ports.readProjectRegions(common.countryCode,seed.businessMonth??common.businessMonth);}
-   catch{return '项目地区读取未完成，请稍后重试。';}
-   if(!alive||props.project?.id!==projectId||props.contextKey!==context||readEpoch!==epoch||JSON.stringify([session.common,session.models])!==originalScope)return '项目资料已变化，请重新核对后采用。';
-  }
-  const region=resolveProjectAiRegion(seed.locationText??'',regions);
-  if(!region)return '未能匹配项目地区。请核对项目所在地。';
-  Object.assign(common,region);
- }
+ if(newProject){const problem=await placeAssistantProject(common,seed);if(problem)return problem;}
  if(newProject){
   common.projectName=seed.name??common.projectName;
   common.businessMonth=seed.businessMonth??common.businessMonth;
@@ -1201,7 +1227,7 @@ async function applyAssistantWorkbook(token:string,confirmed:boolean){
 }
 const assumptionsPage=ref<InstanceType<typeof CouplingAssumptions>|null>(null);
 async function focusChangedParameter(key:string){page.value='ASSUMPTIONS';await nextTick();return assumptionsPage.value?.focusParameter(key)??false;}
-defineExpose({focusChangedParameter,completeMeterTilt,completeIntakeInputs,updateIntakeArea,prepareIntakeProject,openInputExport:()=>{inputExportOpen.value=true;},retryIntake:()=>prepare(true),exportProject,cancelProjectWork,restoreSavedResult,restoreSavedMetrics,restoreSavedFinance,restoreSavedPhysical,assistantStatus,readAssistantBillDetails,confirmAssistantRun,assistantParameterEdit,prepareAssistantParameterValue,applyAssistantParameterEdit,applyAssistantWindMechanism,prepareAssistantRecommendations,applyAssistantBillSettings,applyAssistantBillArchive,applyAssistantMeterLoad,applyAssistantFactoryLoad,confirmFactoryConnection,
+defineExpose({focusChangedParameter,completeMeterTilt,completeIntakeInputs,updateIntakeArea,prepareIntakeProject,openInputExport:()=>{inputExportOpen.value=true;},retryIntake:()=>prepare(true),exportProject,cancelProjectWork,restoreSavedResult,restoreSavedMetrics,restoreSavedFinance,restoreSavedPhysical,assistantStatus,readAssistantBillDetails,confirmAssistantRun,assistantParameterEdit,prepareAssistantParameterValue,applyAssistantParameterEdit,applyAssistantWindMechanism,prepareAssistantRecommendations,prepareAssistantRun,applyAssistantProjectSettings,applyAssistantBillSettings,applyAssistantBillArchive,applyAssistantMeterLoad,applyAssistantFactoryLoad,confirmFactoryConnection,
  reviewAssistantWorkbook,applyAssistantWorkbook,openProjectSettings:()=>{settings.value='PROJECT';},openEnergyBill,openEnergyWorkbook});
 const environmentWarmAttempted=new WeakSet<object>();
 async function warmStoredEnvironment(){

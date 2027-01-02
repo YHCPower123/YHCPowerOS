@@ -52,6 +52,7 @@ const pages: Readonly<Record<string, ReturnType<typeof page>>> = {
   companies: page(proposals, { kind: 'companies' }),
   knowledge: page(() => import('./views/PlatformKnowledgeView.vue')),
   'ai-rules': page(() => import('./components/tools/AiRuleCapabilityPanel.vue')),
+  'ai-flows': page(() => import('./components/tools/AssistantFlowPanel.vue')),
   recognition: page(() => import('./components/tools/DataRecognitionPluginPanel.vue')),
   'visual-3d': page(() => import('./views/Visual3dView.vue')),
   'models-3d': page(() => import('./views/Models3dView.vue')),

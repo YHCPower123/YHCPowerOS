@@ -14,18 +14,18 @@ const iso = (seconds: number | null | undefined) => seconds ? new Date(seconds *
 const book = (): Book['devices'] => { try { return readBook().devices; } catch { return []; } };
 /**
  * The newest values of the devices that this computer reads itself. The feed is asked for by the number of the plan that
- * is in force, never with a plan of our own: that would be taken as a new setting.
+ * is in force, never with a plan of our own: that would be taken as a new setting. Undefined: it did not answer.
  */
-async function pointFeed(): Promise<PointState | null> {
+async function pointFeed(): Promise<PointState | null | undefined> {
   try {
     const inForce = await control<{ plan: number; devices: PointState['devices'] } | null>('alarm_settings', null);
     if (!inForce || !inForce.plan || !inForce.devices.length) return null;
     const feed = await control<Omit<PointState, 'devices' | 'now'>>('point_feed', inForce.plan);
     return { ...feed, devices: inForce.devices, now: Math.floor(Date.now() / 1000) };
-  } catch { return null; }
+  } catch { return undefined; }
 }
 const tones: Partial<Record<OpsDevice['state'], 'GOOD' | 'WARN'>> = { run: 'GOOD', warn: 'WARN', offline: 'WARN', fault: 'WARN' };
-export function plantReading(org: Enterprise, station: Station | undefined, receiver: Receiver | undefined, feed: PointState | null, now: number, owned: Book['devices']): SiteReading {
+export function plantReading(org: Enterprise, station: Station | undefined, receiver: Receiver | undefined, feed: PointState | null, now: number, owned: Book['devices'], unread?: true): SiteReading {
   const on = !!station && collecting(receiver, station), said = station && receiver ? on ? status(receiver, now, station) : '已停止' : '';
   const own = owned.filter(row => row.enterpriseId === org.id), latest = (device: string, point: string) => feed ? activeReading(feed, own, device, point) : undefined;
   const packet = station?.live ?? station?.last;
@@ -41,11 +41,13 @@ export function plantReading(org: Enterprise, station: Station | undefined, rece
       values: points.flatMap(({ item, last }) => last && Number.isFinite(last.value) ? [[item.name, `${readingText(last.value)} ${item.unit}`.trim()] as const] : []) };
   });
   const all = [...meters, ...devices], reading = said === '接收中' || devices.some(row => row.values.length > 0);
-  return { id: org.id, name: org.name, record: org.record ?? null, devices: all, good: reading && !devices.some(row => row.tone === 'WARN'), state: !all.length ? '未接设备' : reading ? '正在采集' : said || '等待读数' };
+  return { id: org.id, name: org.name, record: org.record ?? null, devices: all, good: reading && !devices.some(row => row.tone === 'WARN'), ...(unread ? { unread } : {}), state: unread && !reading ? '没有读到采集状态' : !all.length ? '未接设备' : reading ? '正在采集' : said || '等待读数' };
 }
 export async function localSites(): Promise<readonly SiteReading[]> {
   const rows = saved.value.companies.filter(row => !row.hidden && !row.sample);
   if (!rows.length) return [];
-  const [receiver, feed] = await Promise.all([control<Receiver>('plant_status', { dashboard: true, readOnly: true }).catch(() => undefined), pointFeed()]), owned = book(), now = Date.now() / 1000;
-  return rows.map(org => plantReading(org, receiver?.sites?.find(site => factoryId(site) === org.source), receiver, feed, now, owned));
+  const [receiver, feed] = await Promise.all([control<Receiver | null>('plant_status', { dashboard: true, readOnly: true }).catch(() => null), pointFeed()]), owned = book(), now = Date.now() / 1000;
+  // A plant that reads its own points is known by the feed, one with a receiver by the receiver.
+  return rows.map(org => { const unread = org.source ? !receiver : owned.some(row => row.enterpriseId === org.id) && feed === undefined;
+    return plantReading(org, receiver?.sites?.find(site => factoryId(site) === org.source), receiver ?? undefined, feed ?? null, now, owned, unread || undefined); });
 }

@@ -63,7 +63,8 @@ export class Executor {
     if (wrong) return refuse('资料还不完整。', `${wrong}。请改正后再调用，或者向用户问清楚。`);
     if (action.impact === 'CONFIRM' || action.careful?.(input, ground)) {
       try {
-        const review = await action.review!(input, ground);
+        if (action.preparing) this.save(step, ground, { text: action.preparing });
+        const review = await action.review!(input, this.telling(step, ground));
         this.waiting.set(step.id, { action, input, ground, seen: said(review) });
         return { step: this.save(step, ground, { state: 'WAITING', text: '等您确认', review }), told: '已显示确认卡片，用户还没有确认。' };
       } catch (reason) { return this.failed(step, ground, reason); }
@@ -71,15 +72,16 @@ export class Executor {
     return this.run(action, input, ground, step);
   }
 
+  private telling(step: Step, ground: Ground): Ground { return { ...ground, tell: text => { if (step.state === 'RUNNING' && text) this.save(step, ground, { text }); } }; }
   private failed(step: Step, ground: Ground, reason: unknown): Result {
     if (ground.signal.aborted) return { step: this.save(step, ground, { state: 'CANCELLED', text: '已停止', ended: this.now() }), told: '用户停止了。' };
     const text = reason instanceof ActionFault ? reason.message : this.rules.fault(reason);
-    return { step: this.save(step, ground, { state: 'FAILED', text, ended: this.now() }), told: `没有成功：${text}` };
+    return { step: this.save(step, ground, { state: 'FAILED', text, ended: this.now(), ...(reason instanceof ActionFault && reason.open ? { open: reason.open } : {}) }), told: `没有成功：${text}` };
   }
   private async run(action: Action, input: Record<string, unknown>, ground: Ground, step: Step): Promise<Result> {
     this.save(step, ground, { state: 'RUNNING', text: action.doing });
     try {
-      const outcome = await action.run!(input, { ...ground, tell: text => { if (step.state === 'RUNNING' && text) this.save(step, ground, { text }); } });
+      const outcome = await action.run!(input, this.telling(step, ground));
       if (ground.signal.aborted && action.impact === 'READ') throw ground.signal.reason;
       if (action.undo) this.done.set(step.id, { action, input, ground, outcome });
       const told = said(this.number(outcome.data, step, ground));
@@ -89,11 +91,11 @@ export class Executor {
   }
 
   /** Only the click of a person leads here. What is confirmed is what was shown; otherwise it is shown again. */
-  async confirm(id: string, step: Step): Promise<Result | null> {
+  async confirm(id: string, step: Step, signal = new AbortController().signal): Promise<Result | null> {
     const held = this.waiting.get(id);
     if (!held) { Object.assign(step, { state: 'CANCELLED', text: '这张卡片已经过期，请重新说一次要做的事。' }); return null; }
     this.waiting.delete(id);
-    const { action, input } = held, ground: Ground = { ...held.ground, signal: new AbortController().signal };
+    const { action, input } = held, ground: Ground = { ...held.ground, signal };
     if (!this.rules.allowed(action)) return { step: this.save(step, ground, { state: 'REFUSED', text: '您的账号现在没有这项功能的权限。', ended: this.now() }), told: '' };
     try {
       const review = await action.review!(input, ground);
@@ -105,10 +107,10 @@ export class Executor {
     this.save(step, ground, { confirmedAt: this.now() });
     return this.run(action, input, ground, step);
   }
-  cancel(id: string, step: Step) {
+  cancel(id: string, step: Step, text = '您取消了，没有执行') {
     const held = this.waiting.get(id);
     this.waiting.delete(id);
-    Object.assign(step, { state: 'CANCELLED', text: '您取消了，没有执行', ended: this.now() });
+    Object.assign(step, { state: 'CANCELLED', text, ended: this.now() });
     if (held) this.rules.changed(step, held.ground);
   }
   holds(id: string) { return this.waiting.has(id); }

@@ -1,4 +1,4 @@
-"""Compare how well the configured models choose the right action for 50 sample requests.
+"""Compare how well the configured models choose the right action for 52 sample requests.
 
 Uses the same instructions, request and reader as the server, and the action list of the program itself:
 
@@ -8,7 +8,7 @@ Uses the same instructions, request and reader as the server, and the action lis
      python scripts/local/compare-assistant-models.py --tools FILE --settings FILE [--provider deepseek] [--rates FILE]
 
 --settings is an AI settings file of a local test installation. Keys are only read, never printed. This costs real tokens:
-50 short requests for each model. --rates is an optional JSON file outside the repository, per million tokens:
+52 short requests for each model. --rates is an optional JSON file outside the repository, per million tokens:
 {"deepseek": {"input": 0, "output": 0}, "qwen": {...}}. Nothing is executed: only the first step of each request is judged.
 """
 

@@ -150,3 +150,28 @@ it('saves explicit PV settings on a new batch child without changing its identit
   expect(after.workspace.editor.session.models.PV).toContain('tiltDeg');
  }finally{w.unmount();}
 });
+
+it('takes the settings of a conversation like the settings dialog, without a run',async()=>{
+ const {wrapper:w,ports}=await fixture(true);await w.setProps({factoryScope:false});
+ ports.readProjectRegions=vi.fn(async()=>[{regionObjectId:'province',displayName:'广东省',level:'PROVINCE' as const,parentRegionObjectId:null}]);
+ try{
+  expect(await w.vm.applyAssistantProjectSettings({name:'对话里的项目',businessMonth:'2026-11',locationText:'广东省',models:['PV'],annualKwh:'1200000',transformerKva:'1000'},'SYN-CHAT')).toBe('');
+  const saved=w.vm.exportProject().workspace.input;
+  expect(w.vm.exportProject().name).toBe('对话里的项目');
+  expect(saved.models).toEqual(['PV']);
+  expect(saved.common).toMatchObject({provinceObjectId:'province',energyInputMode:'ANNUAL_ENERGY',annualEnergyKwh:'1200000',transformerCapacityKva:'1000',meteringPoint:{number:'SYN-CHAT'}});
+  expect(w.vm.assistantStatus().ready).toBe(false);
+  await w.vm.prepareAssistantRun();
+  expect(w.vm.exportProject().workspace.input.common).toEqual(saved.common);
+ }finally{w.unmount();}
+});
+
+it('changes nothing for a conversation that names an unknown place',async()=>{
+ const {wrapper:w,ports}=await fixture(true);await w.setProps({factoryScope:false});
+ ports.readProjectRegions=vi.fn(async()=>[{regionObjectId:'province',displayName:'广东省',level:'PROVINCE' as const,parentRegionObjectId:null}]);
+ const before=w.vm.exportProject().workspace;
+ try{
+  expect(await w.vm.applyAssistantProjectSettings({name:'不该写入',locationText:'不存在的地方',models:['PV']})).toContain('未能匹配项目地区');
+  expect(w.vm.exportProject().workspace).toBe(before);
+ }finally{w.unmount();}
+});

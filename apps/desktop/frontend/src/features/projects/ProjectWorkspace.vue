@@ -176,7 +176,7 @@ function assistantState(includeDetails=false):ProjectAiState|null {
   summary.push(row.basis==='MARKET'?'市场算法':'资方算法');
   facts.push({page:'PROPOSAL',label:'方案 '+row.number,value:summary.join(' · ')});
  }
- return {...values, revision:workflow.draft.revision, ready:values.ready&&!restoringMeterResult, busy:restoringMeterResult&&!readFailure||values.busy||saving.value||loading.value||removing.value||project.value?.archivePending===true||dirty.value||workflow.pendingSave,
+ return {...values, ...(modelCodes?{modelCodes}:{}), revision:workflow.draft.revision, ready:values.ready&&!restoringMeterResult, busy:restoringMeterResult&&!readFailure||values.busy||saving.value||loading.value||removing.value||project.value?.archivePending===true||dirty.value||workflow.pendingSave,
   progress:[...values.progress,
    ...(saving.value?[{phase:workflow.savingCalculation?'SAVE_RESULT':'SAVE_INPUT'} as const]:[]),
    ...(assistantOutput.value&&proposalPending.value?[{phase:'PREPARE_PROPOSAL'} as const]:[])],
@@ -665,7 +665,9 @@ defineExpose({completeMeterTilt,openChangedParameter,readProjectResultTarget,rea
  prepareAssistantH5,assistantH5State,openAssistantInputExport,exportAssistantProposal,
  retryAssistantH5:()=>assistantH5Page.value?.retryAssistantH5(),
  exportAssistantH5:()=>assistantH5Page.value?.exportFile(),
- applyAssistantMeterLoad,
+ applyAssistantMeterLoad,prepareAssistantRun:()=>child.value?.prepareAssistantRun?.()??Promise.resolve(),cancelProjectWork:()=>child.value?.cancelProjectWork?.(),
+ applyAssistantProjectSettings:(...args:Parameters<InstanceType<typeof CouplingWorkspace>['applyAssistantProjectSettings']>)=>
+  child.value?.applyAssistantProjectSettings(...args)??Promise.resolve('请先等待项目资料加载。'),
  applyAssistantFactoryLoad,confirmFactoryConnection,
   reviewAssistantWorkbook:(...args:Parameters<InstanceType<typeof CouplingWorkspace>['reviewAssistantWorkbook']>)=>{if(!child.value)throw Error('请等待项目资料加载。');return child.value.reviewAssistantWorkbook(...args);},
   applyAssistantWorkbook,

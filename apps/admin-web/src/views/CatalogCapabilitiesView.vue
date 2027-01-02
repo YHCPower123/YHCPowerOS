@@ -9,6 +9,7 @@ import type { ProposalCatalogKind } from '../api/proposalCatalog';
 import FinancialCapabilityPanel from '../components/tools/FinancialCapabilityPanel.vue';
 import DataRecognitionPluginPanel from '../components/tools/DataRecognitionPluginPanel.vue';
 import AiRuleCapabilityPanel from '../components/tools/AiRuleCapabilityPanel.vue';
+import AssistantFlowPanel from '../components/tools/AssistantFlowPanel.vue';
 import LoadPolicyPanel from "../components/tools/LoadPolicyPanel.vue";
 import ApplicationScenePanel from '../components/products/ApplicationScenePanel.vue';
 import SimulationPresetPanel from '../components/tools/SimulationPresetPanel.vue';
@@ -52,6 +53,7 @@ const proposalPanel = ref<ProposalCatalogKind | null>(null);
 const showFinance=ref(false);
 const showRecognition=ref(false);
 const showAiRules=ref(false);
+const showAiFlows=ref(false);
 const showLoad=ref(false);
 const showScenes=ref(false);
 const presetPage=ref<PresetCategory|null>(null);
@@ -110,6 +112,7 @@ onMounted(refresh);
     <template v-else-if="showFinance"><button type="button" @click="showFinance=false">返回能力包/插件管理</button><FinancialCapabilityPanel/></template>
     <template v-else-if="showRecognition"><button type="button" @click="showRecognition=false">返回能力包/插件管理</button><DataRecognitionPluginPanel /></template>
     <AiRuleCapabilityPanel v-else-if="showAiRules" @close="showAiRules=false" />
+    <template v-else-if="showAiFlows"><button type="button" @click="showAiFlows=false">返回能力包/插件管理</button><AssistantFlowPanel /></template>
     <template v-else-if="showLoad"><button type="button" @click="showLoad=false">返回能力包/插件管理</button><LoadPolicyPanel /></template>
     <template v-else-if="showScenes"><div class="scene-return-row"><button type="button" data-application-scene-back @click="showScenes=false;tierPage=null">返回能力包/插件管理</button><nav data-tier-navigation aria-label="档位页面"><button v-for="[key,label] in tierPages" :key="key" type="button" :data-tier-page="key" :aria-pressed="tierPage===key" @click="tierPage=tierPage===key?null:key">{{label}}</button></nav></div><ApplicationScenePanel configuration-only :tier-page="tierPage" /></template>
     <template v-else-if="presetPage"><button type="button" data-simulation-presets-back @click="presetPage=null">返回能力包/插件管理</button><SimulationPresetPanel :initial-category="presetPage" /></template>
@@ -131,6 +134,8 @@ onMounted(refresh);
         description="维护资料字段、转换规则及识别流程，草稿校验后统一发布。" :release-notes="modulesById.recognition.releaseNotes" interactive @click="showRecognition=true" />
       <ModuleCard data-ai-rules-card title="AI 应用规则能力包" icon="recognition" version="平台通用" version-label=""
         description="维护问答角色、知识和专家索引及电费单识别要求，预览草稿后发布。" interactive @click="showAiRules=true" />
+      <ModuleCard data-ai-flows-card title="AI 办事流程" icon="recognition" version="1.0.0" version-label="流程合同"
+        description="维护 AI 办事的步骤、开始的说法和提问，保存草稿后发布。" interactive @click="showAiFlows=true" />
       <ModuleCard data-charging-defaults-card title="充电桩模拟默认参数" icon="charging" :version="modulesById.charging.version" :version-label="modulesById.charging.versionLabel"
         description="维护场景需求、设备能力与站点接入参数；缺项留空。" :release-notes="modulesById.charging.releaseNotes" interactive @click="chargingDefaultsPage=true" />
       <ModuleCard data-diesel-defaults-card title="柴油发电模拟默认参数" icon="diesel" :version="modulesById.diesel.version" :version-label="modulesById.diesel.versionLabel"

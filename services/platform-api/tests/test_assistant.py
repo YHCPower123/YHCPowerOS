@@ -210,6 +210,17 @@ def test_memories_are_looked_for_only_so_often_a_day(tmp_path, monkeypatch):
     assert use.take("one", 2)
 
 
+def test_the_flows_come_without_a_model_and_only_while_the_assistant_is_on(tmp_path, monkeypatch):
+    async def complete(url, key, payload):
+        raise AssertionError("no model is asked")
+    monkeypatch.setattr(ai_models, "complete", complete)
+    _, answer = ask(tmp_path, monkeypatch, {"task": "ASSISTANT_FLOWS", "country": "CN"})
+    assert answer.status_code == 200 and answer.json() == {"status": "MISSING", "flows": []}
+    (tmp_path / "off").mkdir(mode=0o700)
+    _, answer = ask(tmp_path / "off", monkeypatch, {"task": "ASSISTANT_FLOWS", "country": "CN"}, assistantEnabled=False)
+    assert answer.status_code == 503
+
+
 class Wallet:
     def __init__(self, left=5000):
         self.finished, self.left = [], left

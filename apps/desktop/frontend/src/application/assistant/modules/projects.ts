@@ -15,7 +15,7 @@ export async function allRecords(powers: Powers): Promise<ProjectRecords> {
   const port = powers.records();
   if (!port) throw new ActionFault('请先登录，登录后才能查看项目。');
   const all = await port('GET');
-  return { ...all, dues: [...all.dues ?? []].sort((a, b) => a.days - b.days) };
+  return { ...all, ...(all.dues ? { dues: [...all.dues].sort((a, b) => a.days - b.days) } : {}) };
 }
 /** Dates and days are figures like any other: the model must not write them by itself. */
 const dueData = (due: Due) => { const title = dueTitle(dueKind(due), due.title); return { 事项: title, 到期日: fact(`${title}到期日`, due.dueOn, '项目档案'), 时间: fact(title, daysText(due.days), '项目档案') }; };
@@ -40,16 +40,25 @@ export const projectCard = (row: ProjectRecord, dues: readonly Due[], here = fal
 });
 
 const sizes = { pvKw: ['光伏容量', 'kW'], windKw: ['风电容量', 'kW'], storageKwh: ['储能容量', 'kWh'] } as const;
-type NewProject = { name: string; kind: keyof typeof kindNames; stage: ProjectRecord['stages'][number]['stage']; place?: string } & { [key in keyof typeof sizes]?: number };
+export type NewProject = { name: string; kind: keyof typeof kindNames; stage: ProjectRecord['stages'][number]['stage']; place?: string } & { [key in keyof typeof sizes]?: number };
 const project = { type: 'string', description: '项目名称或编号；在项目对话里说的是当前项目时不填', maxLength: 60 } as const;
 const openRecords = { to: 'SCREEN', screen: 'library' } as const;
 
+async function bodyOf(powers: Powers, input: NewProject) {
+  const place = input.place?.trim() ?? '', region = place ? await powers.region(place) : null;
+  return { region, body: { name: input.name.trim(), kind: input.kind, place, regionCode: region?.code ?? null, longitude: null, latitude: null,
+    pvKw: input.pvKw ?? 0, windKw: input.windKw ?? 0, storageKwh: input.storageKwh ?? 0, shared: false, stage: input.stage } };
+}
+export async function createRecord(powers: Powers, input: NewProject): Promise<ProjectRecord> {
+  const port = powers.records();
+  if (!port) throw new ActionFault('请先登录。');
+  const before = new Set((await port('GET')).projects.map(row => row.id)), after = await port('POST', '', (await bodyOf(powers, input)).body);
+  const row = after.projects.find(item => !before.has(item.id) && item.name === input.name.trim());
+  if (!row) throw new ActionFault('项目可能已经建立，请到项目档案里核对，不要重复新建。');
+  return row;
+}
 export function projectModule(powers: Powers): ActionModule {
-  const body = async (input: NewProject) => {
-    const place = input.place?.trim() ?? '', region = place ? await powers.region(place) : null;
-    return { region, body: { name: input.name.trim(), kind: input.kind, place, regionCode: region?.code ?? null, longitude: null, latitude: null,
-      pvKw: input.pvKw ?? 0, windKw: input.windKw ?? 0, storageKwh: input.storageKwh ?? 0, shared: false, stage: input.stage } };
-  };
+  const body = (input: NewProject) => bodyOf(powers, input);
   const list: Action<{ words?: string; stage?: string; dueOnly?: boolean }> = {
     id: 'project_list', module: 'projects', title: '查看项目', doing: '正在查看项目档案', impact: 'READ', where: ['DESKTOP', 'BROWSER'], needs: 'library', cost: null, card: 'LIST',
     when: '用户问有哪些项目、某个阶段有哪些项目、最近有什么要到期或要办时用', covers: ['GET /api/v2/account/projects'],
@@ -62,6 +71,8 @@ export function projectModule(powers: Powers): ActionModule {
       const all = await allRecords(powers), text = words.trim().toLowerCase(), dues = all.dues ?? [];
       const rows = all.projects.filter(row => !row.retiredOn && (!text || [row.name, row.code, row.place].some(value => value.toLowerCase().includes(text))) && (!stage || row.stages.some(item => item.stage === stage)) && (!dueOnly || dues.some(due => due.project === row.id)));
       const todo = dues.filter(due => rows.some(row => row.id === due.project)).sort((a, b) => a.days - b.days);
+      if (dueOnly && !all.dues) throw new ActionFault('没有读到要办的事，现在不知道有没有快到期的。请到项目档案里查看。');
+      if (!all.projects.length) return { data: { 项目: '项目档案里还没有项目' }, cards: [{ type: 'LIST', title: '项目', status: '还没有项目', note: '说出名称和地点就可以新建。', source: '项目档案', open: openRecords, openLabel: '打开项目档案' }] };
       if (dueOnly) return {
         data: { 要办的事: fact('要办的事', `${todo.length} 项`, '项目档案'), 项目: rows.slice(0, 20).map(row => ({ 名称: row.name, 编号: row.code, 阶段: stages(row), 到期: todo.filter(due => due.project === row.id).slice(0, 5).map(due => dueData(due)) })) },
         cards: [{ type: 'LIST', title: '要办的事', status: `${todo.length} 项`, source: '项目档案', open: openRecords, openLabel: '打开项目档案',
@@ -83,7 +94,7 @@ export function projectModule(powers: Powers): ActionModule {
       const size = (key: keyof typeof sizes) => row[key] ? { [sizes[key][0]]: fact(sizes[key][0], `${row[key].toLocaleString('zh-CN', { maximumFractionDigits: 3 })} ${sizes[key][1]}`, '项目档案') } : {};
       return { cards: [projectCard(row, dues, row.id === ground.project)], data: { 名称: row.name, 编号: row.code, 类型: kindNames[row.kind], 地址: row.place || '未填写', 已开通阶段: stages(row), 还没开通: stageTitles.filter(item => !row.stages.some(open => open.stage === item.key)).map(item => item.title),
         ...size('pvKw'), ...size('windKw'), ...size('storageKwh'), 没做完的工单: fact('没做完的工单', `${row.openOrders ?? 0} 张`, '项目档案'),
-        到期: dues.map(due => dueData(due)), 测算: powers.linked(conversationOf(row.id)) ? '已关联测算项目' : '还没有关联测算项目' } };
+        到期: all.dues ? dues.map(due => dueData(due)) : '没有读到', 测算: powers.linked(conversationOf(row.id)) ? '已关联测算项目' : '还没有关联测算项目' } };
     },
   };
   const create: Action<NewProject> = {
@@ -103,11 +114,7 @@ export function projectModule(powers: Powers): ActionModule {
       note: same ? '已经有同名的项目，请确认不是重复建立。' : '只有您自己能看到。要共享给团队，可以以后在项目档案里设置。' };
     },
     async run(input) {
-      const port = powers.records();
-      if (!port) throw new ActionFault('请先登录。');
-      const before = new Set((await port('GET')).projects.map(row => row.id)), after = await port('POST', '', (await body(input)).body);
-      const row = after.projects.find(item => !before.has(item.id) && item.name === input.name.trim());
-      if (!row) throw new ActionFault('项目可能已经建立，请到项目档案里核对，不要重复新建。');
+      const row = await createRecord(powers, input);
       return { cards: [projectCard(row, [])], data: { 编号: row.code }, goTo: await powers.opened(row) };
     },
   };

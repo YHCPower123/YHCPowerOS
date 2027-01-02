@@ -6,6 +6,7 @@ import { isBillArchive, isBillDocument } from '../../application/billZipIntake';
 import AssistantAnswer from './AssistantAnswer.vue';
 import AssistantCard from './AssistantCard.vue';
 import AssistantBoard from './AssistantBoard.vue';
+import AssistantFlow from './AssistantFlow.vue';
 import ConversationList from './ConversationList.vue';
 import { clock } from './figures';
 import { readAnswer } from '../../application/assistant/answer';
@@ -19,6 +20,7 @@ const props = defineProps<{ desk: Desk; stage?: string | undefined; calculations
 const emit = defineEmits<{ open: [target: Target]; select: [id: string]; old: []; memory: [] }>();
 const view = computed(() => props.desk.view), current = computed(() => view.value.conversations.find(row => row.id === view.value.open));
 const main = computed(() => view.value.open === mainId);
+const flow = computed(() => current.value && props.desk.flowOf(current.value)), waiting = computed(() => view.value.entries.some(row => row.kind === 'ANSWER' && row.steps.some(step => step.state === 'WAITING')));
 const drafts = ref<Record<string, string>>({}), files = ref<Attachment[]>([]), notice = ref(''), listOpen = ref(false), asking = ref(false);
 const text = computed({ get: () => drafts.value[view.value.open] ?? '', set: value => { drafts.value[view.value.open] = value.slice(0, 2000); } });
 const scroll = ref<HTMLElement>(), box = ref<HTMLTextAreaElement>(), picker = ref<HTMLInputElement>();
@@ -37,8 +39,8 @@ const facts = computed<readonly (readonly [string, string])[]>(() => main.value
   ? active.value.length ? [['项目', `${active.value.length} 个`], ['要办的事', `${dues.value.length} 项`], ['已过期', `${dues.value.filter(due => due.days < 0).length} 项`]] : []
   : record.value ? [['编号', record.value.code], ['阶段', props.stage ?? '还没有'], ['容量', sizeText(record.value) || '未填写'], ['地址', record.value.place || '未填写'], ['最近要办', dues.value[0] ? `${dues.value[0].title}，${daysText(dues.value[0].days)}` : '没有']] : []);
 const ideas = computed<readonly (readonly [string, string])[]>(() => main.value
-  ? [['查项目', '有哪些事快到期了？'], ['建项目', '在东莞建一个厂房光伏储能项目'], ['查资料', '温度高的时候光伏会少发电吗？'], ['记习惯', '记住：方案先写收益，再写技术']]
-  : [['看现状', '这个项目现在到哪一步了？'], ['看待办', '还有哪些事要办？'], ['看测算', '看看测算结果'], ['做测算', '我要做光伏加储能的测算']]);
+  ? [['查项目', '有哪些事快到期了？'], ['建项目', '在东莞建一个厂房光伏储能项目'], ['做测算', '帮我测算一下，再出一份方案'], ['查资料', '温度高的时候光伏会少发电吗？'], ['记习惯', '记住：方案先写收益，再写技术']]
+  : [['看现状', '这个项目现在到哪一步了？'], ['看待办', '还有哪些事要办？'], ['看测算', '看看测算结果'], ['做测算', '帮我测算一下光伏加储能']]);
 /** Whose results the board shows: the one picked, or the newest that has any. */
 const picked = ref('');
 const onBoard = computed(() => { const all = view.value.entries.filter((row): row is AnswerEntry => row.kind === 'ANSWER' && row.steps.some(step => step.cards.length > 0)); return all.find(row => row.id === picked.value) ?? all.at(-1); });
@@ -93,6 +95,7 @@ async function clear() { asking.value = false; await props.desk.clearConversatio
     <div v-if="asking" class="as-asking" role="alertdialog" aria-label="清空对话"><p>清空这个对话？内容会从这台电脑删除，不能恢复。项目和记忆不受影响。</p><button type="button" class="danger" @click="clear">清空</button><button type="button" @click="asking = false">不清空</button></div>
     <div v-if="listOpen" class="as-drawer" @click.self="listOpen = false"><ConversationList :conversations="list ?? view.conversations" :open="view.open" @open="emit('select', $event)" @create="emit('select', mainId); text = '新建一个项目：'; listOpen = false" /></div>
 
+    <AssistantFlow v-if="flow" :flow="flow.flow" :run="flow.run" :busy="view.busy" :waiting="waiting" @stop="desk.stopFlow()" @go="send('继续')" />
     <div class="as-work"><div class="as-talk">
     <div ref="scroll" class="as-scroll" tabindex="0" aria-label="对话内容" @scroll.passive="scrolled">
       <div class="as-stream">

@@ -32,6 +32,7 @@ addopts = "-p no:cacheprovider"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"yhcpower_platform.assistant_flow" = ["default.json"]
 "yhcpower_platform.catalog_distribution" = ["verified_tariff_notices.json"]
 "yhcpower_platform" = ["site_visual_frosted_reference.jpg"]
 "yhcpower_platform.catalog_import" = ["assets/*.json.gz"]

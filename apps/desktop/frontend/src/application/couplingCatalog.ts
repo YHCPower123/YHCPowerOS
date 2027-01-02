@@ -42,7 +42,7 @@ import {selectEsgMarketReference,previousCompleteMonth,type EsgMarketPort} from 
 import {prepareCouplingWindCapacity,savedCouplingWindTier,type CouplingWindTierPlan} from './couplingWindCapacity';
 import {resolvedStorageMode,resolvedStorageStrategy} from './storageCooperation';
 import {storageNumericFields,storageRuleFields,type StorageRevenueReferencePort} from './storageRevenueReferenceWorkflow';
-import {projectWeatherRegion,selectProjectWeather} from './projectWeatherRegion';
+import {projectWeatherRegion,selectProjectWeather,weatherServesLocation} from './projectWeatherRegion';
 import {readSceneCountySelection,selectSceneWindResource,readSceneWeatherField,futureScenePeriod,mapSceneLoadToPeriod,type ScenePeriod} from './scenePreviewWorkflow';
 import {pvClassificationAxis} from './pvGenerationClassification';
 import {WEATHER_EXPORT_FIELDS} from './weatherResourceWorkflow';
@@ -449,7 +449,7 @@ export function createCouplingWorkspacePorts(config:CouplingCatalogPorts&{weathe
    const data:CouplingWorkspacePreparation={regions:[],modelInputs:{},economicProfiles:{},physicalFields:{},referenceFields:{},references:{},physicalReferenceKeys:{},
     tariffOptions:{voltageLevel:[],userCategory:[],userType:[],billingMode:[]},spotNodes:[],loadPolicy:null,climate:{},readyToRun:false,bill:copyFormal(relabelLegacyMeasuredBill(input.bill,input.load))};
    const reuseBillSources=!!previousSource;
-   if(retainedWeather&&(retainedWeather.countryCode!==c.countryCode||![c.countyObjectId,c.cityObjectId,c.provinceObjectId].includes(retainedWeather.regionObjectId)))throw Error('COUPLING_SOURCE_CHANGED');
+   if(retainedWeather&&(retainedWeather.countryCode!==c.countryCode||!weatherServesLocation(c,retainedWeather.regionObjectId)))throw Error('COUPLING_SOURCE_CHANGED');
    const s:CouplingPreparedSources={...(previousSource?{windCapacityPlan:previousSource.windCapacityPlan,pvCapacityPlan:previousSource.pvCapacityPlan,storageCapacityPlan:previousSource.storageCapacityPlan}:{}),countryCode:c.countryCode,projectType:c.projectType,businessMonth:c.businessMonth,sessionId,readers,formal:config.formal,products:previousSource?[...previousSource.products]:[],scenes:previousSource?{...previousSource.scenes}:{},...(previousSource?.restored?{restored:true}:{}),weatherIndex:null,weatherReference:retainedWeather?{...retainedWeather}:previousSource?.weatherReference?{...previousSource.weatherReference}:null,wind:{...previousSource?.wind}};
    if(!refresh&&retainedCoordinate&&!sameWeatherReference(retainedCoordinate.sequenceReference,retainedWeather??null))throw Error('WEATHER_COORDINATE_VERSION_CHANGED');
    const adoptedCoordinate=!refresh?retainedCoordinate??candidate?.weatherCoordinateReference:undefined;
