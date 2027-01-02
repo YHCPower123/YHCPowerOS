@@ -13,6 +13,7 @@ import CloudProjectAllowanceCard from './CloudProjectAllowanceCard.vue';
 import BuildSpaceCard from './BuildSpaceCard.vue';
 import ProductPayment, { type PaymentView } from './ProductPayment.vue';
 import ProductOemBrand from './ProductOemBrand.vue';
+import AutoRenewalDialog from './AutoRenewalDialog.vue';
 import AccountConsumption from './AccountConsumption.vue';
 import TeamSection from './TeamSection.vue';
 import type {DemoAccount} from './localWechatDemo';
@@ -83,6 +84,7 @@ async function saveName(){
   }
 }
 const teamPlanOpen = ref(false);
+const renewalOpen = ref(false);
 const migrationDialog = ref<HTMLDialogElement|null>(null);
 const editionsDialog = ref<HTMLDialogElement|null>(null);
 const fundsDialog = ref<HTMLDialogElement|null>(null);
@@ -297,7 +299,7 @@ const accountName = computed(() => {
 watch(() => props.section, () => {
   password.value = '';
   activationToken.value = '';
-  teamPlanOpen.value = false;
+  teamPlanOpen.value = renewalOpen.value = false;
   editionsDialog.value?.close?.();
   fundsDialog.value?.close?.();
   withdraw.value?.close?.();
@@ -436,8 +438,10 @@ onUnmounted(()=>{
         <p v-if="!workflow.state.connected && !localWechat">请登录后开通。</p>
         <p v-else-if="ownsPermanentOem">{{lentGrant ? 'OEM 权益还在有效期内，到期后再订购月付版。' : '已开通长期 OEM 权益，无需订购月付版。'}}</p>
         <p v-else-if="paymentView && !monthlyOffer">当前无法按此报价在线开通。</p>
+        <button type="button" class="secondary" data-open-renewal aria-haspopup="dialog" @click="renewalOpen = true">自动续费和退订</button>
       </template>
     </AccountEditionGuide>
+    <AutoRenewalDialog :open="renewalOpen" :price="monthlyAmount" @close="renewalOpen = false" />
     <CloudProjectAllowanceCard v-if="paymentView?.projects" :allowance="paymentView.projects"
       :offers="paymentView.offers" :can-pay="paymentView.enabled" @buy="payment?.openOemCheckout($event)" />
     <BuildSpaceCard v-if="paymentView?.buildSpace" :space="paymentView.buildSpace"

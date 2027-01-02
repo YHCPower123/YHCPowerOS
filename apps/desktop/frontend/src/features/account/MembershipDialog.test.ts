@@ -49,3 +49,14 @@ it('asks a visitor to sign in first and lets a member go straight on', async () 
   expect(team.findAll('[data-edition]')).toHaveLength(1);
   team.unmount();
 });
+
+it('shows a visitor how automatic renewal is ended', async () => {
+  const page = open({ epoch: 0, connected: false, user: null });
+  expect(page.get('[data-auto-renewal]').element.closest('dialog')!.open).toBe(false);
+  await page.get('[data-open-renewal]').trigger('click'); await flushPromises();
+  const guide = page.get('[data-auto-renewal]');
+  expect(guide.element.closest('dialog')!.open).toBe(true);
+  expect(guide.text()).toContain('¥9.90／月');
+  expect(guide.text()).toContain('关闭扣费服务');
+  page.unmount();
+});

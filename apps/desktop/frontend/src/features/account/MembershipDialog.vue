@@ -5,6 +5,7 @@ import WorkspacePreviewDialog from '../../components/WorkspacePreviewDialog.vue'
 import { accountAccessKey } from '../../application/accountAccess';
 import type { MembershipRequest } from '../../application/membership';
 import type { ProductAccountStatus } from '../../application/productAccount';
+import AutoRenewalDialog from './AutoRenewalDialog.vue';
 import ProductPayment, { type PaymentView } from './ProductPayment.vue';
 import { accountEditions, editionHighlights, oemSkus } from './accountEditionGuide';
 
@@ -12,9 +13,9 @@ const props = defineProps<{ request: MembershipRequest | null; account: ProductA
 const emit = defineEmits<{ close: []; login: []; opened: []; 'team-services': [] }>();
 const access = inject(accountAccessKey, computed(() => null));
 const payment = ref<InstanceType<typeof ProductPayment> | null>(null);
-const view = ref<PaymentView | null>(null), failed = ref(false), chosen = ref(false), paid = ref(false);
+const view = ref<PaymentView | null>(null), failed = ref(false), chosen = ref(false), paid = ref(false), renewal = ref(false);
 const connected = computed(() => Boolean(props.account.connected && props.account.user));
-watch(() => props.request, () => { view.value = null; failed.value = chosen.value = paid.value = false; });
+watch(() => props.request, () => { view.value = null; failed.value = chosen.value = paid.value = renewal.value = false; });
 
 const yuan = (fen: number) => `¥${(fen / 100).toLocaleString('zh-CN', { minimumFractionDigits: fen % 100 ? 2 : 0 })}`;
 /** Prices are the ones that the platform sells at; the list price stands in until they are read. */
@@ -60,6 +61,7 @@ function action(card: typeof cards.value[number]) {
           <h3>{{ card.name }}</h3>
           <p class="price"><strong>{{ card.price }}</strong> {{ card.term }}</p>
           <ul><li v-for="item in card.points" :key="item">{{ item }}</li></ul>
+          <button v-if="card.id === 'monthly'" type="button" class="more" data-open-renewal aria-haspopup="dialog" @click="renewal = true">自动续费和退订</button>
           <button v-if="card.id === 'team'" type="button" class="more" @click="emit('team-services')">查看增配服务</button>
           <button type="button" class="buy" :disabled="connected && (!view?.enabled || !card.offer)" @click="buy(card)">{{ action(card) }}</button>
         </article>
@@ -68,6 +70,7 @@ function action(card: typeof cards.value[number]) {
       <p v-else-if="view && !view.enabled" role="status">在线支付暂未开放，请联系客服开通。</p>
     </div>
     <template #overlays>
+      <AutoRenewalDialog :open="renewal" :price="cards.find(card => card.id === 'monthly')?.price ?? ''" @close="renewal = false" />
       <ProductPayment v-if="request && connected" ref="payment" :epoch="account.epoch" connected close-on-oem-paid @loaded="loaded" @load-failed="failed = true" />
     </template>
   </WorkspacePreviewDialog>
