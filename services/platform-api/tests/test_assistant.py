@@ -102,13 +102,13 @@ def change(**settings):
 def test_the_version_before_reads_what_this_one_wrote_and_back(tmp_path):
     path = tmp_path / "settings.json"
     store = ai_models.SettingsFile(path)
-    assert store.update(change(assistantEnabled=True, expectedRevision=0)).assistantEnabled and store.read().assistantEnabled
+    assert store.update(change(assistantEnabled=True, memoryDailyLimit=5, expectedRevision=0)).assistantEnabled and store.read().assistantEnabled
     old = OldStored.model_validate_json(path.read_bytes())
     assert old.chatEnabled and old.deepseek.apiKey == "sample-key-for-test" and old.revision == 1
     # After a rollback the older version saves in its own way; the switch is still known when the update comes back.
     path.write_text(old.model_copy(update={"revision": 2, "billEnabled": True}).model_dump_json(), "utf-8")
     again = ai_models.SettingsFile(path).read()
-    assert again.assistantEnabled and again.billEnabled and again.revision == 2
+    assert again.assistantEnabled and again.memoryDailyLimit == 5 and again.billEnabled and again.revision == 2
     assert store.update(change(expectedRevision=2)).assistantEnabled  # an admin page that does not know the switch
     assert not store.update(change(assistantEnabled=False, expectedRevision=3)).assistantEnabled and not store.read().assistantEnabled
     OldStored.model_validate_json(path.read_bytes())
@@ -193,6 +193,21 @@ def test_memory_keeps_only_what_may_be_kept(tmp_path, monkeypatch, model):
     monkeypatch.setattr(ai_models, "complete", complete)
     _, answer = ask(tmp_path, monkeypatch, {"task": "ASSISTANT_MEMORY", "said": ["以后方案先写收益"]})
     assert answer.json() == {"entries": [{"layer": "USER", "text": "方案先写收益，再写技术"}]}
+
+
+def test_memories_are_looked_for_only_so_often_a_day(tmp_path, monkeypatch):
+    asked = []
+    async def complete(url, key, payload):
+        asked.append(1)
+        return '{"entries": []}'
+    monkeypatch.setattr(ai_models, "complete", complete)
+    _, answer = ask(tmp_path, monkeypatch, {"task": "ASSISTANT_MEMORY", "said": ["以后方案先写收益"]}, memoryDailyLimit=0)
+    assert answer.status_code == 200 and answer.json() == {"entries": []} and not asked
+    day = ["2027-01-02"]
+    use = assistant.DailyUse(lambda: day[0])
+    assert [use.take("one", 2), use.take("one", 2), use.take("one", 2), use.take("two", 2)] == [True, True, False, True]
+    day[0] = "2027-01-03"
+    assert use.take("one", 2)
 
 
 class Wallet:

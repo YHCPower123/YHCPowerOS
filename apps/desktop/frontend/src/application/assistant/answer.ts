@@ -41,6 +41,9 @@ export function readAnswer(text: string, figures: Figures, known: ReadonlySet<st
       if (figure) pieces.push({ figure: found[1]!, ...figure });
       else if (found[1]!.startsWith('a')) { pieces.push({ doubt: '（没有找到这个数字）' }); doubts++; }
       at = found.index + found[0].length;
+      // “{{a1}} 个” after a figure that already says “2 个”.
+      const unit = /\d\s*(\p{L}{1,4})$/u.exec(figure?.text ?? '')?.[1], again = unit && /^\s*(\p{L}{1,4}?)(?=[\s，。；、：）,.;)]|$|(?<=[个项张件台])(?!别))/u.exec(inner.slice(at));
+      if (again && again[1] === unit) at += again[0].length;
     }
     return [...pieces, ...bare(inner.slice(at), strong)];
   });
@@ -80,3 +83,39 @@ export function readAnswer(text: string, figures: Figures, known: ReadonlySet<st
 }
 /** The answer as plain words, for the clipboard and for what the model is reminded of. */
 export const answerText = (text: string, figures: Figures) => text.replace(mark, (_all, id: string) => figures[id]?.text ?? '');
+
+const due = /(?:(?:还有|还剩|剩余|剩下|只剩|已经过去|已经过期|已过去|已过期|已经过|已过|过期|逾期|超期)(?:了)?\s*)?(\d{1,4})\s*天(?:后|以后|之后)?|(\d{4})\s*[年/-]\s*(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?|(\d{1,2})\s*月\s*(\d{1,2})\s*日/gu;
+const before = /(?:还有|还剩|剩余|剩下|只剩|已经过去|已经过期|已过去|已过期|已经过|已过)(?:了)?\s*$/u;
+/**
+ * Days and dates that the model wrote itself or put to the wrong matter. A line is held against the matters it names:
+ * with one matter the program writes what was found, with several it only marks what fits none of them.
+ */
+export function mendDues(text: string, figures: Figures): { text: string; wrong: string[] } {
+  const found = Object.entries(figures).flatMap(([id, row]) => {
+    const date = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(row.text), days = /(\d+)\s*天/u.exec(row.text);
+    if (!date && !days && row.text !== '今天到期') return [];
+    return [{ id, date: !!date, value: date ? [Number(date[1]), Number(date[2]), Number(date[3])].join('-') : days?.[1] ?? '0', short: date ? [Number(date[2]), Number(date[3])].join('-') : '',
+      names: row.label.replace(/到期日$/u, '').split('：').map(name => name.replaceAll(' ', '')).filter(name => name.length > 1) }];
+  });
+  if (!found.length) return { text, wrong: [] };
+  const wrong: string[] = [];
+  const rows = text.split('\n').map(line => {
+    const bare = line.replaceAll(' ', ''), named = found.filter(row => row.names.some(name => bare.includes(name)));
+    if (!named.length) return line;
+    const only = (date: boolean) => { const rows = named.filter(row => row.date === date); return new Set(rows.map(row => row.value)).size === 1 ? rows[0]! : null; };
+    let out = '', at = 0;
+    // A number that stands for another matter than the line speaks of.
+    const marked = line.replace(mark, (all, id: string) => { const own = found.find(row => row.id === id); return !own || named.includes(own) ? all : only(own.date) ? `{{${only(own.date)!.id}}}` : all; });
+    for (const hit of marked.matchAll(due)) {
+      const date = !hit[1], value = hit[1] ? String(Number(hit[1])) : hit[2] ? [hit[2], hit[3], hit[4]].map(Number).join('-') : [hit[5], hit[6]].map(Number).join('-');
+      const rows = named.filter(row => row.date === date), right = rows.find(row => (hit[5] ? row.short : row.value) === value) ?? only(date);
+      out += marked.slice(at, hit.index);
+      if (right) out += `{{${right.id}}}`; else { out += hit[0]; if (rows.length) wrong.push(...hit[0].match(numbers)!.map(plain)); }
+      at = hit.index + hit[0].length;
+    }
+    out += marked.slice(at);
+    // “还剩 还有 18 天” would say it twice.
+    return out.split(/(\{\{a\d+\}\})/u).map((part, i, all) => i + 1 < all.length && i % 2 === 0 && found.some(row => !row.date && `{{${row.id}}}` === all[i + 1]) ? part.replace(before, '') : part).join('');
+  });
+  return { text: rows.join('\n'), wrong };
+}

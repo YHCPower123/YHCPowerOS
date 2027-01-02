@@ -4618,7 +4618,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     <template #product-categories><div class="price-region-list" role="group" aria-label="产品类别"><button v-for="section in productLibrarySections" :key="section.key" type="button" :data-product-category="section.key" :aria-pressed="productCategory===section.category&&productSubcategory===section.subcategory" :disabled="productEditorBusy" @click="chooseProductSection(section)">{{section.label}}</button></div></template>
     <template v-if="productAccountWorkflow" #account-navigation>
       <nav class="approved-side-scroll approved-side-navigation" aria-label="账户栏目">
-        <button v-for="[id, label] in accountSections.filter(row=>row[0]!=='memory'||assistant.desk.value)" :key="id" type="button"
+        <button v-for="[id, label] in accountSections.filter(row=>row[0]!=='memory'||assistant.desk.value||productAccountState.connected)" :key="id" type="button"
           :aria-current="accountSection === id ? 'page' : undefined" :disabled="accountBusy || directoryPageBusy"
           @click="selectAccountSection(id)">{{ label }}</button>
       </nav>
@@ -4682,7 +4682,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       :authorized="localMcpSnapshot().authorized" :can-allow="localMcpCanAllow" :project-name="projectAiState?.name??''"
       :meter-label="localMcpMeterLabel" :notice="localMcpNotice" @allow="allowLocalMcp" @revoke="revokeLocalMcp" /></template>
     <p v-if="assistantShown && assistant.fault.value" role="alert" class="as-start-fault">{{ assistant.fault.value }}</p>
-    <AssistantPage v-if="assistantShown && assistant.desk.value" :desk="assistant.desk.value" :list="assistant.conversations.value" :name="signedInAccountName ?? undefined" :stage="assistant.stage.value" :calculations="assistantCalculations" :draft="assistantDraft"
+    <AssistantPage v-if="assistantShown && assistant.desk.value" :desk="assistant.desk.value" :list="assistant.conversations.value" :stage="assistant.stage.value" :calculations="assistantCalculations" :projects="assistant.known.value" :dues="assistant.dues.value" :no-bills="!assistant.bills.value" :draft="assistantDraft"
       @open="openAssistantTarget" @select="assistant.select($event)" @old="assistantOld=true" @memory="openAssistantMemory" />
     <StartWorkspace :attachment-reset="aiAttachmentReset" :attachment-owner="productAccountState.user?.userId??null" :access-prompt="aiAccessPrompt" @access-action="actOnAiAccess" v-else-if="screen === 'start'" :account-name="signedInAccountName" :brand="desktopBrand"
       :home-info="homeInfo" :objective="homeObjective" :draft-available="hosted" :draft-busy="draftLoading || draftSaving"
@@ -4781,7 +4781,8 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
      :budget-catalog-workflow="nativeCatalogQueryWorkflow" :budget-catalog-scope="selectedCatalogScope" :budget-spot-port="spotPricePort" :budget-threshold-port-factory="budgetThresholdPortFactory" :pv-default-port="pvDefaultPort" :storage-default-port="storageDefaultPort" :wind-default-port="windDefaultPort" :wind-parameters-port="windParametersPort" />
 <section v-else-if="screen==='project-hall'" class="hall-screen"><HallPage /></section>
 <section v-else-if="screen==='products' && productsWorkflow"><ProductLibraryPage :key="productAccountState.epoch" :catalog-revision="productCatalogRevision" :workflow="productsWorkflow" :category="productCategory" :subcategory="productSubcategory" :can-select="!coupledProjectActive&&!!activeProject&&projectWorkflow?.projectId===activeProject.projectId" :sync-message="productAccountWorkflow?.message" @personal-changed="personalProductChanged" @select="chooseProjectProduct(projectProductRole,$event)" @busy="productEditorBusy=$event" /></section>
-    <section v-else-if="screen==='account' && accountSection==='memory' && assistant.desk.value" class="product-workspace"><AssistantMemory :memories="assistant.desk.value.memories" :revision="assistant.revision.value" :project-name="assistant.projectName" /></section>
+    <section v-else-if="screen==='account' && accountSection==='memory'" class="product-workspace"><AssistantMemory v-if="assistant.desk.value" :memories="assistant.desk.value.memories" :revision="assistant.revision.value" :project-name="assistant.projectName" />
+      <div v-else class="as-memory" data-memory-off><h2>AI 记忆</h2><p>AI 记忆现在没有开启。它和新版 AI 对话一起使用，管理员开启后就会出现在这里。以前记下的内容仍保存在这台设备上，没有删除。</p></div></section>
     <ProductAccountPage @signed-out="aiSignedOut" v-else-if="screen==='account' && productAccountWorkflow" :workflow="productAccountWorkflow" :section="accountSection"
       :country-code="priceCountryCode" :projects="projectAccessReady?projects:[]" :directory-busy="directoryPageBusy"
       :local-wechat="localWechat || webEdition" :product-https="productHttps || webEdition" :local-directory-account-name="localDirectoryAccountName" @wechat-sign-in="openWechatSignIn"

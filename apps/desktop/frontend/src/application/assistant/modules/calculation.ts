@@ -2,17 +2,19 @@ import type { ModelCode } from '../../couplingTypes';
 import type { ProjectAiSeed } from '../../projectAi';
 import type { Powers } from '../powers';
 import { conversationOf } from '../desk';
-import { givenBy } from '../given';
+import { givenBy, monthGiven, ofMonth, spokenOf } from '../given';
 import { ActionFault, fact, type Action, type ActionModule, type Card, type Ground } from '../registry';
 import { allRecords, oneRecord } from './projects';
 
 const modelNames = { PV: '光伏', STORAGE: '储能', CHARGING: '充电桩', WIND: '风电', DIESEL: '柴油发电' } as const satisfies Record<ModelCode, string>;
 const asked = { type: 'string', description: '项目名称或编号；在项目对话里说的是当前项目时不填', maxLength: 60 } as const;
-type Inputs = { models?: ModelCode[]; place?: string; annualKwh?: number; transformerKva?: number };
+type Inputs = { models?: ModelCode[]; place?: string; annualKwh?: number; monthlyKwh?: number; transformerKva?: number };
 const amount = (value: string) => Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 const rowsOf = (seed: ProjectAiSeed): readonly (readonly [string, string])[] => [['做什么', seed.models?.map(model => modelNames[model]).join('、') || '还没有'], ['地点', seed.locationText || '还没有'],
-  ['年用电量', seed.annualKwh ? `${amount(seed.annualKwh)} kWh` : '还没有'], ['变压器', seed.transformerKva ? `${amount(seed.transformerKva)} kVA` : '没有填，测算时按用电量估算']];
-export const missingFor = (seed: ProjectAiSeed) => [...(seed.models?.length ? [] : ['要做光伏、储能还是一起做']), ...(seed.locationText ? [] : ['项目在哪个省、市']), ...(seed.annualKwh ? [] : ['一年大概用多少电'])];
+  seed.monthlyKwh ? ['典型月用电量', `${amount(seed.monthlyKwh)} kWh，测算时按各月用电权重推算全年`] : ['年用电量', seed.annualKwh ? `${amount(seed.annualKwh)} kWh` : '还没有'], ['变压器', seed.transformerKva ? `${amount(seed.transformerKva)} kVA` : '没有填，测算时按用电量估算']];
+/** What the model is told at the start of every question, so that it need not look first. */
+export const draftState = (seed?: ProjectAiSeed) => { const missing = missingFor(seed ?? {}); return { 已填写: seed ? Object.fromEntries(rowsOf(seed)) : '还没有填写', 还缺: missing, 可以开始测算: !missing.length }; };
+export const missingFor = (seed: ProjectAiSeed) => [...(seed.models?.length ? [] : ['要做光伏、储能还是一起做']), ...(seed.locationText ? [] : ['项目在哪个省、市']), ...(seed.annualKwh || seed.monthlyKwh ? [] : ['一年大概用多少电，或者一个典型月用多少电'])];
 const draftCard = (seed: ProjectAiSeed): Card => { const missing = missingFor(seed); return { type: 'DRAFT', title: '测算资料（草稿）', status: missing.length ? `还缺 ${missing.length} 项` : '可以测算', tone: missing.length ? 'WARN' : 'GOOD', rows: rowsOf(seed),
   note: missing.length ? `还需要：${missing.join('、')}。` : '还没有开始测算。电价、天气和设备按您所在地区的正式资料取用。' }; };
 
@@ -20,7 +22,7 @@ export function calculationModule(powers: Powers): ActionModule {
   /** The own calculation project that is meant: the linked one, or the only one of that name. */
   const which = async (given: unknown, ground: Ground) => {
     const text = String(given ?? '').trim(), all = powers.calculations.list();
-    if (!text) {
+    if (!text || ground.project && !spokenOf(text, ground.said)) {
       const linked = powers.linked(ground.conversation), found = all.find(row => row.id === linked);
       if (found) return found;
       throw new ActionFault(ground.project ? '这个项目还没有关联测算项目。可以在对话上方选择关联，或者现在开始测算。' : '没有说明是哪个项目。');
@@ -44,15 +46,20 @@ export function calculationModule(powers: Powers): ActionModule {
   };
   const fill: Action<Inputs> = {
     id: 'calculation_fill', module: 'calculation', title: '填写测算资料', doing: '正在填写测算资料', impact: 'DRAFT', where: ['DESKTOP', 'BROWSER'], needs: 'project-workspace', cost: null, card: 'DRAFT',
-    when: '用户要做方案或测算，说了做什么、地点、用电量或变压器容量时用。只填用户说过的，没说的不填；先填草稿，还不会测算', covers: [],
+    when: '用户说出或要改测算用的资料（做什么、地点、全年或每月用电量、变压器容量）时直接用，不用先查测算结果。只填用户说过的，没说的不填；先填草稿，还不会测算', covers: [],
     input: { type: 'object', properties: { models: { type: 'array', description: '做什么：PV 光伏，STORAGE 储能，CHARGING 充电桩，WIND 风电，DIESEL 柴油发电', minItems: 1, maxItems: 5, items: { type: 'string', enum: Object.keys(modelNames) } },
-      place: { type: 'string', description: '地点，写到市', minLength: 2, maxLength: 80 }, annualKwh: { type: 'number', description: '全年用电量，单位 kWh（一万度是 10000）；用户只说了每月的不要自己乘，要先问全年', minimum: 1, maximum: 1e12 }, transformerKva: { type: 'number', description: '变压器容量，单位 kVA', minimum: 1, maximum: 1e7 } } },
+      place: { type: 'string', description: '地点，写到市', minLength: 2, maxLength: 80 }, annualKwh: { type: 'number', description: '全年用电量，单位 kWh（一万度是 10000）；用户只说了每月的，填 monthlyKwh，不要自己乘', minimum: 1, maximum: 1e12 },
+      monthlyKwh: { type: 'number', description: '一个典型月的用电量，单位 kWh（一万度是 10000）；用户说的是每月用电时填，程序会按各月权重推算全年', minimum: 1, maximum: 1e11 }, transformerKva: { type: 'number', description: '变压器容量，单位 kVA', minimum: 1, maximum: 1e7 } } },
     output: { type: 'object', properties: { 还缺: { type: 'array' } } },
     async run(input, ground) {
       if (!Object.keys(input).length) throw new ActionFault('没有要填写的内容。');
-      for (const [key, label] of [['annualKwh', '年用电量'], ['transformerKva', '变压器容量']] as const) if (input[key] !== undefined && !givenBy(input[key], ground.said)) throw new ActionFault(`${label}没有依据，用户没有说过这个数。请向用户问清楚。`);
+      // One month is kept as one month: the calculation has its own rule for making a year of it.
+      const month = monthGiven(ground.said), { annualKwh, ...others } = input;
+      if (month && annualKwh !== undefined && ofMonth(annualKwh, month)) input = { ...others, monthlyKwh: Number(month) };
+      for (const [key, label] of [['annualKwh', '年用电量'], ['monthlyKwh', '每月用电量'], ['transformerKva', '变压器容量']] as const) if (input[key] !== undefined && !givenBy(input[key], ground.said)) throw new ActionFault(`${label}没有依据，用户没有说过这个数。请向用户问清楚。`);
       const before = await powers.draft(ground.conversation), seed: ProjectAiSeed = { ...before, ...(input.models ? { models: [...new Set(input.models)] } : {}), ...(input.place ? { locationText: input.place.trim() } : {}),
-        ...(input.annualKwh ? { annualKwh: String(input.annualKwh) } : {}), ...(input.transformerKva ? { transformerKva: String(input.transformerKva) } : {}) };
+        ...(input.annualKwh ? { annualKwh: String(input.annualKwh), } : input.monthlyKwh ? { monthlyKwh: String(input.monthlyKwh) } : {}), ...(input.transformerKva ? { transformerKva: String(input.transformerKva) } : {}) };
+      if (input.annualKwh) delete seed.monthlyKwh; else if (input.monthlyKwh) delete seed.annualKwh;
       await powers.keepDraft(ground.conversation, seed);
       return { cards: [draftCard(seed)], data: { 已填写: Object.fromEntries(rowsOf(seed)), 还缺: missingFor(seed) }, before };
     },
@@ -65,7 +72,7 @@ export function calculationModule(powers: Powers): ActionModule {
   };
   const start: Action<{ name?: string }> = {
     id: 'calculation_start', module: 'calculation', title: '开始测算', doing: '正在建立测算项目', impact: 'CONFIRM', where: ['DESKTOP', 'BROWSER'], needs: 'project-workspace', cost: null, card: 'CALCULATION',
-    when: '测算资料已经填好，用户要开始测算时用。测算在用户自己的电脑上进行', covers: ['create_local_project'], input: { type: 'object', properties: { name: { type: 'string', description: '测算项目的名称', minLength: 1, maxLength: 60 } } }, output: { type: 'object', properties: { 状态: { type: 'string' } } },
+    when: '用户要开始测算时直接用，缺什么资料程序会说明。测算在用户自己的电脑上进行', covers: ['create_local_project'], input: { type: 'object', properties: { name: { type: 'string', description: '测算项目的名称', minLength: 1, maxLength: 60 } } }, output: { type: 'object', properties: { 状态: { type: 'string' } } },
     async review(input, ground) {
       const seed = await ready(ground), linked = powers.calculations.list().find(row => row.id === powers.linked(ground.conversation));
       return { title: '开始测算', button: '确认并打开测算', changes: [{ label: '测算项目', ...(linked ? { from: linked.name } : {}), to: input.name?.trim() || powers.titleOf(ground.conversation) }, ...rowsOf(seed).map(([label, to]) => ({ label, to }))],

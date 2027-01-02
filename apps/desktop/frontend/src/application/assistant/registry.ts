@@ -36,6 +36,7 @@ export interface Card {
   type: CardType; title: string; status?: string; tone?: 'GOOD' | 'WARN';
   /** Set apart above the rows; at most four. */ figures?: readonly (readonly [label: string, text: string])[];
   rows?: readonly (readonly [label: string, text: string])[];
+  /** Use of electricity by month, in kWh; the parts are 尖、峰、平、谷、深谷. */ bands?: readonly { label: string; total: string; parts: readonly (string | null)[] }[];
   /** Entries of a list that can be opened one by one. */ items?: readonly { title: string; text: string; open?: Target }[];
   note?: string; source?: string; open?: Target; openLabel?: string;
 }
@@ -74,7 +75,7 @@ export interface Action<I = Record<string, unknown>> {
   /** In words, when it uses points beyond the conversation itself. */ cost: string | null;
   card: CardType;
   /** The routes and commands that it stands for. */ covers: readonly string[];
-  /** Shown instead of running, for NEVER. */ page?: { label: string; open: Target };
+  /** Shown instead of running, for NEVER. */ page?: { label: string; open: Target; /** Words of the user that mean this, should the model only talk about it. */ words: RegExp; not?: RegExp };
   /** A single request can need more care than its action usually does, never less. */
   careful?(input: I, ground: Ground): boolean;
   review?(input: I, ground: Ground): Promise<Review>;
@@ -129,6 +130,10 @@ export class Registry {
   get(id: string): Action | undefined { return this.actions.get(id); }
   all(): readonly Action[] { return [...this.actions.values()]; }
   /** The list for the model, and later for an outside tool. */
+  /** What the program itself points to when the model only talked about something that it must never do. */
+  pointer(said: string, client: Client, allowed: (action: Action) => boolean): Action | undefined {
+    return this.all().find(action => action.page?.words.test(said) && !action.page.not?.test(said) && action.where.includes(client) && allowed(action));
+  }
   tools(client: Client, allowed: (action: Action) => boolean) {
     return this.all().filter(action => action.where.includes(client) && allowed(action)).map(action => ({
       name: action.id, parameters: action.input,

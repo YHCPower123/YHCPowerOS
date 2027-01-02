@@ -29,6 +29,7 @@ def test_judges_action_and_arguments():
     assert compare.judge(create, call("project_list"))[:2] == (False, False)
     assert compare.judge(row("你好"), []) == (True, True, "")
     assert compare.judge(row("你好"), call("project_list"))[:2] == (False, False)
+    assert compare.mended(row("这个项目不要了"), [], False) and not compare.mended(row("变压器是"), [], False)
     assert compare.judge(row("我想做光伏"), call("calculation_fill", models=["STORAGE", "PV"], annualKwh=1800000, place="佛山市"))[:2] == (True, True)
 
 

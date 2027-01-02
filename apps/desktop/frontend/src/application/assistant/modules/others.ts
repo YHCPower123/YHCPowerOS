@@ -41,18 +41,24 @@ export function billModule(powers: Powers): ActionModule {
       return { data: { 文件: given.name, 电表: review.meters.map((meter, i) => { const source = `${given.name}，电表 ${meter.suffix || i + 1}`; return { 电表: meter.suffix ? `尾号 ${meter.suffix}` : `第 ${i + 1} 块`, 月数: fact('账单月数', `${meter.months.length} 个月`, source),
         合计用电: fact('合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text()), source), 各月: meter.months.map(row => ({ 月份: row.month, 用电: fact(`${row.month} 用电量`, kwh(row.totalKwh), source) })) }; }), 要核对: doubts.slice(0, 10) },
       cards: review.meters.slice(0, 6).map((meter, i) => ({ type: 'BILL' as const, title: meter.suffix ? `电表尾号 ${meter.suffix}` : `第 ${i + 1} 块电表`, status: doubts.length ? '有几处要核对' : `${meter.months.length} 个月`, tone: doubts.length ? 'WARN' as const : 'GOOD' as const,
-        figures: [['合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text())], ['账单', `${meter.months.length} 个月`]] as const, rows: meter.months.map(row => [row.month, kwh(row.totalKwh)] as const),
+        figures: [['合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text())], ['账单', `${meter.months.length} 个月`]] as const, bands: meter.months.map(row => ({ label: row.month, total: row.totalKwh, parts: row.bandKwh ?? [] })),
         ...(doubts.length ? { note: doubts.slice(0, 3).join('\n') } : {}), source: given.name })) };
     },
   };
   return { module: 'bills', title: '电费单识别', actions: [read], notForAi: { inspect_desktop_bill_archives: '是同一项识别在本机上的做法，由识别电费单自动选用' } };
 }
 
+/** Money is only ever moved by the person, on the page for it. */
+export const accountModule = (): ActionModule => ({ module: 'account', title: '账户', notForAi: {}, actions: [{
+  id: 'account_pay', module: 'account', title: '充值、购买和付款', doing: '', when: '用户要充值源力点、买会员或空间、付款缴费时用', impact: 'NEVER', where: ['DESKTOP', 'BROWSER'], needs: null, cost: null, card: 'NOTICE', covers: [],
+  input: { type: 'object', properties: {} }, output: { type: 'object' },
+  page: { label: '请到账户页面自己办理，付款前核对金额。', open: { to: 'SCREEN', screen: 'account' }, words: /(?:帮我|替我|给我|直接|马上).{0,12}(?:付款|支付|充值|续费|缴费|购买)|充值.{0,8}源力点/u } }] });
+
 export function memoryModule(powers: Powers): ActionModule {
   const { memories } = powers;
   const save: Action<{ text: string; scope?: 'USER' | 'PROJECT'; how?: Memory['how'] }> = {
     id: 'memory_save', module: 'memory', title: '记住', doing: '正在记下', impact: 'DRAFT', where: ['DESKTOP', 'BROWSER'], needs: null, cost: null, card: 'MEMORY',
-    when: '用户说“记住”“以后都这样”，或者明确说了长期的习惯、对这个项目的约定时用。不记密码、地址、账号、联系方式和电价、电量、收益的数字', covers: [],
+    when: '用户说“记住”“以后都这样”“以后回答……”，或者明确说了长期的习惯、对这个项目的约定时用。不记密码、地址、账号、联系方式和电价、电量、收益的数字', covers: [],
     input: { type: 'object', required: ['text'], properties: { text: { type: 'string', description: '要记的内容，一句话', minLength: 4, maxLength: 120 }, scope: { type: 'string', description: 'USER 对所有项目都适用，PROJECT 只对当前项目', enum: ['USER', 'PROJECT'] }, how: { type: 'string', description: '不用填写', enum: ['SAID', 'SUMMARY', 'REPEATED'] } } },
     output: { type: 'object', properties: { 已记住: { type: 'string' } } },
     careful: ({ text, how }) => how === 'REPEATED' || affectsCalculation(text),

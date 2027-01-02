@@ -10,6 +10,7 @@ type Configuration = {
   knowledgeEnabled: boolean;
   billEnabled: boolean;
   assistantEnabled: boolean;
+  memoryDailyLimit: number;
   chatProvider: Provider;
   deepseek: ProviderSettings;
   qwen: ProviderSettings;
@@ -63,7 +64,7 @@ const save = () => perform(async () => {
     : keys.value[id].trim() ? { apiKey: keys.value[id].trim() } : {};
   config.value = await request('PUT', {
     expectedRevision: value.revision, chatEnabled: value.chatEnabled, knowledgeEnabled: value.knowledgeEnabled,
-    billEnabled: value.billEnabled, assistantEnabled: value.assistantEnabled, chatProvider: value.chatProvider,
+    billEnabled: value.billEnabled, assistantEnabled: value.assistantEnabled, memoryDailyLimit: value.memoryDailyLimit, chatProvider: value.chatProvider,
     deepseek: { model: value.deepseek.model, ...credential('deepseek') },
     qwen: { model: value.qwen.model, workspace: value.qwen.workspace ?? '', ...credential('qwen') },
   });
@@ -110,6 +111,10 @@ onMounted(() => void load());
         <label class="ai-toggle"><input v-model="config.billEnabled" type="checkbox" /> 启用电费单识别</label>
         <label class="ai-toggle"><input v-model="config.assistantEnabled" type="checkbox" :disabled="!config.chatEnabled" data-assistant-switch /> 使用新版 AI 对话（试用）</label>
         <small>新版有主对话和项目对话，可以查项目、读测算结果和识别电费单。关闭后仍用原来的对话，已有记录不会删除。新版使用上面选的对话模型。</small>
+        <label>每人每天最多自动整理记忆几次
+          <input v-model.number="config.memoryDailyLimit" type="number" min="0" max="200" step="1" required :disabled="!config.assistantEnabled" data-memory-limit />
+        </label>
+        <small>整理记忆不收用户的费用。填 0 就不自动整理，用户自己说“记住”不受影响。</small>
       </fieldset>
       <button type="submit" class="primary" :disabled="busy">保存模型设置</button>
     </form>

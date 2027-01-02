@@ -42,6 +42,7 @@ watch(()=>props.open,open=>{
  if(seed.transformerKva)draft.value.transformerCapacityKva=seed.transformerKva;
  if(seed.meteringPoint&&!draft.value.meteringPoint)draft.value.meteringPoint=seed.meteringPoint;
  if(seed.annualKwh&&!props.energyLocked){draft.value.energyInputMode='ANNUAL_ENERGY';draft.value.annualEnergyKwh=seed.annualKwh;}
+ else if(seed.monthlyKwh&&!props.energyLocked){draft.value.energyInputMode='MONTHLY_ENERGY';draft.value.monthlyReferenceEnergyKwh=seed.monthlyKwh;}
  if(seed.models)selected.value=[...seed.models];
  seedLocation.value=seed.locationText??'';
 },{immediate:true});

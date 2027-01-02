@@ -27,6 +27,7 @@ export interface ProjectAiSeed {
   businessMonth?: string;
   transformerKva?: string;
   annualKwh?: string;
+  /** One usual month instead of the year; the calculation spreads it by the month weights. */ monthlyKwh?: string;
   meteringPoint?: NonNullable<import('./couplingTypes').CouplingCommon['meteringPoint']>;
 }
 

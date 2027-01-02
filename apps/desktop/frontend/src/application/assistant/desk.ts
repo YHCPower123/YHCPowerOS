@@ -1,6 +1,6 @@
 /** The conversations: one main conversation and one for every project, what was said in them, and the turn that is running. */
 import { reactive } from 'vue';
-import { answerText, numbersIn } from './answer';
+import { answerText, mendDues, numbersIn } from './answer';
 import { Executor, type Figures, type Step } from './executor';
 import { Memories, affectsCalculation, countCorrection, unfit, type Correction } from './memory';
 import type { Action, Attachment, Card, Client, Ground, Registry, Schema, Source } from './registry';
@@ -181,20 +181,29 @@ export class Desk {
   }
   stop() { this.running?.abort(new DOMException('stopped', 'AbortError')); }
 
-  private history(conversation: string): { messages: StepMessage[]; figures: Record<string, string>; texts: string[] } {
-    const rows = (this.entries.get(conversation) ?? []).filter(row => row.kind !== 'EVENT').slice(0, -2), messages: StepMessage[] = [], figures: Record<string, string> = {}, texts: string[] = [];
+  private history(conversation: string): { messages: StepMessage[]; figures: string[]; texts: string[] } {
+    const rows = (this.entries.get(conversation) ?? []).filter(row => row.kind !== 'EVENT').slice(0, -2), messages: StepMessage[] = [], figures: string[] = [], texts: string[] = [];
     let room = historyLetters;
     for (const row of rows.slice(-historyTurns * 2).reverse()) {
       const notes = row.kind === 'ANSWER' ? row.steps.filter(step => step.review).map(step => `（确认卡片“${step.title}”：${step.state === 'DONE' ? '用户已确认，已完成' : step.text}）`) : [];
-      const content = [row.text, ...notes].join('\n').trim();
+      // With the numbers still in it, the model copies an earlier answer, and nothing stands behind them any more.
+      const content = [row.kind === 'ANSWER' ? answerText(row.text, row.figures) : row.text, ...notes].join('\n').trim();
       if (!content) continue;
       room -= content.length;
       if (room < 0) break;
       messages.unshift({ role: row.kind === 'USER' ? 'user' : 'assistant', content });
-      if (row.kind === 'ANSWER') { for (const [id, item] of Object.entries(row.figures)) if (row.text.includes(`{{${id}}}`)) figures[id] = `${item.label} ${item.text}`; texts.push(...row.known); } else texts.push(row.text);
+      if (row.kind === 'ANSWER') { for (const [id, item] of Object.entries(row.figures)) if (row.text.includes(`{{${id}}}`)) figures.push(item.text); texts.push(...row.known); } else texts.push(row.text);
     }
     while (messages[0]?.role === 'assistant') messages.shift();
     return { messages, figures, texts };
+  }
+
+  /** An answer out of memory: the figures may have changed since, or were never read. It is sent back once. */
+  private unread(text: string, entry: AnswerEntry, before: readonly string[], said: string, files: readonly Attachment[]): string {
+    if (files.length && !entry.steps.length) return '用户这次添加了附件，还没有读取。请先用对应的功能读取附件，再回答。';
+    const lost = [...text.matchAll(/\{\{(a\d+)\}\}/gu)].some(found => !entry.figures[found[1]!]);
+    const old = !entry.steps.length && before.some(value => /\d/u.test(value) && text.includes(value) && !said.includes(value));
+    return lost || old ? '回答里的数字这次没有读取。请先用功能重新读取，再用新的编号写回答；读不到就直接说没有。' : '';
   }
 
   private async turn(conversation: Conversation, said: string, files: readonly Attachment[], source: Source, control: AbortController) {
@@ -202,10 +211,10 @@ export class Desk {
     const habits = this.memories.relevant(said, conversation.project);
     habits.forEach((row, i) => { entry.habits[`m${i + 1}`] = { id: row.id, text: row.text, at: row.at }; });
     const before = this.history(id), messages: StepMessage[] = [...before.messages, { role: 'user', content: said }];
-    const finish = async (change: Partial<AnswerEntry>, known: readonly string[] = []) => {
-      const have = numbersIn([...before.texts, said, ...known]);
+    const finish = async (change: Partial<AnswerEntry>, known: readonly string[] = [], wrong: readonly string[] = []) => {
+      const have = numbersIn([...before.texts, ...before.figures, said, ...known]);
       Object.assign(entry, change, { ended: this.now() });
-      entry.known = [...numbersIn([entry.text])].filter(value => have.has(value));
+      entry.known = [...numbersIn([entry.text])].filter(value => have.has(value) && !wrong.includes(value));
       await this.keep(entry, id);
       await this.change(id, { last: (answerText(entry.text, entry.figures).split('\n').find(row => row.trim()) ?? entry.steps.at(-1)?.text ?? said).replace(/[#*]/gu, '').slice(0, 60) });
     };
@@ -215,9 +224,9 @@ export class Desk {
       const now = new Date(this.now());
       const context = { 今天: new Date(+now + 8 * 3_600_000).toISOString().slice(0, 10), 对话: conversation.project ? '项目对话' : '主对话',
         ...(about ? { 项目: about } : {}), ...(files.length ? { 附件: files.map(({ id: key, name }) => ({ 编号: key, 名称: name })) } : {}),
-        ...(habits.length ? { 习惯: habits.map((row, i) => ({ 编号: `m${i + 1}`, 内容: row.text, 记于: row.at.slice(0, 10) })) } : {}),
-        ...(Object.keys(before.figures).length ? { 前面的数字: before.figures } : {}) };
+        ...(habits.length ? { 习惯: habits.map((row, i) => ({ 编号: `m${i + 1}`, 内容: row.text, 记于: row.at.slice(0, 10) })) } : {}) };
       told.push(JSON.stringify(about ?? {}), context.今天);
+      let reminded = false;
       for (let n = 0; ; n++) {
         if (signal.aborted) throw signal.reason;
         entry.text = '';
@@ -227,7 +236,18 @@ export class Desk {
         if (signal.aborted) throw signal.reason;
         if (reply.sourcePointsLow) this.view.pointsLow = true;
         entry.text = reply.text;
-        if (!reply.calls.length) return await finish({ state: 'DONE' }, told);
+        if (!reply.calls.length) {
+          const unread = reminded || n >= mostSteps ? '' : this.unread(reply.text, entry, before.figures, said, files);
+          if (unread) {
+            reminded = true;
+            messages.push({ role: 'assistant', content: reply.text || '（没有内容）' }, { role: 'user', content: `（程序检查，不是用户说的话）${unread}` });
+            continue;
+          }
+          const mended = mendDues(reply.text, entry.figures);
+          const pointer = entry.steps.some(step => !['project_list', 'project_read'].includes(step.action)) ? undefined : this.options.registry.pointer(said, this.options.client, this.options.allowed);
+          if (pointer) await this.executor.request(pointer.id, {}, this.ground(conversation, source, files, signal));
+          return await finish({ state: 'DONE', text: mended.text }, told, mended.wrong);
+        }
         messages.push({ role: 'assistant', ...(reply.text ? { content: reply.text } : {}), calls: reply.calls });
         const ground = this.ground(conversation, source, files, signal);
         let waiting = false, whole: { text: string; until?: number } | undefined;

@@ -5,15 +5,17 @@ import { Memories } from '../../application/assistant/memory';
 import { Registry, fact, type Action } from '../../application/assistant/registry';
 import { memoryStore } from '../../application/assistant/store';
 import AppShell from '../../components/AppShell.vue';
+import AssistantCard from './AssistantCard.vue';
 import AssistantMemory from './AssistantMemory.vue';
 import AssistantPage from './AssistantPage.vue';
 import ConversationList from './ConversationList.vue';
+import { payback, splitFigure } from './figures';
 
 const ran = vi.fn();
 const common = { module: 'sample', output: { type: 'object' as const }, needs: null, cost: null, card: 'NOTICE' as const };
 const actions: Action<any>[] = [
   { ...common, id: 'size_read', title: '查看容量', doing: '正在查看容量', when: '用户问容量', impact: 'READ', input: { type: 'object' }, where: ['DESKTOP', 'BROWSER'], covers: [],
-    run: async () => ({ data: { 光伏容量: fact('光伏容量', '1,000 kW', '项目档案') }, cards: [] }) },
+    run: async () => ({ data: { 光伏容量: fact('光伏容量', '1,000 kW', '项目档案') }, cards: [{ type: 'PROJECT', title: '一号厂房', figures: [['光伏容量', '1,000 kW']] }] }) },
   { ...common, id: 'thing_make', title: '新建', doing: '正在新建', when: '用户要新建', impact: 'CONFIRM', input: { type: 'object' }, where: ['DESKTOP', 'BROWSER'], covers: [],
     review: async () => ({ title: '新建示例', button: '确认新建', changes: [{ label: '名称', to: '示例' }] }), run: async () => { ran(); return { data: {}, cards: [] }; } },
 ];
@@ -34,6 +36,34 @@ it('lays out an answer with the conclusion first and marks a number without a so
   expect(wrapper.find('.as-lead').text()).toContain('1,000 kW');
   expect(wrapper.text()).toContain('标黄的数字没有找到来源');
   expect(wrapper.find('.as-fold').text()).toContain('1 步');
+});
+it('numbers the sources and keeps the results on the board when that look is chosen', async () => {
+  const { wrapper, say } = await page(call('size_read'), { text: '装机 {{a1}}。\n\n关键数字：{{a1}}' });
+  await say('容量多少？');
+  expect(wrapper.find('.as-sources').text()).toContain('项目档案');
+  expect(wrapper.find('.as-lead .as-figure button').text()).toBe('1');
+  // The figure stands large in the result already.
+  expect(wrapper.findAll('.as-meter')).toHaveLength(1);
+  expect(wrapper.find('.as-board').exists()).toBe(false);
+  await wrapper.find('select[aria-label=版面]').setValue('BOARD');
+  expect(wrapper.find('.as-board').text()).toContain('一号厂房');
+  expect(wrapper.find('.as-shown').text()).toContain('正在右侧显示');
+  expect(localStorage.getItem('yhc-assistant-look')).toBe('BOARD');
+  await wrapper.find('select[aria-label=版面]').setValue('SHEET');
+});
+it('takes no bill from an account that cannot have one read', async () => {
+  const { wrapper } = await page(); await wrapper.setProps({ noBills: true });
+  expect(wrapper.find('.as-add').exists()).toBe(false);
+});
+it('sets a bill as a strip of months with only the periods it has', () => {
+  const wrapper = mount(AssistantCard, { props: { card: { type: 'BILL', title: '电表尾号 1234', figures: [['合计用电量', '3,000 kWh']], bands: [{ label: '2026-11', total: '1000', parts: [null, '400', '300', '300', null] }, { label: '2026-12', total: '2000', parts: [] }] } } });
+  expect(wrapper.findAll('thead .num').map(cell => cell.text())).toEqual(['峰', '平', '谷', '合计（kWh）']);
+  expect(wrapper.findAll('tbody tr')[1]!.text()).toContain('—');
+  expect(wrapper.find('.as-sum').text()).toContain('3,000');
+});
+it('splits a figure from its unit and finds the payback time', () => {
+  expect(splitFigure('还有 18 天')).toEqual(['还有', '18', '天']); expect(splitFigure('2027-01-20')[1]).toBe(''); expect(splitFigure('412.50 万元')).toEqual(['', '412.50', '万元']);
+  expect(payback([['静态回收期', '7.3 年']])?.years).toBe(7.3); expect(payback([['静态回收期', '未计算']])).toBeNull();
 });
 it('runs a change only after the click, and once', async () => {
   ran.mockClear();

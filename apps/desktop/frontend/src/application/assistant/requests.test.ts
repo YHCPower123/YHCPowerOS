@@ -4,7 +4,7 @@ import { createRegistry } from './modules';
 import type { Powers } from './powers';
 import { misfit } from './registry';
 
-interface Sample { say: string; in?: 'project'; file?: string; action: string[] | null; args?: Record<string, unknown>; contains?: Record<string, string>; absent?: string[] }
+interface Sample { say: string; in?: 'project'; file?: string; action: string[] | null; args?: Record<string, unknown>; contains?: Record<string, string>; absent?: string[]; program?: string }
 const samples = '../../../../../../contracts/assistant/v1/requests.json';
 const { requests } = JSON.parse(readFileSync(new URL(samples, import.meta.url), 'utf8')) as { requests: Sample[] };
 const registry = createRegistry({ memories: {} } as Powers);

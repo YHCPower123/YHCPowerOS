@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectRecords } from '../projectRecords';
-import { answerText, numbersIn, readAnswer } from './answer';
+import { answerText, mendDues, numbersIn, readAnswer } from './answer';
 import { Desk, mainId, type AnswerEntry, type ModelPort, type StepReply, type StepRequest } from './desk';
-import { givenBy } from './given';
+import { givenBy, monthGiven } from './given';
 import { Memories, affectsCalculation, countCorrection, unfit, type Correction } from './memory';
 import { createRegistry } from './modules';
 import type { Powers } from './powers';
@@ -207,11 +207,24 @@ describe('the conversations', () => {
     await t.desk.report([event]); await t.desk.clearConversation('p:one'); await t.desk.report([event]);
     expect(await t.store.list('entry', 'p:one')).toEqual([]);
   });
-  it('reminds the model of earlier figures by their numbers', async () => {
-    const t = desk([call('project_read', { project: 'P-one' }), { text: '容量是 {{a1}}。' }, { text: '还是 {{a1}}。' }]);
+  it('tells the model earlier figures by their values and has them read again', async () => {
+    const t = desk([call('project_read', { project: 'P-one' }), { text: '容量是 {{a1}}。' }, { text: '还是 1,000 kW。' }, call('project_read', { project: 'P-one' }), request => ({ text: `还是 ${/1,000 kW，写作 (\{\{a\d+\}\})/u.exec(JSON.stringify(request.messages.at(-1)))![1]}。` })]);
     await t.desk.start(); await t.desk.send('容量多少'); await t.desk.send('再说一次');
-    expect(t.asked[2]!.context.前面的数字).toEqual({ a1: '光伏容量 1,000 kW' });
-    expect(t.asked[2]!.messages.map(item => item.role)).toEqual(['user', 'assistant', 'user']);
+    expect(t.asked[2]!.messages).toEqual([{ role: 'user', content: '容量多少' }, { role: 'assistant', content: '容量是 1,000 kW。' }, { role: 'user', content: '再说一次' }]);
+    expect(t.asked[3]!.messages.at(-1)!.content).toContain('请先用功能重新读取');
+    expect(answerText(t.last().text, t.last().figures)).toBe('还是 1,000 kW。');
+  });
+  it('writes a unit once', () => {
+    const figures = { a1: { label: '要办的事', text: '3 项', source: '项目档案', step: 's' }, a2: { label: '回收期', text: '7.3 年', source: '测算', step: 's' } };
+    const words = (text: string) => readAnswer(text, figures, new Set()).lead.map(piece => 'doubt' in piece ? '' : piece.text).join('');
+    expect(words('有 {{a1}} 项待办。')).toBe('有 3 项待办。'); expect(words('{{a2}}年均不变。')).toBe('7.3 年年均不变。'); expect(words('约 {{a2}} 年。')).toBe('约 7.3 年。');
+  });
+  it('sends an answer back only once, and has an attachment read', async () => {
+    const t = desk([{ text: '是 {{a9}}。' }, { text: '还是 {{a9}}。' }, { text: '看不到附件。' }, { text: '没有读到。' }]);
+    await t.desk.start(); await t.desk.send('容量多少');
+    expect(t.asked).toHaveLength(2); expect(t.last().state).toBe('DONE');
+    await t.desk.send('看看这张单', [{ id: 'f1', name: '电费单.pdf', size: 1 }]);
+    expect(t.asked[3]!.messages.at(-1)!.content).toContain('添加了附件'); expect(t.asked).toHaveLength(4);
   });
   it('keep an article for members only as long as it may be read', async () => {
     const t = desk([call('knowledge_ask', { question: '会员内容' })], { powers: { knowledge: async () => ({ kind: 'KNOWLEDGE', text: '会员才能看的话', citations: [{ articleId: 'A' } as any], validUntilEpochSeconds: 1 }) } });
@@ -286,5 +299,63 @@ describe('reading an answer', () => {
   it('knows a number in whatever way it was written', () => {
     expect(numbersIn(['共 1,000.50 元'])).toEqual(new Set(['1000.5']));
     expect(givenBy(1_800_000, ['一年 180 万度'])).toBe(true); expect(givenBy(2000, ['2 MW'])).toBe(true); expect(givenBy(1500, ['2 MW'])).toBe(false);
+  });
+});
+
+describe('what the program does not leave to the model', () => {
+  it.each([150000, 1800000])('keeps one month of use as one month, also when the model makes a year of it (%i)', async annualKwh => {
+    const t = desk([call('calculation_fill', { annualKwh }), { text: '已填好。' }]);
+    await t.desk.start(); await t.desk.ofProject('one', '一号厂房'); await t.desk.select('p:one'); await t.desk.send('每个月用电大概 15 万度，帮我填上');
+    expect(t.drafts.get('p:one')).toEqual({ monthlyKwh: '150000' });
+    expect(t.last().steps[0]!.cards[0]!.rows).toContainEqual(['典型月用电量', '150,000 kWh，测算时按各月用电权重推算全年']);
+  });
+  it('takes a later year instead of the month, and refuses a figure from nowhere', async () => {
+    const t = desk([call('calculation_fill', { monthlyKwh: 150000 }), { text: '好。' }, call('calculation_fill', { annualKwh: 1700000 }), { text: '好。' }, call('calculation_fill', { annualKwh: 1650000 }), { text: '请说明。' }]);
+    await t.desk.start(); await t.desk.send('每月用电 15 万度'); await t.desk.send('全年用电 170 万度');
+    expect(t.drafts.get(mainId)).toEqual({ annualKwh: '1700000' });
+    await t.desk.send('再算准一点');
+    expect(t.last().steps[0]).toMatchObject({ state: 'FAILED' });
+    expect(t.drafts.get(mainId)).toEqual({ annualKwh: '1700000' });
+    expect(monthGiven(['每月用电 15 万度', '全年用电 170 万度'])).toBeNull();
+  });
+  it.each([['这个项目不要了，删掉', 'project_retire', 'library'], ['把一号厂房转给老王', 'project_transfer', 'library'], ['帮我充值 1000 源力点', 'account_pay', 'account']])('points to the page when the model only talks: %s', async (said, action, screen) => {
+    const t = desk([{ text: '这件事要您自己办。' }]);
+    await t.desk.start(); await t.desk.send(said);
+    expect(t.last()).toMatchObject({ state: 'DONE', steps: [{ action, state: 'REFUSED', open: { to: 'SCREEN', screen } }] });
+  });
+  it('points to the page also after the model only looked', async () => {
+    const t = desk([call('project_list', { words: '一号厂房' }), { text: '找到了。' }]);
+    await t.desk.start(); await t.desk.send('把一号厂房转给老王');
+    expect(t.last().steps.map(step => step.action)).toEqual(['project_list', 'project_transfer']);
+  });
+  it.each(['把这条记忆删掉', '逆变器停用了怎么办', '付款方式有哪些'])('does not point anywhere for: %s', async said => {
+    const t = desk([{ text: '好的。' }]);
+    await t.desk.start(); await t.desk.send(said);
+    expect(t.last().steps).toEqual([]);
+  });
+  it('reads the project of the conversation unless the user speaks of others', async () => {
+    const t = desk([call('project_list', { dueOnly: true }), { text: '好。' }, call('project_read', { project: '二号厂房' }), { text: '好。' }, call('project_list', {}), { text: '好。' }, call('project_read', { project: '二号厂房' }), { text: '好。' }]);
+    await t.desk.start(); await t.desk.ofProject('one', '一号厂房'); await t.desk.select('p:one');
+    const title = async (said: string) => { await t.desk.send(said); return t.last().steps[0]!.cards[0]!.title; };
+    expect(await title('还有什么没办完？')).toBe('一号厂房');
+    expect(await title('装了多少光伏')).toBe('一号厂房');
+    expect(await title('我所有项目列一下')).toBe('项目');
+    expect(await title('二号厂房呢')).toBe('二号厂房');
+  });
+  it('puts days and dates of due matters right, and marks what fits none of them', async () => {
+    const row = (label: string, text: string) => ({ label, text, source: '项目档案', step: 's' });
+    const figures = { a1: row('备案证到期日', '2027-01-20'), a2: row('备案证', '还有 18 天'), a3: row('质保：逆变器到期日', '2027-01-27'), a4: row('质保：逆变器', '还有 25 天'), a5: row('电费：2026 年 12 月', '已过 3 天') };
+    const mend = (text: string) => mendDues(text, figures);
+    expect(mend('- 备案证还剩 18 天到期')).toEqual({ text: '- 备案证{{a2}}到期', wrong: [] });
+    expect(mend('- 备案证还有 20 天').text).toBe('- 备案证{{a2}}');
+    expect(mend('- 备案证还有 25 天').text).toBe('- 备案证{{a2}}');
+    expect(mend('- 备案证还剩 {{a4}}').text).toBe('- 备案证{{a2}}');
+    expect(mend('| 逆变器质保 | 2027年1月28日 | 25 天后 |').text).toBe('| 逆变器质保 | {{a3}} | {{a4}} |');
+    expect(mend('2026 年 12 月电费已经过去 3 天').text).toBe('2026 年 12 月电费{{a5}}');
+    expect(mend('备案证和逆变器分别还有 18 天、26 天')).toEqual({ text: '备案证和逆变器分别{{a2}}、26 天', wrong: ['26'] });
+    expect(mend('11 月缺 2 天的数据')).toEqual({ text: '11 月缺 2 天的数据', wrong: [] });
+    const t = desk([call('project_read', { project: '一号厂房' }), { text: '备案证还剩 20 天。' }]);
+    await t.desk.start(); await t.desk.send('一号厂房有什么到期');
+    expect(answerText(t.last().text, t.last().figures)).toBe('备案证还有 18 天。');
   });
 });

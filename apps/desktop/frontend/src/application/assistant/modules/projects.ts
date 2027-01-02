@@ -4,7 +4,7 @@ import { sizeText, stageTitles, type Due, type ProjectRecord, type ProjectRecord
 import type { Powers } from '../powers';
 import { ActionFault, fact, type Action, type ActionModule, type Card, type Ground } from '../registry';
 import { conversationOf } from '../desk';
-import { givenBy } from '../given';
+import { givenBy, spokenOf } from '../given';
 
 const stageName = (key: string) => stageTitles.find(row => row.key === key)?.title ?? key;
 const stages = (row: ProjectRecord) => row.stages.map(item => stageName(item.stage)).join('、') || '还没有';
@@ -17,10 +17,13 @@ export async function allRecords(powers: Powers): Promise<ProjectRecords> {
   const all = await port('GET');
   return { ...all, dues: [...all.dues ?? []].sort((a, b) => a.days - b.days) };
 }
+/** Dates and days are figures like any other: the model must not write them by itself. */
+const dueData = (due: Due) => { const title = dueTitle(dueKind(due), due.title); return { 事项: title, 到期日: fact(`${title}到期日`, due.dueOn, '项目档案'), 时间: fact(title, daysText(due.days), '项目档案') }; };
 export function oneRecord(all: ProjectRecords, given: unknown, ground: Ground): ProjectRecord {
-  const text = String(given ?? '').trim();
+  const text = String(given ?? '').trim(), own = all.projects.find(row => row.id === ground.project);
+  // In the conversation of a project it is this one, unless the user spoke of another.
+  if (own && !spokenOf(text, ground.said)) return own;
   if (!text) {
-    const own = all.projects.find(row => row.id === ground.project);
     if (own) return own;
     throw new ActionFault('没有说明是哪个项目。');
   }
@@ -52,13 +55,21 @@ export function projectModule(powers: Powers): ActionModule {
     input: { type: 'object', properties: { words: { type: 'string', description: '名称、编号或地址里的字', maxLength: 40 }, stage: { type: 'string', description: '阶段：PLAN 规划，BUILD 工程建设，RUN 运维能碳，ASSET 资产化', enum: ['PLAN', 'BUILD', 'RUN', 'ASSET'] },
       dueOnly: { type: 'boolean', description: '只看快到期或要办的' } } },
     output: { type: 'object', properties: { 共有: { type: 'string' }, 项目: { type: 'array' } } },
-    async run({ words = '', stage, dueOnly }) {
+    async run({ words = '', stage, dueOnly }, ground) {
+      // “还有什么没办完” in the conversation of a project means this project.
+      if (ground.project && !/所有|全部|其他|其它|别的|各个?项目|哪些项目|几个项目|项目列表/u.test(ground.said.at(-1) ?? '') && !(words && spokenOf(words, ground.said))) return read.run!({}, ground);
       const all = await allRecords(powers), text = words.trim().toLowerCase(), dues = all.dues ?? [];
       const rows = all.projects.filter(row => !row.retiredOn && (!text || [row.name, row.code, row.place].some(value => value.toLowerCase().includes(text))) && (!stage || row.stages.some(item => item.stage === stage)) && (!dueOnly || dues.some(due => due.project === row.id)));
+      const todo = dues.filter(due => rows.some(row => row.id === due.project)).sort((a, b) => a.days - b.days);
+      if (dueOnly) return {
+        data: { 要办的事: fact('要办的事', `${todo.length} 项`, '项目档案'), 项目: rows.slice(0, 20).map(row => ({ 名称: row.name, 编号: row.code, 阶段: stages(row), 到期: todo.filter(due => due.project === row.id).slice(0, 5).map(due => dueData(due)) })) },
+        cards: [{ type: 'LIST', title: '要办的事', status: `${todo.length} 项`, source: '项目档案', open: openRecords, openLabel: '打开项目档案',
+          items: todo.slice(0, 20).map(due => ({ title: dueTitle(dueKind(due), due.title), text: `${rows.find(row => row.id === due.project)?.name}，${due.dueOn}，${daysText(due.days)}`, open: { to: 'CONVERSATION', project: due.project } as const })) }],
+      };
       return {
         data: { 共有: fact('项目数量', `${rows.length} 个`, '项目档案'), 项目: rows.slice(0, 20).map(row => ({ 名称: row.name, 编号: row.code, 类型: kindNames[row.kind], 地址: row.place, 阶段: stages(row), 容量: sizeText(row),
-          到期: dues.filter(due => due.project === row.id).slice(0, 5).map(due => ({ 事项: dueTitle(dueKind(due), due.title), 到期日: due.dueOn, 时间: daysText(due.days) })) })) },
-        cards: [{ type: 'LIST', title: dueOnly ? '要办的项目' : '项目', status: `${rows.length} 个`, source: '项目档案', open: openRecords, openLabel: '打开项目档案',
+          到期: dues.filter(due => due.project === row.id).slice(0, 5).map(due => dueData(due)) })) },
+        cards: [{ type: 'LIST', title: '项目', status: `${rows.length} 个`, source: '项目档案', open: openRecords, openLabel: '打开项目档案',
           items: rows.slice(0, 20).map(row => { const due = dues.find(item => item.project === row.id); return { title: row.name, text: due ? `${dueTitle(dueKind(due), due.title)}，${daysText(due.days)}` : [stageName(row.stages.at(-1)?.stage ?? 'PLAN'), row.place].filter(Boolean).join('，'), open: { to: 'CONVERSATION', project: row.id } as const }; }) }],
       };
     },
@@ -71,7 +82,7 @@ export function projectModule(powers: Powers): ActionModule {
       const size = (key: keyof typeof sizes) => row[key] ? { [sizes[key][0]]: fact(sizes[key][0], `${row[key].toLocaleString('zh-CN', { maximumFractionDigits: 3 })} ${sizes[key][1]}`, '项目档案') } : {};
       return { cards: [projectCard(row, dues, row.id === ground.project)], data: { 名称: row.name, 编号: row.code, 类型: kindNames[row.kind], 地址: row.place || '未填写', 已开通阶段: stages(row), 还没开通: stageTitles.filter(item => !row.stages.some(open => open.stage === item.key)).map(item => item.title),
         ...size('pvKw'), ...size('windKw'), ...size('storageKwh'), 没做完的工单: fact('没做完的工单', `${row.openOrders ?? 0} 张`, '项目档案'),
-        到期: dues.map(due => ({ 事项: dueTitle(dueKind(due), due.title), 到期日: due.dueOn, 时间: daysText(due.days) })), 测算: powers.linked(conversationOf(row.id)) ? '已关联测算项目' : '还没有关联测算项目' } };
+        到期: dues.map(due => dueData(due)), 测算: powers.linked(conversationOf(row.id)) ? '已关联测算项目' : '还没有关联测算项目' } };
     },
   };
   const create: Action<NewProject> = {
@@ -99,12 +110,12 @@ export function projectModule(powers: Powers): ActionModule {
       return { cards: [projectCard(row, [])], data: { 编号: row.code }, goTo: await powers.opened(row) };
     },
   };
-  const never = (id: string, title: string, when: string, label: string, covers: readonly string[]): Action => ({
+  const never = (id: string, title: string, when: string, label: string, words: RegExp, covers: readonly string[]): Action => ({
     id, module: 'projects', title, doing: '', when, impact: 'NEVER', where: ['DESKTOP', 'BROWSER'], needs: 'library', cost: null, card: 'NOTICE', covers,
-    input: { type: 'object', properties: { project } }, output: { type: 'object' }, page: { label, open: openRecords } });
+    input: { type: 'object', properties: { project } }, output: { type: 'object' }, page: { label, open: openRecords, words, not: /记忆|对话|记录|这句|这条|文件|附件|卡片|草稿|设备|逆变器|储能柜|电表|充电桩/u } });
   return { module: 'projects', title: '项目档案', actions: [list, read, create,
-    never('project_transfer', '转让或接收项目', '用户要把项目转给别人、接收别人的项目或撤回转让时用', '请在项目档案里找到这个项目，点“转让”。接收别人的项目，点“接收项目”。',
+    never('project_transfer', '转让或接收项目', '用户要把项目转给别人、接收别人的项目或撤回转让时用', '请在项目档案里找到这个项目，点“转让”。接收别人的项目，点“接收项目”。', /转让|转给|过户|移交/u,
       ['POST /api/v2/account/projects/{project}/transfer', 'DELETE /api/v2/account/projects/{project}/transfer', 'POST /api/v2/account/projects/transfer/look', 'POST /api/v2/account/projects/transfer/accept']),
-    never('project_retire', '项目退役或重新启用', '用户要让项目退役、停用、删除或重新启用时用', '请在项目档案里找到这个项目，点“退役”。', ['PUT /api/v2/account/projects/{project}/retired', 'DELETE /api/v2/account/projects/{project}/retired'])],
+    never('project_retire', '项目退役或重新启用', '用户要让项目退役、停用、删除或重新启用时用', '请在项目档案里找到这个项目，点“退役”。', /删除|删掉|删了|退役|停用|不要了/u, ['PUT /api/v2/account/projects/{project}/retired', 'DELETE /api/v2/account/projects/{project}/retired'])],
   notForAi: { 'PUT /api/v2/account/projects/{project}': '修改会整份覆盖档案，第 2 步再接入，现在在项目档案里修改', 'POST /api/v2/account/projects/{project}/stages': '开通阶段和工程、运维页面一起接入，现在在项目档案里开通' } };
 }

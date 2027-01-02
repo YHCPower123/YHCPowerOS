@@ -4,9 +4,10 @@ import { loadRegions, below, country } from '../../../../../../packages/ui-compo
 import { aiFailure } from '../../application/homeConversation';
 import { accessTo, type AccountAccess } from '../../application/accountAccess';
 import { projectAiMetrics, resolveProjectAiRegion, type ProjectAiSeed } from '../../application/projectAi';
-import { recordFault, stageTitles, type ProjectRecord, type RecordsPort } from '../../application/projectRecords';
+import { recordFault, stageTitles, type Due, type ProjectRecord, type RecordsPort } from '../../application/projectRecords';
 import { Desk, conversationOf, mainId, type Conversation, type ProjectEvent } from '../../application/assistant/desk';
 import { Memories } from '../../application/assistant/memory';
+import { draftState } from '../../application/assistant/modules/calculation';
 import { createRegistry } from '../../application/assistant/modules';
 import { dueCard } from '../../application/assistant/modules/projects';
 import { ActionFault } from '../../application/assistant/registry';
@@ -50,7 +51,7 @@ export interface AssistantHost {
   createCalculation(seed: ProjectAiSeed): Promise<string>;
 }
 export function useAssistant(host: AssistantHost) {
-  const desk = shallowRef<Desk | null>(null), known = ref<readonly ProjectRecord[]>([]), revision = ref(0), fault = ref('');
+  const desk = shallowRef<Desk | null>(null), known = ref<readonly ProjectRecord[]>([]), dues = ref<readonly Due[]>([]), revision = ref(0), fault = ref('');
   const may = (screen: Parameters<typeof accessTo>[1]) => accessTo(host.access.value, screen).level === 'USE';
   const explain = (reason: unknown) => reason instanceof ActionFault ? reason.message
     : /PROJECT|STAGE|TRANSFER|RECORD/u.test(String(reason)) && !/AI_/u.test(String(reason)) ? recordFault(reason) : aiFailure(reason);
@@ -63,7 +64,7 @@ export function useAssistant(host: AssistantHost) {
     try {
       const all = await port('GET'), events: ProjectEvent[] = [], at = new Date().toISOString();
       if (desk.value !== own) return;
-      known.value = all.projects;
+      known.value = all.projects; dues.value = all.dues ?? [];
       const active = all.projects.filter(row => !row.retiredOn);
       for (const due of all.dues ?? []) { const row = active.find(item => item.id === due.project); if (row) events.push({ project: row.id, title: row.name, key: `due:${due.id}:${due.dueOn}`, at, card: dueCard(due) }); }
       if (!isWebEdition()) for (const { record, ...event } of await localAlarms()) { const row = active.find(item => item.id === record); if (row) events.push({ ...event, project: row.id, title: row.name }); }
@@ -73,7 +74,7 @@ export function useAssistant(host: AssistantHost) {
   }
 
   watch(() => host.epoch.value, epoch => {
-    desk.value?.close(); desk.value = null; known.value = []; clearInterval(timer); fault.value = '';
+    desk.value?.close(); desk.value = null; known.value = []; dues.value = []; clearInterval(timer); fault.value = '';
     if (epoch === null) return;
     const store = assistantStore(epoch), memories = new Memories(store, () => { revision.value++; });
     const powers: Powers = {
@@ -89,7 +90,7 @@ export function useAssistant(host: AssistantHost) {
     const own: Desk = new Desk({
       store, memories, registry: createRegistry(powers), model: assistantModel(epoch), client: isWebEdition() ? 'BROWSER' : 'DESKTOP', fault: explain,
       allowed: action => !action.needs || may(action.needs),
-      about: async project => { const row = known.value.find(item => item.id === project); return row ? { 名称: row.name, 编号: row.code, 地址: row.place, 已开通阶段: row.stages.map(item => stageTitles.find(stage => stage.key === item.stage)?.title ?? item.stage) } : null; },
+      about: async project => { const row = known.value.find(item => item.id === project); return row ? { 名称: row.name, 编号: row.code, 地址: row.place, 已开通阶段: row.stages.map(item => stageTitles.find(stage => stage.key === item.stage)?.title ?? item.stage), 已保存的测算结果: '要用功能查看', 新测算的草稿: draftState(await powers.draft(conversationOf(project))) } : null; },
     });
     desk.value = own;
     own.start().then(() => refresh(own)).catch(() => { if (desk.value === own) fault.value = '没有读到保存的对话，请重新打开软件。'; });
@@ -114,5 +115,5 @@ export function useAssistant(host: AssistantHost) {
   }
   const stage = computed(() => { const row = known.value.find(item => item.id === desk.value?.current()?.project); return row ? row.retiredOn ? '已退役' : stageTitles.find(item => item.key === row.stages.at(-1)?.stage)?.title : undefined; });
   const projectName = (id: string) => known.value.find(row => row.id === id)?.name ?? conversations.value.find(row => row.project === id)?.title ?? '已不在档案里的项目';
-  return { desk, conversations, select, stage, projectName, revision, refresh, fault };
+  return { desk, known, dues, bills: computed(() => may('data-recognition')), conversations, select, stage, projectName, revision, refresh, fault };
 }

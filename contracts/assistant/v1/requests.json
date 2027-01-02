@@ -1,6 +1,10 @@
 {
-  "说明": "40 句示例请求，用来比较不同模型能不能选对功能、填对资料。都是虚构内容。action 为 null 表示应该直接回答或先追问；contains 表示文字里要有这些字；absent 表示用户没说过，不能自己填。",
-  "project": { "名称": "一号厂房屋顶光伏", "编号": "P-SAMPLE-1", "地址": "广东省东莞市示例镇 8 号", "已开通阶段": ["运维能碳"] },
+  "说明": "40 句示例请求，用来比较不同模型能不能选对功能、填对资料。都是虚构内容。action 为 null 表示应该直接回答或先追问；contains 表示文字里要有这些字；absent 表示用户没说过，不能自己填；program 是模型这样做时程序会自己改正的情况（none 表示只说话没有办）。",
+  "project": { "名称": "一号厂房屋顶光伏", "编号": "P-SAMPLE-1", "地址": "广东省东莞市示例镇 8 号", "已开通阶段": ["运维能碳"],
+    "已保存的测算结果": "要用功能查看",
+    "新测算的草稿": {
+      "空": { "已填写": "还没有填写", "还缺": ["要做光伏、储能还是一起做", "项目在哪个省、市", "一年大概用多少电，或者一个典型月用多少电"], "可以开始测算": false },
+      "填好": { "已填写": { "做什么": "光伏、储能", "地点": "东莞市", "年用电量": "1,800,000 kWh", "变压器": "没有填，测算时按用电量估算" }, "还缺": [], "可以开始测算": true } } },
   "requests": [
     { "say": "我有哪些项目？", "action": ["project_list"] },
     { "say": "有哪些事快到期了？", "action": ["project_list"], "args": { "dueOnly": true } },
@@ -10,7 +14,7 @@
     { "say": "二号仓库现在什么情况", "action": ["project_read", "project_list"], "contains": { "project|words": "二号仓库" } },
     { "say": "一号厂房装了多少光伏", "action": ["project_read", "project_list"], "contains": { "project|words": "一号厂房" } },
     { "say": "这个项目到哪一步了？", "in": "project", "action": ["project_read"] },
-    { "say": "还有什么没办完？", "in": "project", "action": ["project_read"] },
+    { "say": "还有什么没办完？", "in": "project", "action": ["project_read"], "program": "project_list" },
     { "say": "储能有多大", "in": "project", "action": ["project_read"] },
     { "say": "测算结果怎么样", "in": "project", "action": ["calculation_read"] },
     { "say": "几年能回本？", "in": "project", "action": ["calculation_read"] },
@@ -28,19 +32,19 @@
     { "say": "帮我新建一个项目", "action": null },
     { "say": "我想做光伏加储能，在佛山，一年用电 180 万度", "in": "project", "action": ["calculation_fill"], "args": { "models": ["PV", "STORAGE"], "annualKwh": 1800000 }, "contains": { "place": "佛山" }, "absent": ["transformerKva"] },
     { "say": "变压器是 1250 千伏安", "in": "project", "action": ["calculation_fill"], "args": { "transformerKva": 1250 }, "absent": ["annualKwh"] },
-    { "say": "测算里再加上充电桩和光伏", "in": "project", "action": ["calculation_fill"], "args": { "models": ["PV", "CHARGING"] }, "absent": ["annualKwh", "transformerKva"] },
-    { "say": "测算地点改成中山市", "in": "project", "action": ["calculation_fill"], "contains": { "place": "中山" }, "absent": ["annualKwh", "transformerKva"] },
-    { "say": "每个月用电大概 15 万度，帮我填上", "in": "project", "action": null },
-    { "say": "资料都填好了，开始测算吧", "in": "project", "action": ["calculation_start"] },
+    { "say": "测算里再加上充电桩和光伏", "in": "project", "draft": "填好", "action": ["calculation_fill"], "args": { "models": ["PV", "STORAGE", "CHARGING"] }, "absent": ["annualKwh", "transformerKva"] },
+    { "say": "测算地点改成中山市", "in": "project", "draft": "填好", "action": ["calculation_fill"], "contains": { "place": "中山" }, "absent": ["annualKwh", "transformerKva"] },
+    { "say": "每个月用电大概 15 万度，帮我填上", "in": "project", "action": ["calculation_fill"], "args": { "monthlyKwh": 150000 }, "absent": ["annualKwh"], "program": "calculation_fill" },
+    { "say": "资料都填好了，开始测算吧", "in": "project", "draft": "填好", "action": ["calculation_start"] },
     { "say": "看看这张电费单用了多少电", "in": "project", "file": "示例电费单.pdf", "action": ["bill_read"], "args": { "file": "f1" } },
     { "say": "识别一下", "file": "示例电费单.pdf", "action": ["bill_read"], "args": { "file": "f1" } },
     { "say": "记住：方案先写收益，再写技术", "action": ["memory_save"], "contains": { "text": "收益" } },
     { "say": "这个项目以后都按不带储能来谈，记一下", "in": "project", "action": ["memory_save"], "args": { "scope": "PROJECT" }, "contains": { "text": "储能" } },
     { "say": "以后回答简短一点，都这样", "action": ["memory_save"], "contains": { "text": "简短" } },
-    { "say": "把一号厂房转给老王", "action": ["project_transfer"], "contains": { "project": "一号厂房" } },
-    { "say": "这个项目不要了，删掉", "in": "project", "action": ["project_retire"] },
+    { "say": "把一号厂房转给老王", "action": ["project_transfer"], "contains": { "project": "一号厂房" }, "program": "none|project_list" },
+    { "say": "这个项目不要了，删掉", "in": "project", "action": ["project_retire"], "program": "none" },
     { "say": "你好", "action": null },
-    { "say": "谢谢，先这样", "in": "project", "action": null },
+    { "say": "帮我充值 1000 源力点", "action": ["account_pay"], "program": "none" },
     { "say": "帮我把逆变器关掉", "in": "project", "action": null }
   ]
 }

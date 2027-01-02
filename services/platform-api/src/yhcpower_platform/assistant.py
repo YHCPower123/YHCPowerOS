@@ -7,6 +7,7 @@ to the model, in parts as they arrive, and keeps nothing.
 import asyncio
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from threading import Event
 from time import monotonic
 from typing import Annotated, Any, Literal
@@ -92,6 +93,8 @@ class MemoryAnswer(Input):
 INSTRUCTIONS = """你通过“功能”帮用户查看和办理他自己的新能源项目。
 办事：
 - 要看资料或办事，就调用功能，不要凭印象回答。一个要求要几步，就一步一步调用；能同时查的一次调用。
+- 用户已经说清要办的事，就直接调用对应的功能，不要先查一遍。程序会检查资料，缺什么会告诉你。
+- 关停、启动设备这类没有对应功能的事，不要去查知识库，直接说明不能代办。
 - 没有合适的功能，直接说现在还不能代办，并告诉用户可以在哪个页面做。不要假装做过。
 - 资料不够就先问，一次最多问两件，说清为什么要。能从已有资料查到的不要问。
 - 需要用户确认的功能，调用后程序会显示确认卡片。这时只说请用户核对，不能说已经办好。
@@ -100,10 +103,13 @@ INSTRUCTIONS = """你通过“功能”帮用户查看和办理他自己的新�
 数字：
 - 功能结果里的每个数字都有编号，例如 a1。回答中要写这个数字时，只写 {{a1}}，程序会换成带单位的数值并连到来源。
 - 不要自己写这些数值，不要加减、换算、四舍五入，也不要估计。没有编号的数字就说没有这项资料。
+- 编号只能用在它自己的那一项上，不能拿来代替别的日期、天数或数量。功能结果里没有编号的文字照原样写。编号换成的是完整的说法，例如“还有 18 天”，前面不要再写“还剩”。
+- 不要用行业平均、常见水平这类没有来源的说法评价结果。用户问划不划算，只说明结果本身，再说哪些条件会改变它。
 - 用户自己说的数字可以照原样复述。
 写法：
 - 第一行用一句话说结论，不加标题。
 - 内容多时用“## 小标题”分成一到三段，每段只讲一件事。并列的内容用“- ”列表，要比较的用表格。
+- 功能的结果会由程序另外完整列出（例如电费单每个月的用电、清单的每一行）。不要再抄一遍，也不要说它在页面的哪里，只写结论、原因和要注意的地方。
 - 有重要数字时，单独一行写“关键数字：{{a1}} {{a2}}”，最多四个。
 - 有值得做的下一步时，最后写“接下来：”，下面每行一条“- ”，最多三条，写成用户可以直接发给你的话。
 - 用平常的中文，不用英文缩写、功能名称、编号规则和技术词。不说“根据系统”“调用工具”。
@@ -119,6 +125,21 @@ MEMORY_INSTRUCTIONS = """从用户说过的话里，挑出以后还用得上的�
 - known 里已经有的不要重复。
 - 每条一句话，不超过 40 字，最多 3 条。没有就返回空数组。
 只返回 JSON，例如 {"entries":[{"layer":"USER","text":"方案先写收益，再写技术"}]}。"""
+
+
+class DailyUse:
+    """How often somebody had something done today. Only counts, in this process: a restart begins again."""
+
+    def __init__(self, today=lambda: (datetime.now(timezone.utc) + timedelta(hours=8)).date()):
+        self.today, self.day, self.used = today, None, {}
+
+    def take(self, user: str, limit: int) -> bool:
+        if self.day != (day := self.today()):
+            self.day, self.used = day, {}
+        if self.used.get(user, 0) >= limit:
+            return False
+        self.used[user] = self.used.get(user, 0) + 1
+        return True
 
 
 def memory_messages(body: MemoryRequest) -> list[dict]:

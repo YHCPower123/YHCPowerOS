@@ -16,12 +16,15 @@ import argparse
 import json
 import statistics
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
 from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[2]
+# Only looks; asking for it first costs a moment but changes nothing.
+LOOKING = {"project_list", "project_read", "calculation_read", "knowledge_ask"}
 REQUESTS = ROOT / "contracts/assistant/v1/requests.json"
 
 
@@ -29,7 +32,7 @@ def body_of(row: dict, project: dict, tools: list) -> dict:
     inside = row.get("in") == "project"
     context = {"今天": "2027-01-02", "对话": "项目对话" if inside else "主对话"}
     if inside:
-        context["项目"] = project
+        context["项目"] = {**project, "新测算的草稿": project["新测算的草稿"][row.get("draft", "空")]}
     if row.get("file"):
         context["附件"] = [{"编号": "f1", "名称": row["file"]}]
     return {"task": "ASSISTANT_STEP", "context": context, "messages": [{"role": "user", "content": row["say"]}], "tools": tools}
@@ -66,6 +69,12 @@ def judge(row: dict, calls: list[dict]) -> tuple[bool, bool, str]:
     return True, not wrong, "、".join(wrong)
 
 
+def mended(row: dict, calls: list[dict], right: bool) -> bool:
+    """Whether the right thing happens in the end: the program itself puts some answers of the model right."""
+    did = "none" if not calls else calls[0]["name"] if len(calls) == 1 else ""
+    return right or did in row.get("program", "").split("|") and bool(did)
+
+
 def measure(config, provider: str, data: dict, tools: list, workers: int) -> list[dict]:
     from yhcpower_platform import ai_models, assistant
     url, key = ai_models.provider_address(config, provider)
@@ -83,7 +92,7 @@ def measure(config, provider: str, data: dict, tools: list, workers: int) -> lis
             detail = getattr(error, "detail", None)
             return {"say": row["say"], "fault": str(detail or type(error).__name__)[:120], "seconds": monotonic() - start}
         action, arguments, why = judge(row, answer["calls"])
-        return {"say": row["say"], "action": action, "arguments": arguments, "why": why, "seconds": monotonic() - start,
+        return {"say": row["say"], "calls": answer["calls"], "text": answer["text"], "action": action, "arguments": arguments, "why": why, "mended": mended(row, answer["calls"], arguments), "seconds": monotonic() - start,
                 "input": usage.get("prompt_tokens", 0), "output": usage.get("completion_tokens", 0)}
 
     with ThreadPoolExecutor(workers) as pool:
@@ -91,20 +100,25 @@ def measure(config, provider: str, data: dict, tools: list, workers: int) -> lis
 
 
 def table(results: dict[str, list[dict]], rates: dict) -> str:
-    lines = ["| 模型 | 功能选对 | 资料也填对 | 没有回答 | 平均用时 | 最慢 | 每次输入/输出 | 全部费用 |", "|---|---|---|---|---|---|---|---|"]
+    def kind(row):
+        names = [call["name"] for call in row["calls"]]
+        return "none" if not names else "look" if all(name in LOOKING for name in names) else "other"
+
+    lines = ["| 模型 | 功能选对 | 资料也填对 | 加上程序改正 | 先去查资料 | 没有去办 | 选错功能 | 没有回答 | 一般用时 | 最慢 | 每次输入/输出 | 100 句费用 |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, rows in results.items():
         good = [row for row in rows if "fault" not in row]
         tokens = [sum(row[key] for row in good) for key in ("input", "output")]
         rate = rates.get(name.split("/")[0])
-        cost = f"{(tokens[0] * rate['input'] + tokens[1] * rate['output']) / 1e6:.4f}" if rate else "没有给单价"
+        cost = f"{(tokens[0] * rate['input'] + tokens[1] * rate['output'])  / 1e6 / max(len(good), 1) * 100:.3f} 元" if rate else "没有给单价"
         each = max(len(good), 1)
+        missed = Counter(kind(row) for row in good if not row["action"])
         times = [row["seconds"] for row in good] or [0]
-        lines.append(f"| {name} | {sum(row['action'] for row in good)}/{len(rows)} | {sum(row['arguments'] for row in good)}/{len(rows)} "
-                     f"| {len(rows) - len(good)} | {statistics.mean(times):.1f} 秒 | {max(times):.1f} 秒 "
+        lines.append(f"| {name} | {sum(row['action'] for row in good)}/{len(rows)} | {sum(row['arguments'] for row in good)}/{len(rows)} | {sum(row['mended'] for row in good)}/{len(rows)} "
+                     f"| {missed['look']} | {missed['none']} | {missed['other']} | {len(rows) - len(good)} | {statistics.median(times):.1f} 秒 | {max(times):.1f} 秒 "
                      f"| {tokens[0] // each}/{tokens[1] // each} | {cost} |")
     for name, rows in results.items():
         wrong = [row for row in rows if row.get("fault") or not row.get("arguments")]
-        lines += ["", f"{name} 不对的："] + ([f"- {row['say']} → {row.get('fault') or row['why']}" for row in wrong] or ["- 没有"])
+        lines += ["", f"{name} 不对的："] + ([f"- {row['say']} → {row.get('fault') or row['why']}{'（程序会改正）' if row.get('mended') else ''}" for row in wrong] or ["- 没有"])
     return "\n".join(lines)
 
 
