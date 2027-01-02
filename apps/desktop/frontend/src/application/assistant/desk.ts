@@ -42,6 +42,10 @@ export interface ProjectEvent { project: string; title: string; key: string; at:
 
 const pleaseCheck = '请核对下面的内容。您点确认以后才会执行。';
 const mostSteps = 6, historyTurns = 8, historyLetters = 16_000;
+/** The model says itself that it has no such data. */
+const cannotSee = /查不到|看不到|读不到|无法|不能|没有.{0,12}(?:数据|功能|显示)/u;
+/** Speaks of a card that waits for the user's click. */
+const speaksOfCard = /确认卡片|(?:核对|确认)(?:后|以后|之后).{0,12}(?:开始|执行|生成|新建|保存)|请.{0,4}(?:核对|点).{0,8}确认/u;
 export class Desk {
   readonly view = reactive({
     conversations: [] as Conversation[], open: mainId, entries: [] as Entry[], ready: false, busy: false, fault: '', pointsLow: false,
@@ -198,12 +202,20 @@ export class Desk {
     return { messages, figures, texts };
   }
 
+  private onlySpoke(text: string, entry: AnswerEntry) { return speaksOfCard.test(text) && !entry.steps.some(step => step.review); }
   /** An answer out of memory: the figures may have changed since, or were never read. It is sent back once. */
   private unread(text: string, entry: AnswerEntry, before: readonly string[], said: string, files: readonly Attachment[]): string {
     if (files.length && !entry.steps.length) return '用户这次添加了附件，还没有读取。请先用对应的功能读取附件，再回答。';
+    if (this.onlySpoke(text, entry)) return '现在没有确认卡片，因为没有调用功能。用户要办的事有对应的功能时，请直接调用，程序会显示卡片；没有就说明不能代办。';
     const lost = [...text.matchAll(/\{\{(a\d+)\}\}/gu)].some(found => !entry.figures[found[1]!]);
     const old = !entry.steps.length && before.some(value => /\d/u.test(value) && text.includes(value) && !said.includes(value));
     return lost || old ? '回答里的数字这次没有读取。请先用功能重新读取，再用新的编号写回答；读不到就直接说没有。' : '';
+  }
+
+  /** Facts that the user asks for and that were not read in this turn. What the library explained needs no reading. */
+  private unasked(said: string, entry: AnswerEntry): Action | undefined {
+    const { registry } = this.options, action = registry.factsFor(said);
+    return action && !entry.steps.some(step => step.action === 'knowledge_ask' || registry.get(step.action)?.module === action.module) ? action : undefined;
   }
 
   private async turn(conversation: Conversation, said: string, files: readonly Attachment[], source: Source, control: AbortController) {
@@ -227,6 +239,13 @@ export class Desk {
         ...(habits.length ? { 习惯: habits.map((row, i) => ({ 编号: `m${i + 1}`, 内容: row.text, 记于: row.at.slice(0, 10) })) } : {}) };
       told.push(JSON.stringify(about ?? {}), context.今天);
       let reminded = false;
+      // What the program does itself: told to call the function, the model may make it up once more.
+      const own = async (action: Action) => {
+        entry.text = '';
+        const call = { id: `own_${messages.length}`, name: action.id, arguments: '{}' }, result = await this.executor.request(action.id, {}, this.ground(conversation, source, files, signal));
+        messages.push({ role: 'assistant', calls: [call] }, { role: 'tool', callId: call.id, content: result.told });
+        told.push(result.told);
+      };
       for (let n = 0; ; n++) {
         if (signal.aborted) throw signal.reason;
         entry.text = '';
@@ -237,12 +256,21 @@ export class Desk {
         if (reply.sourcePointsLow) this.view.pointsLow = true;
         entry.text = reply.text;
         if (!reply.calls.length) {
+          const facts = n < mostSteps ? this.unasked(said, entry) : undefined;
+          if (facts && facts.where.includes(this.options.client) && this.options.allowed(facts)) {
+            await own(facts);
+            continue;
+          }
+          if (facts && !cannotSee.test(reply.text)) return await finish({ state: 'DONE', text: `这里查不到${facts.facts!.name}。${facts.facts!.elsewhere}` }, told);
+          const { registry } = this.options, order = n < mostSteps ? registry.ordered(said, this.options.client, this.options.allowed) : undefined;
+          if (order && entry.steps.every(step => !step.review && step.action !== order.id && registry.get(step.action)?.module === order.module)) { await own(order); if (entry.steps.at(-1)!.state === 'WAITING') return await finish({ state: 'DONE', text: pleaseCheck }, told); continue; }
           const unread = reminded || n >= mostSteps ? '' : this.unread(reply.text, entry, before.figures, said, files);
           if (unread) {
             reminded = true;
             messages.push({ role: 'assistant', content: reply.text || '（没有内容）' }, { role: 'user', content: `（程序检查，不是用户说的话）${unread}` });
             continue;
           }
+          if (reminded && this.onlySpoke(reply.text, entry)) return await finish({ state: 'DONE', text: '这件事还没有办，也没有要确认的卡片。请换一种说法再说一次，写清楚要办什么、是哪个项目。' }, told);
           const mended = mendDues(reply.text, entry.figures);
           const pointer = entry.steps.some(step => !['project_list', 'project_read'].includes(step.action)) ? undefined : this.options.registry.pointer(said, this.options.client, this.options.allowed);
           if (pointer) await this.executor.request(pointer.id, {}, this.ground(conversation, source, files, signal));

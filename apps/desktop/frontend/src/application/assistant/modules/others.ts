@@ -2,19 +2,22 @@ import { economicSum } from '../../economicDecimal';
 import { reviewText } from '../../billOnline';
 import type { Powers } from '../powers';
 import { ActionFault, fact, type Action, type ActionModule, type Card } from '../registry';
+import { isTeamArticle } from '../../../infrastructure/teamLibrary';
+import { standsAlone } from '../given';
 import { affectsCalculation, unfit, type Memory } from '../memory';
 
 export function knowledgeModule(powers: Powers): ActionModule {
   const ask: Action<{ question: string }> = {
     id: 'knowledge_ask', module: 'knowledge', title: '查知识库', doing: '正在查知识库', impact: 'READ', where: ['DESKTOP', 'BROWSER'], needs: 'knowledge', cost: '按用量多算一次问答', card: 'KNOWLEDGE',
-    when: '用户问技术、政策、电价知识、收益怎么算或软件怎么用时用。question 用完整的一句话写清楚用户要问什么', covers: ['ask_home_ai'], input: { type: 'object', required: ['question'], properties: { question: { type: 'string', description: '要问的问题', minLength: 2, maxLength: 300 } } },
+    when: '用户问技术、政策、电价知识、收益怎么算或软件怎么用、公司的规定和做法时用，不要凭自己知道的回答。question 用完整的一句话写清楚用户要问什么', covers: ['ask_home_ai'], input: { type: 'object', required: ['question'], properties: { question: { type: 'string', description: '要问的问题', minLength: 2, maxLength: 300 } } },
     output: { type: 'object', properties: { 回答: { type: 'string' } } },
     async run({ question }, ground) {
-      const answer = await powers.knowledge(question.trim(), ground.signal), found = answer.kind === 'KNOWLEDGE' && answer.citations.length > 0;
+      const own = ground.said.at(-1)?.trim() ?? '';
+      const answer = await powers.knowledge(standsAlone(own) ? own : question.trim(), ground.signal), found = answer.kind === 'KNOWLEDGE' && answer.citations.length > 0;
       const lead = /^(?:#{1,6}\s*)?(通用解答|知识库资料|来自团队知识库(?:和平台知识库)?|知识库摘录)[^\n]*\n+/u, text = answer.text.replace(lead, '').trim();
       const articles = [...new Map(answer.citations.map(row => [`${row.articleId}:${row.version}`, row])).values()];
-      const card: Card = found ? { type: 'KNOWLEDGE', title: '依据的文章', status: `${articles.length} 篇`, source: '知识库',
-        items: articles.map(row => ({ title: row.title, text: row.section, open: { to: 'ARTICLE', citation: row } })) }
+      const card: Card = found ? { type: 'KNOWLEDGE', title: '依据的文章', status: `${articles.length} 篇`, source: articles.every(row => isTeamArticle(row.articleId)) ? '团队知识库' : articles.some(row => isTeamArticle(row.articleId)) ? '团队知识库和平台知识库' : '平台知识库',
+        items: articles.map(row => ({ title: row.title, text: isTeamArticle(row.articleId) ? `团队知识库，${row.section}` : row.section, open: { to: 'ARTICLE', citation: row } })) }
         : { type: 'KNOWLEDGE', title: answer.kind === 'INSUFFICIENT' ? '知识库里没有足够的资料' : '知识库里没有对应的文章', status: '请核实', tone: 'WARN', note: answer.kind === 'INSUFFICIENT' ? '可以换一种说法再问。' : '上面是一般性的说明，不是知识库的内容，用到项目里之前请核实。' };
       // Figures of an answer that rests on articles were checked against them by the platform.
       return { data: found ? { 回答: text } : { 回答: text.replace(/\d/gu, '□') }, cards: [card], answer: { text, ...(answer.validUntilEpochSeconds ? { until: answer.validUntilEpochSeconds } : {}) } };
@@ -41,7 +44,7 @@ export function billModule(powers: Powers): ActionModule {
       return { data: { 文件: given.name, 电表: review.meters.map((meter, i) => { const source = `${given.name}，电表 ${meter.suffix || i + 1}`; return { 电表: meter.suffix ? `尾号 ${meter.suffix}` : `第 ${i + 1} 块`, 月数: fact('账单月数', `${meter.months.length} 个月`, source),
         合计用电: fact('合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text()), source), 各月: meter.months.map(row => ({ 月份: row.month, 用电: fact(`${row.month} 用电量`, kwh(row.totalKwh), source) })) }; }), 要核对: doubts.slice(0, 10) },
       cards: review.meters.slice(0, 6).map((meter, i) => ({ type: 'BILL' as const, title: meter.suffix ? `电表尾号 ${meter.suffix}` : `第 ${i + 1} 块电表`, status: doubts.length ? '有几处要核对' : `${meter.months.length} 个月`, tone: doubts.length ? 'WARN' as const : 'GOOD' as const,
-        figures: [['合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text())], ['账单', `${meter.months.length} 个月`]] as const, bands: meter.months.map(row => ({ label: row.month, total: row.totalKwh, parts: row.bandKwh ?? [] })),
+        figures: [['合计用电量', kwh(economicSum(meter.months.map(row => row.totalKwh)).text())]] as const, bands: meter.months.map(row => ({ label: row.month, total: row.totalKwh, parts: row.bandKwh ?? [] })),
         ...(doubts.length ? { note: doubts.slice(0, 3).join('\n') } : {}), source: given.name })) };
     },
   };

@@ -27,7 +27,7 @@ const { state: voiceState, message: voiceText } = voice;
 const canSend = computed(() => !view.value.busy && (!!text.value.trim() || files.value.length > 0));
 /** SHEET: one document from top to bottom. BOARD: the conversation beside the state of the project and its results. */
 type Look = 'SHEET' | 'BOARD';
-const look = ref<Look>((() => { try { return localStorage.getItem('yhc-assistant-look') === 'BOARD' ? 'BOARD' : 'SHEET'; } catch { return 'SHEET'; } })());
+const look = ref<Look>((() => { try { return localStorage.getItem('yhc-assistant-look') === 'SHEET' ? 'SHEET' : 'BOARD'; } catch { return 'BOARD'; } })());
 watch(look, next => { try { localStorage.setItem('yhc-assistant-look', next); } catch { /* Only for this visit then. */ } });
 const record = computed(() => props.projects?.find(row => row.id === current.value?.project));
 const dues = computed(() => (props.dues ?? []).filter(due => main.value || due.project === record.value?.id).slice().sort((a, b) => a.days - b.days));
@@ -87,7 +87,7 @@ async function clear() { asking.value = false; await props.desk.clearConversatio
       <button type="button" class="as-open-list" :aria-expanded="listOpen" @click="listOpen = !listOpen">对话</button>
       <h1>{{ main ? '主对话' : current?.title }}</h1>
       <label v-if="!main && calculations.length" class="as-link">测算<select :value="current?.calculation ?? ''" aria-label="关联的测算项目" @change="link"><option value="">还没有关联</option><option v-for="row in calculations" :key="row.id" :value="row.id">{{ row.name }}</option></select></label>
-      <label class="as-link">版面<select v-model="look" aria-label="版面"><option value="SHEET">工作台账</option><option value="BOARD">项目看板</option></select></label>
+      <label class="as-link">版面<select v-model="look" aria-label="版面"><option value="BOARD">项目看板</option><option value="SHEET">工作台账</option></select></label>
       <div class="as-tools"><button type="button" @click="emit('memory')">AI 记忆</button><button v-if="view.entries.length" type="button" :disabled="view.busy" @click="asking = true">清空</button><button v-if="main" type="button" @click="emit('old')">旧版对话</button></div>
     </header>
     <div v-if="asking" class="as-asking" role="alertdialog" aria-label="清空对话"><p>清空这个对话？内容会从这台电脑删除，不能恢复。项目和记忆不受影响。</p><button type="button" class="danger" @click="clear">清空</button><button type="button" @click="asking = false">不清空</button></div>

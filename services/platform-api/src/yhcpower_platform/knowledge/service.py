@@ -205,6 +205,9 @@ def _body_ranks(rows, query):
             if share >= _BODY_COVERAGE or share == first >= needed}
 
 
+_OF_OUR_OWN = re.compile(r"我们(?:公司|单位|团队|部门|内部|自己)|(?:本|咱们)(?:公司|单位|团队)|内部|公司(?:的)?(?:规定|要求|制度|流程|标准)|^我们|[，,。]我们")
+
+
 def _topic_excerpts(excerpts, question):
     """The passages that share most of the question's subject come first, otherwise the published order."""
     wanted = _subject_pairs(question)
@@ -529,10 +532,12 @@ class KnowledgeService:
         eligible = {row["id"]: row for row in await self.articles(team)
                     if row["ai"] and row["excerpts"] and reader_allows(row, True, member=member)}
         ranked, _ = _ranked_ai_candidates(eligible, query, aliases, body=False)
-        if max((rank for rank, _ in ranked), default=0) > _UNSURE_TITLE_RANK:
+        own = [row for _, row in ranked if row.get("visibility") == "TEAM"] if _OF_OUR_OWN.search(query) else []
+        if not own and max((rank for rank, _ in ranked), default=0) > _UNSURE_TITLE_RANK:
             return []
-        return [{"id": row["id"], "title": row["title"]} for _, row in ranked
-                if (row.get("reader") or {}).get("order") or row.get("visibility") in ("MEMBER", "TEAM")]
+        # A rule of the company itself stands before a general article with a better matching title.
+        return [{"id": row["id"], "title": f"团队自己的：{row['title']}"} for row in own] + [
+            {"id": row["id"], "title": row["title"]} for _, row in ranked if row not in own and ((row.get("reader") or {}).get("order") or row.get("visibility") in ("MEMBER", "TEAM"))]
 
     async def search_for_ai(self, query, aliases, *, member=False, team=None, exact=False, quote_question=None,
                             chosen=(), rephrased=""):

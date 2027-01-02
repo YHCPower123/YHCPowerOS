@@ -98,13 +98,19 @@
 .as-rows > div { display: flex; gap: 12px; padding: 3px 0; } .as-rows dt { flex: none; min-width: 5em; color: var(--as-muted); } .as-rows dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .as-card > .as-note { padding: 8px 0 0; } .as-card > footer { padding: 8px 0 0; }
 .as-grid :is(th, td) { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--as-soft); } .as-grid :is(th, td):last-child { padding-right: 0; }
-.as-grid thead th { color: var(--as-muted); font-size: var(--desktop-font-caption, 12px); } .as-grid tbody th { font-weight: 600; } .as-card .as-grid td:last-child { text-align: right; white-space: nowrap; }
+.as-grid thead th { color: var(--as-muted); font-size: var(--desktop-font-caption, 12px); } .as-grid tbody th { font-weight: 600; } .as-card .as-grid td:nth-child(3):last-child { text-align: right; white-space: nowrap; }
 .as-grid .late { color: var(--as-late); font-weight: 600; }
 .as-refs { margin: 0; padding: 7px 0 0 1.5em; } .as-refs li { padding: 2px 0; } .as-refs small { margin-left: 12px; }
 /* A calculation: when the money is back, on a scale of years. */
 .as-back { position: relative; padding: 10px 0 0; } .as-back p { margin: 0; } .as-back b { margin-left: 10px; } .as-back svg { display: block; width: 100%; height: 40px; }
 .as-back ol { position: relative; height: 18px; margin: -6px 0 2px; padding: 0; list-style: none; color: var(--as-muted); font-size: 11px; } .as-back li { position: absolute; transform: translateX(-50%); } .as-back li:first-child { transform: none; } .as-back li:last-child { transform: translateX(-100%); }
 .as-back small { display: flex; align-items: center; gap: 6px; } .as-back small span { margin-left: auto; } .as-back small i { width: 10px; height: 10px; } .as-back small i + i, .as-back small i:nth-of-type(2) { margin-left: 12px; }
+/* Money gathered year by year, in place of the scale where the yearly tables were saved. */
+.as-years { padding: 10px 0 0; } .as-years p { margin: 0 0 4px; } .as-years p small { margin-left: 10px; } .as-plot { position: relative; margin-left: 58px; } .as-plot svg { display: block; width: 100%; height: 162px; }
+.as-plot :is(ul, ol) { margin: 0; padding: 0; list-style: none; color: var(--as-muted); font-size: 11px; line-height: 1; } .as-plot li { position: absolute; white-space: nowrap; } .as-plot ul li { right: 100%; margin-right: 8px; transform: translateY(-50%); } .as-plot ol { position: relative; height: 16px; } .as-plot ol li { top: 3px; transform: translateX(-50%); }
+.as-key { display: flex; align-items: center; gap: 6px; } .as-key span { margin-left: auto; } .as-key i { width: 10px; height: 10px; } .as-key i + i { margin-left: 12px; }
+/* Devices: what each one last told, and when. */
+.as-readings { overflow-x: auto; margin-top: 4px; } .as-readings td span { display: inline-block; margin-right: 16px; white-space: nowrap; color: var(--as-muted); } .as-readings b { margin-left: 6px; color: var(--as-ink); font-weight: 600; } .as-readings td.good { color: #1f6b43; } .as-readings td.warn { color: var(--as-warn); }
 /* A bill: the strip of months with the periods of the day. */
 .as-bill { overflow-x: auto; margin-top: 10px; }
 .as-bill :is(th, td) { padding: 5px 10px; border: 1px solid var(--as-line); white-space: nowrap; } .as-bill thead th { background: var(--as-head); font-weight: 600; }
@@ -157,6 +163,7 @@
   .as-board { display: none; } .as-page[data-look=BOARD] .as-facts { display: flex; }
 }
 @container as-page (max-width: 620px) {
+  .as-readings thead { display: none; } .as-readings tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--as-line); } .as-readings :is(th, td) { padding: 0; border: 0; } .as-readings td:nth-child(3) { grid-area: 2 / 1 / auto / -1; }
   .as-head { flex-wrap: wrap; gap: 4px 12px; padding: 8px 14px; } #app .as-head h1 { min-width: 50%; font-size: 16px; }
   .as-stream { --margin: 0px; padding: 10px 14px 20px; } .as-foot { padding: 0 14px 8px; } .as-user, .as-event { grid-template-columns: minmax(0, 1fr); }
   .as-facts { gap: 2px 18px; } .as-steps td:nth-child(4) { display: none; }

@@ -10,8 +10,8 @@ const { requests } = JSON.parse(readFileSync(new URL(samples, import.meta.url), 
 const registry = createRegistry({ memories: {} } as Powers);
 
 it('the sample requests for comparing models fit the actions there are', () => {
-  expect(requests).toHaveLength(40);
-  expect(new Set(requests.map(row => row.say)).size).toBe(40);
+  expect(requests).toHaveLength(50);
+  expect(new Set(requests.map(row => row.say)).size).toBe(50);
   for (const row of requests) for (const id of row.action ?? []) {
     const action = registry.get(id);
     expect(action, `${row.say}: ${id}`).toBeTruthy();

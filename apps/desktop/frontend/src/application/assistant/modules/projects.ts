@@ -33,7 +33,8 @@ export function oneRecord(all: ProjectRecords, given: unknown, ground: Ground): 
 }
 export const projectCard = (row: ProjectRecord, dues: readonly Due[], here = false): Card => ({
   type: 'PROJECT', title: row.name, status: row.retiredOn ? '已退役' : stageName(row.stages.at(-1)?.stage ?? 'PLAN'),
-  rows: [['编号', row.code], ['类型', kindNames[row.kind]], ['地址', row.place || '未填写'], ['容量', sizeText(row) || '未填写'], ['已开通阶段', stages(row)],
+  stages: stageTitles.map(item => { const opened = row.stages.find(open => open.stage === item.key); return { title: item.title, ...(opened ? { at: opened.openedAt.slice(0, 10) } : {}) }; }),
+  rows: [['编号', row.code], ['类型', kindNames[row.kind]], ['地址', row.place || '未填写'], ['容量', sizeText(row) || '未填写'],
     ...(row.openOrders ? [['没做完的工单', `${row.openOrders} 张`] as const] : []), ...dues.slice(0, 3).map(due => [dueTitle(dueKind(due), due.title), daysText(due.days)] as const)],
   source: '项目档案', ...(here ? { open: { to: 'SCREEN', screen: 'library' }, openLabel: '打开项目档案' } : { open: { to: 'CONVERSATION', project: row.id }, openLabel: '进入项目对话' }),
 });

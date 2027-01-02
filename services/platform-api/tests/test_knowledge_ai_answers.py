@@ -255,3 +255,27 @@ def test_an_order_or_a_request_without_the_library_is_not_looked_up():
     assert not asks_for_information("帮我新建项目", None)
     assert not asks_for_information("不用知识库，解释怎样分步说明。", None)
     assert asks_for_information("请问光伏板怕热吗", None)
+
+
+def test_marks_in_the_text_stand_in_for_a_missing_list_and_follow_the_articles():
+    from yhcpower_platform.ai_models import Answer, mark_articles, validated
+    answer = validated(json.dumps({"kind": "KNOWLEDGE", "text": "要先复核。[4] 每个项目 12 张。[2,4]"}), Answer)
+    assert answer.citations == [4, 2]
+    assert validated('{"kind":"ANSWER","text":"没有资料。"}', Answer).citations == []
+    assert validated('{"kind":"KNOWLEDGE","text":"按资料。[3]","citations":[1]}', Answer).citations == [1]
+    sources = [{"articleId": name} for name in ("甲", "甲", "乙", "丙")]
+    cited = [sources[3], sources[1]]
+    assert mark_articles("要先复核。[4] 每个项目 12 张。 [2][4]，别的[3]，第 [9] 条", sources, cited) == "要先复核。[1] 每个项目 12 张。[1][2]，别的，第 条"
+    assert mark_articles("容量 [2026] 年", sources, cited) == "容量 [2026] 年"
+
+
+def test_the_company_s_own_articles_stand_first_only_when_it_is_about_the_company():
+    class Library(KnowledgeQaStore):
+        async def team_articles(self, team):
+            row = published("TEAM-1", desktop=True, ai=True)
+            return [{**row, "title": "储能项目内部评审规定", "aliases": [], "visibility": "TEAM", "reader": None}]
+    service = KnowledgeService(Library())
+    own = asyncio.run(service.titles_to_choose_from("光伏发电原理，我们公司要怎么评审？", {}, member=True, team="t"))
+    assert own[0] == {"id": "TEAM-1", "title": "团队自己的：储能项目内部评审规定"} and [row["id"] for row in own].count("TEAM-1") == 1
+    assert asyncio.run(service.titles_to_choose_from("光伏发电原理", {}, member=True, team="t")) == []
+    assert all("团队自己的" not in row["title"] for row in asyncio.run(service.titles_to_choose_from("储能要注意什么", {}, member=True, team="t")))

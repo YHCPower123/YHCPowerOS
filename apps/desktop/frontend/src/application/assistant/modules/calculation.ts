@@ -9,6 +9,8 @@ import { allRecords, oneRecord } from './projects';
 const modelNames = { PV: '光伏', STORAGE: '储能', CHARGING: '充电桩', WIND: '风电', DIESEL: '柴油发电' } as const satisfies Record<ModelCode, string>;
 const asked = { type: 'string', description: '项目名称或编号；在项目对话里说的是当前项目时不填', maxLength: 60 } as const;
 type Inputs = { models?: ModelCode[]; place?: string; annualKwh?: number; monthlyKwh?: number; transformerKva?: number };
+/** 元 as people say it: 万元 from ten thousand on. */
+export const moneyText = (cny: string) => { const value = Number(cny), large = Math.abs(value) >= 10_000; return `${(large ? value / 10_000 : value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${large ? '万元' : '元'}`; };
 const amount = (value: string) => Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
 const rowsOf = (seed: ProjectAiSeed): readonly (readonly [string, string])[] => [['做什么', seed.models?.map(model => modelNames[model]).join('、') || '还没有'], ['地点', seed.locationText || '还没有'],
   seed.monthlyKwh ? ['典型月用电量', `${amount(seed.monthlyKwh)} kWh，测算时按各月用电权重推算全年`] : ['年用电量', seed.annualKwh ? `${amount(seed.annualKwh)} kWh` : '还没有'], ['变压器', seed.transformerKva ? `${amount(seed.transformerKva)} kVA` : '没有填，测算时按用电量估算']];
@@ -18,30 +20,35 @@ export const missingFor = (seed: ProjectAiSeed) => [...(seed.models?.length ? []
 const draftCard = (seed: ProjectAiSeed): Card => { const missing = missingFor(seed); return { type: 'DRAFT', title: '测算资料（草稿）', status: missing.length ? `还缺 ${missing.length} 项` : '可以测算', tone: missing.length ? 'WARN' : 'GOOD', rows: rowsOf(seed),
   note: missing.length ? `还需要：${missing.join('、')}。` : '还没有开始测算。电价、天气和设备按您所在地区的正式资料取用。' }; };
 
+/** The own calculation project that is meant: the linked one, or the only one of that name. */
+export const calculationOf = (powers: Powers) => async (given: unknown, ground: Ground) => {
+  const text = String(given ?? '').trim(), all = powers.calculations.list();
+  if (!text || ground.project && !spokenOf(text, ground.said)) {
+    const linked = powers.linked(ground.conversation), found = all.find(row => row.id === linked);
+    if (found) return found;
+    throw new ActionFault(ground.project ? '这个项目还没有关联测算项目。可以在对话上方选择关联，或者现在开始测算。' : '没有说明是哪个项目。');
+  }
+  const records = await allRecords(powers).catch(() => null), record = records?.projects.filter(row => row.name === text || row.code === text) ?? [];
+  const linked = record.length === 1 ? powers.linked(conversationOf(record[0]!.id)) : undefined;
+  const found = all.filter(row => row.id === linked), named = found.length ? found : all.filter(row => row.name === text), rows = named.length ? named : all.filter(row => row.name.includes(text));
+  if (rows.length === 1) return rows[0]!;
+  throw new ActionFault(rows.length ? `有 ${rows.length} 个测算项目名称里有“${text}”：${rows.slice(0, 5).map(row => row.name).join('、')}。请说明是哪一个。` : `没有找到“${text}”的测算项目。`);
+};
+
 export function calculationModule(powers: Powers): ActionModule {
-  /** The own calculation project that is meant: the linked one, or the only one of that name. */
-  const which = async (given: unknown, ground: Ground) => {
-    const text = String(given ?? '').trim(), all = powers.calculations.list();
-    if (!text || ground.project && !spokenOf(text, ground.said)) {
-      const linked = powers.linked(ground.conversation), found = all.find(row => row.id === linked);
-      if (found) return found;
-      throw new ActionFault(ground.project ? '这个项目还没有关联测算项目。可以在对话上方选择关联，或者现在开始测算。' : '没有说明是哪个项目。');
-    }
-    const records = await allRecords(powers).catch(() => null), record = records?.projects.filter(row => row.name === text || row.code === text) ?? [];
-    const linked = record.length === 1 ? powers.linked(conversationOf(record[0]!.id)) : undefined;
-    const found = all.filter(row => row.id === linked), named = found.length ? found : all.filter(row => row.name === text), rows = named.length ? named : all.filter(row => row.name.includes(text));
-    if (rows.length === 1) return rows[0]!;
-    throw new ActionFault(rows.length ? `有 ${rows.length} 个测算项目名称里有“${text}”：${rows.slice(0, 5).map(row => row.name).join('、')}。请说明是哪一个。` : `没有找到“${text}”的测算项目。`);
-  };
+  const which = calculationOf(powers);
   const read: Action<{ project?: string }> = {
     id: 'calculation_read', module: 'calculation', title: '读取测算结果', doing: '正在读取保存的测算结果', impact: 'READ', where: ['DESKTOP', 'BROWSER'], needs: 'project-workspace', cost: null, card: 'CALCULATION',
-    when: '用户问投资、收益率、回收期、发电量等测算结果时用。只能读已经保存的结果', covers: ['open_project_coupling'], input: { type: 'object', properties: { project: asked } }, output: { type: 'object', properties: { 结果: { type: 'array' } } },
+    when: '用户问投资、收益率、回收期、发电量等测算结果时用。只能读已经保存的结果', covers: ['open_project_coupling'],
+    facts: { name: '测算结果', words: /回本|回收期|收益率|净现金流/u, not: /怎么|如何|怎样|什么是|什么意思|为什么|一般|通常|提高|影响|区别/u, elsewhere: '请用有项目测算权限的账户查看。' }, input: { type: 'object', properties: { project: asked } }, output: { type: 'object', properties: { 结果: { type: 'array' } } },
     async run({ project }, ground) {
       const file = await which(project, ground), reading = await powers.calculations.read(file.id), open = { to: 'CALCULATION', project: file.id } as const;
       if (!reading) return { data: { 测算项目: file.name, 结果: '还没有保存过测算结果' }, cards: [{ type: 'CALCULATION', title: file.name, status: '还没有结果', tone: 'WARN', note: '打开测算页面，核对资料后就可以测算。', open, openLabel: '打开测算' }] };
       const rows = reading.metrics.filter(([, value]) => /\d/u.test(value)), source = `${file.name}的测算结果`;
-      return { data: { 测算项目: file.name, 包含: reading.models, 结果: rows.map(([label, value]) => fact(label, value, source)), ...(reading.outdated ? { 提醒: '资料后来改过，这是改之前的结果，需要重新测算' } : {}) },
-        cards: [{ type: 'CALCULATION', title: file.name, status: reading.outdated ? '资料改过，需要重新测算' : '已保存', tone: reading.outdated ? 'WARN' : 'GOOD', figures: rows.slice(0, 4), rows: [...(reading.models.length ? [['包含', reading.models.join('、')] as const] : []), ...rows.slice(4)], source: '项目测算', open, openLabel: '打开测算' }] };
+      const { years = [] } = reading, last = years.at(-1), turned = years.find((row, i) => Number(row.cny) >= 0 && years.slice(i).every(next => Number(next.cny) >= 0));
+      const gathered: (readonly [string, string])[] = last ? [['累计净现金流转正', turned ? `第 ${turned.year} 年` : `${last.year} 年内没有转正`], [`第 ${last.year} 年末累计净现金流`, moneyText(last.cny)]] : [];
+      return { data: { 测算项目: file.name, 包含: reading.models, 结果: [...rows, ...gathered].map(([label, value]) => fact(label, value, source)), ...(last ? { 各年累计净现金流: '卡片里已经画出每一年的数，不用再列' } : {}), ...(reading.outdated ? { 提醒: '资料后来改过，这是改之前的结果，需要重新测算' } : {}) },
+        cards: [{ type: 'CALCULATION', title: file.name, status: reading.outdated ? '资料改过，需要重新测算' : '已保存', tone: reading.outdated ? 'WARN' : 'GOOD', figures: rows.slice(0, 4), rows: [...(reading.models.length ? [['包含', reading.models.join('、')] as const] : []), ...rows.slice(4), ...gathered], ...(last ? { years } : {}), source: '项目测算', open, openLabel: '打开测算' }] };
     },
   };
   const fill: Action<Inputs> = {

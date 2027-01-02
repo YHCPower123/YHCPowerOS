@@ -627,6 +627,7 @@ const assistantShown = computed(() => !!assistant.desk.value && !assistantOld.va
 async function openAssistantTarget(target: Target) {
   if (target.to === 'CONVERSATION') await assistant.select(`p:${target.project}`);
   else if (target.to === 'CALCULATION') await openProject(target.project, 'project-workspace');
+  else if (target.to === 'PROPOSAL') await openProject(target.project, 'project-workspace', { templateId: '', proposalId: target.proposal });
   else if (target.to === 'ARTICLE') await openKnowledgeCitation(target.citation);
   else await navigate(target.screen);
 }

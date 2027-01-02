@@ -30,6 +30,7 @@ export const fact = (label: string, text: string, source: string) => new Fact(la
 export type Target =
   | { to: 'CONVERSATION'; project: string }
   | { to: 'CALCULATION'; project: string }
+  | { to: 'PROPOSAL'; project: string; proposal: string }
   | { to: 'ARTICLE'; citation: AiCitation }
   | { to: 'SCREEN'; screen: ScreenId };
 export interface Card {
@@ -37,6 +38,9 @@ export interface Card {
   /** Set apart above the rows; at most four. */ figures?: readonly (readonly [label: string, text: string])[];
   rows?: readonly (readonly [label: string, text: string])[];
   /** Use of electricity by month, in kWh; the parts are 尖、峰、平、谷、深谷. */ bands?: readonly { label: string; total: string; parts: readonly (string | null)[] }[];
+  /** What a device last told, with the time of that reading. */ readings?: readonly { device: string; state: string; tone?: 'GOOD' | 'WARN'; values: readonly (readonly [label: string, text: string])[]; at: string | null }[];
+  /** The stages of a project, in order; without a day it was not opened yet. */ stages?: readonly { title: string; at?: string }[];
+  /** Money gathered by the end of each year, in 元, from year 0. */ years?: readonly { year: number; cny: string }[];
   /** Entries of a list that can be opened one by one. */ items?: readonly { title: string; text: string; open?: Target }[];
   note?: string; source?: string; open?: Target; openLabel?: string;
 }
@@ -76,6 +80,10 @@ export interface Action<I = Record<string, unknown>> {
   card: CardType;
   /** The routes and commands that it stands for. */ covers: readonly string[];
   /** Shown instead of running, for NEVER. */ page?: { label: string; open: Target; /** Words of the user that mean this, should the model only talk about it. */ words: RegExp; not?: RegExp };
+  /** Facts that only this action knows. Who asks for them gets them read, also when the model answers off the top of its head. */
+  facts?: { name: string; words: RegExp; not?: RegExp; /** Where else to look, when it cannot be used here. */ elsewhere: string };
+  /** An order in plain words for which nothing else is needed: its card is shown, also when the model only talks about it. */
+  order?: { words: RegExp; not?: RegExp };
   /** A single request can need more care than its action usually does, never less. */
   careful?(input: I, ground: Ground): boolean;
   review?(input: I, ground: Ground): Promise<Review>;
@@ -133,6 +141,11 @@ export class Registry {
   /** What the program itself points to when the model only talked about something that it must never do. */
   pointer(said: string, client: Client, allowed: (action: Action) => boolean): Action | undefined {
     return this.all().find(action => action.page?.words.test(said) && !action.page.not?.test(said) && action.where.includes(client) && allowed(action));
+  }
+  /** The action whose facts the user asks for, also when it cannot be used here. */
+  factsFor(said: string): Action | undefined { return this.all().find(action => action.facts?.words.test(said) && !action.facts.not?.test(said)); }
+  ordered(said: string, client: Client, allowed: (action: Action) => boolean): Action | undefined {
+    return this.all().find(action => action.order?.words.test(said) && !action.order.not?.test(said) && action.where.includes(client) && allowed(action));
   }
   tools(client: Client, allowed: (action: Action) => boolean) {
     return this.all().filter(action => action.where.includes(client) && allowed(action)).map(action => ({

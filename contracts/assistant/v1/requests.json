@@ -1,5 +1,5 @@
 {
-  "说明": "40 句示例请求，用来比较不同模型能不能选对功能、填对资料。都是虚构内容。action 为 null 表示应该直接回答或先追问；contains 表示文字里要有这些字；absent 表示用户没说过，不能自己填；program 是模型这样做时程序会自己改正的情况（none 表示只说话没有办）。",
+  "说明": "50 句示例请求，用来比较不同模型能不能选对功能、填对资料。都是虚构内容。action 为 null 表示应该直接回答或先追问；contains 表示文字里要有这些字；absent 表示用户没说过，不能自己填；program 是模型这样做时程序会自己改正的情况（none 表示只说话没有办）。",
   "project": { "名称": "一号厂房屋顶光伏", "编号": "P-SAMPLE-1", "地址": "广东省东莞市示例镇 8 号", "已开通阶段": ["运维能碳"],
     "已保存的测算结果": "要用功能查看",
     "新测算的草稿": {
@@ -45,6 +45,16 @@
     { "say": "这个项目不要了，删掉", "in": "project", "action": ["project_retire"], "program": "none" },
     { "say": "你好", "action": null },
     { "say": "帮我充值 1000 源力点", "action": ["account_pay"], "program": "none" },
-    { "say": "帮我把逆变器关掉", "in": "project", "action": null }
+    { "say": "帮我把逆变器关掉", "in": "project", "action": null },
+    { "say": "设备都在线吗", "in": "project", "action": ["device_read"] },
+    { "say": "2 号逆变器现在多少千瓦", "in": "project", "action": ["device_read"], "contains": { "device": "2" } },
+    { "say": "一号厂房的采集正常吗", "action": ["device_read", "alarm_read"], "contains": { "project": "一号厂房" } },
+    { "say": "现在有没有告警", "action": ["alarm_read"] },
+    { "say": "最近出过哪些故障，恢复了的也算上", "in": "project", "action": ["alarm_read"], "args": { "all": true } },
+    { "say": "这个项目有方案了吗", "in": "project", "action": ["proposal_read"] },
+    { "say": "把一号厂房的方案找出来，我要导出 PPT", "action": ["proposal_read"], "contains": { "project": "一号厂房" } },
+    { "say": "根据测算结果出一份方案", "in": "project", "action": ["proposal_make"] },
+    { "say": "测算做完了，帮我生成方案书", "in": "project", "action": ["proposal_make"] },
+    { "say": "第几年能把投资全部收回来", "in": "project", "action": ["calculation_read"] }
   ]
 }

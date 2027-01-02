@@ -43,6 +43,6 @@ def test_every_request_is_accepted_by_the_server_and_a_fault_is_counted(monkeypa
     monkeypatch.setattr(assistant, "read_stream", read)
     config = ai_models.Stored(deepseek={"apiKey": "sample-key-for-test"})
     rows = compare.measure(config, "deepseek", DATA, [], 4)
-    assert len(rows) == 40 and sum("fault" in item for item in rows) == 1
+    assert len(rows) == 50 and sum("fault" in item for item in rows) == 1
     text = compare.table({"deepseek/sample": rows}, {"deepseek": {"input": 1, "output": 2}})
     assert "sample-key-for-test" not in text and "| 1 |" in text

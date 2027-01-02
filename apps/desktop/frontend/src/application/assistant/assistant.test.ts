@@ -9,25 +9,10 @@ import { createRegistry } from './modules';
 import type { Powers } from './powers';
 import { Registry, actionId, misfit, type Action } from './registry';
 import { memoryStore, type DocumentStore } from './store';
+import { powersFor } from './assistant.testkit';
 
-const row = (id: string, name: string, more = {}) => ({ id, code: `P-${id}`, name, kind: 'CI' as const, place: '广东省东莞市某路 1 号', regionCode: '441900', longitude: null, latitude: null, pvKw: 1000, windKw: 0, storageKwh: 0,
-  shared: false, mine: true, canChange: true, stages: [{ stage: 'RUN' as const, openedAt: '2026-01-01', late: false }], createdAt: '2026-01-01', ...more });
-const due = { id: 'd1', project: 'one', kind: 'FILING' as const, title: '备案证', dueOn: '2027-01-20', days: 18 };
-
-function powersFor(store: DocumentStore, more: Partial<Powers> = {}) {
-  const all = { team: null, stages: [], projects: [row('one', '一号厂房'), row('two', '二号厂房')], dues: [due] } as ProjectRecords;
-  const port = vi.fn(async (method: string, _tail?: string, body?: Record<string, unknown>) => { if (method === 'POST') all.projects = [...all.projects, row('new', String(body!.name), { pvKw: body!.pvKw })]; return structuredClone(all); });
-  const drafts = new Map<string, any>(), links = new Map<string, string>();
-  const powers: Powers = { records: () => port as any, calculations: { list: () => [{ id: 'c1', name: '一号厂房', savedAt: null }], create: vi.fn(async () => 'c9'),
-    read: async () => ({ metrics: [['总投资', '320.00 万元'], ['全投资动态收益率', '11.2%'], ['置信出力', '未计算']], models: ['光伏'], outdated: false }) },
-    linked: id => links.get(id), link: async (id, to) => { links.set(id, to); }, knowledge: async () => ({ kind: 'KNOWLEDGE', text: '知识库资料\n\n温度升高时发电会减少 10% 左右。', citations: [{ articleId: 'A', title: '温度和发电', version: 1, excerptId: 'e', section: '影响', sourceVersion: null, text: '', sources: [] }] }),
-    bills: async () => ({ pdfFiles: 1, duplicates: 0, unreadablePdfs: 0, usage: {} as any, meters: [{ key: 'k', number: '1234', suffix: '1234', months: [{ month: '2026-11', totalKwh: '1000.5' }, { month: '2026-12', totalKwh: '2000' }] } as any] }),
-    memories: new Memories(store), opened: async record => `p:${record.id}`, titleOf: () => '一号厂房', draft: async id => drafts.get(id), keepDraft: async (id, seed) => { drafts.set(id, seed); },
-    region: async () => ({ code: '441900', name: '广东省东莞市' }), ...more };
-  return { powers, port, drafts, links };
-}
 type Say = Partial<StepReply> | ((request: StepRequest) => Partial<StepReply>) | Error;
-function desk(replies: Say[], options: { allowed?: (action: Action) => boolean; remember?: ModelPort['remember']; store?: DocumentStore; powers?: Partial<Powers> } = {}) {
+function desk(replies: Say[], options: { allowed?: (action: Action) => boolean; remember?: ModelPort['remember']; store?: DocumentStore; powers?: Partial<Powers>; client?: 'DESKTOP' | 'BROWSER' } = {}) {
   const store = options.store ?? memoryStore(), made = powersFor(store, options.powers), asked: StepRequest[] = [];
   const model: ModelPort = { remember: options.remember ?? (async () => []), async ask(request, heard, signal) {
     asked.push(structuredClone(request));
@@ -37,7 +22,7 @@ function desk(replies: Say[], options: { allowed?: (action: Action) => boolean; 
     for (const part of reply.text.match(/.{1,3}/gsu) ?? []) { await Promise.resolve(); if (signal.aborted) throw signal.reason; heard(part); }
     return reply;
   } };
-  const own = new Desk({ store, registry: createRegistry(made.powers), model, client: 'DESKTOP', memories: made.powers.memories, allowed: options.allowed ?? (() => true), fault: reason => `出错：${String(reason)}`, about: async () => ({ 名称: '一号厂房' }), now: () => '2027-01-02T04:00:00.000Z' });
+  const own = new Desk({ store, registry: createRegistry(made.powers), model, client: options.client ?? 'DESKTOP', memories: made.powers.memories, allowed: options.allowed ?? (() => true), fault: reason => `出错：${String(reason)}`, about: async () => ({ 名称: '一号厂房' }), now: () => '2027-01-02T04:00:00.000Z' });
   return { desk: own, asked, store, ...made, last: () => own.view.entries.at(-1) as AnswerEntry };
 }
 const call = (name: string, input: unknown, id = 'c') => ({ calls: [{ id, name, arguments: JSON.stringify(input) }] });
@@ -64,7 +49,9 @@ describe('the list of actions', () => {
   const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const routes = [...source('../../../../../../services/platform-api/src/yhcpower_platform/projects/routes.py').matchAll(/@router\.(get|post|put|delete)\(PATH(?: \+ "([^"]*)")?\)/gu)].map(found => `${found[1]!.toUpperCase()} /api/v2/account/projects${found[2] ?? ''}`);
   const commands = (path: string) => [...new Set([...source(path).matchAll(/invoke\w*(?:<[^(]*>)?\(\s*['"]([a-z0-9_]+)['"]/gu)].map(found => found[1]!))];
-  it.each([['projects', routes], ['calculation', commands('../../infrastructure/projectCouplingBridge.ts')], ['bills', commands('../../infrastructure/billReader.ts').filter(name => name !== 'read_desktop_ai_status')]])('covers every way into %s, or says why not', (name, ways) => {
+  /** What the local collector can be asked, out of its own source. */
+  const collector = (...groups: string[]) => [...new Set(['energy_collector.rs', 'energy_collector/factory.rs', 'energy_alarm.rs'].flatMap(name => [...source(`../../../../src-tauri/src/${name}`).matchAll(/\bop(?:\.as_str\(\))? ?[=!]= ?"([a-z_]+)"|matches!\(op\.as_str\(\), ?((?:"[a-z_]+"[ |]*)+)/gu)].flatMap(found => found[1] ?? [...found[2]!.matchAll(/[a-z_]+/gu)].map(item => item[0]))))].filter(name => groups.some(group => name.startsWith(`${group}_`)));
+  it.each([['projects', routes], ['calculation', commands('../../infrastructure/projectCouplingBridge.ts')], ['proposals', commands('../../features/proposals/proposalModels.ts')], ['devices', collector('plant', 'point')], ['alarms', collector('alarm')], ['bills', commands('../../infrastructure/billReader.ts').filter(name => name !== 'read_desktop_ai_status')]])('covers every way into %s, or says why not', (name, ways) => {
     const module = registry.modules.find(item => item.module === name)!, covered = new Set([...module.actions.flatMap(action => action.covers), ...Object.keys(module.notForAi)]);
     expect(ways.length).toBeGreaterThan(1);
     expect(ways.filter(way => !covered.has(way))).toEqual([]);
@@ -89,6 +76,47 @@ describe('a turn', () => {
     expect(answer.doubts).toBe(1);
     expect(JSON.stringify(answer.parts)).toContain('{"doubt":"500"}');
     expect(t.asked[1]!.messages.at(-1)!.content).toContain('写作 {{a1}}');
+  });
+  it('never lets a confirmation card be promised that is not there', async () => {
+    const talk = { text: '转出需要你确认后才会开始，请你核对确认卡片。', calls: [] };
+    const t = desk([talk, call('memory_save', { text: '方案先写收益' })]);
+    await t.desk.start(); await t.desk.send('把资料发给老王');
+    expect(t.asked[1]!.messages.at(-1)!.content).toContain('现在没有确认卡片');
+    expect(t.last().steps).toMatchObject([{ action: 'memory_save' }]);
+    const stubborn = desk([talk, talk]);
+    await stubborn.desk.start(); await stubborn.desk.send('把资料发给老王');
+    expect(stubborn.last()).toMatchObject({ steps: [], text: '这件事还没有办，也没有要确认的卡片。请换一种说法再说一次，写清楚要办什么、是哪个项目。' });
+  });
+  it('shows the card of a plain order itself, and passes on why it cannot be done', async () => {
+    const talk = { text: '请你核对确认卡片。', calls: [] }, reading = { metrics: [['总投资', '412.50 万元']] as const, models: ['光伏'], outdated: false };
+    const calculations = (read: () => Promise<typeof reading | null>) => ({ list: () => [{ id: 'c1', name: '一号测算', savedAt: null }], read, create: async () => 'c1' });
+    const t = desk([talk], { powers: { calculations: calculations(async () => reading), linked: () => 'c1' } });
+    await t.desk.start(); await t.desk.ofProject('one', '一号厂房'); await t.desk.select('p:one'); await t.desk.send('给我生成一份方案书');
+    expect(t.last().steps).toMatchObject([{ action: 'proposal_make', state: 'WAITING' }]);
+    const none = desk([talk, { text: '还没有测算结果，先做测算。', calls: [] }, { text: '方案书包括收益和技术两部分。', calls: [] }], { powers: { calculations: calculations(async () => null), linked: () => 'c1' } });
+    await none.desk.start(); await none.desk.ofProject('one', '一号厂房'); await none.desk.select('p:one'); await none.desk.send('给我生成一份方案书');
+    expect(none.last()).toMatchObject({ text: '还没有测算结果，先做测算。', steps: [{ action: 'proposal_make', state: 'FAILED' }] });
+    await none.desk.send('方案书里有什么'); expect(none.last().steps).toEqual([]);
+  });
+  it('reads the facts itself when the model makes them up, and says so where they cannot be read', async () => {
+    const made = { text: '现在没有告警，最近一次是 7 月 14 日。', calls: [] }, reading = [{ id: 1, title: '3 号逆变器：通信中断', level: '重要', text: '12 分钟没有收到数据', point: '', state: 'ACTIVE', stage: '还没确认', started: '2027-01-02T07:00:00Z', ended: null }];
+    const powers = { alarms: async () => reading, sites: async () => [{ id: 's', name: '一号厂房', record: null, state: '正在采集', good: true, devices: [] }] };
+    const t = desk([made, { text: '有一条告警还没有恢复。', calls: [] }], { powers, client: 'DESKTOP' });
+    await t.desk.start(); await t.desk.send('现在有没有告警？');
+    expect(t.last()).toMatchObject({ text: '有一条告警还没有恢复。', steps: [{ action: 'alarm_read', state: 'DONE' }] });
+    const web = desk([made, { text: '在浏览器里查不到告警。', calls: [] }, { text: '告警在能碳管理里设置。', calls: [] }], { client: 'BROWSER' });
+    await web.desk.start(); await web.desk.send('现在有没有告警？');
+    expect(web.last().text).toBe('这里查不到告警。请在采集数据的那台电脑上，打开桌面程序的能碳管理查看。');
+    await web.desk.send('有没有告警？'); expect(web.last().text).toBe('在浏览器里查不到告警。');
+    await web.desk.send('告警怎么设置？'); expect(web.last().text).toBe('告警在能碳管理里设置。');
+  });
+  it('asks the library in the words of the person, and says which library answered', async () => {
+    const asked: string[] = [], knowledge = async (question: string) => { asked.push(question); return { kind: 'KNOWLEDGE' as const, text: '来自团队知识库\n\n每个项目不少于 12 张。[1]', citations: [{ articleId: 'TEAM-1', title: '踏勘要求', version: 1, excerptId: 'e', section: '照片', sourceVersion: null, text: '', sources: [] }] }; };
+    const t = desk([call('knowledge_ask', { question: '新能源项目踏勘要拍哪些照片？' }), call('knowledge_ask', { question: '储能项目踏勘要拍哪些照片？' })], { powers: { knowledge } });
+    await t.desk.start(); await t.desk.send('我们公司踏勘要拍哪些照片？');
+    expect(t.last().steps[0]!.cards[0]).toMatchObject({ source: '团队知识库', items: [{ title: '踏勘要求', text: '团队知识库，照片' }] });
+    await t.desk.send('那储能的呢？');
+    expect(asked).toEqual(['我们公司踏勘要拍哪些照片？', '储能项目踏勘要拍哪些照片？']);
   });
   it('does nothing that takes effect before the person clicks, and then once', async () => {
     const t = desk([call('project_create', { name: '三号厂房', kind: 'CI', stage: 'PLAN', place: '广东省东莞市', pvKw: 2000 })]);
@@ -239,7 +267,7 @@ describe('the memory', () => {
     const t = desk([call('memory_save', { text: '方案先写收益，再写技术' }), { text: '好的。' }, { text: '先写收益。\n用到的习惯：{{m1}}' }]);
     await t.desk.start(); await t.desk.send('记住：方案先写收益，再写技术');
     expect(t.last().steps[0]).toMatchObject({ state: 'DONE', undoable: true, cards: [{ title: '已记住：方案先写收益，再写技术', status: '用在所有项目' }] });
-    await t.desk.send('给我写个方案');
+    await t.desk.send('写方案要注意什么');
     expect(t.asked[2]!.context.习惯).toEqual([{ 编号: 'm1', 内容: '方案先写收益，再写技术', 记于: expect.any(String) }]);
     expect(readAnswer(t.last().text, {}, new Set()).habits).toEqual(['m1']);
     const first = t.desk.view.entries[1] as AnswerEntry;

@@ -17,16 +17,46 @@ import { isWebEdition } from '../../application/webEdition';
 import { createProjectCouplingPort } from '../../infrastructure/projectCouplingBridge';
 import { assistantModel, assistantStore, askLibrary } from '../../infrastructure/assistantBridge';
 import { inspectBills } from '../../infrastructure/billReader';
-import { localAlarms } from './localAlarms';
+import { qualifyFinancialResult } from '../../application/financialWorkflow';
+import type { FinancialRequest } from '../../application/couplingTypes';
+import { proposalBasisLabel, proposalIrr, proposalName, proposalPayback, proposalPort, proposalValue, type ProposalSummary } from '../proposals/proposalModels';
+import { alarmReadings, localAlarms } from './localAlarms';
+import { localSites } from './localDevices';
 
 const modelNames: Record<string, string> = { PV: '光伏', STORAGE: '储能', CHARGING: '充电桩', WIND: '风电', DIESEL: '柴油发电' };
+type Port = ReturnType<typeof createProjectCouplingPort>;
+/** 全投资累计净现金流 out of the yearly tables that were saved with the result; nothing is worked out here. */
+async function gathered(port: Port, id: string, opened: Awaited<ReturnType<NonNullable<Port['openSummary']>>>) {
+  if (!opened.saved?.matchesInput || !port.readPage) return undefined;
+  try {
+    const page = await port.readPage(id, opened.saved, 'FINANCE', opened.draft, 'ACTUAL'), record = page.records[page.selection.actual.financeRequestId];
+    const views = record ? qualifyFinancialResult(record.result, record.request.payload as unknown as FinancialRequest).views : [];
+    const cells = (views.find(view => view.scopeCode === 'COMBINED') ?? (views.length === 1 ? views[0] : undefined))?.tables.flatMap(table => table.rows).find(row => row.lineId === 'project_cf.cumulative_cashflow')?.cells;
+    return cells && cells.length > 2 && cells.every(cell => cell.status === 'COMPLETE' && cell.value !== null) ? cells.map((cell, year) => ({ year, cny: cell.value! })) : undefined;
+  } catch { return undefined; }
+}
+const proposalReading = (row: ProposalSummary) => ({ id: row.proposalId, title: proposalName(row), savedAt: row.adoptedAt, basis: proposalBasisLabel(row.basis),
+  figures: [...(row.capacities ?? []).map(item => [`${item.label}${item.unit === 'kWh' ? '电量' : '容量'}`, proposalValue(item.value, item.unit)] as const), ...(row.irr ? [['全投资收益率', proposalIrr(row)] as const] : []), ...(row.payback ? [['全投资回收期', proposalPayback(row)] as const] : [])] });
+/** The same call as the button on the proposal page, for the result that is saved now. */
+async function makeProposal(id: string) {
+  const port = createProjectCouplingPort(), opened = await port.openSummary!(id);
+  try {
+    const saved = opened.saved;
+    if (!saved?.matchesInput) throw new ActionFault('没有和现在的资料对应的测算结果，请先重新测算。');
+    const have = (await proposalPort.list(id)).find(row => row.projectVersionId === saved.projectVersionId && row.archiveSha256 === saved.archiveSha256 && row.basis === 'INVESTOR');
+    return proposalReading(have ?? await proposalPort.adopt(id, { expectedDraftRevision: saved.draftRevision, projectVersionId: saved.projectVersionId, archiveSha256: saved.archiveSha256 }, 'INVESTOR'));
+  } finally {
+    if (opened.saved) await port.releaseSaved?.(id, opened.saved.readToken);
+    await port.disposeInput?.();
+  }
+}
 async function readCalculation(id: string): Promise<CalculationReading | null> {
   const port = createProjectCouplingPort(), opened = await port.openSummary!(id);
   try {
     const metrics = opened.saved?.result?.keyMetrics;
     if (!opened.saved || !metrics) return null;
-    const { content } = opened.draft, models = content.schemaVersion === 4 ? content.couplingWorkspace?.input.models ?? [] : [];
-    return { metrics: projectAiMetrics(metrics, models), models: models.map(model => modelNames[model] ?? model), outdated: !opened.saved.matchesInput };
+    const { content } = opened.draft, years = await gathered(port, id, opened), models = content.schemaVersion === 4 ? content.couplingWorkspace?.input.models ?? [] : [];
+    return { metrics: projectAiMetrics(metrics, models), models: models.map(model => modelNames[model] ?? model), outdated: !opened.saved.matchesInput, ...(years ? { years } : {}) };
   } finally {
     if (opened.saved) await port.releaseSaved?.(id, opened.saved.readToken);
     await port.disposeInput?.();
@@ -80,6 +110,7 @@ export function useAssistant(host: AssistantHost) {
     const powers: Powers = {
       records: () => host.records.value, memories, region, knowledge: (question, signal) => askLibrary(epoch, question, signal),
       calculations: { list: () => host.calculations.value, read: readCalculation, create: host.createCalculation },
+      proposals: { list: async id => (await proposalPort.list(id)).map(proposalReading), make: makeProposal }, sites: localSites, alarms: alarmReadings,
       linked: id => own.conversation(id)?.calculation, link: (id, calculation) => own.link(id, calculation),
       bills: async (file, tell) => inspectBills(await readBillFiles([file.file!]), tell),
       opened: async record => { known.value = [...known.value.filter(row => row.id !== record.id), record]; return (await own.ofProject(record.id, record.name)).id; },

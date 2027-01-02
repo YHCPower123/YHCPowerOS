@@ -42,14 +42,15 @@ it('numbers the sources and keeps the results on the board when that look is cho
   await say('容量多少？');
   expect(wrapper.find('.as-sources').text()).toContain('项目档案');
   expect(wrapper.find('.as-lead .as-figure button').text()).toBe('1');
-  // The figure stands large in the result already.
-  expect(wrapper.findAll('.as-meter')).toHaveLength(1);
-  expect(wrapper.find('.as-board').exists()).toBe(false);
-  await wrapper.find('select[aria-label=版面]').setValue('BOARD');
+  // 项目看板 until the person chooses the other one.
   expect(wrapper.find('.as-board').text()).toContain('一号厂房');
   expect(wrapper.find('.as-shown').text()).toContain('正在右侧显示');
-  expect(localStorage.getItem('yhc-assistant-look')).toBe('BOARD');
   await wrapper.find('select[aria-label=版面]').setValue('SHEET');
+  expect(wrapper.find('.as-board').exists()).toBe(false);
+  // The figure stands large in the result already.
+  expect(wrapper.findAll('.as-meter')).toHaveLength(1);
+  expect((await page()).wrapper.find('.as-page').attributes('data-look')).toBe('SHEET');
+  localStorage.clear();
 });
 it('takes no bill from an account that cannot have one read', async () => {
   const { wrapper } = await page(); await wrapper.setProps({ noBills: true });
