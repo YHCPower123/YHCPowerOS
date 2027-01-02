@@ -66,6 +66,7 @@ class Configuration(Input):
     knowledgeEnabled: bool = False
     billEnabled: bool = False
     assistantEnabled: bool = False
+    memoryDailyLimit: int = Field(default=20, ge=0, le=200)
     chatProvider: Provider = "deepseek"
     deepseek: DeepSeek = Field(default_factory=DeepSeek)
     qwen: Qwen = Field(default_factory=Qwen)
@@ -280,6 +281,7 @@ class LaterSettings(Input):
     """What came after 0.2.82. An older version refuses a settings file with names it does not know, and it must go on
     working after a rollback. So new settings are kept in a file of their own beside it, which older versions never open."""
     assistantEnabled: bool = False
+    memoryDailyLimit: int = Field(default=20, ge=0, le=200)
 
 
 LATER = set(LaterSettings.model_fields)
@@ -649,13 +651,18 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
                 round((perf_counter() - started) * 1000),
             )
 
-    async def assistant_call(request, config, body):
+    memory_days = assistant.DailyUse()
+
+    async def assistant_call(request, config, body, user):
         """The switch of the admin decides whether anybody may ask, and which model answers."""
         if not assistant_ready(config):
             raise HTTPException(503, "AI_ASSISTANT_DISABLED")
         provider = config.chatProvider
         model = getattr(config, provider).model
         if isinstance(body, assistant.MemoryRequest):
+            if not memory_days.take(user, config.memoryDailyLimit):
+                # Nobody asked for it, so nobody needs to hear of it; the conversation goes on.
+                return {"entries": []}
             try:
                 raw = await model_call(request, config, provider, model, assistant.memory_messages(body), 400)
                 found = assistant.memory_entries(validated(raw, assistant.MemoryAnswer), body)
@@ -880,7 +887,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         if not config.chatEnabled:
             raise HTTPException(503, "AI_CHAT_DISABLED")
         if not isinstance(body, Chat):
-            return await assistant_call(request, config, body)
+            return await assistant_call(request, config, body, actor)
         release = rules.active(body.ruleVersion)
         if body.task == intents.VERSION:
             if body.model_fields_set != {"task", "message", "source"} or not body.source or "\x00" in body.message:
