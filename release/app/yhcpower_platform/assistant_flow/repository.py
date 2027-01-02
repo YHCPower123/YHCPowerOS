@@ -9,6 +9,10 @@ PACK = pack_from(models, prefix="ASSISTANT_FLOW", write_function="assistant_flow
                  admin_path="/api/v2/admin/system/assistant-flows", read_path="/api/v2/system/assistant-flows")
 
 
+# Steps that came after 0.2.86.
+LATER_STEPS = frozenset({"proposal_words"})
+
+
 class AssistantFlowService(PackService):
     def __init__(self, repository):
         super().__init__(PACK, repository)
@@ -21,7 +25,12 @@ class AssistantFlowService(PackService):
             if error.status != 503:
                 raise
             return {"status": "MISSING", "flows": []}
-        return {"status": current["status"], "flows": current["items"][0]["configuration"]["parameters"]["flows"] if current["items"] else []}
+        if not current["items"]:
+            return {"status": current["status"], "flows": []}
+        flows = current["items"][0]["configuration"]["parameters"]["flows"]
+        # Programs up to 0.2.86 read `flows` only, and drop a whole flow for one step that they do not know.
+        known = [{**flow, "steps": [step for step in flow["steps"] if step["action"] not in LATER_STEPS]} for flow in flows]
+        return {"status": current["status"], "flows": known, "complete": flows}
 
 
 def assistant_flow_service(database_url=None, *, memory=False):

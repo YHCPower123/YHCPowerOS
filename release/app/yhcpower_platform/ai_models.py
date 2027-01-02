@@ -7,6 +7,7 @@ import logging
 import os
 import stat
 import tempfile
+import unicodedata
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -125,6 +126,17 @@ class Chat(Input):
     ruleVersion: int | None = Field(default=None, gt=0, strict=True)
 
 
+def states_figure(value: str) -> bool:
+    """Digits, or Chinese numerals that say an amount. Words such as 进一步 and 三方面 are not figures, and neither is the
+    参 of 参数, which str.isnumeric() counts as one."""
+    numerals, units = "〇零一二两三四五六七八九十百千万亿", "成倍年月天万千百亿元度％%"
+    return "百分之" in value or any(
+        unicodedata.category(character)[0] == "N" and character != "〇"
+        or character in numerals and value[place + 1:place + 2] and value[place + 1] in numerals + units
+        for place, character in enumerate(value)
+    )
+
+
 class ProposalCopyContext(Input):
     models: list[Literal["PV", "STORAGE", "WIND", "CHARGING", "DIESEL"]] = Field(min_length=1, max_length=5)
     transformerEstimated: bool
@@ -137,7 +149,7 @@ class ProposalCopy(Input):
     @field_validator("introduction")
     @classmethod
     def prose_only(cls, value: str) -> str:
-        if any(character.isnumeric() or character in "<>`" for character in value):
+        if states_figure(value) or any(character in "<>`" for character in value):
             raise ValueError("Introduction must only contain qualitative prose")
         return value
 
@@ -1016,7 +1028,8 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
                 "为客户新能源方案写开头导语，用简体中文，最多两句。只概述已选模块及报告讲解重点。"
                 "不推断项目事实、投资回报、适用性、设备品牌、客户身份或风险结论，不写任何数字。"
                 "如果变压器容量是估算的，可提示核实。输出 JSON，字段 introduction 和 highlights。"
-                "highlights 按汇报优先顺序在 investment、operations、cooperation 中选择最多三项，不写数值。"
+                "highlights 按汇报优先顺序选一到三项，只能原样填英文 investment、operations、cooperation，不翻译。"
+                "introduction 不超过八十个字。例如 {\"introduction\":\"……\",\"highlights\":[\"investment\",\"operations\"]}"
             )
             messages = [{"role": "system", "content": prompt},
                         {"role": "user", "content": context.model_dump_json()}]
