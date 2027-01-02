@@ -98,6 +98,7 @@ onMounted(load);
               <label v-if="standardFlows.find(known => known.key === flow.key)?.steps[index]?.ask">{{ step.action === 'calculation_read' ? '要求 AI 怎么解释' : '资料不够时怎么问' }}
                 <textarea v-model="step.ask" rows="2" maxlength="200" :disabled="busy || !step.used" /></label>
               <small v-if="clicked.has(step.action)">要用户自己点确认，AI 不能代替。</small>
+              <small v-if="step.action === 'proposal_words'">每次多用一次 AI 回答，生成方案之前会告诉用户。不需要就取消。</small>
             </div>
             <small v-if="needed.has(step.action)">必须有</small>
             <label v-else class="check"><input v-model="step.used" type="checkbox" :disabled="busy" data-used>使用这一步</label>

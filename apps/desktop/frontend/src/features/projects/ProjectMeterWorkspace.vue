@@ -827,6 +827,8 @@ defineExpose({
  prepareAssistantRun:()=>inner.value?.prepareAssistantRun()??Promise.resolve(),cancelProjectWork:()=>inner.value?.cancelProjectWork(),
  applyAssistantProjectSettings:(...args:Parameters<InstanceType<typeof ProjectWorkspace>['applyAssistantProjectSettings']>)=>
   inner.value?.applyAssistantProjectSettings(...args)??Promise.resolve('请先等待项目资料加载。'),
+ applyAssistantStorageInputs:(...args:Parameters<InstanceType<typeof ProjectWorkspace>['applyAssistantStorageInputs']>)=>
+  inner.value?.applyAssistantStorageInputs(...args)??Promise.resolve('请先等待项目资料加载。'),
  applyAssistantMeterLoad:(...args:Parameters<InstanceType<typeof ProjectWorkspace>['applyAssistantMeterLoad']>)=>{if(!inner.value)throw Error('请等待项目资料加载。');return inner.value.applyAssistantMeterLoad(...args);},
  applyAssistantBillSettings:(...args:Parameters<InstanceType<typeof ProjectWorkspace>['applyAssistantBillSettings']>)=>
   inner.value?.applyAssistantBillSettings(...args)??Promise.resolve('请先等待项目资料加载。'),

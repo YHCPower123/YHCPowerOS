@@ -16,7 +16,7 @@ export function powersFor(store: DocumentStore, more: Partial<Powers> = {}) {
   const drafts = new Map<string, any>(), readings = new Map<string, any>(), links = new Map<string, string>();
   const powers: Powers = { records: () => port as any, calculations: { list: () => [{ id: 'c1', name: '一号厂房', savedAt: null }], create: vi.fn(async () => 'c9'), prepare: vi.fn(async () => ({ rows: [['光伏容量', '1,200 kW（推荐）'] as const] })), run: vi.fn(async () => {}),
     read: async () => ({ metrics: [['总投资', '320.00 万元'], ['全投资动态收益率', '11.2%'], ['置信出力', '未计算']], models: ['光伏'], outdated: false }) },
-    proposals: { list: async () => [proposal], make: vi.fn(async () => proposal) },
+    proposals: { list: async () => [proposal], make: vi.fn(async () => proposal), write: vi.fn(async () => ({ words: '本方案介绍光伏项目。', stress: ['关键投资指标'], before: null })), rewrite: vi.fn(async () => {}) }, recheck: vi.fn(async () => true),
     sites: async () => [{ id: 's1', name: '一号厂区', record: 'one', state: '正在采集', good: true, devices: [{ name: '进线总表', state: '接收中', tone: 'GOOD', at: '2027-01-02T03:59:50.000Z', values: [['电网购电', '820.5 kW'], ['光伏发电', '356.2 kW']] }, { name: '2 号逆变器', state: '等待读数', at: null, values: [] }] }],
     alarms: async open => [alarm, ...(open ? [] : [{ ...alarm, id: 2, title: '进线总表：采集中断', state: '已恢复', stage: '已处理', ended: '2027-01-01T05:00:00.000Z' }])],
     linked: id => links.get(id), link: async (id, to) => { links.set(id, to); }, knowledge: async () => ({ kind: 'KNOWLEDGE', text: '知识库资料\n\n温度升高时发电会减少 10% 左右。', citations: [{ articleId: 'A', title: '温度和发电', version: 1, excerptId: 'e', section: '影响', sourceVersion: null, text: '', sources: [] }] }),

@@ -16,10 +16,11 @@ export interface FlowRun { key: string; state: 'ON' | 'STOPPED' | 'ENDED'; /** F
 export const ownFlows: readonly Flow[] = builtIn.flows;
 /** What the platform published, as far as this program can do it. Words of an unknown kind never lead to an action. */
 export function flowsFrom(answer: unknown, registry: Registry): readonly Flow[] {
-  const given = answer as { status?: string; flows?: readonly Flow[] } | null;
+  const given = answer as { status?: string; flows?: readonly Flow[]; complete?: readonly Flow[] } | null;
   if (given?.status === 'STOPPED' || given?.status === 'REMOVED') return [];
   if (given?.status !== 'PUBLISHED' || !Array.isArray(given.flows)) return ownFlows;
-  const rows: readonly Flow[] = given.flows;
+  // A step that came with a later edition of the program is left out here, the rest of the flow stays.
+  const all: readonly Flow[] = Array.isArray(given.complete) ? given.complete : given.flows, rows = all.map(flow => ({ ...flow, steps: flow.steps.filter(step => registry.get(step.action)) }));
   return rows.filter(flow => flow.enabled && flow.steps.length > 0 && flow.steps.every(step => registry.get(step.action)?.standing));
 }
 const plain = (text: string) => text.replace(/\s/gu, '');

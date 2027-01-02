@@ -126,6 +126,12 @@ it('retains selected equipment and investment fields in the existing long PNG ex
   }] }] };
   expect((await renderProposalPng(document)).type).toBe('image/png');
   for (const value of ['MODEL-X', '250 kW', '522 kWh', '0.99 元/Wh']) expect(painted).toContain(value);
+  // Rounded like the other formats, and with the overview of the investment.
+  painted.length = 0;
+  await renderProposalPng({ title: '一张图', branding: { name: '验收品牌' }, versionLabel: '', sections: [{ title: '摘要', metrics: [{ label: '全投资 IRR', value: '16.0041361675882 %' }, { label: '总投资', value: '1697944.3344 元' }] },
+    { title: '关键投资指标', investmentOverview: { models: [{ name: '光伏', capacity: '742.3 kWp', price: '2.25316179442274 元/Wp' }], groups: [{ title: '全投资', items: [{ label: '净现值', value: '238.7612345 万元' }] }] } }] });
+  const all = painted.join('\n');
+  expect(all).not.toMatch(/\d\.\d{5,}/u); for (const value of ['16 %', '169.79 万元', '光伏 · 742.3 kWp · 2.2532 元/Wp', '全投资', '238.76 万元']) expect(all).toContain(value);
 });
 
 it('keeps PDF text when an optional company logo cannot decode', async () => {

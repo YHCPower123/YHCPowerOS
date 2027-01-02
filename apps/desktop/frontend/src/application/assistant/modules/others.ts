@@ -80,7 +80,26 @@ export function billModule(powers: Powers): ActionModule {
     },
     async undo(_input, outcome, ground) { const old = outcome.before as { draft?: Draft; reading?: Reading }; await powers.keepDraft(ground.conversation, old.draft); await powers.keepReading(ground.conversation, old.reading); },
   };
-  return { module: 'bills', title: '电费单识别', actions: [read, use], notForAi: { inspect_desktop_bill_archives: '是同一项识别在本机上的做法，由识别电费单自动选用' } };
+  const check: Action<{ meter?: string }> = {
+    id: 'bill_check', module: 'bills', title: '核对电费单', doing: '正在核对各月电量', impact: 'READ', where: ['DESKTOP'], needs: 'data-recognition', cost: '按用量计算源力点', card: 'BILL',
+    when: '电费单已经识别，用户要再核对、复核一遍各月电量时用。只送各月的电量和需量，不送户名、户号和地址', covers: ['review_desktop_bill_archive'], careful: needsClick,
+    input: { type: 'object', properties: { meter: { type: 'string', description: '电表尾号或编号；只有一块电表时不填', minLength: 2, maxLength: 40 } } }, output: { type: 'object', properties: { 核对: { type: 'string' } } },
+    async review() { return { title: '核对电费单', button: '确认核对', cost: '按用量计算源力点', changes: [{ label: '核对内容', to: '已识别的各月电量和最大需量' }] }; },
+    async run(input, ground) {
+      const used = (await powers.draft(ground.conversation))?.material, all = [...(await powers.reading(ground.conversation))?.materials ?? [], ...(used ? [used] : [])].filter(row => row.meter?.months.length);
+      const asked = input.meter?.replace(/\D/gu, '') ?? '', rows = [...new Map(all.map(row => [row.number, row])).values()].filter(row => !asked || row.number.endsWith(asked) || row.suffix === asked);
+      if (!all.length) throw new ActionFault('这个对话里还没有识别过电费单。请先添加电费单。');
+      if (rows.length !== 1) throw new ActionFault(rows.length ? `有 ${rows.length} 块电表，请说明核对哪一块：${rows.slice(0, 20).map(row => `尾号 ${row.suffix}`).join('、')}。` : `没有读到尾号 ${asked} 的电表。`);
+      const { months } = rows[0]!.meter!, { suffix, file } = rows[0]!, agree = await powers.recheck(months);
+      // What the bill itself says twice is compared here, without asking anybody.
+      const off = months.filter(row => row.bandKwh?.length && row.bandKwh.every(part => part !== null) && Math.abs(Number(economicSum(row.bandKwh as string[]).sub(row.totalKwh).text())) > 1).map(row => row.month);
+      const total = kwh(economicSum(months.map(row => row.totalKwh)).text());
+      return { data: { 电表: `尾号 ${suffix}`, 核对: agree ? '两次计算一致' : '两次计算不一致，请对照原件', 合计用电: fact('合计用电量', total, `${file}，电表 ${suffix}`), ...(off.length ? { 分时合计和总量不符: off } : {}) },
+        cards: [{ type: 'BILL', title: `电表尾号 ${suffix}`, status: agree && !off.length ? '核对一致' : '请对照原件', tone: agree && !off.length ? 'GOOD' : 'WARN', figures: [['合计用电量', total]], rows: [['核对了', `${months.length} 个月`]],
+          ...(off.length ? { note: `${off.join('、')} 的各时段电量加起来和总量不一样。` } : agree ? {} : { note: '再算一遍的结果和识别出来的不一样，请对照电费单原件。' }), source: file }] };
+    },
+  };
+  return { module: 'bills', title: '电费单识别', actions: [read, use, check], notForAi: { inspect_desktop_bill_archives: '是同一项识别在本机上的做法，由识别电费单自动选用' } };
 }
 
 /** Money is only ever moved by the person, on the page for it. */

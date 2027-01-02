@@ -11,6 +11,7 @@ import type { ModelCode } from '../../application/couplingTypes';
 import type { HourlyImport } from '../../application/couplingImports';
 import { firstProposalDefaults } from '../../application/firstProposalDefaults';
 import type { ProjectAiSeed, ProjectAiState } from '../../application/projectAi';
+import type { StorageDevice } from '../../application/storageAssessment';
 import { projectProgressDisplay } from '../../application/projectProgress';
 
 export interface CalculationPage {
@@ -19,6 +20,7 @@ export interface CalculationPage {
   applyAssistantBillArchive(meter: BillZipMeter, protectRecorded: boolean, load?: HourlyImport): { error: string };
   applyAssistantMeterLoad(number: string, load: HourlyImport): Promise<unknown>;
   applyAssistantProjectSettings(seed: ProjectAiSeed, meterNumber?: string): Promise<string>;
+  applyAssistantStorageInputs(input: { shift?: 'DAY'; device?: StorageDevice }): Promise<string>;
   prepareAssistantRun(): Promise<void>; prepareAssistantRecommendations(): unknown;
   assistantReview(revision: number | null, tiers?: Partial<Record<ModelCode, string>>, manual?: Partial<Record<ModelCode, string>>): boolean;
   cancelProjectWork(): void; canLeave(): Promise<boolean>;
@@ -34,7 +36,8 @@ export function useCalculationHost(ports: HostPorts) {
   const job = shallowRef<{ project: HostedProject; epoch: number } | null>(null), page = shallowRef<CalculationPage | null>(null);
   let ready: { id: string; sizes: string; tiers: Partial<Record<ModelCode, string>>; revision: number | null; sizing: Sizing } | undefined, rest: ReturnType<typeof setTimeout> | undefined, working = 0;
   const open = (id: string) => ({ to: 'CALCULATION', project: id }) as const;
-  const fault = (id: string, text: string) => new ActionFault(`${text}${/[。！？]$/u.test(text) ? '' : '。'}`, open(id));
+  // The button that the page names is not in a conversation. Saying "继续" does the same.
+  const fault = (id: string, said: string, text = said.replace(/，?请点“更新采用参数”后重试/u, '')) => new ActionFault(`${text}${/[。！？]$/u.test(text) ? '' : '。'}`, open(id));
 
   function check(id: string, epoch: number, signal: AbortSignal) {
     if (signal.aborted) throw signal.reason;
@@ -76,7 +79,7 @@ export function useCalculationHost(ports: HostPorts) {
   }
 
   async function fill(id: string, draft: Draft, signal: AbortSignal, tell: Tell) {
-    const { material, made: _made, filled: _filled, operation: _operation, record: _record, ...seed } = draft;
+    const { material, made: _made, filled: _filled, operation: _operation, record: _record, dayShift, device, ...seed } = draft;
     const taken = (error: string) => { if (error) throw fault(id, error); };
     let { own } = await idle(id, signal, tell);
     if (material?.meter?.months.length) {
@@ -88,6 +91,9 @@ export function useCalculationHost(ports: HostPorts) {
       taken(await own.applyAssistantProjectSettings(seed, material?.number));
       if (material?.load) { ({ own } = await idle(id, signal, tell)); await own.applyAssistantMeterLoad(material.number, material.load); }
     }
+    // One after the other: the unit is looked up in what was read for the shift.
+    if (dayShift) { ({ own } = await idle(id, signal, tell)); taken(await own.applyAssistantStorageInputs({ shift: 'DAY' })); }
+    if (device) { ({ own } = await idle(id, signal, tell)); taken(await own.applyAssistantStorageInputs({ device })); }
     ({ own } = await idle(id, signal, tell));
     if (!await own.canLeave()) throw fault(id, '资料没有保存下来，请打开测算页面核对');
     // The project has its name now.
@@ -101,7 +107,8 @@ export function useCalculationHost(ports: HostPorts) {
     ready = undefined;
     await idle(id, signal, tell);
     if ((page.value!.assistantMeterState()?.points.length ?? 1) > 1) throw fault(id, '这个测算项目有多个计量点，现在还不能在对话里一次算完。请打开测算页面测算');
-    if (draft) await fill(id, draft, signal, tell);
+    // Also when it stops half way, the project has its name by then.
+    if (draft) try { await fill(id, draft, signal, tell); } catch (cause) { await Promise.resolve(ports.saved()).catch(() => undefined); throw cause; }
     await page.value!.prepareAssistantRun();
     let { state, own } = await idle(id, signal, tell);
     const sound = () => {

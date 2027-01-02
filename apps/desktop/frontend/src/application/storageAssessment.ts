@@ -6,6 +6,8 @@ import { couplingImportPower, withEstimatedTransformer } from './couplingProject
 import { Exact } from './economicDecimal';
 import type { ProjectAiSeed } from './projectAi';
 
+/** One unit, and how many of them. */
+export interface StorageDevice { powerKw: string; capacityKwh: string; quantity: number }
 export type StorageAssessmentInputs = {
   operationId?: string;
   location?: BusinessLocation;
@@ -13,7 +15,7 @@ export type StorageAssessmentInputs = {
   period: 'ANNUAL' | 'MONTHLY';
   energyKwh: string;
   shift?: 'DAY';
-  device?: { powerKw: string; capacityKwh: string; quantity: number };
+  device?: StorageDevice;
 };
 
 export type StorageAssessmentReply = {

@@ -69,6 +69,8 @@ def test_the_program_gets_what_is_published_and_nothing_when_it_is_stopped():
         return client.post(ITEM + "/publish" + Q, json={"expectedRevision": revision + 1, "validationFingerprint": proof}).json()
     first = publish(0, models.initial_template("CN"))
     assert seen()["flows"][0]["steps"][2]["title"] == "补齐测算资料"
+    # Programs up to 0.2.86 do not know the last step, and read only the first list.
+    assert [[step["action"] for step in seen()[key][0]["steps"]][-1] for key in ("flows", "complete")] == ["proposal_make", "proposal_words"]
     second = publish(2, changed(title="先把资料补齐"))
     assert seen()["flows"][0]["steps"][2]["title"] == "先把资料补齐"
     # An earlier one is read back and published again.

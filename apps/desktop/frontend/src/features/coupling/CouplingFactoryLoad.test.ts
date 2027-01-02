@@ -175,3 +175,20 @@ it('changes nothing for a conversation that names an unknown place',async()=>{
   expect(w.vm.exportProject().workspace).toBe(before);
  }finally{w.unmount();}
 });
+
+it('reads afresh when a conversation goes on and data was missing, and uses what is here when that fails',async()=>{
+ const {wrapper:w,ports}=await fixture();await w.setProps({factoryScope:false});
+ const basics=vi.mocked(ports.prepareBasics!),whole=(await (ports.prepareBasics as unknown as ()=>Promise<CouplingWorkspacePreparation>)());
+ const missing={...whole,inputIssues:[{model:'PV' as const,field:'capacityTier',reason:'SOURCE' as const}]};
+ const refreshed=()=>[...basics.mock.calls,...vi.mocked(ports.prepare).mock.calls].map(call=>(call as unknown[]).includes(true));
+ try{
+  basics.mockResolvedValue(missing);vi.mocked(ports.prepare).mockResolvedValue(missing);await w.vm.prepareAssistantRun();await flushPromises();
+  basics.mockClear();vi.mocked(ports.prepare).mockClear();await w.vm.prepareAssistantRun();await flushPromises();
+  expect(refreshed()[0]).toBe(true);
+  // No connection: the forced reading fails, the plain one does.
+  basics.mockClear();vi.mocked(ports.prepare).mockClear();
+  basics.mockRejectedValueOnce(Error('HTTP_503')).mockResolvedValue(whole);vi.mocked(ports.prepare).mockResolvedValue(whole);
+  await w.vm.prepareAssistantRun();await flushPromises();
+  expect(refreshed()[0]).toBe(true);expect(refreshed().at(-1)).toBe(false);expect(basics.mock.calls.length).toBeGreaterThan(1);
+ }finally{w.unmount();}
+});

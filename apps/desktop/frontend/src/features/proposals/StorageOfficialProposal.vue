@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { pinProposalVisualSnapshot, readProposalVisualSnapshot, visualScope } from '../../infrastructure/projectVisuals';
 import type { OpenProposal, ProposalCompany, ProposalCopy, ProposalProjectCompany } from './proposalModels';
 import { proposalPort } from './proposalModels';
+import { keepProposalWords, readProposalWords, stressNames, writeProposalWords } from './proposalWords';
 import type { projectProposalData } from './proposalDocument';
 import {
   defaultStorageProposalOrder, makeStorageSnapshotV1, storageProposalDocument, storageProposalModules,
@@ -83,9 +84,8 @@ const document = computed(() => {
   }
   if (!copy.value) return report;
   report.subtitle = copy.value.introduction;
-  const titles = { investment: '关键投资指标', operations: '首年运行', cooperation: '合作模式与双方收益' };
   const highlights = [...new Set(copy.value.highlights)].flatMap(key =>
-    report.sections.find(section => section.title === titles[key])?.metrics?.slice(0, 2) ?? []);
+    report.sections.find(section => section.title === stressNames[key])?.metrics?.slice(0, 2) ?? []);
   const overview = report.sections[0];
   if (overview) report.sections[0] = { ...overview, metrics: [...overview.metrics ?? [], ...highlights] };
   return report;
@@ -116,7 +116,7 @@ watch([scope, pin, mediaAttempt], async ([owner, id], _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
   preview.value = false;
-  copy.value = undefined;
+  copy.value = readProposalWords(props.accountId, props.opened.archive.projectId, props.opened.proposal);
   message.value = '';
   pinned.value = undefined;
   media.value = {};
@@ -220,9 +220,7 @@ async function arrange() {
   message.value = '';
   error.value = false;
   try {
-    const models = props.result.actual.models.map(model => model.modelCode);
-    const estimated = snapshot.value.values.transformerKva.status === 'ESTIMATED';
-    const next = await proposalPort.arrange(props.opened.archive.projectId, models, estimated);
+    const next = await writeProposalWords(props.accountId, props.opened, props.result);
     if (!current()) return;
     copy.value = next;
     preview.value = true;
@@ -230,6 +228,12 @@ async function arrange() {
   } catch (reason) {
     if (current()) { error.value = true; message.value = aiFailure(reason); }
   } finally { aiBusy.value = false; }
+}
+function dropWords() {
+  keepProposalWords(props.accountId, props.opened.archive.projectId, props.opened.proposal, undefined);
+  copy.value = undefined;
+  error.value = false;
+  message.value = '已去掉 AI 导语，恢复模板原来的开头。';
 }
 function assistantH5State(){
  const processing=busy.value||aiBusy.value||mediaLoading.value||props.issuerLoading===true;
@@ -250,6 +254,7 @@ defineExpose({assistantH5State,saveH5:()=>save('H5'),saveFormat:(output:'WORD'|'
       <button type="button" :disabled="busy || (format !== 'EXCEL' && !ready)" :data-proposal-export="format" @click="save(format)">保存{{ formats[format] }}</button>
       <button type="button" :disabled="busy || (format !== 'EXCEL' && !ready)" @click="save(format, true)">分享</button>
       <button type="button" :disabled="busy || aiBusy || !ready" @click="arrange">{{ aiBusy ? '正在整理…' : 'AI 一键输出' }}</button>
+      <button v-if="copy" type="button" :disabled="busy || aiBusy" @click="dropWords">去掉 AI 导语</button>
     </div>
     <details v-if="format !== 'EXCEL' && orderAvailable" class="proposal-order">
       <summary>方案模块顺序</summary>

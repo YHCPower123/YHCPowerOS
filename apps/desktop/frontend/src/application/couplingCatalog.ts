@@ -58,7 +58,7 @@ import {prepareCouplingStorageCapacity,savedCouplingStorageTier,type CouplingSto
 import type {CouplingSizingFacts} from './couplingSizing';
 import {roundedInverterQuantity} from './couplingSizing';
 import {pvAreaFacts,prepareCouplingPvCapacity,savedCouplingPvTier,type CouplingPvTierPlan} from './couplingPvCapacity';
-import {normaliseProductNumber,CouplingInputError,type CouplingInputIssue} from './couplingValidation';
+import {normaliseProductNumber,CouplingInputError,unreadReason,type CouplingInputIssue} from './couplingValidation';
 import {parseCoupledSuiteCurrent,resolveCoupledDefaults,suiteAcceptsSource,type CoupledParameterSuitePort,type CoupledParameterSuite} from './coupledParameterSuite';
 import {adoptFinancialRule,materializeFinancialProfile,type FinancialAdoption,type FinancialCapabilityPort} from './financialCapability';
 export interface CouplingCatalogScope{countryCode:string;projectType:ProjectType;models:readonly ModelCode[];contextKey:string}
@@ -726,7 +726,7 @@ export function createCouplingWorkspacePorts(config:CouplingCatalogPorts&{weathe
      if(tiers){data.pvTierMissingRadiationHours=tiers.missingRadiationHours;const pv=data.modelInputs.PV!;pv.capacityTier=tiers.selected?.kind??input.modelInputs.PV?.capacityTier??null;pv.capacityKw=tiers.selected?.installedCapacityKw??null;
       data.physicalFields.PV!.find(f=>f.key==='capacityTier')!.options=tiers.options;
       if(!tiers.selected)data.inputIssues=[{model:'PV',field:'capacityTier',reason:'INVALID'}];}
-    }catch(error){data.inputIssues=error instanceof CouplingInputError?[...error.issues]:[{model:'PV',field:'capacityTier',reason:'SOURCE'}];}
+    }catch(error){data.inputIssues=error instanceof CouplingInputError?[...error.issues]:[{model:'PV',field:'capacityTier',reason:unreadReason(error)}];}
    }
    if(input.models.includes('WIND')&&load){
     try{const tiers=await duringProjectPhase(begin,'RECOMMEND_CAPACITY',()=>timedPreparation('wind-capacity-tiers',()=>prepareCouplingWindCapacity({...input,load},s,{...data.modelInputs.WIND,...input.modelInputs.WIND})));

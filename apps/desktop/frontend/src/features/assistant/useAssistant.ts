@@ -12,16 +12,18 @@ import { createRegistry } from '../../application/assistant/modules';
 import { dueCard } from '../../application/assistant/modules/projects';
 import { ActionFault } from '../../application/assistant/registry';
 import type { Powers } from '../../application/assistant/powers';
+import type { BillZipMonth } from '../../application/billZipIntake';
 import { isWebEdition } from '../../application/webEdition';
 import { flowsFrom, ownFlows, type Flow } from '../../application/assistant/flows';
 import type { Draft, Reading } from '../../application/assistant/material';
+import { invokeDesktopCommand } from '../../infrastructure/desktopBridge';
 import { assistantFlows, assistantModel, assistantStore, askLibrary } from '../../infrastructure/assistantBridge';
-import { proposalBasisLabel, proposalIrr, proposalName, proposalPayback, proposalPort, proposalValue, type ProposalSummary } from '../proposals/proposalModels';
+import { proposalBasisLabel, proposalIrr, proposalName, proposalPayback, proposalPort, proposalValue, type ProposalCopy, type ProposalSummary } from '../proposals/proposalModels';
 import { alarmReadings, localAlarms } from './localAlarms';
 import { localSites } from './localDevices';
 import { calculationPort, readCalculation } from './savedCalculation';
 
-const proposalReading = (row: ProposalSummary) => ({ id: row.proposalId, version: row.projectVersionId, title: proposalName(row), savedAt: row.adoptedAt, basis: proposalBasisLabel(row.basis),
+const proposalReading = (row: ProposalSummary, words?: string) => ({ id: row.proposalId, version: row.projectVersionId, title: proposalName(row), savedAt: row.adoptedAt, basis: proposalBasisLabel(row.basis), ...(words ? { words } : {}),
   figures: [...(row.capacities ?? []).map(item => [`${item.label}${item.unit === 'kWh' ? '电量' : '容量'}`, proposalValue(item.value, item.unit)] as const), ...(row.irr ? [['全投资收益率', proposalIrr(row)] as const] : []), ...(row.payback ? [['全投资回收期', proposalPayback(row)] as const] : [])] });
 /** The same call as the button on the proposal page, for the result that is saved now. */
 async function makeProposal(id: string) {
@@ -35,6 +37,16 @@ async function makeProposal(id: string) {
     if (opened.saved) await port.releaseSaved?.(id, opened.saved.readToken);
     await port.disposeInput?.();
   }
+}
+/** One project's yearly months at a time, as the server takes them; only amounts go out. */
+async function recheckBills(months: readonly BillZipMonth[]) {
+  const status = await invokeDesktopCommand<{ directoryEpoch: number; accountEpoch: number }>('read_desktop_ai_status'), years = [...new Set(months.map(row => row.month.slice(0, 4)))];
+  for (const year of years) {
+    const rows = months.filter(row => row.month.startsWith(year)).map(row => ({ month: row.month, totalKwh: row.totalKwh, bandKwh: Array.from({ length: 5 }, (_, i) => row.bandKwh?.[i] ?? null), maxDemandKw: row.maxDemandKw ?? null }));
+    const { outcome } = await invokeDesktopCommand<{ outcome: string }>('review_desktop_bill_archive', { directoryEpoch: status.directoryEpoch, accountEpoch: status.accountEpoch, review: { runId: crypto.randomUUID(), months: rows } });
+    if (outcome !== 'MATCHED') return false;
+  }
+  return true;
 }
 /** The place by its code, as long as the words leave no doubt. */
 async function region(text: string) {
@@ -50,7 +62,7 @@ async function region(text: string) {
 
 export interface AssistantHost {
   /** The sign-in that may use it, null otherwise. */ epoch: Ref<number | null>;
-  access: Ref<AccountAccess | null>; records: Ref<RecordsPort | null>;
+  access: Ref<AccountAccess | null>; /** Whose proposals they are. */ account: Ref<string | null>; records: Ref<RecordsPort | null>;
   calculations: Ref<readonly { id: string; name: string; savedAt: string | null }[]>;
   createCalculation(seed: ProjectAiSeed): Promise<string>;
   prepareCalculation: Powers['calculations']['prepare']; runCalculation: Powers['calculations']['run']; country(): string;
@@ -85,7 +97,11 @@ export function useAssistant(host: AssistantHost) {
     const powers: Powers = {
       records: () => host.records.value, memories, region, knowledge: (question, signal) => askLibrary(epoch, question, signal),
       calculations: { list: () => host.calculations.value, read: readCalculation, create: host.createCalculation, prepare: host.prepareCalculation, run: host.runCalculation },
-      proposals: { list: async id => (await proposalPort.list(id)).map(proposalReading), make: makeProposal }, sites: localSites, alarms: alarmReadings,
+      proposals: { list: async id => { const rows = await proposalPort.list(id), { readProposalWords } = await import('../proposals/proposalWords'); return rows.map(row => proposalReading(row, readProposalWords(host.account.value, id, row)?.introduction)); }, make: makeProposal,
+        write: async (id, proposal) => { const { readProposalWords, stressNames, writeProposalWords } = await import('../proposals/proposalWords'), opened = await proposalPort.read(id, proposal), before = readProposalWords(host.account.value, id, opened.proposal), copy = await writeProposalWords(host.account.value, opened);
+          return { words: copy.introduction, stress: copy.highlights.map(key => stressNames[key]), before: before ?? null }; },
+        rewrite: async (id, proposal, before) => { const row = (await proposalPort.list(id)).find(item => item.proposalId === proposal); if (row) (await import('../proposals/proposalWords')).keepProposalWords(host.account.value, id, row, (before ?? undefined) as ProposalCopy | undefined); } },
+      recheck: recheckBills, sites: localSites, alarms: alarmReadings,
       linked: id => own.conversation(id)?.calculation, link: (id, calculation) => own.link(id, calculation),
       // The same reading as on the calculation page: bills, and the hourly tables that came with them.
       bills: async (file, tell) => { const { billProblem, data } = await (await import('../../infrastructure/desktopMaterialPreview')).prepareDesktopMaterial([file.file!], tell); if (billProblem) throw new ActionFault(billProblem); return data; },

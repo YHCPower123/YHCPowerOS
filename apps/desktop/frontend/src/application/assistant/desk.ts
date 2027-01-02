@@ -165,7 +165,8 @@ export class Desk {
   }
   private blank(): AnswerEntry { return { kind: 'ANSWER', id: crypto.randomUUID(), at: this.now(), text: '', state: 'RUNNING', steps: [], figures: {}, known: [], habits: {} }; }
   private ground(conversation: Conversation, source: Source, files: readonly Attachment[], signal: AbortSignal): Ground {
-    return { ...(conversation.flow?.state === 'ON' ? { flow: true as const } : {}), client: this.options.client, source, project: conversation.project, conversation: conversation.id, files, signal, tell: () => {},
+    const flow = conversation.flow?.state === 'ON' ? this.flowOf(conversation)?.flow.steps.map(step => step.action) : undefined;
+    return { ...(flow ? { flow } : {}), client: this.options.client, source, project: conversation.project, conversation: conversation.id, files, signal, tell: () => {},
       said: (this.entries.get(conversation.id) ?? []).flatMap(row => row.kind === 'USER' ? [row.text] : []) };
   }
 
@@ -260,6 +261,11 @@ export class Desk {
       told.push(result.told);
       if (signal.aborted) throw signal.reason;
       if (result.step.state === 'WAITING') return stay(pleaseCheck, {});
+      if (result.step.state !== 'DONE' && action.optional && standing.state === 'READY' && standing.stamp) {
+        texts.push(`“${step.title}”这次没有完成：${result.step.text}${/[。！？]$/u.test(result.step.text) ? '' : '。'}不影响其他内容，以后可以再让我做。`);
+        await this.mark(conversation, { ...conversation.flow!, told: { ...conversation.flow!.told, [action.id]: standing.stamp } });
+        continue;
+      }
       if (result.step.state !== 'DONE') return stay(`${result.step.text}${/[。！？]$/u.test(result.step.text) ? '' : '。'}处理好以后，${goOnWords}`, { note: '这一步没有完成' });
       if (action.explained && standing.state === 'READY' && standing.stamp) {
         texts.push(await this.explain(conversation, entry, flow, step, result.told, signal, texts.join('\n\n')));
@@ -313,9 +319,10 @@ export class Desk {
   }
 
   /** Facts that the user asks for and that were not read in this turn. What the library explained needs no reading. */
-  private unasked(said: string, entry: AnswerEntry): Action | undefined {
+  private async unasked(said: string, entry: AnswerEntry, project: string | null): Promise<Action | undefined> {
     const { registry } = this.options, action = registry.factsFor(said);
-    return action && !entry.steps.some(step => step.action === 'knowledge_ask' || registry.get(step.action)?.module === action.module) ? action : undefined;
+    if (!action || entry.steps.some(step => step.action === 'knowledge_ask' || registry.get(step.action)?.module === action.module)) return undefined;
+    return !action.facts!.ofProject || project || await action.named?.(said) ? action : undefined;
   }
 
   private async turn(conversation: Conversation, said: string, files: readonly Attachment[], source: Source, control: AbortController) {
@@ -359,7 +366,8 @@ export class Desk {
       // What the program does itself: told to call the function, the model may make it up once more.
       const own = async (action: Action) => {
         entry.text = '';
-        const call = { id: `own_${messages.length}`, name: action.id, arguments: '{}' }, result = await this.executor.request(action.id, {}, this.ground(conversation, source, files, signal));
+        // The model may have found the project and stopped there: the program goes on with the one that the user named.
+        const input = await action.named?.(said) ?? {}, call = { id: `own_${messages.length}`, name: action.id, arguments: JSON.stringify(input) }, result = await this.executor.request(action.id, input, this.ground(conversation, source, files, signal));
         messages.push({ role: 'assistant', calls: [call] }, { role: 'tool', callId: call.id, content: result.told });
         told.push(result.told);
       };
@@ -373,7 +381,7 @@ export class Desk {
         if (reply.sourcePointsLow) this.view.pointsLow = true;
         entry.text = reply.text;
         if (!reply.calls.length) {
-          const facts = n < mostSteps ? this.unasked(said, entry) : undefined;
+          const facts = n < mostSteps ? await this.unasked(said, entry, conversation.project) : undefined;
           if (facts && facts.where.includes(this.options.client) && this.options.allowed(facts)) {
             await own(facts);
             continue;

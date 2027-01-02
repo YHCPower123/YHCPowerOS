@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ProjectRecords } from '../projectRecords';
 import { answerText, mendDues, numbersIn, readAnswer } from './answer';
 import { Desk, mainId, type AnswerEntry, type ModelPort, type StepReply, type StepRequest } from './desk';
-import { givenBy, monthGiven } from './given';
+import { givenBy, monthGiven, namedIn } from './given';
 import { Memories, affectsCalculation, countCorrection, unfit, type Correction } from './memory';
 import { createRegistry } from './modules';
 import type { Powers } from './powers';
@@ -109,6 +109,41 @@ describe('a turn', () => {
     expect(web.last().text).toBe('这里查不到告警。请在采集数据的那台电脑上，打开桌面程序的能碳管理查看。');
     await web.desk.send('有没有告警？'); expect(web.last().text).toBe('在浏览器里查不到告警。');
     await web.desk.send('告警怎么设置？'); expect(web.last().text).toBe('告警在能碳管理里设置。');
+  });
+  it('goes on to the figure or the proposal of the one project that was named, when the model only looked for it', async () => {
+    const list = call('project_list', {}), stop = { text: '找到了这个项目。', calls: [] }, read: string[] = [], listed: string[] = [];
+    const files = [{ id: 'c1', name: '一号厂房', savedAt: null }, { id: 'c2', name: '惠州二号仓库储能', savedAt: null }];
+    const powers = { calculations: { list: () => files, read: async (id: string) => { read.push(id); return { metrics: [['全投资收益率', '9.10 %']] as const, models: ['储能'], outdated: false }; }, create: async () => 'c1', prepare: async () => ({ rows: [] }), run: async () => {} },
+      proposals: { list: async (id: string) => { listed.push(id); return [{ id: 'f1', title: '方案 1', savedAt: '2027-01-02T04:00:00Z', basis: '资方算法', figures: [] }]; }, make: vi.fn(), write: vi.fn(), rewrite: vi.fn() } };
+    const t = desk([list, stop, { text: '收益率是 {{a1}}。', calls: [] }, list, stop, { text: '有一份方案。', calls: [] }], { powers });
+    await t.desk.start(); await t.desk.send('二号仓库的收益率是多少');
+    expect(t.last()).toMatchObject({ text: '收益率是 {{a1}}。', steps: [{ action: 'project_list' }, { action: 'calculation_read', state: 'DONE' }] });
+    expect(read).toEqual(['c2']);
+    await t.desk.send('把一号厂房的方案找出来，我要导出 PPT');
+    expect(t.last()).toMatchObject({ text: '有一份方案。', steps: [{ action: 'project_list' }, { action: 'proposal_read', state: 'DONE' }] });
+    expect(listed).toEqual(['c1']);
+  });
+  it('does not choose between several projects, and leaves a proposal without a project alone', async () => {
+    const files = [{ id: 'c1', name: '一号厂房东区', savedAt: null }, { id: 'c2', name: '一号厂房西区', savedAt: null }], read = async () => { throw Error('chosen without being told'); };
+    const powers = { calculations: { list: () => files, read, create: async () => 'c1', prepare: async () => ({ rows: [] }), run: async () => {} } };
+    const t = desk([{ text: '大约 9 %。', calls: [] }, { text: '是东区还是西区？', calls: [] }, { text: '可以先换节能灯。', calls: [] }], { powers });
+    await t.desk.start(); await t.desk.send('一号厂房的收益率是多少');
+    expect(t.last()).toMatchObject({ text: '是东区还是西区？', steps: [{ action: 'calculation_read', state: 'FAILED' }] });
+    await t.desk.send('有没有省电的方案');
+    expect(t.last()).toMatchObject({ text: '可以先换节能灯。', steps: [] });
+  });
+  it('finds the name of a project in a sentence', () => {
+    const names = ['一号厂房', '一号厂房二期', '惠州二号仓库储能', '东莞一号仓库'];
+    for (const [said, name] of [['一号厂房二期几年回本', '一号厂房二期'], ['二号仓库的收益率', '二号仓库'], ['查一下惠州二号仓库什么时候回本', '惠州二号仓库'], ['三号仓库的收益率', undefined], ['十二号仓库的收益率', undefined], ['惠州二号仓库储能和东莞一号仓库哪个收益率高', undefined], ['储能项目的收益率', undefined]] as const) expect(namedIn(said, names), said).toBe(name);
+  });
+  it('checks read bills once more with nothing but the amounts, and names the months that do not add up', async () => {
+    const recheck = vi.fn(async () => true), month = (at: string, totalKwh: string, bandKwh: (string | null)[]) => ({ month: at, totalKwh, bandKwh, bandPrices: [], sources: [] });
+    const bills = async () => ({ pdfFiles: 1, duplicates: 0, unreadablePdfs: 0, meters: [{ key: 'k', number: '00011234', suffix: '1234', customerName: '某公司', months: [month('2026-10', '300', ['100', '100', '100', '0', '0']), month('2026-11', '300', ['100', '100', '50', '0', '0'])] }] }) as any;
+    const t = desk([call('bill_read', { file: 'f' }), { text: '读好了。' }, call('bill_check', {}), { text: '有一个月不一样。' }, call('bill_check', { meter: '9999' }), { text: '没有这块电表。' }], { powers: { bills, recheck } });
+    await t.desk.start(); await t.desk.send('读一下', [{ id: 'f', name: '账单.pdf', size: 1, file: new File([], '账单.pdf') }]); await t.desk.send('再核对一遍各月电量');
+    expect(t.last().steps).toMatchObject([{ action: 'bill_check', state: 'DONE', cards: [{ status: '请对照原件', note: '2026-11 的各时段电量加起来和总量不一样。' }] }]);
+    expect(JSON.stringify(recheck.mock.calls)).not.toMatch(/某公司|00011234/u);
+    await t.desk.send('核对尾号 9999 的'); expect(t.last().steps).toMatchObject([{ state: 'FAILED' }]); expect(recheck).toHaveBeenCalledTimes(1);
   });
   it('asks the library in the words of the person, and says which library answered', async () => {
     const asked: string[] = [], knowledge = async (question: string) => { asked.push(question); return { kind: 'KNOWLEDGE' as const, text: '来自团队知识库\n\n每个项目不少于 12 张。[1]', citations: [{ articleId: 'TEAM-1', title: '踏勘要求', version: 1, excerptId: 'e', section: '照片', sourceVersion: null, text: '', sources: [] }] }; };

@@ -614,11 +614,11 @@ const assistantCalculations = computed(() => projects.value.filter(project => pr
 const calculationPage = ref<InstanceType<typeof ProjectWorkspace> | null>(null);
 const calculationHost = useCalculationHost({ project: id => projects.value.find(row => row.projectId === id), saved: () => refreshProjects(), epoch: () => productAccountState.value.epoch,
   shown: id => activeProject.value?.projectId === id && !!projectWorkspace.value });
-watch(calculationPage, page => { calculationHost.page.value = page as unknown as CalculationPage | null; });
+watch(calculationPage, page => { calculationHost.page.value = page; });
 const calculationJob = calculationHost.job;
 const assistant = useAssistant({
   epoch: computed(() => assistantOffered.value && productAccountState.value.connected ? productAccountState.value.epoch : null),
-  access: accountAccess, calculations: assistantCalculations,
+  access: accountAccess, account: computed(() => productAccountState.value.user?.userId ?? null), calculations: assistantCalculations,
   records: computed<RecordsPort|null>(() => {
     const {connected,epoch}=productAccountState.value;
     return connected?(method,tail='',body)=>invokeDesktopCommand('account_projects',{accountEpoch:epoch,method,tail,body:body??null}):null;

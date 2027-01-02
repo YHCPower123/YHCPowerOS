@@ -3,6 +3,7 @@ export { BRAND_LOGO, localPhoto, proposalBrand } from './proposalBrand'
 import { simulationTimelineSvg, type SimulationTimeline } from './simulationTimelineSvg'
 import { monthlyAnalysisGeometry, type MonthlyAnalysisChart } from './monthlyAnalysisChart'
 import { proposalContentSections, proposalEquipmentRows } from './proposalContent'
+import { proposalSectionDisplay } from './proposalDisplay'
 import { proposalEditorialSections } from './proposalEditorial'
 import { paginateProposal, proposalPagePalette, type ProposalPage } from './proposalPagination'
 import { proposalPageSvg } from './proposalPageSvg'
@@ -806,6 +807,9 @@ function photoDimensions(image: HTMLImageElement) {
   return { width: image.naturalWidth * scale, height: image.naturalHeight * scale }
 }
 
+/** The image has one text for a figure and its unit. */
+const withUnit = <T extends { value: string; unit?: string }>(metric: T): T => metric.unit ? { ...metric, value: `${metric.value} ${metric.unit}` } : metric
+
 async function proposalPages(document: ProposalDocument, paged: boolean): Promise<Page[]> {
   const measure = window.document.createElement('canvas').getContext('2d')
   if (!measure) throw new Error('当前环境无法生成方案图像。')
@@ -813,7 +817,7 @@ async function proposalPages(document: ProposalDocument, paged: boolean): Promis
   const logo = await loadPhoto({ src: brand.logo, caption: '' })
   const flow = new Flow(paged, logo, brand.name)
   addHero(flow, measure, document, logo)
-  for (const [index, content] of proposalContentSections(document).entries()) {
+  for (const [index, content] of proposalContentSections({ ...document, sections: document.sections.map(proposalSectionDisplay) }).entries()) {
     const section = content.source
     const heading = wrap(measure, section.title, CONTENT_WIDTH - 34, 23, true)
     const photos = (section.photos ?? []).map(async (photo) => ({ ...photo, image: await loadPhoto(photo) }))
@@ -840,7 +844,19 @@ async function proposalPages(document: ProposalDocument, paged: boolean): Promis
         addLines(flow, wrap(measure, paragraph, CONTENT_WIDTH, 17), MARGIN, 17, 26)
         flow.space(8)
       } break
-      case 'metrics': addMetrics(flow, measure, block.value); break
+      case 'metrics': addMetrics(flow, measure, block.value.map(withUnit)); break
+      case 'investmentOverview': {
+        for (const model of block.value.models) {
+          addLines(flow, wrap(measure, [model.name, model.capacity, model.price === '未测算' ? '—' : model.price].join(' · '), CONTENT_WIDTH, 17), MARGIN, 17, 26)
+        }
+        for (const group of block.value.groups) {
+          flow.ensure(120)
+          flow.space(8)
+          addLines(flow, wrap(measure, group.title, CONTENT_WIDTH, 17, true), MARGIN, 17, 26, ACCENT, true)
+          addMetrics(flow, measure, group.items.map(withUnit))
+        }
+        break
+      }
       case 'notes': {
       flow.ensure(58)
       flow.add(10)

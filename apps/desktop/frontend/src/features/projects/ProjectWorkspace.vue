@@ -456,7 +456,7 @@ function canResumePreparation(workspace:NonNullable<typeof project.value>['works
  if(common.provinceObjectId&&input.load?.missingIndexes.load_kw?.length&&!adopted?.preparation.load)return true;
  if(adopted){
   return !!input.load&&input.models.includes('PV')&&!editor.pvManualCapacity&&input.modelInputs.PV?.capacityKw==null
-   &&adopted.preparation.inputIssues?.some(issue=>issue.model==='PV'&&issue.field==='capacityTier'&&issue.reason==='SOURCE')===true;
+   &&adopted.preparation.inputIssues?.some(issue=>issue.model==='PV'&&issue.field==='capacityTier'&&(issue.reason==='SOURCE'||issue.reason==='UNREAD'))===true;
  }
  const hasEnergy=common.energyInputMode==='ANNUAL_ENERGY'
   ?common.annualEnergyKwh!==null
@@ -668,6 +668,8 @@ defineExpose({completeMeterTilt,openChangedParameter,readProjectResultTarget,rea
  applyAssistantMeterLoad,prepareAssistantRun:()=>child.value?.prepareAssistantRun?.()??Promise.resolve(),cancelProjectWork:()=>child.value?.cancelProjectWork?.(),
  applyAssistantProjectSettings:(...args:Parameters<InstanceType<typeof CouplingWorkspace>['applyAssistantProjectSettings']>)=>
   child.value?.applyAssistantProjectSettings(...args)??Promise.resolve('请先等待项目资料加载。'),
+ applyAssistantStorageInputs:(...args:Parameters<InstanceType<typeof CouplingWorkspace>['applyAssistantStorageInputs']>)=>
+  child.value?.applyAssistantStorageInputs(...args)??Promise.resolve('请先等待项目资料加载。'),
  applyAssistantFactoryLoad,confirmFactoryConnection,
   reviewAssistantWorkbook:(...args:Parameters<InstanceType<typeof CouplingWorkspace>['reviewAssistantWorkbook']>)=>{if(!child.value)throw Error('请等待项目资料加载。');return child.value.reviewAssistantWorkbook(...args);},
   applyAssistantWorkbook,

@@ -45,7 +45,7 @@ it('changes words and leaves out a step, keeps what belongs to the program, and 
   expect(sent.configuration).toMatchObject({ category: 'ASSISTANT_FLOW_PACK', sourceRefs: template.sourceRefs });
   expect(sent.configuration.parameters.flows[0].begins).toEqual(['算个项目', '帮我测算']);
   expect(sent.configuration.parameters.flows[0].steps.map((step: { action: string }) => step.action))
-    .toEqual(standard.flows[0]!.steps.slice(0, -1).map(step => step.action));
+    .toEqual(standard.flows[0]!.steps.map(step => step.action).filter(action => action !== 'proposal_make'));
   await wrapper.get('[data-publish]').trigger('click');
   expect(calls).toHaveLength(1);
   await wrapper.get('[data-confirm]').trigger('click');

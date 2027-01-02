@@ -386,8 +386,12 @@ def test_proposal_copy_sends_only_approved_context_and_rejects_numeric_prose(tmp
             assert (await client.post(route, json=body)).status_code == 403
             assert (await client.put(ADMIN, json=configured(), headers={"x-test-role": "admin"})).status_code == 200
             assert (await client.post(route, json=body, headers=member)).json()["proposalCopy"] == draft
-            draft["introduction"] = "回收期 2 年。"
-            assert (await client.post(route, json=body, headers=member)).status_code == 502
+            # Ordinary words with a Chinese numeral are fine, an amount is not.
+            draft["introduction"] = "重点讲解投资与合作两方面，变压器参数建议进一步核实。"
+            assert (await client.post(route, json=body, headers=member)).status_code == 200
+            for figure in ("回收期 2 年。", "回收期三年。", "收益率约百分之八。", "投资二十万元。", "节省三成电费。", "第②项"):
+                draft["introduction"] = figure
+                assert (await client.post(route, json=body, headers=member)).status_code == 502, figure
 
     asyncio.run(run())
 

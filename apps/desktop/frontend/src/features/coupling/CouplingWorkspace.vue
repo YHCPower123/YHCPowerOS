@@ -12,7 +12,7 @@ import {openRecognitionSession,type RecognitionReceipt} from '../../application/
 import {createResultPresentationTiming} from '../../application/desktopPerformance';
 import type {CurrentLoadPolicy} from '../../application/loadPolicy';
 import {computed,markRaw,nextTick,onBeforeUnmount,provide,reactive,ref,shallowRef,watch} from 'vue';
-import { storageAssessmentSettings } from '../../application/storageAssessment';
+import { storageAssessmentSettings, type StorageDevice } from '../../application/storageAssessment';
 import {canConfirmPvProject,trialCommon,type PvTrialInput} from '../../application/pvAssistantIntake';
 import {exportBillRows,exportLoadRows,exportTouRows,projectWeatherWorkbook} from '../../application/projectInputExportRows';
 import ProjectInputExportDialog from './ProjectInputExportDialog.vue';
@@ -813,7 +813,12 @@ async function applyAssistantProjectSettings(seed:ProjectAiSeed,meterNumber?:str
 async function prepareAssistantRun():Promise<void>{
  if(!props.assistant||!props.project||busy.value||settingsBusy.value)return;
  archiveRunConfirmation.value=true;assistantConfirmed.value=false;
- if(!prepared.value||savedOpenOnly.value){savedOpenOnly.value=false;await prepare();}
+ // What failed or was not there the last time is read afresh, as the button on the page does: a plain
+ // reading would keep what was saved without it. Such a project cannot be calculated as it is.
+ const again=!!error.value||!!prepared.value?.inputIssues?.some(issue=>issue.reason!=='MISSING'&&issue.reason!=='INVALID');
+ if(again||!prepared.value||savedOpenOnly.value){savedOpenOnly.value=false;await prepare(again);}
+ // Without a connection, what is on this computer still has to do.
+ if(again&&error.value)await prepare();
 }
 async function applyAssistantBillSettings(confirmation:BillZipConfirmation,newProject:boolean,applyIntakePvInputs=newProject,deferSimulation=false){
  if(!props.assistant||!props.project||busy.value||settingsBusy.value)return '项目资料正在加载，请稍后重试。';
@@ -1102,6 +1107,46 @@ async function applyAssistantParameterEdit(message:string, expected:ProjectParam
 const storageSetup = ref<'SETTINGS'|'DEVICE'|'READY'|'FAILED'>('SETTINGS');
 let storageStarting = false;
 
+/** The one day shift of the published schedules; nothing is chosen where several fit. */
+async function dayShiftPolicy(common:CouplingCommon):Promise<CurrentLoadPolicy>{
+ const schedules=await props.ports.loadSchedules?.(common.countryCode,Number(common.businessMonth.slice(0,4)));
+ const matches=schedules?schedules.items.filter(row=>row.current.defaultParameters?.configurationInfo?.shiftCategory==='正常白班'||/^(?:正常)?白班(?:生产)?$/u.test(row.name)):[];
+ const selected=matches.find(item=>item.key===schedules!.defaultKey)??(matches.length===1?matches[0]:undefined);
+ if(!selected)throw Error('未能唯一匹配白班排班。请在项目设置选择已核实的生产排班。');
+ return selected.current;
+}
+/** Takes the storage unit that the user described, as long as exactly one product is that unit. Whether anything changed. */
+function adoptStorageDevice(device:StorageDevice):boolean{
+ const values=session.modelInputs.STORAGE??{},source=prepared.value?props.ports.exportSources?.(prepared.value):null;
+ const matches=(source?couplingProductChoices(source,'STORAGE',values,'STORAGE'):[]).filter(product=>{
+  const p=product.draft.parameters;
+  return p.kind==='STORAGE'&&normaliseProductNumber(p.ratedEnergyKwh)===device.capacityKwh
+   &&normaliseProductNumber(p.ratedChargePowerKw??p.pcsRatedPowerKw)===device.powerKw
+   &&normaliseProductNumber(p.ratedDischargePowerKw??p.pcsRatedPowerKw)===device.powerKw;
+ });
+ if(matches.length!==1)throw Error('没有找到完全对应的储能设备，请手动选择。项目内容已保留。');
+ const productId=couplingProductKey(matches[0]!),capacity=Exact.of(device.capacityKwh).mul(String(device.quantity)).text();
+ if(values.productId===productId&&values.capacityKwh===capacity)return false;
+ session.editModel('STORAGE','productId',productId);
+ session.editModel('STORAGE','capacityKwh',capacity);
+ return true;
+}
+/** What a storage evaluation is told beyond the usual inputs: the working shift, or the unit. Calculates nothing. */
+async function applyAssistantStorageInputs(input:{shift?:'DAY';device?:StorageDevice}):Promise<string>{
+ if(!props.assistant||!props.project||busy.value||settingsBusy.value)return '项目资料正在加载，请稍后重试。';
+ const context=props.contextKey;
+ try{
+  archiveRunConfirmation.value=true;assistantConfirmed.value=false;
+  if(input.shift){
+   const common=copyFormal(session.common),loadPolicy=await dayShiftPolicy(common);
+   if(!alive||context!==props.contextKey)return '项目已变化，请重新核对。';
+   await applySettings({common,models:[...session.models],loadPolicy});
+   if(settingsError.value)return settingsError.value;
+  }
+  if(input.device&&adoptStorageDevice(input.device))await prepare();
+  return '';
+ }catch(cause){return cause instanceof Error?cause.message:'储能资料没有写入，项目内容已保留。';}
+}
 async function prepareAssistantStorage() {
  const seed = props.assistantIntake, request = seed?.assessment;
  if (!request?.location || !seed || !props.assistant || !props.project || props.project.archivePending
@@ -1117,17 +1162,9 @@ async function prepareAssistantStorage() {
     if (!current()) return;
     const rule = startingCapacityRule();
     const common = storageAssessmentSettings(rule ? adoptCapacityRule(copyFormal(session.common), rule) : session.common, seed, request.location);
-    const schedules = request.shift && await props.ports.loadSchedules?.(common.countryCode, Number(common.businessMonth.slice(0, 4)));
+    const loadPolicy = request.shift && await dayShiftPolicy(common).catch(cause => { if (current()) settings.value = 'PROJECT'; throw cause; });
     if (!current()) return;
-    const matches = schedules ? schedules.items.filter(row =>
-      row.current.defaultParameters?.configurationInfo?.shiftCategory === '正常白班' ||
-      /^(?:正常)?白班(?:生产)?$/u.test(row.name)) : [];
-    const selected = schedules ? matches.find(item => item.key === schedules.defaultKey) ?? (matches.length === 1 ? matches[0] : undefined) : undefined;
-    if (request.shift && !selected) {
-     settings.value = 'PROJECT';
-     throw Error('未能唯一匹配白班排班。请在项目设置选择已核实的生产排班。');
-    }
-    await applySettings({common, models:['STORAGE'], ...(selected ? {loadPolicy:selected.current} : {})});
+    await applySettings({common, models:['STORAGE'], ...(loadPolicy ? {loadPolicy} : {})});
     if (!current()) return;
     if (settingsError.value) throw Error(settingsError.value);
    }
@@ -1135,21 +1172,7 @@ async function prepareAssistantStorage() {
    return;
   }
   if (request.device && storageSetup.value === 'DEVICE') {
-   const device = request.device, values = session.modelInputs.STORAGE ?? {};
-   const source = props.ports.exportSources?.(prepared.value);
-   const products = source ? couplingProductChoices(source, 'STORAGE', values, 'STORAGE') : [];
-   const matches = products.filter(product => {
-    const p = product.draft.parameters;
-    return p.kind === 'STORAGE' && normaliseProductNumber(p.ratedEnergyKwh) === device.capacityKwh
-      && normaliseProductNumber(p.ratedChargePowerKw ?? p.pcsRatedPowerKw) === device.powerKw
-      && normaliseProductNumber(p.ratedDischargePowerKw ?? p.pcsRatedPowerKw) === device.powerKw;
-   });
-   if (matches.length !== 1) throw Error('没有找到完全对应的储能设备，请手动选择。项目内容已保留。');
-   const productId = couplingProductKey(matches[0]!);
-   const capacity = Exact.of(device.capacityKwh).mul(String(device.quantity)).text();
-   if (values.productId !== productId || values.capacityKwh !== capacity) {
-    session.editModel('STORAGE', 'productId', productId);
-    session.editModel('STORAGE', 'capacityKwh', capacity);
+   if (adoptStorageDevice(request.device)) {
     await prepare();
     if (!current() || error.value) return;
    }
@@ -1227,7 +1250,7 @@ async function applyAssistantWorkbook(token:string,confirmed:boolean){
 }
 const assumptionsPage=ref<InstanceType<typeof CouplingAssumptions>|null>(null);
 async function focusChangedParameter(key:string){page.value='ASSUMPTIONS';await nextTick();return assumptionsPage.value?.focusParameter(key)??false;}
-defineExpose({focusChangedParameter,completeMeterTilt,completeIntakeInputs,updateIntakeArea,prepareIntakeProject,openInputExport:()=>{inputExportOpen.value=true;},retryIntake:()=>prepare(true),exportProject,cancelProjectWork,restoreSavedResult,restoreSavedMetrics,restoreSavedFinance,restoreSavedPhysical,assistantStatus,readAssistantBillDetails,confirmAssistantRun,assistantParameterEdit,prepareAssistantParameterValue,applyAssistantParameterEdit,applyAssistantWindMechanism,prepareAssistantRecommendations,prepareAssistantRun,applyAssistantProjectSettings,applyAssistantBillSettings,applyAssistantBillArchive,applyAssistantMeterLoad,applyAssistantFactoryLoad,confirmFactoryConnection,
+defineExpose({focusChangedParameter,completeMeterTilt,completeIntakeInputs,updateIntakeArea,prepareIntakeProject,openInputExport:()=>{inputExportOpen.value=true;},retryIntake:()=>prepare(true),exportProject,cancelProjectWork,restoreSavedResult,restoreSavedMetrics,restoreSavedFinance,restoreSavedPhysical,assistantStatus,readAssistantBillDetails,confirmAssistantRun,assistantParameterEdit,prepareAssistantParameterValue,applyAssistantParameterEdit,applyAssistantWindMechanism,prepareAssistantRecommendations,prepareAssistantRun,applyAssistantProjectSettings,applyAssistantStorageInputs,applyAssistantBillSettings,applyAssistantBillArchive,applyAssistantMeterLoad,applyAssistantFactoryLoad,confirmFactoryConnection,
  reviewAssistantWorkbook,applyAssistantWorkbook,openProjectSettings:()=>{settings.value='PROJECT';},openEnergyBill,openEnergyWorkbook});
 const environmentWarmAttempted=new WeakSet<object>();
 async function warmStoredEnvironment(){

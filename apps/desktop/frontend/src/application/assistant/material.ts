@@ -5,6 +5,7 @@ import type { HourlyImport } from '../couplingImports';
 import { couplingPeriods } from '../couplingPeriods';
 import { newProjectBusinessMonth } from '../projectCreationDefaults';
 import type { ProjectAiSeed } from '../projectAi';
+import type { StorageDevice } from '../storageAssessment';
 import { completeSingleMeterArchiveLoad } from '../singleMeterArchiveLoad';
 
 export interface Material {
@@ -15,6 +16,7 @@ export interface Material {
 /** The inputs of a calculation that is not started yet, or that `made` was started with. */
 export interface Draft extends ProjectAiSeed {
   material?: Material; /** The calculation that was made from it. */ made?: string; /** Its inputs were written into that calculation. */ filled?: boolean;
+  /** For storage: the unit that the user named, and that work goes on by day only. */ device?: StorageDevice; dayShift?: true;
   /** So that a second try makes nothing twice. */ operation?: string; record?: string;
 }
 export interface Reading { /** The attachments that were read. */ files: readonly string[]; materials: readonly Material[]; /** Why something in the file cannot be used. */ note?: string }

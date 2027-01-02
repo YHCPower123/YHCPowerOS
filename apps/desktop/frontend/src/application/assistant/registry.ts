@@ -60,7 +60,7 @@ export interface Outcome {
 
 /** What an action may use. The page supplies it; nothing here knows how. */
 export interface Ground {
-  /** It is a step of a flow. */ flow?: true;
+  /** It is a step of a flow: the actions that the flow goes through. */ flow?: readonly string[];
   client: Client; source: Source;
   /** The project of the conversation, null in the main one. */ project: string | null;
   conversation: string;
@@ -84,11 +84,14 @@ export interface Action<I = Record<string, unknown>> {
   /** The routes and commands that it stands for. */ covers: readonly string[];
   /** Shown instead of running, for NEVER. */ page?: { label: string; open: Target; /** Words of the user that mean this, should the model only talk about it. */ words: RegExp; not?: RegExp };
   /** Facts that only this action knows. Who asks for them gets them read, also when the model answers off the top of its head. */
-  facts?: { name: string; words: RegExp; not?: RegExp; /** Where else to look, when it cannot be used here. */ elsewhere: string };
+  facts?: { name: string; words: RegExp; not?: RegExp; /** Where else to look, when it cannot be used here. */ elsewhere: string; /** Only asked for together with a project. */ ofProject?: true };
+  /** What the program itself calls it with, when the model did not: the project that the user named. */
+  named?(said: string): Promise<Partial<I> | undefined>;
   /** An order in plain words for which nothing else is needed: its card is shown, also when the model only talks about it. */
   order?: { words: RegExp; not?: RegExp };
   /** Lets a flow use it. Only looks at the data; changes nothing. */ standing?(ground: Ground): Promise<Standing>;
   /** In a flow the model puts what was read into words. */ explained?: true;
+  /** Nice to have: when it fails in a flow, the flow says so and goes on without it. Its standing needs a stamp. */ optional?: true;
   /** Said while its card is being made, when that takes a while. */ preparing?: string;
   /** A single request can need more care than its action usually does, never less. */
   careful?(input: I, ground: Ground): boolean;

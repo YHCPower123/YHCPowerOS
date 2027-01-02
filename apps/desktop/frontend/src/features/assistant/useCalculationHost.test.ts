@@ -17,6 +17,7 @@ function fake(points = 1) {
     applyAssistantBillArchive: () => { calls.push('archive'); return { error: '' }; },
     applyAssistantMeterLoad: async number => { calls.push(`load ${number}`); },
     applyAssistantProjectSettings: async (seed, number) => { calls.push(`settings ${seed.name} ${number ?? '-'}`); return ''; },
+    applyAssistantStorageInputs: async input => { calls.push(`storage ${JSON.stringify(input)}`); return ''; },
     prepareAssistantRun: async () => { calls.push('prepare'); },
     prepareAssistantRecommendations: () => {
       calls.push('recommend');
@@ -48,6 +49,12 @@ async function settle<T>(work: Promise<T>, ms = 20_000) {
   return result as Promise<{ value?: T; error?: Error & { open?: unknown } }>;
 }
 
+it('enters the day shift and then the unit of a storage evaluation', async () => {
+  const { own } = host(), { page, calls } = fake(), device = { powerKw: '125', capacityKwh: '261', quantity: 4 };
+  own.page.value = page;
+  await settle(own.prepare('p1', draft({ models: ['STORAGE'], dayShift: true, device }), { STORAGE: '1044' }, () => undefined, signal()));
+  expect(calls.slice(0, 4)).toEqual(['settings 一号厂房 -', 'storage {"shift":"DAY"}', `storage ${JSON.stringify({ device })}`, 'save']);
+});
 it('fills in, takes the recommendation of the page and calculates once, then saves and lets go', async () => {
   const { own, ports } = host(), { page, calls } = fake();
   own.page.value = page;

@@ -18,7 +18,8 @@ function setting(replies: Say[], more: { flows?: () => readonly Flow[]; powers?:
     create: vi.fn(async seed => { const id = `c${files.length + 1}`; files.push({ id, name: seed.name!, savedAt: null }); return id; }),
     prepare: vi.fn(async (_id, _draft, sizes) => ({ rows: [['光伏容量', sizes.PV ? `${sizes.PV} kW（您指定的）` : '1,200 kW（推荐）'] as const] })),
     run: vi.fn(async id => { saved.set(id, { metrics: [['总投资', '320.00 万元'], ['全投资动态收益率', '11.2%']], models: ['光伏'], outdated: false, version: `v${++version}` }); }) };
-  const made = powersFor(store, { calculations, proposals: { list: async () => proposals, make: vi.fn(async id => { const row = { id: 'f1', title: '方案 1', savedAt: '2027-01-02T04:00:00.000Z', basis: '资方算法', figures: [], version: saved.get(id)!.version! }; proposals.push(row); return row; }) },
+  const made = powersFor(store, { calculations, proposals: { list: async () => proposals, make: vi.fn(async id => { const row = { id: 'f1', title: '方案 1', savedAt: '2027-01-02T04:00:00.000Z', basis: '资方算法', figures: [], version: saved.get(id)!.version! }; proposals.push(row); return row; }),
+    write: vi.fn(async (_id, which) => { proposals.find(row => row.id === which).words = '本方案介绍光伏项目。'; return { words: '本方案介绍光伏项目。', stress: ['关键投资指标'], before: null }; }), rewrite: vi.fn(async (_id, which) => { delete proposals.find(row => row.id === which).words; }) },
     opened: async record => (await own.ofProject(record.id, record.name)).id, linked: id => own.conversation(id)?.calculation, link: (id, to) => own.link(id, to), titleOf: id => own.conversation(id)!.title, ...more.powers });
   const model: ModelPort = { remember: async () => [], async ask(request, heard, signal) { asked.push(structuredClone(request)); const next = replies.shift() ?? { text: '好的。' }; if (signal.aborted) throw signal.reason; if (next instanceof Error) throw next; const reply = { text: '', calls: [], ...next }; heard(reply.text); return reply; } };
   const own: Desk = new Desk({ store, registry: createRegistry(made.powers), model, client: more.client ?? 'DESKTOP', memories: made.powers.memories, allowed: action => more.allowed?.(action.id) ?? true, fault: reason => `出错：${String(reason)}`, about: async () => null, flows: more.flows ?? (() => ownFlows), now: () => '2027-01-02T04:00:00.000Z' });
@@ -47,8 +48,34 @@ it('goes from one sentence to the proposal with three clicks', async () => {
   expect(t.last().text).toBe('值得做，收益率 {{a2}}。\n\n请核对下面的内容。您点确认以后才会执行。');
   expect(t.asked[1]).toMatchObject({ tools: [], context: { 流程: { 要求: ownFlows[0]!.steps[5]!.ask } } }); expect(t.proposals).toEqual([]);
   await t.click();
-  expect(t.proposals).toHaveLength(1); expect(t.flow()).toMatchObject({ state: 'ENDED' }); expect(t.last().text).toBe('“项目测算和方案”已经办完。');
+  // The opening words follow by themselves, and the card before has said what they cost.
+  expect(t.proposals).toMatchObject([{ words: '本方案介绍光伏项目。' }]); expect(t.flow()).toMatchObject({ state: 'ENDED' }); expect(t.last()).toMatchObject({ text: '“项目测算和方案”已经办完。', steps: [{ action: 'proposal_words', state: 'DONE' }] });
   expect(t.asked).toHaveLength(2);
+  await t.desk.undo(t.last().steps[0]!.id); expect(t.proposals[0]).not.toHaveProperty('words');
+});
+it('goes without the opening words when they cannot be written, and writes them later when asked', async () => {
+  const t = setting([call('calculation_fill', inputs), { text: '收益率 {{a2}}。' }, { text: '好的，我来写。' }, { text: '写好了。' }]), write = t.powers.proposals.write as ReturnType<typeof vi.fn>, real = write.getMockImplementation()!;
+  write.mockRejectedValueOnce(new Error('AI_BUSY'));
+  await t.desk.start(); await t.desk.send(told); await t.click(); await t.click();
+  expect(t.last().steps.at(-1)!.review!.note).toContain('两句导语，按一次 AI 回答计算源力点');
+  await t.click();
+  expect(t.last().text).toContain('“写方案导语”这次没有完成'); expect(t.flow()).toMatchObject({ state: 'ENDED' }); expect(write).toHaveBeenCalledTimes(1);
+  write.mockImplementation(real); await t.desk.send('再写一段方案开头的导语');
+  expect(t.last().steps).toMatchObject([{ action: 'proposal_words', state: 'DONE' }]); expect(t.proposals[0].words).toBeTruthy(); expect(t.proposals).toHaveLength(1);
+});
+it('evaluates storage in the same flow, with the units and the day shift that the user named', async () => {
+  const given = { models: ['STORAGE'], place: '广东省东莞市', monthlyKwh: 300_000, dayShift: true, storageUnit: { powerKw: 125, capacityKwh: 261, quantity: 4 } };
+  const t = setting([call('calculation_fill', given)]);
+  await t.desk.start(); await t.desk.send('算一下储能，东莞，每月用电 30 万度，只上白班，用 125kW/261kWh 的柜子 4 台');
+  expect(t.last().steps[1]!.review!.changes).toEqual(expect.arrayContaining([{ label: '储能设备', to: '单台 125 kW / 261 kWh，4 台，共 1,044 kWh' }, { label: '生产班次', to: '白班' }]));
+  await t.click();
+  expect(t.calculations.create).toHaveBeenCalledWith(expect.not.objectContaining({ device: expect.anything() }));
+  expect(t.calculations.prepare).toHaveBeenCalledWith('c1', expect.objectContaining({ dayShift: true, device: { powerKw: '125', capacityKwh: '261', quantity: 4 } }), { STORAGE: '1044' }, expect.any(Function), expect.anything());
+  await t.click(); expect(t.calculations.run).toHaveBeenCalledWith('c1', { STORAGE: '1044' }, expect.any(Function), expect.anything());
+  // Without storage, and with a number that nobody said, nothing is entered.
+  const none = setting([call('calculation_fill', { ...given, models: ['PV'] }), { text: '要做储能吗？' }, call('calculation_fill', { ...given, storageUnit: { powerKw: 100, capacityKwh: 261 } }), { text: '单台功率是多少？' }]);
+  await none.desk.start(); await none.desk.send('东莞光伏，用 125kW/261kWh 的柜子'); expect(none.drafts.size).toBe(0);
+  await none.desk.send('做储能，柜子 261kWh'); expect(none.drafts.size).toBe(0);
 });
 it('asks for what is missing, and goes on when it was said', async () => {
   const t = setting([{ text: '要测算需要一些资料。' }, call('calculation_fill', { models: ['PV'], place: '广东省东莞市' }), { text: '好。' }, { text: '变压器容量可以不填。' }, call('calculation_fill', { annualKwh: 2_000_000 })]);
@@ -115,7 +142,10 @@ it('goes on without the words when the model cannot explain, and calculates agai
 it('follows what the platform published, and only what this program can do', async () => {
   const registry = createRegistry(powersFor(memoryStore()).powers), [own] = ownFlows as [Flow], published = (flows: unknown) => flowsFrom({ status: 'PUBLISHED', flows }, registry);
   expect(flowsFrom({ status: 'MISSING', flows: [] }, registry)).toBe(ownFlows); expect(flowsFrom(null, registry)).toBe(ownFlows); expect(flowsFrom({ status: 'STOPPED', flows: [] }, registry)).toEqual([]);
-  expect(published([own])).toHaveLength(1); expect(published([{ ...own, enabled: false }])).toEqual([]); expect(published([{ ...own, steps: [...own.steps, { action: 'device_start', title: '', ask: '' }] }])).toEqual([]); expect(published([{ ...own, steps: [{ action: 'account_pay', title: '', ask: '' }] }])).toEqual([]);
+  expect(published([own])).toHaveLength(1); expect(published([{ ...own, enabled: false }])).toEqual([]); expect(published([{ ...own, steps: [{ action: 'account_pay', title: '', ask: '' }] }])).toEqual([]);
+  // A later edition has one step more: the flow stays. The server sends programs up to 0.2.86 a shorter list beside the complete one.
+  expect(published([{ ...own, steps: [...own.steps, { action: 'not_yet_known', title: '', ask: '' }] }])[0]!.steps).toEqual(own.steps);
+  expect(flowsFrom({ status: 'PUBLISHED', flows: [{ ...own, steps: own.steps.slice(0, 7) }], complete: [own] }, registry)[0]!.steps).toHaveLength(8);
   // Every step of the built-in flow can say how far it is.
   for (const step of own.steps) expect(registry.get(step.action)?.standing, step.action).toBeTruthy();
   const short = { ...own, steps: own.steps.filter(step => step.action !== 'proposal_make') }, t = setting([call('calculation_fill', inputs), { text: '好。' }], { flows: () => [short] });
@@ -123,7 +153,7 @@ it('follows what the platform published, and only what this program can do', asy
   const off = setting([{ text: '好的。' }], { flows: () => [] }); await off.desk.start(); await off.desk.send('帮我测算一下'); expect(off.last().text).toBe('好的。'); expect(off.flow()).toBeUndefined();
 });
 it('keeps the explanation when the next step is not there in a browser, or cannot be read', async () => {
-  const unread = { list: async () => { throw new Error('WEB_DESKTOP_ONLY'); }, make: vi.fn() };
+  const unread = { list: async () => { throw new Error('WEB_DESKTOP_ONLY'); }, make: vi.fn(), write: vi.fn(), rewrite: vi.fn() };
   const web = setting([call('calculation_fill', inputs), { text: '收益率 {{a2}}。' }], { client: 'BROWSER', powers: { proposals: unread } });
   await web.desk.start(); await web.desk.send(told); await web.click(); await web.click();
   expect(web.last()).toMatchObject({ state: 'DONE' }); expect(web.last().text).toBe('收益率 {{a2}}。\n\n下一步是“生成方案”。这一步要在电脑版里做。');
