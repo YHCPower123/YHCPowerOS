@@ -28,7 +28,7 @@ from .knowledge.reading import authorized_references, reader_scope, reference
 from .teams.library import PREFIX
 from .knowledge.service import compact_search_text, exact_quote_request, select_answer_media, system_guide_id
 from .knowledge.visual_references import visual_topic_matches
-from . import bill_reading, site_visual_ai, assistant_intent as intents
+from . import assistant, bill_reading, site_visual_ai, assistant_intent as intents
 from .site_visual_ai import NoRedirect
 
 
@@ -65,6 +65,7 @@ class Configuration(Input):
     chatEnabled: bool = False
     knowledgeEnabled: bool = False
     billEnabled: bool = False
+    assistantEnabled: bool = False
     chatProvider: Provider = "deepseek"
     deepseek: DeepSeek = Field(default_factory=DeepSeek)
     qwen: Qwen = Field(default_factory=Qwen)
@@ -275,31 +276,68 @@ def public_config(config: Stored) -> dict:
     }
 
 
+class LaterSettings(Input):
+    """What came after 0.2.82. An older version refuses a settings file with names it does not know, and it must go on
+    working after a rollback. So new settings are kept in a file of their own beside it, which older versions never open."""
+    assistantEnabled: bool = False
+
+
+LATER = set(LaterSettings.model_fields)
+
+
 class SettingsFile:
     def __init__(self, path: Path | None):
         self.path = path
+        self.later = path and path.with_name(f"{path.stem}.later.json")
         self.lock = Lock()
+
+    @staticmethod
+    def _load(path: Path) -> bytes:
+        if os.name == "posix":
+            folder = path.parent.lstat()
+            if (not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.geteuid()
+                    or stat.S_IMODE(folder.st_mode) != 0o700):
+                raise OSError()
+        with os.fdopen(os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                               | getattr(os, "O_NONBLOCK", 0)), "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or (os.name == "posix" and
+                    (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600)):
+                raise OSError()
+            return handle.read(8193)
+
+    @staticmethod
+    def _save(path: Path, content: str) -> None:
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+                temp_path = Path(handle.name)
+                handle.write(content.encode())
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, path)
+        except OSError:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+            raise HTTPException(503, "AI_SETTINGS_UNAVAILABLE") from None
 
     def read(self) -> Stored:
         if self.path is None:
             return Stored()
         try:
-            if os.name == "posix":
-                folder = self.path.parent.lstat()
-                if (not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.geteuid()
-                        or stat.S_IMODE(folder.st_mode) != 0o700):
-                    raise OSError()
-            with os.fdopen(os.open(self.path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                                   | getattr(os, "O_NONBLOCK", 0)), "rb") as handle:
-                info = os.fstat(handle.fileno())
-                if not stat.S_ISREG(info.st_mode) or (os.name == "posix" and
-                        (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600)):
-                    raise OSError()
-                return Stored.model_validate_json(handle.read(8193))
+            stored = Stored.model_validate_json(self._load(self.path))
         except FileNotFoundError:
             return Stored()
         except (OSError, ValueError):
             raise HTTPException(503, "AI_SETTINGS_UNAVAILABLE") from None
+        try:
+            return stored.model_copy(update=LaterSettings.model_validate_json(self._load(self.later)).model_dump())
+        except FileNotFoundError:
+            return stored
+        except (OSError, ValueError):
+            # Everything that worked before goes on; what came later stays off.
+            logging.getLogger("uvicorn.error").warning("ai_settings later file unreadable")
+            return stored.model_copy(update=LaterSettings().model_dump())
 
     def update(self, update: Update) -> Stored:
         if self.path is None:
@@ -309,22 +347,22 @@ class SettingsFile:
             if current.revision != update.expectedRevision:
                 raise HTTPException(409, "AI_SETTINGS_CHANGED")
             new = Stored(revision=current.revision + 1, **update.model_dump(exclude={"expectedRevision"}))
+            for name in LATER - update.model_fields_set:
+                # An admin page from before the update does not know this setting and leaves it as it is.
+                setattr(new, name, getattr(current, name))
             for name in ("deepseek", "qwen"):
                 provider = getattr(new, name)
                 if provider.apiKey is None:
                     provider.apiKey = getattr(current, name).apiKey
-            temp_path = None
-            try:
-                with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as handle:
-                    temp_path = Path(handle.name)
-                    handle.write(new.model_dump_json().encode())
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                os.replace(temp_path, self.path)
-            except OSError:
-                if temp_path is not None:
-                    temp_path.unlink(missing_ok=True)
-                raise HTTPException(503, "AI_SETTINGS_UNAVAILABLE") from None
+            later = LaterSettings(**new.model_dump(include=LATER)).model_dump_json()
+            content = new.model_dump_json(exclude=LATER)
+            # If the second of two writes fails, the switch is off rather than on.
+            if new.assistantEnabled:
+                self._save(self.path, content)
+                self._save(self.later, later)
+            else:
+                self._save(self.later, later)
+                self._save(self.path, content)
             return new
 
 
@@ -378,23 +416,32 @@ async def complete_web(url: str, key: str, payload: dict) -> dict:
     return await asyncio.to_thread(_complete, url, key, payload, True)
 
 
-async def invoke(config: Stored, provider: Provider, model: str, messages: list, max_tokens: int, *, bill: bool = False):
+def provider_address(config: Stored, provider: Provider) -> tuple[str, str]:
     if provider == "deepseek":
         key, url = config.deepseek.apiKey, "https://api.deepseek.com/chat/completions"
-        mode = {"thinking": {"type": "disabled"}, "response_format": {"type": "json_object"}}
     else:
         key = config.qwen.apiKey
         host = (f"{config.qwen.workspace}.cn-beijing.maas.aliyuncs.com"
                 if config.qwen.workspace else "dashscope.aliyuncs.com")
         url = f"https://{host}/compatible-mode/v1/chat/completions"
-        mode = {"enable_thinking": False}
     if not key:
         raise provider_failure(503, "AI_PROVIDER_NOT_CONFIGURED", provider)
+    return url, key
+
+
+async def invoke(config: Stored, provider: Provider, model: str, messages: list, max_tokens: int, *, bill: bool = False):
+    url, key = provider_address(config, provider)
+    mode = ({"thinking": {"type": "disabled"}, "response_format": {"type": "json_object"}} if provider == "deepseek"
+            else {"enable_thinking": False})
     payload = {"model": model, "messages": messages, "max_tokens": max_tokens, **mode}
     if bill:
         # A whole page in small print. DeepSeek has no such setting; it gets the page in pieces.
         return await complete(url, key, {**payload, **({"vl_high_resolution_images": True} if provider == "qwen" else {})}, BILL_SECONDS)
     return await complete(url, key, payload)
+
+
+def assistant_ready(config: Stored) -> bool:
+    return config.assistantEnabled and config.chatEnabled and bool(getattr(config, config.chatProvider).apiKey)
 
 
 def bill_readers(config: Stored) -> list[tuple[Provider, str]]:
@@ -602,6 +649,27 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
                 round((perf_counter() - started) * 1000),
             )
 
+    async def assistant_call(request, config, body):
+        """The switch of the admin decides whether anybody may ask, and which model answers."""
+        if not assistant_ready(config):
+            raise HTTPException(503, "AI_ASSISTANT_DISABLED")
+        provider = config.chatProvider
+        model = getattr(config, provider).model
+        if isinstance(body, assistant.MemoryRequest):
+            try:
+                raw = await model_call(request, config, provider, model, assistant.memory_messages(body), 400)
+                found = assistant.memory_entries(validated(raw, assistant.MemoryAnswer), body)
+            finally:
+                # The user did not ask for this, so the user does not pay for it.
+                for call in getattr(request.state, "billing_model_calls", ()):
+                    call["billable"] = False
+            return {"entries": found}
+        url, key = provider_address(config, provider)
+        payload = assistant.step_payload(body, provider, model, rules.active(None).config.chat.role)
+        return await assistant.open_step(lambda say, stop: observed_call(
+            request, config, provider, model, lambda receipt: asyncio.to_thread(
+                assistant.read_stream, url, key, payload, say, stop, observe_provider_usage, receipt, provider_failure)))
+
     async def choose_articles(request, config, question, titles):
         """Let the AI match a question in everyday words to article titles. Any failure keeps the ordinary search."""
         calls = getattr(request.state, "billing_model_calls", None)
@@ -692,7 +760,8 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
             return {"chat": await trial.budget_available(trial.reader.get()), "image": False, "pdf": False}
         return {"chat": config.chatEnabled and bool(config.deepseek.apiKey),
                 "image": False, "pdf": False,
-                "bill": config.billEnabled and bool(bill_readers(config))}
+                "bill": config.billEnabled and bool(bill_readers(config)),
+                "assistant": assistant_ready(config)}
 
     @router.get(route + "/site-visual-status")
     async def site_visual_status(request: Request, response: Response):
@@ -802,7 +871,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         return result
 
     @router.post(route + "/chat")
-    async def chat(request: Request, body: Chat):
+    async def chat(request: Request, body: assistant.AssistantStep | assistant.MemoryRequest | Chat):
         if trial and (body.task or body.message != getattr(request.state, "trial_question", None)):
             raise HTTPException(403, "TRIAL_ACCESS_DENIED")
         subject = await access.require_platform_subject(request)
@@ -810,6 +879,8 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         config = store.read()
         if not config.chatEnabled:
             raise HTTPException(503, "AI_CHAT_DISABLED")
+        if not isinstance(body, Chat):
+            return await assistant_call(request, config, body)
         release = rules.active(body.ruleVersion)
         if body.task == intents.VERSION:
             if body.model_fields_set != {"task", "message", "source"} or not body.source or "\x00" in body.message:
