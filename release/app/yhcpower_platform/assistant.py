@@ -81,6 +81,12 @@ class MemoryRequest(Input):
     project: bool = False
 
 
+class FlowsRequest(Input):
+    """The flows that the admin published, for the program to go by."""
+    task: Literal["ASSISTANT_FLOWS"]
+    country: Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+
+
 class MemoryEntry(Input):
     layer: Literal["USER", "PROJECT"]
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=80)]

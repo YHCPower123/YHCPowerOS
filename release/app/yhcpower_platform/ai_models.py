@@ -596,7 +596,7 @@ LOAD_MAPPING_INSTRUCTIONS = (
 )
 
 
-def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, visual_settings=None):
+def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, visual_settings=None, flows=None):
     configuration_enabled = settings.environment == "dev" or (
         settings.environment in ("staging", "production") and settings.product_web_origin is not None
     )
@@ -683,6 +683,9 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         """The switch of the admin decides whether anybody may ask, and which model answers."""
         if not assistant_ready(config):
             raise HTTPException(503, "AI_ASSISTANT_DISABLED")
+        if isinstance(body, assistant.FlowsRequest):
+            # No model is asked, so nothing is counted. Without an answer the program goes by its own list.
+            return await flows.published(body.country) if flows else {"status": "MISSING", "flows": []}
         provider = config.chatProvider
         model = getattr(config, provider).model
         if isinstance(body, assistant.MemoryRequest):
@@ -904,7 +907,7 @@ def create_ai_router(settings, access, knowledge, billing=None, *, trial=None, v
         return result
 
     @router.post(route + "/chat")
-    async def chat(request: Request, body: assistant.AssistantStep | assistant.MemoryRequest | Chat):
+    async def chat(request: Request, body: assistant.AssistantStep | assistant.MemoryRequest | assistant.FlowsRequest | Chat):
         if trial and (body.task or body.message != getattr(request.state, "trial_question", None)):
             raise HTTPException(403, "TRIAL_ACCESS_DENIED")
         subject = await access.require_platform_subject(request)

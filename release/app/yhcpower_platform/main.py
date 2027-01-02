@@ -699,8 +699,12 @@ def create_app(
         app.include_router(create_models3d_router(models3d, account_service, access_gate, web, commerce.oem_member))
     from .desktop_content import DesktopContent, create_desktop_content_router
     app.include_router(create_desktop_content_router(DesktopContent(knowledge, models3d), access_gate))
+    from .assistant_flow.repository import assistant_flow_service, create_assistant_flow_router
+    assistant_flows = assistant_flow_service(
+        resolved_settings.database_url.get_secret_value() if resolved_settings.database_url is not None else None)
+    app.include_router(create_assistant_flow_router(assistant_flows, access_gate))
     app.include_router(create_ai_router(resolved_settings, access_gate, knowledge, billing, trial=trial,
-                                        visual_settings=models3d and models3d.visual))
+                                        visual_settings=models3d and models3d.visual, flows=assistant_flows))
     if background_tasks and wechat_client is not None and resolved_settings.database_url is not None:
         wechat_task: asyncio.Task | None = None
 
