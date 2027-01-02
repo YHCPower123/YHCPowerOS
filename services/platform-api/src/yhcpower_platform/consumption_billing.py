@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.routing import APIRoute
+from .assistant import StepStream
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
@@ -467,6 +468,12 @@ def metered_ai_route(repository):
                             except HTTPException:
                                 log.warning("Could not release source points; expiry will release them")
                             raise
+                        if isinstance(response, StepStream):
+                            async def settle(delivered):
+                                left = await wallet.finish_chat(hold, calls, delivered=delivered and bool(calls))
+                                return left is not None and left < LOW_SOURCE_POINTS
+                            response.settle = settle
+                            return response
                         delivered = (bool(calls) and 200 <= response.status_code < 300
                                      and all(call.get("outcome") != "MISMATCH" for call in calls))
                         balance = await wallet.finish_chat(hold, calls, delivered=delivered)
@@ -486,6 +493,17 @@ def metered_ai_route(repository):
                     if calls and not getattr(request.state, "site_billing_handled", False):
                         await record_trial(repository, token, operation, calls=calls, delivered=False)
                     raise
+                if isinstance(response, StepStream):
+                    async def record(delivered):
+                        receipt = await record_trial(repository, token, operation, calls=calls, delivered=delivered,
+                                                     require_settlement=delivered and local)
+                        if delivered and local:
+                            status = receipt.get("settlementStatus") if receipt else None
+                            if status not in ("APPLIED", "TRIAL"):
+                                raise HTTPException(402 if status == "INSUFFICIENT" else 503, "SOURCE_POINTS_INSUFFICIENT"
+                                                    if status == "INSUFFICIENT" else "BILLING_UNAVAILABLE")
+                    response.settle = record
+                    return response
                 if calls and not getattr(request.state, "site_billing_handled", False):
                     delivered = (200 <= response.status_code < 300
                                  and all(call.get("outcome") != "MISMATCH" for call in calls))

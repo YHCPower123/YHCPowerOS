@@ -1220,6 +1220,40 @@ impl LoopbackAccess {
   self.result(ticket,response)
  }
 
+ /// One request of the assistant. A step answers in lines while it is written; everything else answers at once.
+ pub(crate) async fn assistant_request(
+  &self, (ticket,client):(u64,reqwest::Client), request_id:&str, body:Value, token:Option<reqwest::header::HeaderValue>, mut heard:impl FnMut(String),
+ )->Result<Value,String>{
+  use crate::assistant::{safe_code,unless_stopped,Heard,Lines};
+  self.current(ticket)?;
+  let mut request=client.post(format!("{}/api/v2/ai/chat",self.profile.origin)).json(&body).timeout(Duration::from_secs(100));
+  if let Some(token)=token{request=request.header("x-yhc-consumption-session",token);}
+  let response=async {
+   let mut response=unless_stopped(request_id,request.send()).await?.map_err(|_|"AI_NETWORK_FAILED")?;
+   let status=response.status();
+   let streamed=status.is_success()&&response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v|v.to_str().ok()).is_some_and(|v|v.starts_with("application/x-ndjson"));
+   let low=response.headers().get("x-yhc-source-points-low").is_some_and(|value|value=="1");
+   let (mut lines,mut whole)=(Lines::default(),Vec::new());
+   while let Some(piece)=unless_stopped(request_id,response.chunk()).await?.map_err(|_|"AI_NETWORK_FAILED")? {
+    if !streamed{
+     if whole.len()+piece.len()>256*1024{return Err("AI_RESPONSE_INVALID".into());}
+     whole.extend_from_slice(&piece);continue;
+    }
+    self.current(ticket)?;
+    for item in lines.add(&piece)?{match item{Heard::Text(text)=>heard(text),Heard::Done(done)=>return Ok(done)}}
+   }
+   if streamed{return Err("AI_NETWORK_FAILED".into());}
+   let value:Value=serde_json::from_slice(&whole).unwrap_or(Value::Null);
+   if matches!(status.as_u16(),401|403)&&value["detail"]!="ACCOUNT_SESSION_REQUIRED"{return Err(format!("LOOPBACK_HTTP_{}",status.as_u16()));}
+   if !status.is_success(){return Err(safe_code(value["detail"].as_str().unwrap_or("")).into());}
+   let mut value=value;
+   let Some(answer)=value.as_object_mut() else{return Err("AI_RESPONSE_INVALID".into())};
+   if low{answer.insert("sourcePointsLow".into(),true.into());}
+   Ok(value)
+  }.await;
+  self.result(ticket,response)
+ }
+
  fn read_bundled_basic_knowledge(&self)->Result<Option<Value>,String>{
   let Some(mut snapshot)=crate::knowledge_bundle::basic()? else{return Ok(None)};
   // A GEO_GRID session alone never authorizes login knowledge. Only a previous

@@ -861,6 +861,9 @@ pub fn apply_migrations(db: &mut Connection) -> Result<(), String> {
     if !migration_applied(db, "000048_desktop_conversation_draft")? {
         execute_migration(db, include_str!("../../../../database/sqlite/migrations/000048_desktop_conversation_draft.up.sql"))?;
     }
+    if !migration_applied(db, "000049_assistant_document")? {
+        execute_migration(db, include_str!("../../../../database/sqlite/migrations/000049_assistant_document.up.sql"))?;
+    }
     Ok(())
 }
 
@@ -1485,6 +1488,7 @@ mod tests {
         assert!(migration_applied(&db,"000031_coupled_simulation_profile").unwrap(),"Approved coupled local migration missing");
         // Exercise 31 at its actual historical tip, never bypass its down guard.
         for sql in [
+            include_str!("../../../../database/sqlite/migrations/000049_assistant_document.down.sql"),
             include_str!("../../../../database/sqlite/migrations/000048_desktop_conversation_draft.down.sql"),
             include_str!("../../../../database/sqlite/migrations/000047_project_factory_scope.down.sql"),
             include_str!("../../../../database/sqlite/migrations/000046_project_attachment.down.sql"),
@@ -1817,7 +1821,8 @@ mod tests {
                 "000045_local_preset_release_identity",
                 "000046_project_attachment",
                 "000047_project_factory_scope",
-                "000048_desktop_conversation_draft"
+                "000048_desktop_conversation_draft",
+                "000049_assistant_document"
             ]
         );
         db.execute_batch(include_str!(

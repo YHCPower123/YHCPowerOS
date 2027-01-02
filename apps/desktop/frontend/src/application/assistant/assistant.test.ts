@@ -1,0 +1,290 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import type { ProjectRecords } from '../projectRecords';
+import { answerText, numbersIn, readAnswer } from './answer';
+import { Desk, mainId, type AnswerEntry, type ModelPort, type StepReply, type StepRequest } from './desk';
+import { givenBy } from './given';
+import { Memories, affectsCalculation, countCorrection, unfit, type Correction } from './memory';
+import { createRegistry } from './modules';
+import type { Powers } from './powers';
+import { Registry, actionId, misfit, type Action } from './registry';
+import { memoryStore, type DocumentStore } from './store';
+
+const row = (id: string, name: string, more = {}) => ({ id, code: `P-${id}`, name, kind: 'CI' as const, place: '广东省东莞市某路 1 号', regionCode: '441900', longitude: null, latitude: null, pvKw: 1000, windKw: 0, storageKwh: 0,
+  shared: false, mine: true, canChange: true, stages: [{ stage: 'RUN' as const, openedAt: '2026-01-01', late: false }], createdAt: '2026-01-01', ...more });
+const due = { id: 'd1', project: 'one', kind: 'FILING' as const, title: '备案证', dueOn: '2027-01-20', days: 18 };
+
+function powersFor(store: DocumentStore, more: Partial<Powers> = {}) {
+  const all = { team: null, stages: [], projects: [row('one', '一号厂房'), row('two', '二号厂房')], dues: [due] } as ProjectRecords;
+  const port = vi.fn(async (method: string, _tail?: string, body?: Record<string, unknown>) => { if (method === 'POST') all.projects = [...all.projects, row('new', String(body!.name), { pvKw: body!.pvKw })]; return structuredClone(all); });
+  const drafts = new Map<string, any>(), links = new Map<string, string>();
+  const powers: Powers = { records: () => port as any, calculations: { list: () => [{ id: 'c1', name: '一号厂房', savedAt: null }], create: vi.fn(async () => 'c9'),
+    read: async () => ({ metrics: [['总投资', '320.00 万元'], ['全投资动态收益率', '11.2%'], ['置信出力', '未计算']], models: ['光伏'], outdated: false }) },
+    linked: id => links.get(id), link: async (id, to) => { links.set(id, to); }, knowledge: async () => ({ kind: 'KNOWLEDGE', text: '知识库资料\n\n温度升高时发电会减少 10% 左右。', citations: [{ articleId: 'A', title: '温度和发电', version: 1, excerptId: 'e', section: '影响', sourceVersion: null, text: '', sources: [] }] }),
+    bills: async () => ({ pdfFiles: 1, duplicates: 0, unreadablePdfs: 0, usage: {} as any, meters: [{ key: 'k', number: '1234', suffix: '1234', months: [{ month: '2026-11', totalKwh: '1000.5' }, { month: '2026-12', totalKwh: '2000' }] } as any] }),
+    memories: new Memories(store), opened: async record => `p:${record.id}`, titleOf: () => '一号厂房', draft: async id => drafts.get(id), keepDraft: async (id, seed) => { drafts.set(id, seed); },
+    region: async () => ({ code: '441900', name: '广东省东莞市' }), ...more };
+  return { powers, port, drafts, links };
+}
+type Say = Partial<StepReply> | ((request: StepRequest) => Partial<StepReply>) | Error;
+function desk(replies: Say[], options: { allowed?: (action: Action) => boolean; remember?: ModelPort['remember']; store?: DocumentStore; powers?: Partial<Powers> } = {}) {
+  const store = options.store ?? memoryStore(), made = powersFor(store, options.powers), asked: StepRequest[] = [];
+  const model: ModelPort = { remember: options.remember ?? (async () => []), async ask(request, heard, signal) {
+    asked.push(structuredClone(request));
+    const next = replies.shift() ?? { text: '好的。' };
+    if (next instanceof Error) throw next;
+    const reply = { text: '', calls: [], ...(typeof next === 'function' ? next(request) : next) };
+    for (const part of reply.text.match(/.{1,3}/gsu) ?? []) { await Promise.resolve(); if (signal.aborted) throw signal.reason; heard(part); }
+    return reply;
+  } };
+  const own = new Desk({ store, registry: createRegistry(made.powers), model, client: 'DESKTOP', memories: made.powers.memories, allowed: options.allowed ?? (() => true), fault: reason => `出错：${String(reason)}`, about: async () => ({ 名称: '一号厂房' }), now: () => '2027-01-02T04:00:00.000Z' });
+  return { desk: own, asked, store, ...made, last: () => own.view.entries.at(-1) as AnswerEntry };
+}
+const call = (name: string, input: unknown, id = 'c') => ({ calls: [{ id, name, arguments: JSON.stringify(input) }] });
+
+describe('the list of actions', () => {
+  const registry = createRegistry(powersFor(memoryStore()).powers);
+  it('declares everything the model, the cards and the record need', () => {
+    for (const action of registry.all()) {
+      expect(action.id).toMatch(actionId);
+      expect([action.title, action.when].every(text => text.length > 1), action.id).toBe(true);
+      expect(action.impact === 'NEVER' || action.doing.length > 3, action.id).toBe(true);
+      expect(action.input.type).toBe('object');
+      for (const key of action.input.required ?? []) expect(action.input.properties, action.id).toHaveProperty(key);
+      for (const [key, schema] of Object.entries(action.input.properties ?? {})) expect(schema.description, `${action.id}.${key}`).toBeTruthy();
+    }
+    expect(registry.tools('BROWSER', () => true).every(tool => tool.description.length <= 600)).toBe(true);
+  });
+  it('refuses a declaration that is not complete', () => {
+    const [module] = registry.modules, action = module!.actions.find(item => item.impact === 'CONFIRM')!;
+    const broken = (change: object) => () => new Registry([{ ...module!, actions: [{ ...action, ...change }] }]);
+    expect(broken({ review: undefined })).toThrow(); expect(broken({ id: 'Bad id' })).toThrow(); expect(broken({ impact: 'NEVER' })).toThrow();
+  });
+  // A route or command that is new here needs an action or a reason. Modules that are not connected yet come with their step.
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const routes = [...source('../../../../../../services/platform-api/src/yhcpower_platform/projects/routes.py').matchAll(/@router\.(get|post|put|delete)\(PATH(?: \+ "([^"]*)")?\)/gu)].map(found => `${found[1]!.toUpperCase()} /api/v2/account/projects${found[2] ?? ''}`);
+  const commands = (path: string) => [...new Set([...source(path).matchAll(/invoke\w*(?:<[^(]*>)?\(\s*['"]([a-z0-9_]+)['"]/gu)].map(found => found[1]!))];
+  it.each([['projects', routes], ['calculation', commands('../../infrastructure/projectCouplingBridge.ts')], ['bills', commands('../../infrastructure/billReader.ts').filter(name => name !== 'read_desktop_ai_status')]])('covers every way into %s, or says why not', (name, ways) => {
+    const module = registry.modules.find(item => item.module === name)!, covered = new Set([...module.actions.flatMap(action => action.covers), ...Object.keys(module.notForAi)]);
+    expect(ways.length).toBeGreaterThan(1);
+    expect(ways.filter(way => !covered.has(way))).toEqual([]);
+    expect(Object.values(module.notForAi).every(reason => reason.length > 5)).toBe(true);
+  });
+  it('checks what the model hands over', () => {
+    const { input } = registry.get('project_create')!;
+    expect(misfit(input, { name: '甲', kind: 'CI', stage: 'PLAN' })).toBeNull();
+    for (const wrong of [null, [], {}, { name: '甲', kind: 'X', stage: 'PLAN' }, { name: '', kind: 'CI', stage: 'PLAN' }, { name: '甲', kind: 'CI', stage: 'PLAN', pvKw: -1 }, { name: '甲', kind: 'CI', stage: 'PLAN', owner: 'x' }]) expect(misfit(input, wrong), JSON.stringify(wrong)).toBeTruthy();
+  });
+});
+
+describe('a turn', () => {
+  it('reads what was asked for, and every figure of the answer leads to its source', async () => {
+    const t = desk([call('project_read', { project: '一号厂房' }), { text: '一号厂房已经投运。\n关键数字：{{a1}}\n## 要办的事\n- 备案证还有 18 天到期\n- 每年能省 500 万元\n接下来：\n- 看看一号厂房的测算结果' }]);
+    await t.desk.start(); await t.desk.send('一号厂房怎么样');
+    const entry = t.last(), answer = readAnswer(entry.text, entry.figures, new Set(entry.known));
+    expect(entry.state).toBe('DONE');
+    expect(entry.steps).toMatchObject([{ action: 'project_read', state: 'DONE', source: 'PC', cards: [{ type: 'PROJECT', title: '一号厂房', open: { to: 'CONVERSATION', project: 'one' } }] }]);
+    expect(answer.figures).toMatchObject([{ label: '光伏容量', text: '1,000 kW', source: '项目档案', step: entry.steps[0]!.id }]);
+    expect(answer.next).toEqual(['看看一号厂房的测算结果']);
+    expect(answer.doubts).toBe(1);
+    expect(JSON.stringify(answer.parts)).toContain('{"doubt":"500"}');
+    expect(t.asked[1]!.messages.at(-1)!.content).toContain('写作 {{a1}}');
+  });
+  it('does nothing that takes effect before the person clicks, and then once', async () => {
+    const t = desk([call('project_create', { name: '三号厂房', kind: 'CI', stage: 'PLAN', place: '广东省东莞市', pvKw: 2000 })]);
+    await t.desk.start(); await t.desk.send('在东莞建一个三号厂房项目，光伏 2 MW');
+    const step = t.last().steps[0]!;
+    expect(step).toMatchObject({ state: 'WAITING', review: { button: '确认新建', changes: expect.arrayContaining([{ label: '项目名称', to: '三号厂房' }, { label: '光伏容量', to: '2000 kW' }]) } });
+    expect(t.asked).toHaveLength(1);
+    expect(t.port.mock.calls.some(([method]) => method === 'POST')).toBe(false);
+    expect(await t.desk.confirm(step.id)).toBe('p:new');
+    expect(t.last().steps[0]).toMatchObject({ state: 'DONE', confirmedAt: '2027-01-02T04:00:00.000Z' });
+    await t.desk.confirm(step.id);
+    expect(t.port.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);
+  });
+  it('shows a confirmation again when what it says has changed', async () => {
+    const t = desk([call('project_create', { name: '二号厂房 B', kind: 'CI', stage: 'PLAN' })]);
+    await t.desk.start(); await t.desk.send('新建二号厂房 B');
+    await t.port('POST', '', { name: '二号厂房 B' });
+    await t.desk.confirm(t.last().steps[0]!.id);
+    expect(t.last().steps[0]).toMatchObject({ state: 'WAITING', text: '内容刚刚有变化，请重新核对', review: { note: '已经有同名的项目，请确认不是重复建立。' } });
+  });
+  it('refuses figures that the user never gave, unknown actions, and what the account may not do', async () => {
+    const t = desk([call('project_create', { name: '甲', kind: 'CI', stage: 'PLAN', pvKw: 999 }), call('delete_everything', {}), { text: '还需要容量。' }]);
+    await t.desk.start(); await t.desk.send('新建项目甲');
+    expect(t.last().steps).toMatchObject([{ state: 'FAILED' }, { state: 'REFUSED' }]);
+    expect(t.asked[1]!.messages.at(-1)!.content).toContain('光伏容量没有依据');
+    const closed = desk([call('project_list', {}), { text: '没有权限。' }], { allowed: () => false });
+    await closed.desk.start(); await closed.desk.send('有哪些项目');
+    expect(closed.asked[0]!.tools).toEqual([]);
+    expect(closed.last().steps[0]).toMatchObject({ state: 'REFUSED' });
+    expect(closed.port).not.toHaveBeenCalled();
+  });
+  it('only points to the page for what it must never do', async () => {
+    const t = desk([call('project_transfer', { project: '一号厂房' }), { text: '请您自己操作。' }]);
+    await t.desk.start(); await t.desk.send('把一号厂房转给老王');
+    expect(t.last().steps[0]).toMatchObject({ state: 'REFUSED', open: { to: 'SCREEN', screen: 'library' } });
+    expect(t.port).not.toHaveBeenCalled();
+  });
+  it('asks for a click when the request did not come from this keyboard and uses points', async () => {
+    const file = { id: 'f1', name: '电费单.pdf', size: 3, file: new File(['x'], '电费单.pdf') };
+    for (const [source, state] of [['PC', 'DONE'], ['TOOL', 'WAITING'], ['PHONE', 'WAITING']] as const) {
+      const t = desk([call('bill_read', { file: 'f1' }), { text: '读好了。' }]);
+      await t.desk.start(); await t.desk.send('读一下', [file], source);
+      expect(t.last().steps[0]).toMatchObject({ source, state });
+    }
+  });
+  it('adds up bills by itself and leaves no sum to the model', async () => {
+    const t = desk([call('bill_read', { file: 'f1' }), { text: '两个月一共 {{a2}}。' }]);
+    await t.desk.start(); await t.desk.send('', [{ id: 'f1', name: '电费单.pdf', size: 3, file: new File(['x'], 'a') }]);
+    expect(answerText(t.last().text, t.last().figures)).toBe('两个月一共 3,000.5 kWh。');
+  });
+  it('shows an answer of the library as it is, with its articles, without asking the model again', async () => {
+    const t = desk([call('knowledge_ask', { question: '温度高会少发电吗' })]);
+    await t.desk.start(); await t.desk.send('温度高会少发电吗');
+    expect(t.asked).toHaveLength(1);
+    expect(t.last()).toMatchObject({ text: '温度升高时发电会减少 10% 左右。', steps: [{ cards: [{ type: 'KNOWLEDGE', items: [{ title: '温度和发电' }] }] }] });
+    expect(readAnswer(t.last().text, {}, new Set(t.last().known)).doubts).toBe(0);
+    const general = desk([call('knowledge_ask', { question: '效率多少' })], { powers: { knowledge: async () => ({ kind: 'ANSWER', text: '通用解答\n\n大约 22%。', citations: [] }) } });
+    await general.desk.start(); await general.desk.send('效率多少');
+    expect(readAnswer(general.last().text, {}, new Set(general.last().known)).doubts).toBe(1);
+    expect(general.last().steps[0]!.cards[0]).toMatchObject({ tone: 'WARN' });
+  });
+  it('can be stopped, explains a failure, and asks again', async () => {
+    const t = desk([() => { t.desk.stop(); return { text: '不会显示' }; }, Error('AI_BUSY'), { text: '好了。' }]);
+    await t.desk.start(); await t.desk.send('你好');
+    expect(t.last()).toMatchObject({ state: 'STOPPED' });
+    await t.desk.send('再来');
+    expect(t.last()).toMatchObject({ state: 'FAILED', fault: '出错：Error: AI_BUSY', retry: true });
+    await t.desk.retry();
+    expect(t.last()).toMatchObject({ state: 'DONE', text: '好了。' });
+    expect(t.desk.view.entries).toHaveLength(4);
+  });
+  it('ends after a few steps even if the model never stops asking', async () => {
+    const t = desk(Array.from({ length: 6 }, (_, i) => call('project_list', {}, `c${i}`)));
+    await t.desk.start(); await t.desk.send('看看');
+    expect(t.asked).toHaveLength(7); expect(t.asked[6]!.tools).toEqual([]); expect(t.last().state).toBe('DONE');
+  });
+  it('fills in a draft from what was said, takes it back, and starts only with everything there', async () => {
+    const t = desk([call('calculation_fill', { models: ['PV', 'STORAGE'], place: '东莞', annualKwh: 1_800_000 }), { text: '填好了。' }, call('calculation_start', {}), call('calculation_start', {}), { text: '还缺资料。' }]);
+    await t.desk.start(); const own = await t.desk.ofProject('one', '一号厂房'); await t.desk.select(own.id);
+    await t.desk.send('东莞，光伏加储能，一年用电 180 万度');
+    expect(t.last().steps[0]).toMatchObject({ state: 'DONE', undoable: true, cards: [{ type: 'DRAFT', status: '可以测算' }] });
+    await t.desk.send('开始测算');
+    await t.desk.confirm(t.last().steps[0]!.id);
+    expect(t.powers.calculations.create).toHaveBeenCalledWith({ models: ['PV', 'STORAGE'], locationText: '东莞', annualKwh: '1800000', name: '一号厂房' });
+    expect(t.links.get('p:one')).toBe('c9');
+    await t.desk.send('再测算一次');
+    expect(t.last().steps[0]).toMatchObject({ state: 'FAILED' });
+    const u = desk([call('calculation_fill', { place: '东莞' })]);
+    await u.desk.start(); await u.desk.send('在东莞');
+    await u.desk.undo(u.last().steps[0]!.id);
+    expect(u.drafts.get(mainId)).toBeUndefined(); expect(u.last().steps[0]).toMatchObject({ state: 'UNDONE', undoable: false });
+  });
+});
+
+describe('the conversations', () => {
+  it('come back after a restart, and nothing that waited runs by itself', async () => {
+    const first = desk([call('project_create', { name: '三号厂房', kind: 'CI', stage: 'PLAN' })]);
+    await first.desk.start(); await first.desk.send('新建三号厂房'); await first.desk.settled();
+    const again = desk([{ text: '好的 {{a1}}。' }], { store: first.store });
+    await again.desk.start();
+    expect(again.desk.view.entries).toHaveLength(2);
+    expect(again.last().steps[0]).toMatchObject({ state: 'CANCELLED' });
+    expect(await again.desk.confirm(again.last().steps[0]!.id)).toBeUndefined();
+    expect(again.port.mock.calls.some(([method]) => method === 'POST')).toBe(false);
+  });
+  it('tell of due dates once, without the model, and count what is unread', async () => {
+    const t = desk([]), event = { project: 'one', title: '一号厂房', key: 'due:d1:2027-01-20', at: '2027-01-02T00:00:00.000Z', card: { type: 'PROJECT' as const, title: '备案：备案证' } };
+    await t.desk.start(); await t.desk.report([event]); await t.desk.report([event]);
+    expect(t.asked).toHaveLength(0); expect(t.desk.conversation('p:one')).toMatchObject({ unread: 1, last: '备案：备案证' });
+    await t.desk.select('p:one');
+    expect(t.desk.view.entries).toHaveLength(1); expect(t.desk.conversation('p:one')!.unread).toBe(0);
+  });
+  it('does not tell a due date again after the conversation was cleared', async () => {
+    const t = desk([]); await t.desk.start();
+    const event = { project: 'one', title: '一号厂房', key: 'd1', at: '2027-01-02T04:00:00.000Z', card: { type: 'PROJECT' as const, title: '备案证', source: '项目档案' } };
+    await t.desk.report([event]); await t.desk.clearConversation('p:one'); await t.desk.report([event]);
+    expect(await t.store.list('entry', 'p:one')).toEqual([]);
+  });
+  it('reminds the model of earlier figures by their numbers', async () => {
+    const t = desk([call('project_read', { project: 'P-one' }), { text: '容量是 {{a1}}。' }, { text: '还是 {{a1}}。' }]);
+    await t.desk.start(); await t.desk.send('容量多少'); await t.desk.send('再说一次');
+    expect(t.asked[2]!.context.前面的数字).toEqual({ a1: '光伏容量 1,000 kW' });
+    expect(t.asked[2]!.messages.map(item => item.role)).toEqual(['user', 'assistant', 'user']);
+  });
+  it('keep an article for members only as long as it may be read', async () => {
+    const t = desk([call('knowledge_ask', { question: '会员内容' })], { powers: { knowledge: async () => ({ kind: 'KNOWLEDGE', text: '会员才能看的话', citations: [{ articleId: 'A' } as any], validUntilEpochSeconds: 1 }) } });
+    await t.desk.start(); await t.desk.send('会员内容'); await t.desk.settled();
+    const again = desk([], { store: t.store }); await again.desk.start();
+    expect(again.last().text).not.toContain('会员才能看的话');
+  });
+});
+
+describe('the memory', () => {
+  it('keeps what the user says, shows it, takes it back, and uses it when it matters', async () => {
+    const t = desk([call('memory_save', { text: '方案先写收益，再写技术' }), { text: '好的。' }, { text: '先写收益。\n用到的习惯：{{m1}}' }]);
+    await t.desk.start(); await t.desk.send('记住：方案先写收益，再写技术');
+    expect(t.last().steps[0]).toMatchObject({ state: 'DONE', undoable: true, cards: [{ title: '已记住：方案先写收益，再写技术', status: '用在所有项目' }] });
+    await t.desk.send('给我写个方案');
+    expect(t.asked[2]!.context.习惯).toEqual([{ 编号: 'm1', 内容: '方案先写收益，再写技术', 记于: expect.any(String) }]);
+    expect(readAnswer(t.last().text, {}, new Set()).habits).toEqual(['m1']);
+    const first = t.desk.view.entries[1] as AnswerEntry;
+    await t.desk.undo(first.steps[0]!.id);
+    expect(t.powers.memories.rows).toEqual([]);
+  });
+  it('asks first when a calculation would start differently', async () => {
+    expect(affectsCalculation('储能习惯用两充两放')).toBe(true); expect(affectsCalculation('回答简短一点')).toBe(false);
+    const t = desk([call('memory_save', { text: '储能习惯用两充两放' })]);
+    await t.desk.start(); await t.desk.send('记住储能用两充两放');
+    expect(t.last().steps[0]!.state).toBe('WAITING'); expect(t.powers.memories.rows).toEqual([]);
+    await t.desk.confirm(t.last().steps[0]!.id);
+    expect(t.powers.memories.rows).toMatchObject([{ text: '储能习惯用两充两放', layer: 'USER' }]);
+  });
+  it.each(['后台密码是 abc', '网关在 192.168.1.20', '老王电话：13800000000', '电价是 0.65 元', '首年发电量按 120 万算', '收款开户行工商银行'])('never keeps “%s”', text => { expect(unfit(text)).toBeTruthy(); });
+  it('replaces what was said before on the same matter, and keeps projects apart', async () => {
+    const memories = new Memories(memoryStore()), from = { conversation: 'main', title: '主对话' };
+    await memories.add({ layer: 'USER', project: null, text: '方案先写收益再写技术', how: 'SAID', from }); const next = await memories.add({ layer: 'USER', project: null, text: '方案先写技术再写收益', how: 'SAID', from });
+    expect(memories.rows).toHaveLength(1); await memories.takeBack(next); expect(memories.rows).toMatchObject([{ text: '方案先写收益再写技术' }]);
+    await memories.add({ layer: 'PROJECT', project: 'one', text: '业主不同意用二期屋顶', how: 'SAID', from });
+    expect(memories.relevant('屋顶能装多少', 'two')).toEqual([]); expect(memories.relevant('屋顶能装多少', 'one')).toHaveLength(1);
+    await memories.switch(true); expect(memories.relevant('屋顶能装多少', 'one')).toEqual([]); await expect(memories.add({ layer: 'USER', project: null, text: '回答简短', how: 'SAID', from })).rejects.toThrow('关闭了记忆');
+  });
+  it('offers to keep a correction that is made for the third time', async () => {
+    let list: Correction[] = []; const offers: boolean[] = [];
+    for (const text of ['不要用表格', '不要用表格了', '一号厂房怎么样', '不要用表格']) { const next = countCorrection(list, text, 'x'); list = next.list; offers.push(next.offer); }
+    expect(offers).toEqual([false, false, false, true]);
+    const t = desk([]); await t.desk.start();
+    for (let i = 0; i < 3; i++) await t.desk.send('不要用表格');
+    expect(t.last()).toMatchObject({ text: '您已经几次这样说了。以后都这样吗？', steps: [{ action: 'memory_save', state: 'WAITING' }] });
+  });
+  it('does not take a question that is asked often for a habit', () => {
+    let list: Correction[] = [];
+    for (let i = 0; i < 4; i++) { const next = countCorrection(list, '按上次的写法，这个怎么样', ''); expect(next.offer).toBe(false); list = next.list; }
+  });
+  it('looks through a conversation once when it rests, and only at the words of the user', async () => {
+    const remember = vi.fn(async () => [{ layer: 'USER' as const, text: '回答尽量简短' }, { layer: 'USER' as const, text: '网关密码是八个八' }]);
+    const t = desk([], { remember }); await t.desk.start();
+    for (const text of ['你好', '说短一点', '谢谢']) await t.desk.send(text);
+    await t.desk.pause(mainId); await t.desk.pause(mainId);
+    expect(remember).toHaveBeenCalledTimes(1); expect(remember).toHaveBeenCalledWith({ said: ['你好', '说短一点', '谢谢'], known: [], project: false });
+    expect(t.powers.memories.rows.map(item => item.text)).toEqual(['回答尽量简短']);
+    expect(t.last().steps[0]!.cards[0]!.title).toBe('已记住：回答尽量简短');
+  });
+});
+
+describe('reading an answer', () => {
+  it('hides a figure that is still being written and understands lists and tables', () => {
+    const figures = { a1: { label: '发电量', text: '93,000 kWh', source: '台账', step: 's' } };
+    expect(answerText('共 {{a1}}', figures)).toBe('共 93,000 kWh');
+    expect(readAnswer('共 {{a', figures, new Set(), true).lead).toEqual([{ text: '共' }]);
+    const read = readAnswer('结论。\n## 每月\n| 月份 | 发电 |\n| --- | --- |\n| 十月 | {{a1}} |\n1. 先看\n2. 再做\n**重点**说明', figures, new Set());
+    expect(read.parts[0]!.blocks.map(block => block.kind)).toEqual(['TABLE', 'LIST', 'TEXT']);
+    expect(read.parts[0]!.blocks[0]).toMatchObject({ rows: [[[{ text: '十月' }], [{ figure: 'a1' }]]] });
+    expect(readAnswer('没有这个 {{a9}}', figures, new Set()).doubts).toBe(1);
+  });
+  it('knows a number in whatever way it was written', () => {
+    expect(numbersIn(['共 1,000.50 元'])).toEqual(new Set(['1000.5']));
+    expect(givenBy(1_800_000, ['一年 180 万度'])).toBe(true); expect(givenBy(2000, ['2 MW'])).toBe(true); expect(givenBy(1500, ['2 MW'])).toBe(false);
+  });
+});

@@ -23,6 +23,7 @@ import {siteLogo,siteName,type DesktopBrand} from '../application/desktopBrand';
 const props = defineProps<{ screen: ScreenId; mode: WorkMode; activeProjectName?: string | null;
   brand?: DesktopBrand|null; accountName?:string|null; projectLoginRequired?: boolean;
   libraryFilter?: ProjectLibraryFilter; contactContext?: string;
+  /** The new conversations take the place of the list of projects. */ assistant?: boolean;
   projects?:readonly {projectId:string;displayName?:string;modelLabels?:string;createdAt?:string;savedAt?:string}[];activeProjectId?:string|null;projectBusy?:boolean;dailyConversationBusy?:boolean;
   priceCountries?: readonly { code: string; label: string }[]; selectedPriceCountryCode?: string;
   priceRegions?: readonly { id: string; label: string }[]; selectedPriceRegionId?: string }>();
@@ -197,7 +198,7 @@ const sidebarTitle = computed(() => {
   if (energyPage.value) return "园区与项目";
   if (onAssets.value) return "3D资产";
   if (showsToolMenu(props.screen)) return "工具库";
-  return props.screen === 'project-workspace' || props.screen === 'project-ai' ? (props.activeProjectName || '项目测算') : props.screen === "start" ? "AI智能工作台" : props.screen === "price-library" ? "地区列表" : props.mode === "expert" && expertScreens.has(props.screen) ? "项目对话" : label.value;
+  return props.screen === 'project-workspace' || props.screen === 'project-ai' ? (props.activeProjectName || '项目测算') : props.assistant && inWorkbench.value ? "对话" : props.screen === "start" ? "AI智能工作台" : props.screen === "price-library" ? "地区列表" : props.mode === "expert" && expertScreens.has(props.screen) ? "项目对话" : label.value;
 });
 const isExpertPage = computed(() => props.mode === "expert" && expertScreens.has(props.screen));
 const brandUrl = computed(()=>props.brand?props.brand.logoUrl:siteLogo??"/brand/源和储_注册商标_用户提供原图.png");
@@ -314,7 +315,8 @@ async function selectPriceCountry(event: Event) {
       <slot v-if="screen === 'project-hall'" name="hall-navigation" />
       <slot v-if="screen === 'account'" name="account-navigation" />
       <slot v-if="screen === 'knowledge'" name="knowledge-navigation" />
-      <template v-if="projectLayout">
+      <slot v-if="inWorkbench" name="assistant-navigation" />
+      <template v-if="projectLayout && !(assistant && inWorkbench)">
         <div class="approved-sidebar-project-fixed" data-project-list-fixed>
           <div class="approved-project-actions">
             <button v-if="inWorkbench || screen==='project-ai'" type="button" class="approved-conversation-entry" data-daily-conversation

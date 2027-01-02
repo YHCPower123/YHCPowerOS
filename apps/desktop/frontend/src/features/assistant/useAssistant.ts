@@ -1,0 +1,118 @@
+/** Joins the assistant to the functions of the program. One desk for each sign-in; it lives on while other pages are open. */
+import { computed, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue';
+import { loadRegions, below, country } from '../../../../../../packages/ui-components/src/map/regions';
+import { aiFailure } from '../../application/homeConversation';
+import { accessTo, type AccountAccess } from '../../application/accountAccess';
+import { projectAiMetrics, resolveProjectAiRegion, type ProjectAiSeed } from '../../application/projectAi';
+import { recordFault, stageTitles, type ProjectRecord, type RecordsPort } from '../../application/projectRecords';
+import { Desk, conversationOf, mainId, type Conversation, type ProjectEvent } from '../../application/assistant/desk';
+import { Memories } from '../../application/assistant/memory';
+import { createRegistry } from '../../application/assistant/modules';
+import { dueCard } from '../../application/assistant/modules/projects';
+import { ActionFault } from '../../application/assistant/registry';
+import type { CalculationReading, Powers } from '../../application/assistant/powers';
+import { readBillFiles } from '../../application/billZipIntake';
+import { isWebEdition } from '../../application/webEdition';
+import { createProjectCouplingPort } from '../../infrastructure/projectCouplingBridge';
+import { assistantModel, assistantStore, askLibrary } from '../../infrastructure/assistantBridge';
+import { inspectBills } from '../../infrastructure/billReader';
+import { localAlarms } from './localAlarms';
+
+const modelNames: Record<string, string> = { PV: '光伏', STORAGE: '储能', CHARGING: '充电桩', WIND: '风电', DIESEL: '柴油发电' };
+async function readCalculation(id: string): Promise<CalculationReading | null> {
+  const port = createProjectCouplingPort(), opened = await port.openSummary!(id);
+  try {
+    const metrics = opened.saved?.result?.keyMetrics;
+    if (!opened.saved || !metrics) return null;
+    const { content } = opened.draft, models = content.schemaVersion === 4 ? content.couplingWorkspace?.input.models ?? [] : [];
+    return { metrics: projectAiMetrics(metrics, models), models: models.map(model => modelNames[model] ?? model), outdated: !opened.saved.matchesInput };
+  } finally {
+    if (opened.saved) await port.releaseSaved?.(id, opened.saved.readToken);
+    await port.disposeInput?.();
+  }
+}
+/** The place by its code, as long as the words leave no doubt. */
+async function region(text: string) {
+  await loadRegions();
+  const provinces = below(country), cities = provinces.flatMap(row => below(row.code)), rows = [...provinces, ...cities, ...cities.flatMap(row => below(row.code))];
+  const levels = { province: 'PROVINCE', city: 'CITY', county: 'COUNTY' } as const;
+  const found = resolveProjectAiRegion(text, rows.map(row => ({ regionObjectId: row.code, parentRegionObjectId: row.parent, displayName: row.name, level: levels[row.level as keyof typeof levels] })) as never);
+  const code = found?.countyObjectId ?? found?.cityObjectId ?? found?.provinceObjectId;
+  if (!code) return null;
+  const name = [found!.provinceObjectId, found!.cityObjectId, found!.countyObjectId].flatMap(id => rows.find(row => row.code === id)?.name ?? []).join('');
+  return { code, name };
+}
+
+export interface AssistantHost {
+  /** The sign-in that may use it, null otherwise. */ epoch: Ref<number | null>;
+  access: Ref<AccountAccess | null>; records: Ref<RecordsPort | null>;
+  calculations: Ref<readonly { id: string; name: string; savedAt: string | null }[]>;
+  createCalculation(seed: ProjectAiSeed): Promise<string>;
+}
+export function useAssistant(host: AssistantHost) {
+  const desk = shallowRef<Desk | null>(null), known = ref<readonly ProjectRecord[]>([]), revision = ref(0), fault = ref('');
+  const may = (screen: Parameters<typeof accessTo>[1]) => accessTo(host.access.value, screen).level === 'USE';
+  const explain = (reason: unknown) => reason instanceof ActionFault ? reason.message
+    : /PROJECT|STAGE|TRANSFER|RECORD/u.test(String(reason)) && !/AI_/u.test(String(reason)) ? recordFault(reason) : aiFailure(reason);
+  let timer: ReturnType<typeof setInterval> | undefined, rest: ReturnType<typeof setTimeout> | undefined;
+
+  /** Projects, and what is due in them. Asks the server only, never a model. */
+  async function refresh(own = desk.value) {
+    const port = host.records.value;
+    if (!own || !port || !may('library')) return;
+    try {
+      const all = await port('GET'), events: ProjectEvent[] = [], at = new Date().toISOString();
+      if (desk.value !== own) return;
+      known.value = all.projects;
+      const active = all.projects.filter(row => !row.retiredOn);
+      for (const due of all.dues ?? []) { const row = active.find(item => item.id === due.project); if (row) events.push({ project: row.id, title: row.name, key: `due:${due.id}:${due.dueOn}`, at, card: dueCard(due) }); }
+      if (!isWebEdition()) for (const { record, ...event } of await localAlarms()) { const row = active.find(item => item.id === record); if (row) events.push({ ...event, project: row.id, title: row.name }); }
+      await own.report(events);
+      for (const row of active) { const open = own.conversation(conversationOf(row.id)); if (open && open.title !== row.name) await own.ofProject(row.id, row.name); }
+    } catch { /* The list stays as it was; an action that needs the records explains itself. */ }
+  }
+
+  watch(() => host.epoch.value, epoch => {
+    desk.value?.close(); desk.value = null; known.value = []; clearInterval(timer); fault.value = '';
+    if (epoch === null) return;
+    const store = assistantStore(epoch), memories = new Memories(store, () => { revision.value++; });
+    const powers: Powers = {
+      records: () => host.records.value, memories, region, knowledge: (question, signal) => askLibrary(epoch, question, signal),
+      calculations: { list: () => host.calculations.value, read: readCalculation, create: host.createCalculation },
+      linked: id => own.conversation(id)?.calculation, link: (id, calculation) => own.link(id, calculation),
+      bills: async (file, tell) => inspectBills(await readBillFiles([file.file!]), tell),
+      opened: async record => { known.value = [...known.value.filter(row => row.id !== record.id), record]; return (await own.ofProject(record.id, record.name)).id; },
+      titleOf: id => own.conversation(id)?.title === '主对话' ? '新能源项目' : own.conversation(id)?.title ?? '新能源项目',
+      draft: async id => (await store.list<{ seed?: ProjectAiSeed }>('setting', `draft:${id}`))[0]?.seed,
+      keepDraft: (id, seed) => seed ? store.put('setting', `draft:${id}`, 'draft', { seed }) : store.clear('setting', `draft:${id}`),
+    };
+    const own: Desk = new Desk({
+      store, memories, registry: createRegistry(powers), model: assistantModel(epoch), client: isWebEdition() ? 'BROWSER' : 'DESKTOP', fault: explain,
+      allowed: action => !action.needs || may(action.needs),
+      about: async project => { const row = known.value.find(item => item.id === project); return row ? { 名称: row.name, 编号: row.code, 地址: row.place, 已开通阶段: row.stages.map(item => stageTitles.find(stage => stage.key === item.stage)?.title ?? item.stage) } : null; },
+    });
+    desk.value = own;
+    own.start().then(() => refresh(own)).catch(() => { if (desk.value === own) fault.value = '没有读到保存的对话，请重新打开软件。'; });
+    timer = setInterval(() => void refresh(own), 10 * 60_000);
+  }, { immediate: true });
+  watch(() => host.records.value, () => void refresh());
+  // A conversation that nobody continued for ten minutes is at rest.
+  watch(() => desk.value?.view.busy, busy => { clearTimeout(rest); const own = desk.value; if (busy === false && own) { const id = own.view.open; rest = setTimeout(() => void own.pause(id), 10 * 60_000); } });
+  onUnmounted(() => { clearInterval(timer); clearTimeout(rest); desk.value?.close(); });
+
+  /** Every project has its conversation in the list, also before anything was said in it. */
+  const conversations = computed<Conversation[]>(() => {
+    const rows = desk.value?.view.conversations ?? [], have = new Set(rows.map(row => row.project));
+    return [...rows, ...known.value.filter(row => !row.retiredOn && !have.has(row.id)).map(row => ({ id: conversationOf(row.id), title: row.name, project: row.id, createdAt: row.createdAt, updatedAt: row.createdAt, unread: 0, last: '', looked: 0 }))];
+  });
+  async function select(id: string) {
+    const own = desk.value;
+    if (!own) return;
+    const row = conversations.value.find(item => item.id === id);
+    if (row?.project && !own.conversation(id)) await own.ofProject(row.project, row.title);
+    await own.select(own.conversation(id) ? id : mainId);
+  }
+  const stage = computed(() => { const row = known.value.find(item => item.id === desk.value?.current()?.project); return row ? row.retiredOn ? '已退役' : stageTitles.find(item => item.key === row.stages.at(-1)?.stage)?.title : undefined; });
+  const projectName = (id: string) => known.value.find(row => row.id === id)?.name ?? conversations.value.find(row => row.project === id)?.title ?? '已不在档案里的项目';
+  return { desk, conversations, select, stage, projectName, revision, refresh, fault };
+}

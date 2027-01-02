@@ -5,6 +5,7 @@
 import type { ProductAccountStatus } from '../application/productAccount';
 import type { CloudProjectState } from './projectFiles';
 import type { WebModel } from '../web-model/webModel';
+import { createWebAssistant } from './webAssistant';
 import { createWebCatalog } from './webCatalog';
 import { createMonthReads, readYears } from './webMonths';
 import { browserAnswers, createPublishedReads } from './publishedReads';
@@ -96,6 +97,7 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 const askWebAi = <T>(body: Args) => read<T>('/api/v2/ai/chat', json('POST', body));
 const conversations = createWebConversations(askWebAi);
+const assistant = createWebAssistant({ send, owner: () => user?.userId ?? '' });
 
 let countersAsked = false, sessionRead: Promise<ProductAccountStatus> | null = null;
 /** Several parts of a page ask at the same moment who is signed in; one question answers them all. */
@@ -233,6 +235,7 @@ const commands: Record<string, (args: Args) => unknown> = {
   ...catalog.commands,
   ...projects.commands,
   ...conversations.commands,
+  ...assistant.commands,
   query_catalog: queryCatalog,
   async read_public_platform_knowledge({ refresh }) {
     if (refresh) publicKnowledge = JSON.parse(await published.text('/api/v2/knowledge/public-snapshot', { contents: knowledgeContents, refresh: true }));

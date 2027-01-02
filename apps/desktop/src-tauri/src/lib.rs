@@ -145,6 +145,7 @@ mod project_factory_scope;
 mod project_proposal;
 mod proposal_export;
 mod proposal_personal_companies;
+mod assistant;
 mod home_conversation;
 mod platform_knowledge;
 mod knowledge_images;
@@ -2091,6 +2092,11 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
             home_conversation::read_home_conversation,
             home_conversation::desktop_conversation_draft,
             home_conversation::ask_home_ai,
+            assistant::ask_assistant,
+            assistant::stop_assistant,
+            assistant::list_assistant_documents,
+            assistant::put_assistant_document,
+            assistant::remove_assistant_documents,
             home_conversation::interpret_assistant_input,
         home_conversation::classify_archive_plan,
             home_conversation::ask_official_proposal_ai,

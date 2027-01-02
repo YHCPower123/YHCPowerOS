@@ -66,6 +66,12 @@ import ProductLibraryPage from './features/products/ProductLibraryPage.vue';
 import ProductAccountPage from './features/account/ProductAccountPage.vue';
 import KnowledgeNavigation, { type KnowledgeNavigationEntry } from './features/knowledge/KnowledgeNavigation.vue';
 import KnowledgeWorkspace from './features/knowledge/KnowledgeWorkspace.vue';
+import AssistantMemory from './features/assistant/AssistantMemory.vue';
+import AssistantPage from './features/assistant/AssistantPage.vue';
+import ConversationList from './features/assistant/ConversationList.vue';
+import { useAssistant } from './features/assistant/useAssistant';
+import { ActionFault, type Target } from './application/assistant/registry';
+import { mainId } from './application/assistant/desk';
 import type { KnowledgeCategory } from '../../../../packages/domain/src/platformKnowledge';
 import { accountSections, type AccountSection } from './features/account/accountSections';
 import TeamPlanPage from './features/account/TeamPlanPage.vue';
@@ -600,6 +606,32 @@ const activeProject = ref<LocalProject | null>(null);
 const projectProposalEntry = shallowRef<ProposalEntry|null>(null);
 const projectOpeningStartedAt=ref<number|undefined>();
 const projects = ref<Array<LocalProject & { displayName?: string }>>([]);
+// The new conversations, as long as the admin offers them and the user did not go back to the old page.
+const assistantOffered = ref(false), assistantOld = ref(false), assistantDraft = ref('');
+const assistantCalculations = computed(() => projects.value.filter(project => project.workspaceKind === 'COUPLED' && !project.bundledSample && !project.desktopOnly)
+  .map(project => ({ id: project.projectId, name: project.displayName || '未命名项目', savedAt: project.savedAt ?? null })));
+const assistant = useAssistant({
+  epoch: computed(() => assistantOffered.value && productAccountState.value.connected ? productAccountState.value.epoch : null),
+  access: accountAccess, calculations: assistantCalculations,
+  records: computed<RecordsPort|null>(() => {
+    const {connected,epoch}=productAccountState.value;
+    return connected?(method,tail='',body)=>invokeDesktopCommand('account_projects',{accountEpoch:epoch,method,tail,body:body??null}):null;
+  }),
+  async createCalculation(seed) {
+    const created = await createProject('SINGLE_ENTERPRISE', { ...seed, temporaryName: false });
+    if (!created) throw new ActionFault(projectMessage.value || '测算项目暂未创建，请重试。');
+    return created.projectId;
+  },
+});
+const assistantShown = computed(() => !!assistant.desk.value && !assistantOld.value && (screen.value === 'start' || screen.value === 'ai-chat'));
+async function openAssistantTarget(target: Target) {
+  if (target.to === 'CONVERSATION') await assistant.select(`p:${target.project}`);
+  else if (target.to === 'CALCULATION') await openProject(target.project, 'project-workspace');
+  else if (target.to === 'ARTICLE') await openKnowledgeCitation(target.citation);
+  else await navigate(target.screen);
+}
+async function openAssistantMemory() { await navigate('account'); if (screen.value === 'account') accountSection.value = 'memory'; }
+async function startAssistantProject() { await assistant.select(mainId); assistantDraft.value = ''; await nextTick(); assistantDraft.value = '新建一个项目：'; }
 const libraryFilter = ref<ProjectLibraryFilter>("ALL");
 const appShell = ref<InstanceType<typeof AppShell> | null>(null);
 const knowledgeWorkspace = ref<InstanceType<typeof KnowledgeWorkspace> | null>(null);
@@ -1682,6 +1714,7 @@ async function checkAiRules() {
   }
 }
 function prefillAiRuleQuestion(question:string) {
+  if (assistantShown.value) { assistantDraft.value=''; void nextTick(()=>{assistantDraft.value=question;}); return; }
   if (screen.value==='project-ai'&&conversationProjectId.value) projectPrompt.value=question;
   else if (screen.value==='ai-chat') homePrompt.value=question;
 }
@@ -2543,6 +2576,7 @@ watch([aiSignInReady, screen, conversationProjectId,()=>independentIntake.value?
     const status = await invokeDesktopCommand<DesktopAiStatus>("read_desktop_ai_status");
     if (stale || productAccountState.value.epoch !== epoch) return;
     homeAiAvailable.value = status?.chat === true;
+    assistantOffered.value = status?.assistant === true;
     if (homeConversationSending.value) return;
     const before = homeConversation.value;
     const turns = await invokeDesktopCommand<HomeConversationTurn[]>("read_home_conversation", conversationArgs(epoch, projectId));
@@ -4575,12 +4609,16 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
     :ai-sign-in="aiSignInRequested" @connect-product-directory="connectProductDirectory"
     @close="directoryDialogOpen = false; aiSignInRequested = false; pendingAiLogin = null" @retry="readDirectoryStatus" @product-account="openProductAccount"
     @changing="invalidateLoopbackViews" @changed="changedLoopback" />
-  <AppShell ref="appShell" :daily-conversation-busy="projectConversationNavigationBusy" :projects="sidebarProjects" :project-login-required="!projectAccessReady" :active-project-id="screen === 'ai-chat' ? null : activeProject?.projectId??null" :project-busy="draftSaving || (screen === 'start' && homeConversationSending)" @new-project="createSidebarProject" @project-login="requireProjectAccess" @access-needed="askAccess" @open-project="openSidebarProject" :screen="screen" :mode="mode" :brand="desktopBrand" :account-name="signedInAccountName" :active-project-name="screen === 'iot-operations' ? (energyDirectory.companies.some(c => !c.hidden) ? '我的企业' : '示例项目') : screen !== 'ai-chat' && activeProject ? (projectName.trim() || '未命名项目') : null" :price-countries="priceCountries" :selected-price-country-code="priceCountryCode" :price-regions="priceRegions" :selected-price-region-id="priceRegionId" :library-filter="libraryFilter" :contact-context="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @select-library-filter="libraryFilter = $event" @select-price-country="changePriceCountry" @select-price-region="changePriceRegion" @navigate="navigate" @mode-change="changeMode">
+  <AppShell ref="appShell" :assistant="assistantShown" :daily-conversation-busy="projectConversationNavigationBusy" :projects="sidebarProjects" :project-login-required="!projectAccessReady" :active-project-id="screen === 'ai-chat' ? null : activeProject?.projectId??null" :project-busy="draftSaving || (screen === 'start' && homeConversationSending)" @new-project="createSidebarProject" @project-login="requireProjectAccess" @access-needed="askAccess" @open-project="openSidebarProject" :screen="screen" :mode="mode" :brand="desktopBrand" :account-name="signedInAccountName" :active-project-name="screen === 'iot-operations' ? (energyDirectory.companies.some(c => !c.hidden) ? '我的企业' : '示例项目') : screen !== 'ai-chat' && activeProject ? (projectName.trim() || '未命名项目') : null" :price-countries="priceCountries" :selected-price-country-code="priceCountryCode" :price-regions="priceRegions" :selected-price-region-id="priceRegionId" :library-filter="libraryFilter" :contact-context="`${productAccountState.epoch}:${loopbackView?.connected??null}`" @select-library-filter="libraryFilter = $event" @select-price-country="changePriceCountry" @select-price-region="changePriceRegion" @navigate="navigate" @mode-change="changeMode">
     <template #hall-navigation><HallMenu /></template>
+    <template v-if="assistant.desk.value" #assistant-navigation>
+      <ConversationList v-if="assistantShown" :conversations="assistant.conversations.value" :open="assistant.desk.value.view.open" @open="assistant.select($event)" @create="startAssistantProject" />
+      <button v-else type="button" class="approved-side-item" @click="assistantOld=false">回到新版对话</button>
+    </template>
     <template #product-categories><div class="price-region-list" role="group" aria-label="产品类别"><button v-for="section in productLibrarySections" :key="section.key" type="button" :data-product-category="section.key" :aria-pressed="productCategory===section.category&&productSubcategory===section.subcategory" :disabled="productEditorBusy" @click="chooseProductSection(section)">{{section.label}}</button></div></template>
     <template v-if="productAccountWorkflow" #account-navigation>
       <nav class="approved-side-scroll approved-side-navigation" aria-label="账户栏目">
-        <button v-for="[id, label] in accountSections" :key="id" type="button"
+        <button v-for="[id, label] in accountSections.filter(row=>row[0]!=='memory'||assistant.desk.value)" :key="id" type="button"
           :aria-current="accountSection === id ? 'page' : undefined" :disabled="accountBusy || directoryPageBusy"
           @click="selectAccountSection(id)">{{ label }}</button>
       </nav>
@@ -4643,7 +4681,10 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
       <LocalMcpConsent v-if="localMcpStatus?.enabled" :connected="localMcpStatus.connected" :client-name="localMcpStatus.clientName"
       :authorized="localMcpSnapshot().authorized" :can-allow="localMcpCanAllow" :project-name="projectAiState?.name??''"
       :meter-label="localMcpMeterLabel" :notice="localMcpNotice" @allow="allowLocalMcp" @revoke="revokeLocalMcp" /></template>
-    <StartWorkspace :attachment-reset="aiAttachmentReset" :attachment-owner="productAccountState.user?.userId??null" :access-prompt="aiAccessPrompt" @access-action="actOnAiAccess" v-if="screen === 'start'" :account-name="signedInAccountName" :brand="desktopBrand"
+    <p v-if="assistantShown && assistant.fault.value" role="alert" class="as-start-fault">{{ assistant.fault.value }}</p>
+    <AssistantPage v-if="assistantShown && assistant.desk.value" :desk="assistant.desk.value" :list="assistant.conversations.value" :name="signedInAccountName ?? undefined" :stage="assistant.stage.value" :calculations="assistantCalculations" :draft="assistantDraft"
+      @open="openAssistantTarget" @select="assistant.select($event)" @old="assistantOld=true" @memory="openAssistantMemory" />
+    <StartWorkspace :attachment-reset="aiAttachmentReset" :attachment-owner="productAccountState.user?.userId??null" :access-prompt="aiAccessPrompt" @access-action="actOnAiAccess" v-else-if="screen === 'start'" :account-name="signedInAccountName" :brand="desktopBrand"
       :home-info="homeInfo" :objective="homeObjective" :draft-available="hosted" :draft-busy="draftLoading || draftSaving"
       :conversation-busy="homeConversationLoading || homeConversationSending || zipReading || dailyStorageActive || projectReceiptBusy" :conversation-message="homeConversationMessage"
       :ai-available="homeAiAvailable" @update:objective="updateHomeComposerDraft" @send="sendHomeMessage"
@@ -4740,6 +4781,7 @@ watch(()=>localMcpReviewContext.value?JSON.stringify([localMcpSnapshot().context
      :budget-catalog-workflow="nativeCatalogQueryWorkflow" :budget-catalog-scope="selectedCatalogScope" :budget-spot-port="spotPricePort" :budget-threshold-port-factory="budgetThresholdPortFactory" :pv-default-port="pvDefaultPort" :storage-default-port="storageDefaultPort" :wind-default-port="windDefaultPort" :wind-parameters-port="windParametersPort" />
 <section v-else-if="screen==='project-hall'" class="hall-screen"><HallPage /></section>
 <section v-else-if="screen==='products' && productsWorkflow"><ProductLibraryPage :key="productAccountState.epoch" :catalog-revision="productCatalogRevision" :workflow="productsWorkflow" :category="productCategory" :subcategory="productSubcategory" :can-select="!coupledProjectActive&&!!activeProject&&projectWorkflow?.projectId===activeProject.projectId" :sync-message="productAccountWorkflow?.message" @personal-changed="personalProductChanged" @select="chooseProjectProduct(projectProductRole,$event)" @busy="productEditorBusy=$event" /></section>
+    <section v-else-if="screen==='account' && accountSection==='memory' && assistant.desk.value" class="product-workspace"><AssistantMemory :memories="assistant.desk.value.memories" :revision="assistant.revision.value" :project-name="assistant.projectName" /></section>
     <ProductAccountPage @signed-out="aiSignedOut" v-else-if="screen==='account' && productAccountWorkflow" :workflow="productAccountWorkflow" :section="accountSection"
       :country-code="priceCountryCode" :projects="projectAccessReady?projects:[]" :directory-busy="directoryPageBusy"
       :local-wechat="localWechat || webEdition" :product-https="productHttps || webEdition" :local-directory-account-name="localDirectoryAccountName" @wechat-sign-in="openWechatSignIn"

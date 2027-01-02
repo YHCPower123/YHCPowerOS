@@ -76,7 +76,7 @@ export function requestsSiteDesign(message: string): boolean {
     || /(?:平面图|底图|厂房图).{0,24}(?:建模|识别成场地)/u.test(text);
 }
 
-export interface DesktopAiStatus { chat: boolean; image: boolean; pdf: boolean; bill?: boolean; directoryEpoch: number; accountEpoch: number }
+export interface DesktopAiStatus { chat: boolean; image: boolean; pdf: boolean; bill?: boolean; /** The new conversations are switched on in the admin. */ assistant?: boolean; directoryEpoch: number; accountEpoch: number }
 
 export function aiFailure(reason: unknown): string {
   const code = String(reason);

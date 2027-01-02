@@ -1,0 +1,325 @@
+/** The conversations: one main conversation and one for every project, what was said in them, and the turn that is running. */
+import { reactive } from 'vue';
+import { answerText, numbersIn } from './answer';
+import { Executor, type Figures, type Step } from './executor';
+import { Memories, affectsCalculation, countCorrection, unfit, type Correction } from './memory';
+import type { Action, Attachment, Card, Client, Ground, Registry, Schema, Source } from './registry';
+import type { DocumentStore } from './store';
+
+export const mainId = 'main';
+export const conversationOf = (project: string) => `p:${project}`;
+export interface Conversation {
+  id: string; title: string; project: string | null; createdAt: string; updatedAt: string; unread: number; last: string;
+  /** The own calculation project that belongs to it, chosen by the user or made from here. */ calculation?: string;
+  /** How many messages of the user were already looked through for habits. */ looked: number;
+  /** What the program already reported here; not told again after the conversation was cleared. */ told?: string[];
+}
+interface Base { id: string; at: string }
+export interface UserEntry extends Base { kind: 'USER'; text: string; source: Source; files?: readonly { id: string; name: string; size: number }[] }
+export interface AnswerEntry extends Base {
+  kind: 'ANSWER'; text: string; state: 'RUNNING' | 'DONE' | 'STOPPED' | 'FAILED'; fault?: string; retry?: boolean; ended?: string;
+  steps: Step[]; figures: Figures; /** Numbers in the text that the user or an action gave. */ known: string[];
+  habits: Record<string, { id: string; text: string; at: string }>; until?: number;
+}
+export interface EventEntry extends Base { kind: 'EVENT'; key: string; card: Card }
+export type Entry = UserEntry | AnswerEntry | EventEntry;
+
+export interface StepMessage { role: 'user' | 'assistant' | 'tool'; content?: string; calls?: readonly { id: string; name: string; arguments: string }[]; callId?: string }
+export interface StepRequest { context: Record<string, unknown>; messages: readonly StepMessage[]; tools: readonly { name: string; description: string; parameters: Schema }[] }
+export interface StepReply { text: string; calls: readonly { id: string; name: string; arguments: string }[]; sourcePointsLow?: boolean }
+export interface ModelPort {
+  ask(request: StepRequest, heard: (text: string) => void, signal: AbortSignal): Promise<StepReply>;
+  /** Free of charge for the user; finds habits in what the user said. */
+  remember(request: { said: readonly string[]; known: readonly string[]; project: boolean }): Promise<readonly { layer: 'USER' | 'PROJECT'; text: string }[]>;
+}
+export interface DeskOptions {
+  store: DocumentStore; registry: Registry; model: ModelPort; client: Client; memories: Memories;
+  allowed(action: Action): boolean; fault(reason: unknown): string;
+  /** What the model is told about the project of a conversation. */ about(project: string): Promise<Record<string, unknown> | null>;
+  now?(): string;
+}
+export interface ProjectEvent { project: string; title: string; key: string; at: string; card: Card }
+
+const pleaseCheck = '请核对下面的内容。您点确认以后才会执行。';
+const mostSteps = 6, historyTurns = 8, historyLetters = 16_000;
+export class Desk {
+  readonly view = reactive({
+    conversations: [] as Conversation[], open: mainId, entries: [] as Entry[], ready: false, busy: false, fault: '', pointsLow: false,
+  });
+  readonly executor: Executor;
+  private running: AbortController | null = null;
+  private readonly figures = new Map<string, Figures>();
+  private readonly entries = new Map<string, Entry[]>();
+  private readonly grounds = new Map<string, AnswerEntry>();
+  private alive = true;
+  private writing: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly options: DeskOptions) {
+    this.executor = new Executor(options.registry, {
+      allowed: options.allowed, fault: options.fault, now: () => this.now(),
+      figures: id => this.figures.get(id) ?? this.figures.set(id, {}).get(id)!,
+      changed: (step, ground) => this.stepped(step, ground.conversation),
+    });
+  }
+  private now() { return this.options.now?.() ?? new Date().toISOString(); }
+  get memories() { return this.options.memories; }
+  current() { return this.view.conversations.find(row => row.id === this.view.open)!; }
+  conversation(id: string) { return this.view.conversations.find(row => row.id === id); }
+  /** Writes go one after the other, so that a later state is never overtaken by an earlier one. */
+  private write(task: () => Promise<void>) {
+    const own = this.writing.then(() => this.alive ? task() : undefined).catch(() => { this.view.fault = '这台电脑没有存下最新的对话，请检查磁盘空间。'; });
+    this.writing = own; return own;
+  }
+  settled() { return this.writing; }
+  private keep(entry: Entry, conversation: string) { const copy = JSON.parse(JSON.stringify(entry)) as Entry; return this.write(() => this.options.store.put('entry', conversation, entry.id, copy)); }
+  private async change(id: string, next: Partial<Conversation>) {
+    const row = this.conversation(id);
+    if (!row) return;
+    Object.assign(row, next);
+    const copy = { ...row };
+    await this.write(() => this.options.store.put('conversation', '', id, copy));
+  }
+  async link(id: string, calculation: string | undefined) {
+    const row = this.conversation(id);
+    if (!row) return;
+    if (calculation) await this.change(id, { calculation }); else { delete row.calculation; await this.change(id, {}); }
+  }
+
+  async start() {
+    const [rows] = await Promise.all([this.options.store.list<Conversation>('conversation', ''), this.memories.load()]);
+    if (!this.alive) return;
+    this.view.conversations = rows.some(row => row.id === mainId) ? rows : [{ id: mainId, title: '主对话', project: null, createdAt: this.now(), updatedAt: this.now(), unread: 0, last: '', looked: 0 }, ...rows];
+    await this.select(mainId);
+    this.view.ready = true;
+  }
+  private async load(id: string): Promise<Entry[]> {
+    const known = this.entries.get(id);
+    if (known) return known;
+    const rows = await this.options.store.list<Entry>('entry', id);
+    const again = this.entries.get(id);
+    if (again) return again;
+    for (const row of rows) if (row.kind === 'ANSWER') {
+      // The program was closed in between. What had not run does not run later by itself.
+      if (row.state === 'RUNNING') Object.assign(row, { state: 'STOPPED', ended: row.at });
+      for (const step of row.steps) if (step.state === 'RUNNING' || step.state === 'WAITING') Object.assign(step, { state: 'CANCELLED', text: '程序关闭过，没有执行。需要时请再说一次。' });
+      if (row.until && row.until * 1000 < Date.now()) Object.assign(row, { text: '这篇会员资料的阅读时间已过，请重新提问查看。', steps: row.steps.map(step => ({ ...step, cards: [] })), until: undefined }), void this.keep(row, id);
+    }
+    const live = reactive(rows) as Entry[];
+    this.figures.set(id, Object.assign({}, ...rows.flatMap(row => row.kind === 'ANSWER' ? [row.figures] : [])));
+    this.entries.set(id, live);
+    return live;
+  }
+  async select(id: string) {
+    if (id !== this.view.open) void this.pause(this.view.open);
+    if (!this.conversation(id)) return;
+    this.view.open = id;
+    const rows = await this.load(id);
+    if (this.view.open !== id) return;
+    this.view.entries = rows;
+    if (this.conversation(id)!.unread) await this.change(id, { unread: 0 });
+  }
+  /** The conversation of a project; made when it is opened or something happens in the project. */
+  async ofProject(project: string, title: string): Promise<Conversation> {
+    const id = conversationOf(project), known = this.conversation(id);
+    if (known) { if (known.title !== title) await this.change(id, { title }); return known; }
+    this.view.conversations.push({ id, title, project, createdAt: this.now(), updatedAt: this.now(), unread: 0, last: '', looked: 0 });
+    await this.change(id, {});
+    return this.conversation(id)!;
+  }
+  private async add(entry: Entry, conversation: string, last: string) {
+    const rows = await this.load(conversation);
+    rows.push(entry);
+    void this.keep(entry, conversation);
+    await this.change(conversation, { updatedAt: entry.at, last: last.slice(0, 60), ...(conversation === this.view.open ? {} : { unread: this.conversation(conversation)!.unread + 1 }) });
+    return rows.at(-1)!;
+  }
+
+  private stepped(step: Step, conversation: string) {
+    const entry = this.grounds.get(step.id) ?? this.entries.get(conversation)?.slice().reverse().find((row): row is AnswerEntry => row.kind === 'ANSWER' && (row.state === 'RUNNING' || row.steps.some(item => item.id === step.id)));
+    if (!entry) return;
+    this.grounds.set(step.id, entry);
+    // The sentence that asked for the click has done its work.
+    if (entry.text === pleaseCheck && step.review && step.state !== 'WAITING' && step.state !== 'RUNNING') entry.text = step.state === 'DONE' ? `已完成：${step.review.title}。` : '';
+    if (step.review && step.state !== 'WAITING' && step.state !== 'RUNNING' && this.conversation(conversation)?.last === pleaseCheck) {
+      void this.change(conversation, { last: step.state === 'DONE' ? `已完成：${step.review.title}` : `没有执行：${step.review.title}` });
+    }
+    const copy = { ...step }, at = entry.steps.findIndex(row => row.id === step.id);
+    if (at < 0) entry.steps.push(copy); else entry.steps[at] = copy;
+    const all = this.figures.get(conversation) ?? {};
+    for (const [id, row] of Object.entries(all)) if (row.step === step.id) entry.figures[id] = row;
+    void this.keep(entry, conversation);
+  }
+  private blank(): AnswerEntry { return { kind: 'ANSWER', id: crypto.randomUUID(), at: this.now(), text: '', state: 'RUNNING', steps: [], figures: {}, known: [], habits: {} }; }
+  private ground(conversation: Conversation, source: Source, files: readonly Attachment[], signal: AbortSignal): Ground {
+    return { client: this.options.client, source, project: conversation.project, conversation: conversation.id, files, signal, tell: () => {},
+      said: (this.entries.get(conversation.id) ?? []).flatMap(row => row.kind === 'USER' ? [row.text] : []) };
+  }
+
+  /** One turn, whoever asks. The same way for the keyboard, the phone and an outside tool. */
+  async send(text: string, files: readonly Attachment[] = [], source: Source = 'PC', id = this.view.open): Promise<void> {
+    const said = text.trim() || (files.length ? '请识别这些电费单。' : ''), conversation = this.conversation(id);
+    if (!said || this.view.busy || !conversation) return;
+    this.view.busy = true; this.view.fault = '';
+    const own = this.running = new AbortController();
+    try {
+      await this.add({ kind: 'USER', id: crypto.randomUUID(), at: this.now(), text: said, source, ...(files.length ? { files: files.map(({ id: key, name, size }) => ({ id: key, name, size })) } : {}) }, id, said);
+      await this.turn(conversation, said, files, source, own);
+      await this.repeated(said, conversation);
+    } finally { if (this.running === own) { this.running = null; this.view.busy = false; } }
+  }
+  /** Asks the last question again; the failed answer goes. Files are not kept, so a question with files is sent anew. */
+  async retry() {
+    const conversation = this.current(), rows = this.view.entries, last = rows.at(-1), asked = rows.at(-2);
+    if (this.view.busy || last?.kind !== 'ANSWER' || !last.retry || asked?.kind !== 'USER') return;
+    this.view.busy = true;
+    const own = this.running = new AbortController();
+    try {
+      rows.pop();
+      void this.write(() => this.options.store.remove('entry', conversation.id, last.id));
+      await this.turn(conversation, asked.text, [], asked.source, own);
+    } finally { if (this.running === own) { this.running = null; this.view.busy = false; } }
+  }
+  stop() { this.running?.abort(new DOMException('stopped', 'AbortError')); }
+
+  private history(conversation: string): { messages: StepMessage[]; figures: Record<string, string>; texts: string[] } {
+    const rows = (this.entries.get(conversation) ?? []).filter(row => row.kind !== 'EVENT').slice(0, -2), messages: StepMessage[] = [], figures: Record<string, string> = {}, texts: string[] = [];
+    let room = historyLetters;
+    for (const row of rows.slice(-historyTurns * 2).reverse()) {
+      const notes = row.kind === 'ANSWER' ? row.steps.filter(step => step.review).map(step => `（确认卡片“${step.title}”：${step.state === 'DONE' ? '用户已确认，已完成' : step.text}）`) : [];
+      const content = [row.text, ...notes].join('\n').trim();
+      if (!content) continue;
+      room -= content.length;
+      if (room < 0) break;
+      messages.unshift({ role: row.kind === 'USER' ? 'user' : 'assistant', content });
+      if (row.kind === 'ANSWER') { for (const [id, item] of Object.entries(row.figures)) if (row.text.includes(`{{${id}}}`)) figures[id] = `${item.label} ${item.text}`; texts.push(...row.known); } else texts.push(row.text);
+    }
+    while (messages[0]?.role === 'assistant') messages.shift();
+    return { messages, figures, texts };
+  }
+
+  private async turn(conversation: Conversation, said: string, files: readonly Attachment[], source: Source, control: AbortController) {
+    const { signal } = control, { id } = conversation, entry = await this.add(this.blank(), id, said) as AnswerEntry;
+    const habits = this.memories.relevant(said, conversation.project);
+    habits.forEach((row, i) => { entry.habits[`m${i + 1}`] = { id: row.id, text: row.text, at: row.at }; });
+    const before = this.history(id), messages: StepMessage[] = [...before.messages, { role: 'user', content: said }];
+    const finish = async (change: Partial<AnswerEntry>, known: readonly string[] = []) => {
+      const have = numbersIn([...before.texts, said, ...known]);
+      Object.assign(entry, change, { ended: this.now() });
+      entry.known = [...numbersIn([entry.text])].filter(value => have.has(value));
+      await this.keep(entry, id);
+      await this.change(id, { last: (answerText(entry.text, entry.figures).split('\n').find(row => row.trim()) ?? entry.steps.at(-1)?.text ?? said).replace(/[#*]/gu, '').slice(0, 60) });
+    };
+    const told: string[] = [];
+    try {
+      const about = conversation.project ? await this.options.about(conversation.project) : null;
+      const now = new Date(this.now());
+      const context = { 今天: new Date(+now + 8 * 3_600_000).toISOString().slice(0, 10), 对话: conversation.project ? '项目对话' : '主对话',
+        ...(about ? { 项目: about } : {}), ...(files.length ? { 附件: files.map(({ id: key, name }) => ({ 编号: key, 名称: name })) } : {}),
+        ...(habits.length ? { 习惯: habits.map((row, i) => ({ 编号: `m${i + 1}`, 内容: row.text, 记于: row.at.slice(0, 10) })) } : {}),
+        ...(Object.keys(before.figures).length ? { 前面的数字: before.figures } : {}) };
+      told.push(JSON.stringify(about ?? {}), context.今天);
+      for (let n = 0; ; n++) {
+        if (signal.aborted) throw signal.reason;
+        entry.text = '';
+        // The last time nothing may be called any more, so that there is an answer.
+        const reply = await this.options.model.ask({ context, messages, tools: n < mostSteps ? this.options.registry.tools(this.options.client, this.options.allowed) : [] },
+          part => { if (!signal.aborted) entry.text += part; }, signal);
+        if (signal.aborted) throw signal.reason;
+        if (reply.sourcePointsLow) this.view.pointsLow = true;
+        entry.text = reply.text;
+        if (!reply.calls.length) return await finish({ state: 'DONE' }, told);
+        messages.push({ role: 'assistant', ...(reply.text ? { content: reply.text } : {}), calls: reply.calls });
+        const ground = this.ground(conversation, source, files, signal);
+        let waiting = false, whole: { text: string; until?: number } | undefined;
+        for (const call of reply.calls) {
+          if (signal.aborted) throw signal.reason;
+          let input: unknown = null;
+          try { input = JSON.parse(call.arguments || '{}'); } catch { /* Refused below as not fitting. */ }
+          const result = await this.executor.request(call.name, input, ground);
+          messages.push({ role: 'tool', callId: call.id, content: result.told });
+          told.push(result.told);
+          waiting ||= result.step.state === 'WAITING';
+          if (reply.calls.length === 1) whole = result.outcome?.answer;
+        }
+        if (signal.aborted) throw signal.reason;
+        // An answer that came with its own sources stands as it is, and a card that waits needs no further words.
+        if (whole) return await finish({ state: 'DONE', text: whole.text, ...(whole.until ? { until: whole.until } : {}) }, told);
+        if (waiting) return await finish({ state: 'DONE', text: pleaseCheck }, told);
+      }
+    } catch (reason) {
+      if (signal.aborted) return finish({ state: 'STOPPED' }, told);
+      return finish({ state: 'FAILED', text: '', fault: this.options.fault(reason), retry: !files.length });
+    }
+  }
+
+  private find(stepId: string): { entry: AnswerEntry; step: Step; conversation: string } | null {
+    for (const [conversation, rows] of this.entries) for (const entry of rows) if (entry.kind === 'ANSWER') {
+      const step = entry.steps.find(row => row.id === stepId);
+      if (step) return { entry, step, conversation };
+    }
+    return null;
+  }
+  /** The click on a confirmation card. Returns the conversation in which the work goes on, if it is another one. */
+  async confirm(stepId: string): Promise<string | undefined> {
+    const found = this.find(stepId);
+    if (!found || found.step.state !== 'WAITING') return;
+    const step = { ...found.step }, result = await this.executor.confirm(stepId, step);
+    if (!result) { this.stepped(step, found.conversation); return; }
+    const said = result.outcome?.answer?.text;
+    if (said) { found.entry.text = said; await this.keep(found.entry, found.conversation); }
+    return result.outcome?.goTo;
+  }
+  cancel(stepId: string) { const found = this.find(stepId); if (found?.step.state === 'WAITING') { const step = { ...found.step }; this.executor.cancel(stepId, step); this.stepped(step, found.conversation); } }
+  async undo(stepId: string) { const found = this.find(stepId); if (found) await this.executor.undo(stepId, { ...found.step }); }
+
+  /** What the program itself reports: no model, no points. Each thing once. */
+  async report(events: readonly ProjectEvent[]) {
+    for (const event of events) {
+      if (!this.alive) return;
+      const conversation = await this.ofProject(event.project, event.title), told = conversation.told ?? [];
+      if (told.includes(event.key)) continue;
+      conversation.told = [...told, event.key].slice(-300);
+      await this.add({ kind: 'EVENT', id: crypto.randomUUID(), at: event.at, key: event.key, card: event.card }, conversation.id, event.card.title);
+    }
+  }
+
+  /** A card of the program about a habit, without the model. */
+  private async propose(conversation: Conversation, input: Record<string, unknown>, lead: string) {
+    const entry = await this.add(this.blank(), conversation.id, lead) as AnswerEntry;
+    const ground = this.ground(conversation, 'PC', [], new AbortController().signal);
+    const { step } = await this.executor.request('memory_save', input, ground);
+    Object.assign(entry, { state: 'DONE', text: step.state === 'WAITING' ? lead : '', ended: this.now() });
+    await this.keep(entry, conversation.id);
+  }
+  private async repeated(said: string, conversation: Conversation) {
+    if (this.memories.off) return;
+    const [known] = await this.options.store.list<{ rows: Correction[] }>('setting', 'corrections');
+    const next = countCorrection(known?.rows ?? [], said, this.now());
+    await this.write(() => this.options.store.put('setting', 'corrections', 'corrections', { rows: next.list }));
+    if (next.offer && !this.memories.rows.some(row => row.text === said)) await this.propose(conversation, { text: said, scope: 'USER', how: 'REPEATED' }, '您已经几次这样说了。以后都这样吗？');
+  }
+  /** A conversation rests: what the user said in it is looked through once for habits. Never while an answer is written. */
+  async pause(id: string, least = 3) {
+    const conversation = this.conversation(id);
+    if (!conversation || this.view.busy || this.memories.off) return;
+    const said = (await this.load(id)).flatMap(row => row.kind === 'USER' ? [row.text] : []), fresh = said.slice(conversation.looked);
+    if (fresh.length < least) return;
+    await this.change(id, { looked: said.length });
+    try {
+      const found = await this.options.model.remember({ said: fresh.slice(-12).map(text => text.slice(0, 600)), project: conversation.project !== null,
+        known: this.memories.rows.filter(row => row.layer === 'USER' || row.project === conversation.project).slice(0, 40).map(row => row.text) });
+      for (const row of found) if (this.alive && !unfit(row.text) && !this.memories.off) {
+        await this.propose(conversation, { text: row.text, scope: row.layer, how: 'SUMMARY' }, affectsCalculation(row.text) ? '这条会影响以后测算的初始值，要记下吗？' : '');
+      }
+    } catch { /* Looking for habits is an extra; the conversation is complete without it. */ }
+  }
+  async clearConversation(id: string) {
+    if (this.view.busy) return;
+    await this.write(() => this.options.store.clear('entry', id));
+    this.entries.delete(id); this.figures.delete(id);
+    await this.change(id, { unread: 0, last: '', looked: 0 });
+    if (this.view.open === id) this.view.entries = await this.load(id);
+  }
+  /** Another account or the page is gone. */
+  close() { this.stop(); this.alive = false; this.executor.clear(); }
+}
